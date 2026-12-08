@@ -28,7 +28,7 @@ object Stats {
         val o = JSONObject(file.readText())
         songs.value = o.optJSONObject("songs")?.let { s -> s.keys().asSequence().associateWith { k -> s.getJSONObject(k).let { Song(Track.fromJson(it.getJSONObject("t")), it.optInt("n"), it.optLong("s")) } } } ?: emptyMap()
         days.value = o.optJSONObject("days")?.let { d -> d.keys().asSequence().associateWith { d.optLong(it) } } ?: emptyMap()
-    }
+    }.logFailure("Stats.load")
 
     /** 一首歌听完 / 切走时记一笔：听满 30 秒（或短歌听了一半）算一次播放 */
     fun add(t: Track, sec: Long) {
@@ -51,7 +51,7 @@ object Stats {
         saveJob?.cancel()
         saveJob = io.launch {
             delay(250L)
-            runCatching { writeLatest() }
+            runCatching { writeLatest() }.logFailure("Stats.save")
         }
     }
 
@@ -61,9 +61,9 @@ object Stats {
         file.writeTextAtomicIfNewer(v, text)
     }
 
-    fun flushSync() = runCatching { saveJob?.cancel(); writeLatest() }
+    fun flushSync() = runCatching { saveJob?.cancel(); writeLatest() }.logFailure("Stats.flush")
     fun dump(): String = serialize()
-    fun restore(text: String) { runCatching { JSONObject(text); file.writeTextAtomic(text); load() } }
+    fun restore(text: String) { runCatching { JSONObject(text); file.writeTextAtomic(text); load() }.logFailure("Stats.restore") }
 
     fun clear() { saveJob?.cancel(); songs.value = emptyMap(); days.value = emptyMap(); file.deleteAsLatest() }
 

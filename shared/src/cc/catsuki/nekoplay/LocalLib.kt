@@ -28,7 +28,7 @@ object LocalLib {
             val o = JSONObject(file.readText())
             liked.value = tracks(o.optJSONArray("liked"))
             lists.value = o.optJSONArray("lists")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { LocalList(it.getString("id"), it.optString("name"), tracks(it.optJSONArray("tracks")), it.optLong("at")) } } ?: emptyList()
-        }
+        }.logFailure("LocalLib.load")
     }
     private fun tracks(a: JSONArray?) = a?.let { (0 until it.length()).map { i -> Track.fromJson(it.getJSONObject(i)) } } ?: emptyList()
     private fun save() {
@@ -36,11 +36,11 @@ object LocalLib {
             .put("lists", JSONArray(lists.value.map { JSONObject().put("id", it.id).put("name", it.name).put("at", it.created).put("tracks", JSONArray(it.tracks.map { t -> t.toJson() })) }))
         // 每次保存不取消上一次，几个协程的完成顺序不定：按版本号只落盘最新的那份
         val v = nextWriteVersion()
-        io.launch { runCatching { file.writeTextAtomicIfNewer(v, o.toString()) } }
+        io.launch { runCatching { file.writeTextAtomicIfNewer(v, o.toString()) }.logFailure("LocalLib.save") }
     }
     /** 备份 / 恢复用 */
     fun dump(): String = if (file.exists()) file.readText() else "{}"
-    fun restore(text: String) { runCatching { JSONObject(text); file.writeTextAtomic(text); load() } }
+    fun restore(text: String) { runCatching { JSONObject(text); file.writeTextAtomic(text); load() }.logFailure("LocalLib.restore") }
 
     fun isLiked(id: String) = liked.value.any { it.id == id }
     /** 返回切换后是否喜欢 */
