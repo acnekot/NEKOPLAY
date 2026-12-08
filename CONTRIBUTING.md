@@ -10,17 +10,20 @@
 ## 目录
 
 ```
-shared/src/cc/catsuki/nekoplay/   三端共用的代码
-  core/     平台接口、版本号、调试、性能、功能开关、检查更新、备份
-  data/     数据模型、插件引擎和订阅、本地库、WebDAV、下载、统计
-  player/   播放引擎、效果器、歌词、私人 FM、桌面歌词、播放页
-  ui/       导航和根布局、通用组件、各页面、首页、插件管理
+shared/src/cc/catsuki/nekoplay/   三端共用的代码（同一个包，分层按文件划分，见 docs/architecture.md）
+  *.kt        平台接口、数据和插件引擎、播放引擎等（少数顶层文件属于界面层，名单在 archCheck 的 uiFiles 里）
+  meters/     音频仪表：DSP 和数据在顶层文件，MeterViews / MeterMobile 是界面
+  skin/       皮肤工坊（界面层）
+  ui/         导航和根布局、通用组件、播放页、各页面、设置页（界面层）
 app/        安卓壳（ExoPlayer、通知、WebView）
 desktop/    桌面壳（Compose Desktop、libmpv、WebView2 / JavaFX）和单元测试
 ios/        iOS 壳（AVPlayer、iOS 缺的 JVM 类的替代实现）
-plugins/    官方音源插件和订阅列表 index.json
-docs/       插件接口、架构说明
+native/     原生库：Windows 系统媒体控制（smtc）、VST 宿主（vst）
+gradle/     三端共用的依赖版本（libs.versions.toml）和构建信息脚本（build-meta.gradle.kts）
+docs/       插件接口、架构说明、测试与 TLA+ 规格
 ```
+
+官方插件在独立仓库 [acnekot/NEKOPLAY_PLUGINS](https://github.com/acnekot/NEKOPLAY_PLUGINS)。
 
 更详细的模块关系见 [docs/architecture.md](docs/architecture.md)。
 
@@ -51,26 +54,25 @@ docs/       插件接口、架构说明
 ## 提交前检查
 
 ```bash
-# 桌面编译 + 单元测试 + 代码风格（shared 跟着桌面模块一起编译）
-cd desktop && ./gradlew compileKotlin test ktlintCheck
+# 架构分层 + 代码风格 + 桌面编译 + 单元测试（shared 跟着桌面模块一起编译）
+cd desktop && ./gradlew archCheck ktlintCheck compileKotlin test
 
 # 安卓编译
 ./gradlew :app:compileReleaseKotlin
 
-# iOS 编译（只能在 macOS 上，CI 打包时会编）
+# iOS 编译（CI 在 macOS 上编）
 cd ios && ./gradlew compileKotlinIosArm64
-
-# 插件脚本语法
-for f in plugins/*.js; do node --check "$f"; done
 ```
 
-推送后 GitHub Actions 的「检查」工作流会在 Linux 上自动跑上面除 iOS 外的检查。
+推送后 GitHub Actions 的「检查」工作流会自动跑上面全部检查（iOS 在 macOS 机器上编译），另外会跑一遍安卓 Lint 并上传报告（目前只出报告，不拦提交）。
+
+依赖版本统一写在 `gradle/libs.versions.toml`，三端共用；升级依赖只改这一处。
 
 代码风格不对时，`./gradlew ktlintFormat` 能自动修好大部分；规则在 `.editorconfig`。
 
 ## 代码约定
 
-- 平台相关的能力放进 `core/Plat.kt` 的 `PlatImpl` 接口，由三个壳各自实现；共用代码里不要直接写某个平台的 API
+- 平台相关的能力放进 `Plat.kt` 的 `PlatImpl` 接口，由三个壳各自实现；共用代码里不要直接写某个平台的 API
 - 共用代码也会在 iOS 上编译，iOS 没有的 JVM 类在 `ios/src/iosArm64Main` 里有替代实现。用新的 JVM 类之前先确认 iOS 那边有没有
 - 共用代码里不要通配导入 `kotlinx.coroutines.*`：iOS 上 `Dispatchers.IO` 是根包补的，会撞名
 - 新增的纯逻辑（解析、计算、协议）写单元测试，放在 `desktop/src/test/kotlin`
@@ -78,15 +80,17 @@ for f in plugins/*.js; do node --check "$f"; done
 
 ## 插件
 
-- 接口文档：[docs/plugin-api.md](docs/plugin-api.md)
-- 改了插件要升 `@version`，然后运行 `python3 plugins/gen-index.py` 更新 `index.json`（CI 会检查两者是否一致）
+- 接口文档：[docs/plugin-api.md](docs/plugin-api.md)、[docs/plugin-api-v4.md](docs/plugin-api-v4.md)
+- 官方插件在 [acnekot/NEKOPLAY_PLUGINS](https://github.com/acnekot/NEKOPLAY_PLUGINS)：改了插件要升 `@version`，然后在那个仓库运行 `python3 gen-index.py` 更新 `index.json`（CI 会检查两者是否一致）
+- 给 `PluginBridge.FEATURES` 加能力或改节点树上限后，同步插件仓库 `smoke-test.mjs` 里的常量；插件仓库的 CI 每天会用 `check-host-sync.mjs` 核对一次
 - 插件里不要放账号、密钥；登录信息用 `nk.store` 存在用户本机
 
 ## 代码规范检查（`archCheck`）
 
-提交前在 `desktop/` 下运行 `./gradlew archCheck test`，CI 也会跑同样的检查：
+提交前在 `desktop/` 下运行 `./gradlew archCheck ktlintCheck test`，CI 也会跑同样的检查：
 
-- `shared/src` 里每个 `.kt` 文件不超过 400 行，核心层（`Engine` / `Plugins` / `Store` 等）不能依赖界面代码
+- `shared/src` 里每个 `.kt` 文件不超过 400 行
+- 除界面层（`ui/`、`skin/` 和 `desktop/build.gradle.kts` 里 `uiFiles` 登记的文件）以外，所有共享文件都不能依赖界面代码；新文件默认受检，确实是界面文件才登记进 `uiFiles`
 - **单行不超过 200 字符**、**`T("…")` 里的中文要包 `tr()`**：存量记在 `shared/arch-baseline.txt`，每个文件的数量只能减少不能增加；清理了存量后运行 `./gradlew archBaseline` 更新基线
 
 ## 版本和发布

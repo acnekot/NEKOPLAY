@@ -1,21 +1,16 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
-    kotlin("jvm") version "2.4.20"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.20"
-    id("org.jetbrains.compose") version "1.12.2"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.ktlint)
 }
 
-// 构建信息（提交号、Actions 运行号）：检查更新时和 Actions 上最新的构建比较
-fun genBuildMeta(dir: File, repoRoot: File): File {
-    val sha = System.getenv("GITHUB_SHA") ?: runCatching { providers.exec { commandLine("git", "-C", repoRoot.path, "rev-parse", "HEAD") }.standardOutput.asText.get().trim() }.getOrDefault("")
-    val time = runCatching { providers.exec { commandLine("git", "-C", repoRoot.path, "log", "-1", "--format=%ct", sha.ifEmpty { "HEAD" }) }.standardOutput.asText.get().trim().toLong() }.getOrDefault(0L)
-    val f = File(dir, "cc/catsuki/nekoplay/BuildMeta.kt"); f.parentFile.mkdirs()
-    val text = "package cc.catsuki.nekoplay\n\n/** 打包时生成，不要手改 */\nobject BuildMeta {\n    const val COMMIT = \"$sha\"\n    /** 提交时间（秒） */\n    const val COMMIT_TIME = ${time}L\n    const val RUN = \"${System.getenv("GITHUB_RUN_ID") ?: ""}\"\n    /** 发行渠道：direct = 官网 / GitHub 直装，store = Microsoft Store */\n    const val CHANNEL = \"${System.getenv("NEKOPLAY_CHANNEL")?.takeIf { it == "store" } ?: "direct"}\"\n}\n"
-    if (!f.exists() || f.readText() != text) f.writeText(text)
-    return dir
-}
-val buildMetaDir = genBuildMeta(layout.buildDirectory.dir("generated/buildmeta").get().asFile, rootDir.parentFile)
+// 构建信息（提交号、Actions 运行号）和版本号：三端共用 ../gradle/build-meta.gradle.kts
+apply(from = "../gradle/build-meta.gradle.kts")
+val buildMetaDir = extra["buildMetaDir"] as File
+val appVersion = extra["appVersion"] as String
 
 kotlin {
     jvmToolchain(21)
@@ -26,34 +21,33 @@ kotlin {
 
 dependencies {
     implementation(compose.desktop.currentOs)
-    implementation(compose.foundation)
-    implementation(compose.ui)
-    implementation(compose.runtime)
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
-    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
-    implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.json:json:20250517")
-    implementation("com.google.zxing:core:3.5.3")
-    implementation("net.java.dev.jna:jna:5.17.0")
-    implementation("io.github.dokar3:quickjs-kt:1.0.18")
+    implementation(libs.compose.mp.foundation)
+    implementation(libs.compose.mp.ui)
+    implementation(libs.compose.mp.runtime)
+    implementation(libs.coroutines.swing)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.okhttp)
+    implementation(libs.orgjson)
+    implementation(libs.zxing.core)
+    implementation(libs.jna)
+    implementation(libs.quickjs)
     testImplementation(kotlin("test"))
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.coroutines.test)
     // 属性测试：随机生成输入并自动缩小反例（只用于测试，不进安装包）
-    testImplementation("io.kotest:kotest-property:6.2.7")
+    testImplementation(libs.kotest.property)
     // 内嵌网页：Windows 用系统 WebView2；Linux 用 JavaFX WebView；macOS 不打包 JavaFX（避开与 Skiko Metal 冲突且省 42MB）
     val os = System.getProperty("os.name").lowercase()
     val arm = System.getProperty("os.arch") in listOf("aarch64", "arm64")
     val fx = if ("linux" in os) (if (arm) "linux-aarch64" else "linux") else null
     for (m in listOf("base", "graphics", "controls", "media", "web", "swing")) {
-        if (fx != null) implementation("org.openjfx:javafx-$m:21.0.6:$fx")
-        else compileOnly("org.openjfx:javafx-$m:21.0.6:win")   // Windows / macOS 只用于编译，不打进安装包
+        val fxVer = libs.versions.javafx.get()
+        if (fx != null) implementation("org.openjfx:javafx-$m:$fxVer:$fx")
+        else compileOnly("org.openjfx:javafx-$m:$fxVer:win")   // Windows / macOS 只用于编译，不打进安装包
     }
 }
 
-// 版本号统一写在 shared/…/Version.kt
-val appVersion = Regex("APP_VERSION = \"([^\"]+)\"").find(file("../shared/src/cc/catsuki/nekoplay/Version.kt").readText())!!.groupValues[1]
 // Windows 安装包和 macOS 要求主版本号 ≥ 1：这两个平台用 1.次版本.修订（0.5.0 → 1.5.0），程序里显示的仍是真实版本号
 val installerVersion = appVersion.split('.').let { (_, b, c) -> "1.$b.$c" }
 compose.desktop {
@@ -102,7 +96,14 @@ compose.desktop {
     }
 }
 
-// 0.6.0 架构守门测试：校验单向分层（core / data / player 禁止反向依赖 ui）与单文件行数上限（≤ 400）
+// 代码风格：ktlint 按 ../.editorconfig 的规则检查桌面壳、单测和 ../shared/src（CI 的 check.yml 会跑 ktlintCheck）
+ktlint {
+    version.set(libs.versions.ktlintCli)
+    verbose.set(true)
+    filter { exclude { it.file.path.replace('\\', '/').contains("/build/") } }
+}
+
+// 架构守门测试：校验单向分层（界面层以外的共享文件禁止依赖 ui）与单文件行数上限（≤ 400）
 val ARCH_MAX_COL = 200
 val archBaselineFile = rootDir.parentFile.resolve("shared/arch-baseline.txt")
 val archCjkText = Regex("""\bT\("[^"]*[\u4e00-\u9fff]""")
@@ -126,7 +127,7 @@ tasks.register("archBaseline") {
 
 tasks.register("archCheck") {
     group = "verification"
-    description = "Verify layer boundaries (no reverse UI deps in core/data/player) and <=400 lines per shared file."
+    description = "Verify layer boundaries (no UI deps outside the UI layer) and <=400 lines per shared file."
     doLast {
         val sharedRoot = rootDir.parentFile.resolve("shared/src/cc/catsuki/nekoplay")
         val errors = mutableListOf<String>()
@@ -134,16 +135,19 @@ tasks.register("archCheck") {
             val lines = f.readLines()
             if (lines.size > 400) errors += "${f.relativeTo(sharedRoot)}: ${lines.size} lines (> 400)"
         }
-        val nonUiFiles = setOf(
-            "Version.kt", "Perf.kt", "Hash.kt", "Debug.kt", "Features.kt", "AppGraph.kt",
-            "Plugin.kt", "Plugins.kt", "PluginSubs.kt", "PluginBridge.kt", "PluginExtV4.kt", "PluginOverlayRuntime.kt", "PluginHotkeys.kt", "PluginView.kt", "PluginPerms.kt", "PluginNet.kt", "HashSha.kt", "Sources.kt", "SourceApi.kt", "Store.kt", "LocalLib.kt", "LocalMusic.kt",
-            "Dav.kt", "Download.kt", "Backup.kt", "Updater.kt", "Stats.kt",
-            "Engine.kt", "EngineQueue.kt", "Fx.kt", "Lrc.kt", "Sleep.kt",
+        // 分层守门默认检查全部共享文件：新文件不用登记就自动受检。只有界面层（ui/、skin/ 和下面登记的界面文件）可以依赖界面
+        val uiDirs = listOf("ui/", "skin/")
+        val uiFiles = setOf(
+            "Bg.kt", "DeskLyric.kt", "EngineScrub.kt", "Fm.kt", "HomeCards.kt", "HomeLayout.kt", "LyricCard.kt", "LyricClock.kt",
+            "Monet.kt", "Plat.kt", "PlayerLayout.kt", "PluginUi.kt", "Root.kt", "Tuning.kt", "Wide.kt",
+            "meters/MeterMobile.kt", "meters/MeterViews.kt",
         )
+        val sharedFiles = sharedRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { it.relativeTo(sharedRoot).invariantSeparatorsPath }.toList()
+        uiFiles.filter { it !in sharedFiles }.forEach { errors += "archCheck: uiFiles lists missing file $it; remove it from desktop/build.gradle.kts" }
+        val nonUiFiles = sharedFiles.filter { f -> f !in uiFiles && uiDirs.none { f.startsWith(it) } }
         val uiSymRegex = Regex("""\b(UiPref|ThemePref|Look|Monet|LocalNav|SheetSpec|SheetItem|SwitchRow|NavRow|SetLine)\b""")
         for (name in nonUiFiles) {
             val f = sharedRoot.resolve(name)
-            if (!f.exists()) continue
             val text = f.readText()
             text.lines().forEachIndexed { idx, line ->
                 if (line.startsWith("import cc.catsuki.nekoplay.ui.") ||
@@ -173,7 +177,7 @@ tasks.register("archCheck") {
         if (errors.isNotEmpty()) {
             throw GradleException("Architecture check failed (${errors.size} violations):\n" + errors.joinToString("\n") { "  - $it" })
         }
-        println("archCheck PASSED: 0 reverse UI dependencies, all shared .kt files <= 400 lines, style counts within baseline.")
+        println("archCheck PASSED: ${nonUiFiles.size} non-UI files free of UI deps, all shared .kt files <= 400 lines, style counts within baseline.")
     }
 }
 
