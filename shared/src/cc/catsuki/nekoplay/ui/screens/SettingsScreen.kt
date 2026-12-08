@@ -1,8 +1,5 @@
 package cc.catsuki.nekoplay
 
-import cc.catsuki.nekoplay.ui.settings.dirSheet
-import cc.catsuki.nekoplay.ui.settings.menu
-
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicTextField
@@ -15,6 +12,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cc.catsuki.nekoplay.ui.settings.dirSheet
+import cc.catsuki.nekoplay.ui.settings.menu
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
@@ -206,7 +205,6 @@ private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
         if (clickable) { Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 16.dp, c.s) }
     }
 
-
 /** 二维码画成 ImageBitmap（两端通用） */
 fun qrBitmap(text: String): androidx.compose.ui.graphics.ImageBitmap {
     val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 440, 440)
@@ -218,7 +216,6 @@ fun qrBitmap(text: String): androidx.compose.ui.graphics.ImageBitmap {
     for (x in 0 until m.width) for (y in 0 until m.height) if (m[x, y]) cv.drawRect(x.toFloat(), y.toFloat(), x + 1f, y + 1f, black)
     return b
 }
-
 
 /** 可选布局：继续收听和每日推荐各占一半（窄屏时上下排） */
 /** 退出登录前再确认一次 */

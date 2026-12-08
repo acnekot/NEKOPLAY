@@ -105,7 +105,7 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Label(node) }
-                    val num = if (step >= 1f || step == 0f && max - min > 10f) v.toInt().toString() else ((v * 100).toInt() / 100f).toString()
+                    val num = if (step >= 1f || (step == 0f && max - min > 10f)) v.toInt().toString() else ((v * 100).toInt() / 100f).toString()
                     T(num + node.optString("unit"), 13, p.s, mono = true)
                 }
                 NSlider(v, min..max, onDone = { act?.let { dispatch(it, withValue(payload, if (step >= 1f) v.toInt() else v.toDouble())) } }) { v = snap(it) }

@@ -1,15 +1,5 @@
 package cc.catsuki.nekoplay
 
-import cc.catsuki.nekoplay.ui.settings.BackupPage
-import cc.catsuki.nekoplay.ui.settings.DavMusicPage
-import cc.catsuki.nekoplay.ui.settings.DebugPage
-import cc.catsuki.nekoplay.ui.settings.DownloadsPage
-import cc.catsuki.nekoplay.ui.settings.FeaturesPage
-import cc.catsuki.nekoplay.ui.settings.FxPage
-import cc.catsuki.nekoplay.ui.settings.VstPage
-import cc.catsuki.nekoplay.ui.settings.LocalMusicPage
-import cc.catsuki.nekoplay.ui.settings.StatsPage
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -35,6 +25,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.ui.settings.BackupPage
+import cc.catsuki.nekoplay.ui.settings.DavMusicPage
+import cc.catsuki.nekoplay.ui.settings.DebugPage
+import cc.catsuki.nekoplay.ui.settings.DownloadsPage
+import cc.catsuki.nekoplay.ui.settings.FeaturesPage
+import cc.catsuki.nekoplay.ui.settings.FxPage
+import cc.catsuki.nekoplay.ui.settings.LocalMusicPage
+import cc.catsuki.nekoplay.ui.settings.StatsPage
+import cc.catsuki.nekoplay.ui.settings.VstPage
 import kotlinx.coroutines.launch
 
 @Composable fun AccountMenu(modifier: Modifier) {

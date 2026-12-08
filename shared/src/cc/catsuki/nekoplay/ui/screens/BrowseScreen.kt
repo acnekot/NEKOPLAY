@@ -1,13 +1,9 @@
 package cc.catsuki.nekoplay
 
-import cc.catsuki.nekoplay.ui.settings.downloadSheet
-
 import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,18 +12,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.focus.focusRequester
+import cc.catsuki.nekoplay.ui.settings.downloadSheet
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.lazy.rememberLazyListState
 
 // ======================= 操作菜单（底部弹出） =======================
 @Composable fun PlaylistsPage(pg: Page.Playlists) {
@@ -169,7 +168,6 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     "top" -> SourceApi.toplists(); "rec" -> SourceApi.recPlaylists(); else -> throw SourceError("暂不支持")
 }
 
-
 /** 关注 / 收藏 按钮：先改界面，失败再改回来 */
 /** 收藏 / 关注按钮：状态还没查到时先显示「+ 收藏」（不能点），查到是已收藏再渐变过去，不会突然冒出来 */
 
@@ -239,7 +237,6 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         }
     }
 }
-
 
 // ======================= MV =======================
 @Composable fun MvCard(mv: Mv, width: androidx.compose.ui.unit.Dp? = null, onClick: () -> Unit) {
@@ -341,6 +338,5 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         item { T(when { err != null -> "加载失败：$err"; busy -> "LOADING"; !more -> "END"; else -> "" }, 12, p.s, mono = true, ls = .08f, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 20.dp)) }
     }
 }
-
 
 /** 歌手的全部专辑：网格，滚到底自动加载下一页 */

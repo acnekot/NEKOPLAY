@@ -2,8 +2,8 @@ package cc.catsuki.nekoplay
 
 import cc.catsuki.nekoplay.APP_VERSION
 import cc.catsuki.nekoplay.Hash
-import cc.catsuki.nekoplay.Updater
 import cc.catsuki.nekoplay.PluginSubs
+import cc.catsuki.nekoplay.Updater
 import java.security.MessageDigest
 import kotlin.random.Random
 import kotlin.test.Test

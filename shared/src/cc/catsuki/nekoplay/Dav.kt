@@ -86,5 +86,5 @@ object DavMusic {
         }
         return out.toByteArray().decodeToString()
     }
-    private fun enc(s: String) = buildString { s.encodeToByteArray().forEach { b -> val ch = b.toInt() and 0xff; if (ch.toChar().isLetterOrDigit() && ch < 128 || ch.toChar() in "-._~") append(ch.toChar()) else append('%').append("0123456789ABCDEF"[ch shr 4]).append("0123456789ABCDEF"[ch and 15]) } }
+    private fun enc(s: String) = buildString { s.encodeToByteArray().forEach { b -> val ch = b.toInt() and 0xff; if ((ch.toChar().isLetterOrDigit() && ch < 128) || ch.toChar() in "-._~") append(ch.toChar()) else append('%').append("0123456789ABCDEF"[ch shr 4]).append("0123456789ABCDEF"[ch and 15]) } }
 }
