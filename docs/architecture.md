@@ -56,6 +56,6 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 
 ## 构建与质量守门
 
-- `.github/workflows/check.yml`：每次推送与 PR 自动执行 `archCheck`、`ktlintCheck`、桌面单测、Android 与 iOS 三端编译校验，并上传安卓 Lint 报告。
+- `.github/workflows/check.yml`：每次推送与 PR 自动执行 `archCheck`、`ktlintCheck`、桌面单测、Android 与 iOS 三端编译校验。
 - 依赖版本统一在 `gradle/libs.versions.toml`；`BuildMeta.kt` 和版本号由 `gradle/build-meta.gradle.kts` 为三端生成。
 - `.github/workflows/build.yml`：支持全平台标签发版与按平台勾选的 `workflow_dispatch` 预发布构建。

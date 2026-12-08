@@ -33,24 +33,6 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:compileReleaseKotlin --no-daemon || { echo "::warning::第一次失败，20 秒后重试"; sleep 20; ./gradlew :app:compileReleaseKotlin --no-daemon; }
 
-  android-lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21, cache: gradle }
-      - name: 安卓 Lint（先只出报告不拦提交；存量问题清理完、生成 app/lint-baseline.xml 后去掉 continue-on-error）
-        # Lint 的 K2 分析器分析 Kotlin 脚本时会崩（findFirCompiledSymbol），先退回 K1 分析器
-        id: lint
-        continue-on-error: true
-        run: chmod +x gradlew && ./gradlew :app:lintRelease -Pandroid.lint.useK2Uast=false --no-daemon
-      - name: Lint 没跑完时提示
-        if: steps.lint.outcome == 'failure'
-        run: echo "::warning::安卓 Lint 失败或发现问题，报告见 android-lint-report 产物"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: android-lint-report, path: app/build/reports/lint-results-release.*, if-no-files-found: warn }
-
   ios-compile:
     runs-on: macos-latest
     steps:

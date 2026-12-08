@@ -64,7 +64,9 @@ cd desktop && ./gradlew archCheck ktlintCheck compileKotlin test
 cd ios && ./gradlew compileKotlinIosArm64
 ```
 
-推送后 GitHub Actions 的「检查」工作流会自动跑上面全部检查（iOS 在 macOS 机器上编译），另外会跑一遍安卓 Lint 并上传报告（目前只出报告，不拦提交）。
+推送后 GitHub Actions 的「检查」工作流会自动跑上面全部检查（iOS 在 macOS 机器上编译）。
+
+安卓 Lint 暂时没有放进 CI：AGP 9.3 的 Lint（K2 分析器，不能再关）在 `lintAnalyzeRelease` 里会崩溃（`findFirCompiledSymbol only works on compiled declarations`），等 AGP 修好后再加。
 
 依赖版本统一写在 `gradle/libs.versions.toml`，三端共用；升级依赖只改这一处。
 
