@@ -19,6 +19,7 @@
 | `credentials.sync` | `await nk.credentials.export()`、`await nk.credentials.import(envelope)` | `credentials.sync`（新，高风险） |
 | `player.items`、`player.execute` | 快照里的 `sessionId` / `itemId` / `items`，`await nk.player.execute(命令)` | `player.read` / `player.control` |
 | `player.handoffTx`、`player.localRefs` | `nk.player.handoff.prepareTx / freeze / commit / abort / status / takeover`，本地曲目引用 | `player.control`（`status` 只要 `player.read`） |
+| `backup.snapshot` | `await nk.backup.create / inspect / restore` | `backup.snapshot`（新，中风险）；`inspect` 不需要 |
 | `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
 `player.control` 包含 `player.read`。
@@ -300,6 +301,35 @@ const res = await nk.credentials.import(envelope);   // 对象或 JSON 字符串
 - 信封最大 2 MB。
 
 ---
+
+## 配置快照：`backup.snapshot`（#57）
+
+不含账号的配置快照，给「换机」「新设备先拿一份设置」用。生成和恢复都由本体弹窗让用户勾选，插件只拿到快照和结果。
+
+```js
+const r = await nk.backup.create({ scopes: ['settings', 'library'] });   // 弹本体框；插件要的范围默认勾上
+// { ok:true, snapshot, omitted:['settings.ui.dlDir', 'library.liked.local', …] } 或 { ok:false, reason:'cancelled' / 'too_large' }
+
+const info = await nk.backup.inspect(r.snapshot);
+// { ok, v, at, from, app, scopes:[{ scope, label, count / liked / lists / image / items }] }，只看不写
+
+const res = await nk.backup.restore(snapshot, { scopes: ['settings'] });   // 弹本体框（危险操作样式），显示来源和时间
+// { ok:true, results:[{ scope:'settings', state:'ok', message:'部分设置重启后生效' }, { scope:'library', state:'skipped', message:'没选' },
+//                     { scope:'plugins:xxx', state:'failed', message }] }
+```
+
+| 范围 | 内容 | 恢复方式 |
+| --- | --- | --- |
+| `settings` | 界面、效果器、歌词偏移设置 | 合并写入；本机目录、渲染方式等设备专属设置不进快照也不覆盖 |
+| `skins` | 背景的模糊、透明度、位置；用户在弹窗勾「打包背景图片」才带图片（最大 4 MB） | 覆盖 |
+| `plugins` | 插件脚本（最多 30 个） | 弹窗里逐个列出插件和它会得到的权限，勾选的走正常安装；同版本跳过，调用者自己不覆盖 |
+| `library` | 本机喜欢和本地歌单（去掉本地文件歌） | 喜欢按快照替换，但保留本机自己的本地文件歌；歌单整体替换，不跨设备合并 |
+| `recents` | 最近播放（去掉本地文件歌） | 替换 |
+| `stats` | 听歌统计 | 替换 |
+
+- 快照永远不含：账号登录状态（`ncm`、`qq`、各插件的 `storage`）、插件授权记录、配对过的服务器、WebDAV 备份地址、本机文件路径。账号迁移用 `credentials.sync`。
+- 格式：`{ kind:'nekoplay-snapshot', v:1, at, from, app, scopes, data }`，明文 JSON，最大 8 MB；要加密由插件自己做。`v` 比本机支持的大会报错，提示先更新。
+- 现有的 WebDAV 备份、本地导出照常可用，和快照互不影响。
 
 ## 插件之间互发消息：`bus`
 

@@ -16,7 +16,7 @@ object PluginBase {
         "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair",
         "backup.transport", "credentials.sync", "bus",
         "player.execute", "player.items",
-        "player.handoffTx", "player.localRefs")
+        "player.handoffTx", "player.localRefs", "backup.snapshot")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -76,6 +76,8 @@ object PluginBase {
                     "busSend" -> {}
                     "execute", "txPrepare", "txFreeze", "txCommit", "txAbort", "txTakeover" -> need(s, "player.control")
                     "txStatus" -> need(s, "player.read", "player.control")
+                    "snapCreate", "snapRestore" -> need(s, "backup.snapshot")
+                    "snapInspect" -> {}
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -94,6 +96,9 @@ object PluginBase {
                         "busSend" -> PluginBus.send(s, o)
                         "execute" -> PlayerCommands.execute(s, o)
                         "txPrepare" -> HandoffTx.prepare(s, o)
+                        "snapCreate" -> ConfigSnapshot.create(s, o)
+                        "snapInspect" -> ConfigSnapshot.inspect(o)
+                        "snapRestore" -> ConfigSnapshot.restore(s, o)
                         "txFreeze" -> HandoffTx.freeze(o)
                         "txCommit" -> HandoffTx.commit(s, o)
                         "txAbort" -> HandoffTx.abort(o)
@@ -166,6 +171,10 @@ object PluginBase {
           nk.backup = {
             bind: (o) => A('backupBind', o), upload: () => A('backupUpload', {}),
             state: () => JSON.parse(__nk5.backup('state')), unbind: () => { __nk5.backup('unbind'); },
+            // 配置快照（#57）：不含账号；生成和恢复都由本体弹窗让用户勾选
+            create: (o) => A('snapCreate', o || {}),
+            inspect: (snap) => A('snapInspect', typeof snap === 'string' ? JSON.parse(snap) : snap),
+            restore: (snap, o) => A('snapRestore', Object.assign({}, o, { snapshot: typeof snap === 'string' ? JSON.parse(snap) : snap })),
           };
           nk.credentials = { export: () => A('credExport', {}), import: (env) => A('credImport', typeof env === 'string' ? JSON.parse(env) : env) };
           // 插件之间互发消息：对方导出 onPluginMessage({ from, fromName, topic, data }) 才收，返回值交回来
