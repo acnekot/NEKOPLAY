@@ -381,6 +381,8 @@ object Engine {
     fun clearCache() { runCatching { audio.clearCache() } }
     fun changeQuality(q: Int) { quality = q; prefs?.edit()?.putInt("q2", q)?.apply(); if (state.value.current != null) load(state.value.index, audio.isPlaying, audio.position) }
     fun changeCellQuality(v: Int) { qualityCell = v; prefs?.edit()?.putInt("qCell", v)?.apply(); if (state.value.current != null && Plat.impl.metered()) load(state.value.index, audio.isPlaying, audio.position) }
+    /** 插件按队列项改队列（#57）：正在放的那项在新队列的 newIndex 处，不重新加载 */
+    fun editQueue(q: List<Track>, newIndex: Int) { dropNext(); EngineHistory.clear(); state.value = state.value.copy(queue = q, index = newIndex, fm = false) }
     fun clearUpcoming() { dropNext(); EngineHistory.clear(); val s = state.value; s.current?.let { state.value = s.copy(queue = listOf(it), index = 0) } }
     fun savePosition() { val s = state.value; if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value) }
 }

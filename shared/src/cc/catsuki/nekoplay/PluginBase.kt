@@ -14,7 +14,8 @@ import org.json.JSONObject
 object PluginBase {
     val FEATURES = listOf("player.snapshot", "events.player", "player.resolveTrack", "player.handoff", "player.mode", "events.on",
         "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair",
-        "backup.transport", "credentials.sync", "bus")
+        "backup.transport", "credentials.sync", "bus",
+        "player.execute", "player.items")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -72,6 +73,7 @@ object PluginBase {
                     "backupBind", "backupUpload" -> need(s, "backup")
                     "credExport", "credImport" -> need(s, "credentials.sync")
                     "busSend" -> {}
+                    "execute" -> need(s, "player.control")
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -88,6 +90,7 @@ object PluginBase {
                         "credExport" -> CredSync.export(s)
                         "credImport" -> CredSync.import(s, o)
                         "busSend" -> PluginBus.send(s, o)
+                        "execute" -> PlayerCommands.execute(s, o)
                         else -> Handoff.start(o)
                     }.let { if (it is String) it else it.toString() }
                 }
@@ -121,6 +124,8 @@ object PluginBase {
           // 播放快照（#55）：{ rev, queueRev, at, playing, loading, ready, index, mode, position, duration, track, queueSize, queue }
           nk.player.snapshot = (o) => P('snapshot', o || {});
           nk.player.setMode = (m) => P('setMode', String(m));
+          // 带回执的命令（#57）：{ op, expect?: { queueRev?, item? }, wait?, ... } → { ok, settled, rev, queueRev, snapshot } 或 { ok:false, reason }
+          nk.player.execute = (cmd) => A('execute', cmd || {});
           // 跨设备曲目引用：refOf(曲目) → 引用；resolveTrack(引用) → { ok, track, verified } 或 { ok:false, reason, message }
           nk.player.refOf = (t) => P('refOf', t || {});
           nk.player.resolveTrack = (ref) => A('resolve', ref);

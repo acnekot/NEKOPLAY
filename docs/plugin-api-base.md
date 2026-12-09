@@ -17,6 +17,7 @@
 | `net.session` | `nk.net.session(url, options)` | 同上，且服务器已配对 |
 | `backup.transport` | `await nk.backup.bind / upload`、`nk.backup.state()`、`nk.backup.unbind()` | `backup`（新，中风险），服务器已配对 |
 | `credentials.sync` | `await nk.credentials.export()`、`await nk.credentials.import(envelope)` | `credentials.sync`（新，高风险） |
+| `player.items`、`player.execute` | 快照里的 `sessionId` / `itemId` / `items`，`await nk.player.execute(命令)` | `player.read` / `player.control` |
 | `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
 `player.control` 包含 `player.read`。
@@ -57,6 +58,41 @@ nk.on('onPlayerChange', ({ rev, changes, snapshot }) => {
 ```
 
 事件可能比快照晚到：拿 `rev` 比一下，比手上的小就丢掉。
+
+### 队列项 ID 与会话：`player.items`（#57）
+
+快照多三个字段：
+
+- `sessionId`：每次启动 App 换一个；变了说明对方重启过，修订号从头算。
+- `itemId`：当前这一项的 ID。
+- `items`：和 `queue` 一一对应的队列项 ID（`snapshot({ queue: true })` 时才有）。
+
+同一首歌在队列里出现多次时，每一项的 ID 不同。队列改动后，没动的项 ID 不变，被移动的项尽量沿用原 ID，新加的项拿新 ID。ID 只在本机这次运行里有效，不要存下来跨重启用。
+
+### 带回执的命令：`player.execute`（#57）
+
+```js
+const r = await nk.player.execute({ op: 'remove', item: 'q1f', expect: { queueRev: 12 } });
+// 成功：{ ok:true, settled, rev, queueRev, snapshot }
+// 失败：{ ok:false, reason, message, snapshot }，reason 是 conflict / not_found / invalid / empty / load_failed / superseded
+```
+
+| `op` | 参数 | 说明 |
+|---|---|---|
+| `play` / `pause` / `toggle` | | 显式播放、暂停（缓冲中暂停会取消自动播放） |
+| `next` / `prev` | | 切歌 |
+| `seek` | `position` | 跳到毫秒位置 |
+| `playItem` | `item`，`position?` | 播放指定队列项 |
+| `add` | `tracks`，`after?`：`'end'`（默认）/ `'current'` / 队列项 ID | 加到队列里，不打断当前播放 |
+| `remove` | `item` | 移除一项（不能移除正在放的那项） |
+| `move` | `item`，`to`（目标下标） | 移动一项 |
+| `clearUpcoming` | | 只留正在放的这首 |
+| `replace` | `tracks`，`index?`，`position?`，`mode?`，`play?`（默认 true） | 换整个队列；随机模式下不会重新洗牌 |
+| `mode` | `mode` | 精确设置播放模式 |
+
+- `expect`：`{ queueRev }` 队列修订号不符、`{ item }` 当前项不符时返回 `conflict`，不执行。改队列和切歌的命令建议都带上，避免旧指令作用到新队列。
+- `wait: true`：会触发加载的命令（`next`、`prev`、`playItem`、`replace`）等到加载结束再返回，`settled` 为 true；不等时返回「已接受」（`settled:false`），最终结果看后续的 `onPlayerChange`。
+- 现有的 `nk.player.play()` 等调用照旧可用。
 
 ### 播放模式：`player.mode`
 
