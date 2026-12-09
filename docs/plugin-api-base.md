@@ -15,6 +15,8 @@
 | `ui.confirm`、`ui.prompt`、`ui.choose` | `await nk.ui.confirm / prompt / choose` | 不需要 |
 | `net.pair` | `await nk.net.pair(url)`、`nk.net.paired()`、`nk.net.unpair(url?)` | `network`（局域网地址要 `lan`） |
 | `net.session` | `nk.net.session(url, options)` | 同上，且服务器已配对 |
+| `backup.transport` | `await nk.backup.bind / upload`、`nk.backup.state()`、`nk.backup.unbind()` | `backup`（新，中风险），服务器已配对 |
+| `credentials.sync` | `await nk.credentials.export()`、`await nk.credentials.import(envelope)` | `credentials.sync`（新，高风险） |
 
 `player.control` 包含 `player.read`。
 
@@ -190,4 +192,45 @@ ws.close();                       // 插件主动关闭后不再重连
 **断开时机**：插件被停用、删除、因空闲被回收（有长连接的插件不做空闲回收）、收回 `network` 或 `lan` 权限、解除配对。
 
 **限制**：每个插件最多 4 个连接；单条消息最大 1 MB（超出的收到时丢掉，发送时报错）；30 秒一次 ping；不跟随重定向。`send` 在没连上时返回 `false`，不排队。
+
+---
+
+## 备份绑定：`backup.transport`
+
+「配对一次，备份也连上」：插件把**已配对**的服务器设成「设置 → 备份」的上传目标，之后可以替用户触发上传。备份内容、加密口令、是否带账号登录都按用户在备份页的设置；插件拿不到加密口令，也**不能恢复**（恢复只能用户在设置里点）。
+
+```js
+await nk.net.pair('https://sync.example.com');
+const r = await nk.backup.bind({ url: 'https://sync.example.com/backup/', token: '…' });  // 弹本体确认框
+// r = { ok, bound, available, host, last, encrypted, withLogin }；用户取消时 ok:false, reason:'cancelled'
+await nk.backup.upload();     // { ok:true, at } 或 { ok:false, reason:'too_soon', retryAfter } / { ok:false, reason:'failed', message }
+nk.backup.state();            // 同 bind 的结果（不含 ok）；不是这个插件绑定的只有 { bound:false, available }
+nk.backup.unbind();
+```
+
+- 上传是 `PUT <url>/nekoplay-backup.json`，带 `Authorization: Bearer <token>`（不给 `token` 就不带认证头）；内容和 WebDAV 备份完全相同，设了加密口令就是密文信封。服务器只要能存取这一个文件。
+- 绑定时原来的 WebDAV 地址和账号先存起来，解除时还原。用户在备份页能看到「已绑定到插件配对的服务器」并随时解除。
+- 插件触发上传最多一分钟一次；每次都重新检查 `network` / `lan` / `@hosts`。
+- 自动解除：收回 `backup`、`network` 或 `lan`，解除这个服务器的配对，删除插件。
+- 一台设备同时只有一个绑定；别的插件再绑定会替换（确认框里会写明）。
+
+---
+
+## 登录数据同步：`credentials.sync`
+
+本体负责选账号、加密和导入；插件只触发、搬运密文、显示结果。插件在任何一步都拿不到明文 Cookie 或令牌。
+
+```js
+const out = await nk.credentials.export();
+// 本体弹框：勾选账号（装了且登录过的音源插件、配好的 WebDAV 曲库）+ 设一个至少 8 位的密码
+// out = { ok:true, envelope, accounts:['网易云音乐', …] } 或 { ok:false, reason:'cancelled' / 'nothing' }
+
+const res = await nk.credentials.import(envelope);   // 对象或 JSON 字符串都行
+// 本体弹框：输入密码（错了留在弹框里重输）→ 勾选要导入的账号
+// res = { ok:true, imported:['网易云音乐'], skipped:['本机没装的插件 id'] } 或 { ok:false, reason:'cancelled' / 'nothing', skipped }
+```
+
+- 信封格式和加密备份相同（AES-256-CBC + 校验），外层带 `kind: 'nekoplay-credentials'`；不是这个格式的直接报错，不弹框。
+- 导入只写进**本机已安装的音源插件**的存储和 WebDAV 曲库，整份替换；写完重启这些音源插件让新登录生效。本机没装的插件跳过并在结果里列出。
+- 信封最大 2 MB。
 

@@ -13,7 +13,8 @@ import org.json.JSONObject
  */
 object PluginBase {
     val FEATURES = listOf("player.snapshot", "events.player", "player.resolveTrack", "player.handoff", "player.mode", "events.on",
-        "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair")
+        "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair",
+        "backup.transport", "credentials.sync")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -50,6 +51,14 @@ object PluginBase {
                     else -> throw SourceError("不支持的长连接操作：$op")
                 }
             }
+            function("backup") { args ->
+                need(s, "backup")
+                when (args[0] as String) {
+                    "state" -> PluginBackup.state(s).toString()
+                    "unbind" -> { main.launch { PluginBackup.unbind(s) }; null }
+                    else -> throw SourceError("不支持的备份操作：${args[0]}")
+                }
+            }
             function("async") { args ->
                 val rid = (args[0] as Number).toLong()
                 val op = args[1] as String
@@ -59,6 +68,8 @@ object PluginBase {
                     "prepare", "release", "start" -> need(s, "player.control")
                     "confirm", "prompt", "choose" -> {}
                     "pair" -> {}
+                    "backupBind", "backupUpload" -> need(s, "backup")
+                    "credExport", "credImport" -> need(s, "credentials.sync")
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -70,6 +81,10 @@ object PluginBase {
                         "prompt" -> HostAsk.prompt(s.id, o)?.let { org.json.JSONObject.quote(it) } ?: "null"
                         "choose" -> HostAsk.choose(s.id, o)?.let { if (it is String) org.json.JSONObject.quote(it) else it.toString() } ?: "null"
                         "pair" -> PluginSessions.pair(s, o.optString("url"))
+                        "backupBind" -> PluginBackup.bind(s, o)
+                        "backupUpload" -> PluginBackup.upload(s)
+                        "credExport" -> CredSync.export(s)
+                        "credImport" -> CredSync.import(s, o)
                         else -> Handoff.start(o)
                     }.let { if (it is String) it else it.toString() }
                 }
@@ -128,6 +143,12 @@ object PluginBase {
               } catch (err) { nk.log('nk.net.session', String(err && err.message || err)); }
             }
           };
+          // 备份绑定（backup.transport）与登录数据同步（credentials.sync）：内容由本体处理，插件只拿到结果
+          nk.backup = {
+            bind: (o) => A('backupBind', o), upload: () => A('backupUpload', {}),
+            state: () => JSON.parse(__nk5.backup('state')), unbind: () => { __nk5.backup('unbind'); },
+          };
+          nk.credentials = { export: () => A('credExport', {}), import: (env) => A('credImport', typeof env === 'string' ? JSON.parse(env) : env) };
           nk.net = {
             pair: (url) => A('pair', { url: String(url) }),
             paired: () => JSON.parse(__nk5.session('paired')),

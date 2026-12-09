@@ -99,6 +99,7 @@ object PluginSessions {
         val o = origin?.let { originOf(it) ?: it }
         savePairs(pid, if (o == null) emptySet() else paired(pid) - o)
         list(pid).filter { o == null || it.origin == o }.forEach { it.stop() }
+        PluginBackup.revoke(pid, o)
     }
     fun forget(pid: String) { savePairs(pid, emptySet()); closeAll(pid) }
 

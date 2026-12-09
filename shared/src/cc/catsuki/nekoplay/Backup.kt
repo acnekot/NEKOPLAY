@@ -31,6 +31,9 @@ object Backup {
     var cryptPass by mutableStateOf("")
     var withLogin by mutableStateOf(false)
     var last by mutableLongStateOf(0L)
+    /** 插件绑定（#55 backup.transport）：用 Bearer 令牌访问插件配对过的服务器；boundBy 为绑定它的插件 id */
+    var token by mutableStateOf(""); private set
+    var boundBy by mutableStateOf(""); private set
 
     fun load() {
         url = kv.getString("url", "") ?: ""
@@ -39,15 +42,33 @@ object Backup {
         cryptPass = kv.getString("cryptPass", "") ?: ""
         withLogin = kv.getBoolean("login", false)
         last = kv.getLong("last", 0)
+        token = kv.getString("token", "") ?: ""
+        boundBy = kv.getString("boundBy", "") ?: ""
     }
 
     fun save() {
         kv.edit().putString("url", url).putString("user", user).putString("pass", pass)
-            .putString("cryptPass", cryptPass).putBoolean("login", withLogin).putLong("last", last).apply()
+            .putString("cryptPass", cryptPass).putBoolean("login", withLogin).putLong("last", last)
+            .putString("token", token).putString("boundBy", boundBy).apply()
     }
 
     private fun target(): String { val u = url.trim(); require(u.startsWith("http")) { "地址要以 http:// 或 https:// 开头" }; return u.trimEnd('/') + "/nekoplay-backup.json" }
-    private fun req(u: String) = Request.Builder().url(u).apply { if (user.isNotEmpty()) header("Authorization", Credentials.basic(user, pass, Charsets.UTF_8)) }
+    private fun req(u: String) = Request.Builder().url(u).apply {
+        if (token.isNotEmpty()) header("Authorization", "Bearer $token")
+        else if (user.isNotEmpty()) header("Authorization", Credentials.basic(user, pass, Charsets.UTF_8))
+    }
+
+    /** 插件绑定备份服务器：原来的 WebDAV 地址和账号先存起来，解除绑定时还原 */
+    fun bind(pid: String, u: String, t: String) {
+        if (boundBy.isEmpty()) kv.edit().putString("prev", JSONObject().put("url", url).put("user", user).put("pass", pass).toString()).apply()
+        url = u; user = ""; pass = ""; token = t; boundBy = pid; save()
+    }
+    fun unbind() {
+        if (boundBy.isEmpty()) return
+        val prev = runCatching { JSONObject(kv.getString("prev", null) ?: "{}") }.getOrDefault(JSONObject())
+        url = prev.optString("url"); user = prev.optString("user"); pass = prev.optString("pass"); token = ""; boundBy = ""
+        kv.edit().remove("prev").apply(); save()
+    }
 
     private val LOGINS get() = Plugins.list.value.map { "plugin_" + it.id } + "davmusic"
     fun hasLogin(root: JSONObject) = root.keys().asSequence().any { it in setOf("ncm", "qq", "kugou", "davmusic") || it.startsWith("plugin_") }
@@ -117,24 +138,44 @@ object Backup {
 
     fun dump(login: Boolean = withLogin): JSONObject {
         val root = JSONObject().put("v", 1).put("from", Plat.impl.name).put("at", System.currentTimeMillis())
-        for (name in SETS + if (login) LOGINS else emptyList()) {
-            val o = JSONObject()
-            Plat.prefs(name).all().forEach { (k, v) ->
-                when (v) {
-                    is Set<*> -> o.put(k, JSONArray(v.map { it.toString() }))
-                    is Long -> o.put(k, JSONObject().put("L", v))
-                    is Boolean, is Int, is Float, is Double -> o.put(k, v)
-                    null -> {}
-                    else -> o.put(k, v.toString())
-                }
-            }
-            root.put(name, o)
-        }
+        for (name in SETS + if (login) LOGINS else emptyList()) root.put(name, prefsJson(name))
         root.put("recents", JSONArray(Store.recentEntries.value.filter { !it.track.id.startsWith("local:") }.map { it.toJson() }))
         root.put("scripts", JSONObject().apply { Plugins.list.value.forEach { put(it.id, it.file.readText()) } })
         root.put("locallib", LocalLib.dump())
         root.put("stats", Stats.dump())
         return root
+    }
+
+    /** 一组设置转成 JSON（Long 写成 {L}，集合写成数组），和 [writePrefs] 对应 */
+    internal fun prefsJson(name: String): JSONObject {
+        val o = JSONObject()
+        Plat.prefs(name).all().forEach { (k, v) ->
+            when (v) {
+                is Set<*> -> o.put(k, JSONArray(v.map { it.toString() }))
+                is Long -> o.put(k, JSONObject().put("L", v))
+                is Boolean, is Int, is Float, is Double -> o.put(k, v)
+                null -> {}
+                else -> o.put(k, v.toString())
+            }
+        }
+        return o
+    }
+    internal fun writePrefs(name: String, o: JSONObject, replace: Boolean = false) {
+        val e = Plat.prefs(name).edit()
+        if (replace) e.clear()
+        o.keys().forEach { k ->
+            when (val v = o.get(k)) {
+                is Boolean -> e.putBoolean(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> if (v in Int.MIN_VALUE..Int.MAX_VALUE) e.putInt(k, v.toInt()) else e.putLong(k, v)
+                is Double -> e.putFloat(k, v.toFloat())
+                is Float -> e.putFloat(k, v)
+                is JSONArray -> e.putStringSet(k, (0 until v.length()).map { v.getString(it) }.toSet())
+                is JSONObject -> if (v.has("L")) e.putLong(k, v.optLong("L")) else e.putString(k, v.toString())
+                else -> e.putString(k, v.toString())
+            }
+        }
+        e.apply()
     }
 
     suspend fun upload(password: String = cryptPass) = withContext(Dispatchers.IO) {
@@ -155,20 +196,7 @@ object Backup {
         root.optJSONObject("scripts")?.let { sc -> sc.keys().forEach { id -> runCatching { sc.getString(id).let { t -> Plugins.import(t, PluginPerms.declaredIn(t), "restore") } } } }
         for (name in SETS + listOf("ncm", "qq", "kugou", "davmusic") + root.keys().asSequence().filter { it.startsWith("plugin_") }) {
             val o = root.optJSONObject(name) ?: continue
-            val e = Plat.prefs(name).edit()
-            o.keys().forEach { k ->
-                when (val v = o.get(k)) {
-                    is Boolean -> e.putBoolean(k, v)
-                    is Int -> e.putInt(k, v)
-                    is Long -> if (v in Int.MIN_VALUE..Int.MAX_VALUE) e.putInt(k, v.toInt()) else e.putLong(k, v)
-                    is Double -> e.putFloat(k, v.toFloat())
-                    is Float -> e.putFloat(k, v)
-                    is JSONArray -> e.putStringSet(k, (0 until v.length()).map { v.getString(it) }.toSet())
-                    is JSONObject -> if (v.has("L")) e.putLong(k, v.optLong("L")) else e.putString(k, v.toString())
-                    else -> e.putString(k, v.toString())
-                }
-            }
-            e.apply()
+            writePrefs(name, o)
         }
         root.optJSONArray("recents")?.let { a -> val l = (0 until a.length()).map { RecentEntry.fromJson(a.getJSONObject(it)) }; withContext(Dispatchers.Main) { Store.restoreRecentEntries(l) } }
         if (listOf("ncm", "qq", "kugou").any { root.has(it) }) { Plat.prefs("plugins").edit().putBoolean("migrated", false).apply(); LegacyLogin.migrate() }
