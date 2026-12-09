@@ -187,7 +187,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
  */
 @Composable fun DeskLyricView(hover: Boolean, unlockReady: Boolean = false, unlockProgress: Float = 0f, compact: Boolean = false, onClose: () -> Unit) {
     val p = c
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val t = st.current
     val offset = t?.let { LyricOffset.of(it.id) } ?: 0L
     val lines by rememberLyricLines(t?.id)
@@ -237,7 +237,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                 when {
                     showUnlock || showUnlockHint -> DeskUnlockControls(unlockReady, unlockProgress)
                     panelVisible && !DeskLyric.locked -> {
-                        I(NIcons.prev) { Engine.prev() }; I(if (st.playing) NIcons.pause else NIcons.play) { Engine.toggle() }; I(NIcons.next) { Engine.next() }
+                        I(NIcons.prev) { Ctl.prev() }; I(if (st.playing) NIcons.pause else NIcons.play) { Ctl.toggle() }; I(NIcons.next) { Ctl.next() }
                         Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
                         L("A−") { DeskLyric.size = (DeskLyric.size - 2).coerceAtLeast(18); DeskLyric.save() }
                         L("A+") { DeskLyric.size = (DeskLyric.size + 2).coerceAtMost(60); DeskLyric.save() }

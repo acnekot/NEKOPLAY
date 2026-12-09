@@ -26,15 +26,15 @@ object PlayerLayout {
         B("like", "喜欢", ""), B("tr", "歌词翻译", "译"), B("mode", "播放模式", "模"),
         B("sleep", "定时关闭", "定", "sleep"), B("dl", "下载", "下", "dl"), B("more", "更多", "…"),
         B("comment", "评论", "评"), B("queue", "播放列表", "列"), B("card", "歌词卡片", "卡", "card"),
-        B("offset", "歌词偏移", "偏", "offset"), B("desk", "桌面歌词", "桌", "desk"),
+        B("offset", "歌词偏移", "偏", "offset"), B("desk", "桌面歌词", "桌", "desk"), B("device", "播放设备", "设"),
     )
     fun btn(k: String) = BTNS.first { it.key == k }
     fun avail(k: String) = btn(k).feature?.let { Features.on(it) } ?: true
 
     val PHONE_SLOTS = listOf("top" to "顶栏右侧", "title" to "歌名右侧", "left" to "底栏左边", "right" to "底栏右边", "hide" to "不显示")
     val PC_SLOTS = listOf("side" to "歌词旁竖栏", "info" to "歌名右侧", "bottom" to "控制条下面", "hide" to "不显示")
-    private val PHONE_DEF = mapOf("top" to listOf("tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
-    private val PC_DEF = mapOf("info" to emptyList(), "side" to listOf("tr", "like", "dl", "mode", "sleep", "comment", "queue", "more"), "bottom" to emptyList())
+    private val PHONE_DEF = mapOf("top" to listOf("device", "tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
+    private val PC_DEF = mapOf("info" to emptyList(), "side" to listOf("device", "tr", "like", "dl", "mode", "sleep", "comment", "queue", "more"), "bottom" to emptyList())
 
     var phone by mutableStateOf(PHONE_DEF)
     var pc by mutableStateOf(PC_DEF)
@@ -74,6 +74,12 @@ object PlayerLayout {
             d.mapValues { (_, v) -> v.filter { it in old || it == "like" || it == "tr" } }
         }
         pc = dec(k.getString("lay_pc2", null)) ?: PC_DEF
+        // 0.x 存下的布局里没有设备按钮：放到顶栏 / 竖栏最前面（没有远端会话时不显示）
+        if (!k.getBoolean("lay_dev", false)) {
+            if (slotOf(false, "device") == "hide") phone = phone + ("top" to listOf("device") + phone["top"].orEmpty())
+            if (slotOf(true, "device") == "hide") pc = pc + ("side" to listOf("device") + pc["side"].orEmpty())
+            k.edit().putBoolean("lay_dev", true).apply(); save()
+        }
     }
     private fun save() { Plat.prefs("ui").edit().putString("lay_phone", enc(phone)).putString("lay_pc2", enc(pc)).apply() }
 }
@@ -100,7 +106,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
         }
         "tr" -> TextBtn("译", x.showTr) { x.toggleTr() }
         "desk" -> { val toggle = rememberDeskToggle(nav); TextBtn("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
-        "mode" -> Box(Modifier.size(44.dp).press(haptic = true) { Engine.cycleMode(); nav.toast = listOf("列表循环", "单曲循环", "随机播放")[Engine.state.value.mode.ordinal] }, contentAlignment = Alignment.Center) {
+        "mode" -> Box(Modifier.size(44.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = listOf("列表循环", "单曲循环", "随机播放")[Now.state.value.mode.ordinal] }, contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedContent(x.st.mode, transitionSpec = {
                 (androidx.compose.animation.scaleIn(Motion.quick(), initialScale = 0.8f) + androidx.compose.animation.fadeIn(Motion.quick())) togetherWith
                     (androidx.compose.animation.scaleOut(Motion.quick(), targetScale = 0.8f) + androidx.compose.animation.fadeOut(Motion.quick()))
@@ -109,6 +115,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
             }
         }
         "sleep" -> SleepBtn()
+        "device" -> DeviceBtn()
         "dl" -> {
             val dlIds by Downloads.downloadedIds.collectAsState()
             val prog by remember(t.id) { Downloads.active.map { it[t.id] }.distinctUntilChanged() }.collectAsState(Downloads.active.value[t.id])

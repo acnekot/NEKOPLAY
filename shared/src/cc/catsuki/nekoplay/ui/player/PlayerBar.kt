@@ -48,7 +48,7 @@ import kotlinx.coroutines.flow.map
 @Composable internal fun PlayerBar() {
     val nav = LocalNav.current
     val p = c
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val liked by Store.likedIds.collectAsState()
     val t = st.current
     val sk = SkinStore.active()
@@ -89,19 +89,19 @@ import kotlinx.coroutines.flow.map
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScrubRateTag(-1)
                 val modeSb = rememberSkinButton("btn.mode", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
-                Box(Modifier.size(36.dp).press { Engine.cycleMode(); nav.toast = listOf("列表循环", "单曲循环", "随机播放")[Engine.state.value.mode.ordinal] }.then(modeSb.modifier),
+                Box(Modifier.size(36.dp).press { Ctl.cycleMode(); nav.toast = listOf("列表循环", "单曲循环", "随机播放")[Now.state.value.mode.ordinal] }.then(modeSb.modifier),
                     contentAlignment = Alignment.Center) {
                     NIcon(modeSb.iconSpec ?: when (st.mode) { Mode.LOOP_ALL -> NIcons.modeSeq; Mode.LOOP_ONE -> NIcons.modeOne; Mode.SHUFFLE -> NIcons.modeShuffle },
                         modeSb.iconSizeDp?.dp ?: 18.dp, modeSb.fg)
                 }
                 Spacer(Modifier.width(14.dp))
                 val prevSb = rememberSkinButton("btn.prev", "transport", defaultBg = Color.Transparent, defaultFg = if (ScrubController.dir < 0) p.p else p.k)
-                Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null) { if (st.fm) Engine.fmTrash() else Engine.prev() }.then(prevSb.modifier),
+                Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null) { if (st.fm) Ctl.fmTrash() else Ctl.prev() }.then(prevSb.modifier),
                     contentAlignment = Alignment.Center) { NIcon(prevSb.iconSpec ?: if (st.fm) NIcons.trash else NIcons.prev, prevSb.iconSizeDp?.dp ?: 18.dp, prevSb.fg) }
                 Spacer(Modifier.width(14.dp))
                 val playSb = rememberSkinButton("btn.play", "primary", active = st.playing, defaultBg = p.p, defaultFg = Color.White)
                 val hasSkin = SkinStore.active() != null
-                Box(Modifier.size(40.dp).press(.94f) { Engine.toggle() }.then(if (hasSkin) playSb.modifier else Modifier.background(p.p)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).press(.94f) { Ctl.toggle() }.then(if (hasSkin) playSb.modifier else Modifier.background(p.p)), contentAlignment = Alignment.Center) {
                     AnimatedContent(st.playing, transitionSpec = {
                         (fadeIn(Motion.quick()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .75f else 1f)) togetherWith
                             (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.pageScale) .75f else 1f))
@@ -111,7 +111,7 @@ import kotlinx.coroutines.flow.map
                 }
                 Spacer(Modifier.width(14.dp))
                 val nextSb = rememberSkinButton("btn.next", "transport", defaultBg = Color.Transparent, defaultFg = if (ScrubController.dir > 0) p.p else p.k)
-                Box(Modifier.size(36.dp).holdScrub(1, enabled = t != null) { Engine.next() }.then(nextSb.modifier),
+                Box(Modifier.size(36.dp).holdScrub(1, enabled = t != null) { Ctl.next() }.then(nextSb.modifier),
                     contentAlignment = Alignment.Center) { NIcon(nextSb.iconSpec ?: NIcons.next, nextSb.iconSizeDp?.dp ?: 18.dp, nextSb.fg) }
                 Spacer(Modifier.width(14.dp))
                 val moreSb = rememberSkinButton("btn.more", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
@@ -133,6 +133,7 @@ import kotlinx.coroutines.flow.map
             if (Features.on("desk")) { val toggle = rememberDeskToggle(nav); BarText("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
             BarText("词", nav.side == 1) { nav.side = if (nav.side == 1) 0 else 1 }
             BarBtn(NIcons.queue, nav.side == 2) { nav.side = if (nav.side == 2) 0 else 2 }
+            DeviceBtn(36.dp, label = true)
             Spacer(Modifier.width(8.dp))
             VolumeBar()
         }
@@ -142,7 +143,7 @@ import kotlinx.coroutines.flow.map
 
 /** 独立作用域 + 按秒去重：避免进度条每 50ms/250ms 触发整个底部播放条重组 */
 @Composable private fun PosText(color: Color, modifier: Modifier = Modifier) {
-    val sec by remember { Engine.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Engine.position.value / 1000L)
+    val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
     T(fmt(sec * 1000L), 11, color, mono = true, modifier = modifier)
 }
 

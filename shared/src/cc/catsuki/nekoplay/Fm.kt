@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 @Composable fun FmPage() {
     val nav = LocalNav.current
     val p = c
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val liked by Store.likedIds.collectAsState()
     // 不自动开播，由用户点播放按钮启动；已在放 FM 时提前预取下一批，保证右边总有「下一首」可看
     LaunchedEffect(st.index, st.fm) { if (st.fm) Engine.fmEnsureNext() }
@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
             Spacer(Modifier.weight(1f))
             // 上一首 · 当前 · 下一首
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SideCard(prev, small, "上一首") { if (prev != null) Engine.playAt(st.index - 1) }
+                SideCard(prev, small, "上一首") { if (prev != null) Ctl.playAt(st.index - 1) }
                 Spacer(Modifier.width(24.dp))
                 AnimatedContent(cur, transitionSpec = {
                     val d = if (forward) 1 else -1
@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
                     }
                 }
                 Spacer(Modifier.width(24.dp))
-                SideCard(next, small, "下一首") { if (next != null) Engine.next() }
+                SideCard(next, small, "下一首") { if (next != null) Ctl.next() }
             }
             Spacer(Modifier.height(22.dp))
             Column(Modifier.width(big + small + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -65,18 +65,18 @@ import androidx.compose.ui.unit.dp
                 if (cur != null) { ScrubBar(cur.durationMs); TimeRow(cur.durationMs) }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FmBtn(NIcons.prev, "上一首", prev != null) { Engine.playAt(st.index - 1) }
+                    FmBtn(NIcons.prev, "上一首", prev != null) { Ctl.playAt(st.index - 1) }
                     Spacer(Modifier.width(18.dp))
-                    FmBtn(NIcons.trash, "不喜欢", cur != null) { Engine.fmTrash(); nav.toast = "不再推荐这首" }
+                    FmBtn(NIcons.trash, "不喜欢", cur != null) { Ctl.fmTrash(); nav.toast = "不再推荐这首" }
                     Spacer(Modifier.width(18.dp))
-                    Box(Modifier.size(56.dp).press(.94f, true) { if (st.fm) Engine.toggle() else Engine.startFm { nav.toast = it } }.background(p.p), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(56.dp).press(.94f, true) { if (st.fm) Ctl.toggle() else Ctl.startFm { nav.toast = it } }.background(p.p), contentAlignment = Alignment.Center) {
                         NIcon(if (st.fm && st.playing) NIcons.pause else NIcons.play, 24.dp, Color.White)
                     }
                     Spacer(Modifier.width(18.dp))
                     val on = cur != null && cur.id in liked
                     FmBtn(if (on) NIcons.heart else NIcons.heartLine, "喜欢", cur != null, if (on) p.p else null) { if (cur != null) Store.toggleLike(cur) { nav.toast = it } }
                     Spacer(Modifier.width(18.dp))
-                    FmBtn(NIcons.next, "下一首", cur != null) { Engine.next() }
+                    FmBtn(NIcons.next, "下一首", cur != null) { Ctl.next() }
                 }
                 Spacer(Modifier.height(10.dp))
                 T(if (next != null) "接下来：${next.title} · ${next.artist}" else "", 12, p.s, mono = true)

@@ -56,7 +56,7 @@ import java.util.Calendar
 // ======================= 主页 =======================
 @Composable fun HomePage() {
     val nav = LocalNav.current
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val daily by Store.daily.collectAsState()
     val pls by Store.playlists.collectAsState()
     val rec by Store.recents.collectAsState()
@@ -87,7 +87,7 @@ import java.util.Calendar
                     Column(Modifier.padding(top = if (mi > 0) 32.dp else 0.dp)) {
                         Tag("CONTINUE LISTENING"); Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Engine.playList(daily, 0) }) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
+                            Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0) }) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
                                 T(cur?.title ?: tr("还没有曲目"), Fs.PAGE, w = 800, lines = 3, lh = 1.1f)
@@ -100,10 +100,10 @@ import java.util.Calendar
                         Spacer(Modifier.height(16.dp))
                         Row(Modifier.fillMaxWidth()) { // 首页这条播放按钮在宽屏也保持整条
                             PrimaryBar(if (st.playing) "暂停" else if (st.current != null) "继续播放" else "播放", if (st.playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) {
-                                if (st.current != null) Engine.toggle() else if (daily.isNotEmpty()) Engine.playList(daily, 0)
+                                if (st.current != null) Ctl.toggle() else if (daily.isNotEmpty()) Ctl.playList(daily, 0)
                             }
                             Spacer(Modifier.width(8.dp))
-                            OutlineBtn("打开队列") { if (st.current == null && daily.isNotEmpty()) Engine.playList(daily, 0); nav.queue = true }
+                            OutlineBtn("打开队列") { if (st.current == null && daily.isNotEmpty()) Ctl.playList(daily, 0); nav.queue = true }
                         }
                     }
                 }
@@ -129,12 +129,12 @@ import java.util.Calendar
                                 T(two(now.get(Calendar.DAY_OF_MONTH)), 46, c.p, 600, mono = true, ls = -.05f, lh = .9f)
                             }
                             Spacer(Modifier.width(14.dp))
-                            Box(Modifier.border(1.dp, Color.Gray.copy(alpha = .5f))) { SquareBtn(NIcons.play) { if (mix.isNotEmpty()) Engine.playList(mix, 0) } }
+                            Box(Modifier.border(1.dp, Color.Gray.copy(alpha = .5f))) { SquareBtn(NIcons.play) { if (mix.isNotEmpty()) Ctl.playList(mix, 0) } }
                         }
                         if (mix.isEmpty()) T("LOADING", 12, c.s, mono = true, ls = .06f, modifier = Modifier.padding(vertical = 22.dp))
                     }
                 }
-                itemsIndexed(mix, key = { _, t -> "d" + t.id }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, null, onLong = { trackActions(nav, t) }) { Engine.playList(mix, i) } }
+                itemsIndexed(mix, key = { _, t -> "d" + t.id }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, null, onLong = { trackActions(nav, t) }) { Ctl.playList(mix, i) } }
                 if (daily.size > mix.size) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LinkBtn("查看全部 ${daily.size} 首") { nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) } } }
                 }
                 "fm" -> {
@@ -151,7 +151,7 @@ import java.util.Calendar
                                 Spacer(Modifier.height(4.dp))
                                 T(if (st.fm && st.current != null) trKnown("正在播放 · ${st.current!!.title}") else tr("按你的口味无限连播"), 11, c.s, mono = true, ls = .06f)
                             }
-                            SquareBtn(if (st.fm && st.playing) NIcons.pause else NIcons.play, filled = true) { if (st.fm) Engine.toggle() else Engine.startFm { nav.toast = it } }
+                            SquareBtn(if (st.fm && st.playing) NIcons.pause else NIcons.play, filled = true) { if (st.fm) Ctl.toggle() else Ctl.startFm { nav.toast = it } }
                         }
                     }
                 }

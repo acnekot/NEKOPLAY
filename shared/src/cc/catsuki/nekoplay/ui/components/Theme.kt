@@ -114,7 +114,7 @@ object ThemePref {
 }
 
 @Composable private fun MonetCoverWatcher() {
-    val cover = if (Monet.mode == 3) Engine.state.collectAsState().value.current?.cover else null
+    val cover = if (Monet.mode == 3) Now.state.collectAsState().value.current?.cover else null
     LaunchedEffect(Monet.mode, Monet.hue, cover, Bg.on, Bg.source) { Monet.refresh(cover) }
 }
 

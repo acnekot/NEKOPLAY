@@ -165,6 +165,21 @@ internal object I18nPluginDict {
         "暂时没法验证" to "Can't check it right now",
         "需要重新登录" to "Sign in again",
         "出错了" to "Something went wrong",
+        // 远端会话（#57）
+        "远端会话已关闭，已切回本机" to "The remote session ended. Switched back to this device",
+        "设备已断开，这次操作没有发出" to "The device is disconnected. Nothing was sent",
+        "这台设备不支持这个操作" to "That device doesn't support this",
+        "设备没有回应" to "The device didn't respond",
+        "设备没有执行这个操作" to "The device didn't carry this out",
+        "正在控制别的设备，切回本机后再用这个功能" to "You're controlling another device. Switch back to this one to use this",
+        "正在控制" to "Controlling",
+        "已断开" to "Disconnected",
+        "正在本机播放" to "Playing on this device",
+        "播放设备" to "Playback Device",
+        "这台设备" to "This device",
+        "已连接" to "Connected",
+        "远端播放会话" to "Remote Playback Sessions",
+        "把另一台设备的播放状态显示在这里，并把你在这里的播放、暂停、切歌等操作转给那台设备" to "Show another device's playback here and pass your play, pause, skip and other controls to that device",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -326,5 +341,20 @@ internal object I18nPluginDict {
         "暂时没法验证" to "今は確認できません",
         "需要重新登录" to "もう一度ログインしてください",
         "出错了" to "エラーが発生しました",
+        // 远端会话（#57）
+        "远端会话已关闭，已切回本机" to "リモートセッションが終了したため、このデバイスに戻しました",
+        "设备已断开，这次操作没有发出" to "デバイスとの接続が切れているため、操作は送信されませんでした",
+        "这台设备不支持这个操作" to "そのデバイスはこの操作に対応していません",
+        "设备没有回应" to "デバイスから応答がありません",
+        "设备没有执行这个操作" to "デバイスはこの操作を実行しませんでした",
+        "正在控制别的设备，切回本机后再用这个功能" to "別のデバイスを操作中です。この機能はこのデバイスに戻してから使ってください",
+        "正在控制" to "操作中",
+        "已断开" to "切断",
+        "正在本机播放" to "このデバイスで再生中",
+        "播放设备" to "再生デバイス",
+        "这台设备" to "このデバイス",
+        "已连接" to "接続済み",
+        "远端播放会话" to "リモート再生セッション",
+        "把另一台设备的播放状态显示在这里，并把你在这里的播放、暂停、切歌等操作转给那台设备" to "別のデバイスの再生状態をここに表示し、ここでの再生・一時停止・曲送りなどの操作をそのデバイスに渡します",
     )
 }

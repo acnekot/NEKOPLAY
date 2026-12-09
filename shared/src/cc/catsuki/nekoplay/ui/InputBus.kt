@@ -19,22 +19,22 @@ object Keys {
     fun handleCtrl(key: Key, ctrl: Boolean): Boolean {
         val n = nav ?: return false
         when (key) {
-            Key.MediaPlayPause -> { Engine.toggle(); return true }
-            Key.MediaNext -> { Engine.next(); return true }
-            Key.MediaPrevious -> { Engine.prev(); return true }
+            Key.MediaPlayPause -> { Ctl.toggle(); return true }
+            Key.MediaNext -> { Ctl.next(); return true }
+            Key.MediaPrevious -> { Ctl.prev(); return true }
         }
         if (!ctrl) return false
         when (key) {
-            Key.DirectionRight -> Engine.next()
-            Key.DirectionLeft -> Engine.prev()
+            Key.DirectionRight -> Ctl.next()
+            Key.DirectionLeft -> Ctl.prev()
             Key.DirectionUp -> Vol.set(Vol.v + .05f)
             Key.DirectionDown -> Vol.set(Vol.v - .05f)
-            Key.Spacebar -> Engine.toggle()
-            Key.L -> Engine.state.value.current?.let { t ->
+            Key.Spacebar -> Ctl.toggle()
+            Key.L -> Now.state.value.current?.let { t ->
                 Store.toggleLike(t) { n.toast = it }
                 n.toast = if (t.id in Store.likedIds.value) "已喜欢" else "已取消喜欢"
             }
-            Key.P -> { if (Engine.state.value.current != null) { n.lyrics = false; n.player = !n.player } }
+            Key.P -> { if (Now.state.value.current != null) { n.lyrics = false; n.player = !n.player } }
             Key.F -> { n.player = false; n.stack.clear(); n.push(Page.Search) }
             Key.Q -> n.queue = true
             Key.D -> n.side = if (n.side == 1) 0 else 1
@@ -47,9 +47,9 @@ object Keys {
     /** 不带修饰键的：输入框没用掉才会到这里 */
     fun handlePlain(key: Key): Boolean {
         when (key) {
-            Key.Spacebar -> Engine.toggle()
-            Key.DirectionRight -> Engine.seek(Engine.position.value + 5000)
-            Key.DirectionLeft -> Engine.seek((Engine.position.value - 5000).coerceAtLeast(0))
+            Key.Spacebar -> Ctl.toggle()
+            Key.DirectionRight -> Ctl.seek(Now.position.value + 5000)
+            Key.DirectionLeft -> Ctl.seek((Now.position.value - 5000).coerceAtLeast(0))
             else -> return false
         }
         return true

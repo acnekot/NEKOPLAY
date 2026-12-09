@@ -144,7 +144,7 @@ import kotlinx.coroutines.launch
                 // 把手动拖动的偏移并进各行，再从当前位置平滑滚到新句
                 val m = manual.value
                 if (m != 0f) { l.indices.forEach { offs[it].snapTo(offs[it].value + m) }; manual.snapTo(0f); layoutRev++ }
-                Engine.seek((tMs - offset).coerceAtLeast(0))
+                Ctl.seek((tMs - offset).coerceAtLeast(0))
             }
             Unit
         }
@@ -304,11 +304,11 @@ import kotlinx.coroutines.launch
 @Composable private fun AmllWordLine(line: LyricLine, offset: Long, centered: Boolean) {
     val p = c
     val words = line.words ?: return
-    val playing by remember { Engine.state.map { it.playing }.distinctUntilChanged() }.collectAsState(Engine.state.value.playing)
+    val playing by remember { Now.state.map { it.playing }.distinctUntilChanged() }.collectAsState(Now.state.value.playing)
     val active = playing && LocalLyricsActive.current
-    val nowState = remember(line.t) { mutableLongStateOf(Engine.position.value + offset) }
+    val nowState = remember(line.t) { mutableLongStateOf(Now.position.value + offset) }
     LaunchedEffect(line.t, active, offset) {
-        nowState.longValue = Engine.position.value + offset
+        nowState.longValue = Now.position.value + offset
         if (active) runLyricClock(nowState, offset, UiPref.lowMem)
     }
     val liftPx = with(LocalDensity.current) { (LyricPref.size * 0.065f).dp.toPx() }
@@ -371,9 +371,9 @@ import kotlinx.coroutines.launch
         return
     }
     val span = (next - start).coerceAtLeast(300L).toFloat()
-    val prog = remember(start, next, offset) { mutableFloatStateOf(((Engine.position.value + offset - start).toFloat() / span).coerceIn(0f, 1f)) }
+    val prog = remember(start, next, offset) { mutableFloatStateOf(((Now.position.value + offset - start).toFloat() / span).coerceIn(0f, 1f)) }
     LaunchedEffect(start, next, offset) {
-        Engine.position.collect { pos -> prog.floatValue = ((pos + offset - start).toFloat() / span).coerceIn(0f, 1f) }
+        Now.position.collect { pos -> prog.floatValue = ((pos + offset - start).toFloat() / span).coerceIn(0f, 1f) }
     }
     val pulse = rememberInfiniteTransition(label = "amllDot").animateFloat(
         initialValue = 0.88f, targetValue = 1.12f,

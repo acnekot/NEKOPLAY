@@ -59,13 +59,13 @@ import androidx.compose.runtime.withFrameMillis
     }
     AnimatedVisibility(nav.queue, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            val st by Engine.state.collectAsState()
+            val st by Now.state.collectAsState()
             val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
             Column(Modifier.fillMaxWidth().fillMaxHeight(.75f).background(p.sheet).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }
                 .pointerInput(Unit) { detectTapGestures { } }) {
                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { TagRow("QUEUE · ${st.queue.size}", 8.dp) }
-                    LinkBtn("清空待播", 14) { Engine.clearUpcoming() }
+                    LinkBtn("清空待播", 14) { Ctl.clearUpcoming() }
                     Box(Modifier.size(44.dp).press { nav.queue = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 14.dp) }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
@@ -73,8 +73,8 @@ import androidx.compose.runtime.withFrameMillis
                 LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 6.dp, bottom = 12.dp)) {
                     itemsIndexed(st.queue, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "queue" }) { i, t ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { TrackRow(t, i == st.index, st.format.uppercase().takeIf { i == st.index && it.isNotEmpty() }) { Engine.playAt(i) } }
-                            Box(Modifier.size(44.dp).press { Engine.removeAt(i) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp, p.s) }
+                            Box(Modifier.weight(1f)) { TrackRow(t, i == st.index, st.format.uppercase().takeIf { i == st.index && it.isNotEmpty() }) { Ctl.playAt(i) } }
+                            Box(Modifier.size(44.dp).press { Ctl.removeAt(i) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp, p.s) }
                         }
                     }
                 }

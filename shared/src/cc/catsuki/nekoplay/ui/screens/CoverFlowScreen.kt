@@ -130,7 +130,7 @@ import kotlin.math.roundToInt
         "album" -> { SharedHero.capture("alb:${it.id}", it.cover, it.title); nav.push(Page.Album(it.id, it.title, it.cover)) }
         "pl" -> { SharedHero.capture("pl:${it.id}", it.cover, it.title); nav.push(Page.Detail("pl", it.id, it.title, it.cover)) }
         "lpl" -> { SharedHero.capture("pl:${it.id}", it.cover, it.title); nav.push(Page.Detail("lpl", it.id, it.title)) }
-        else -> it.presetTracks?.let { ts -> Engine.playList(ts, 0); nav.player = true }
+        else -> it.presetTracks?.let { ts -> Ctl.playList(ts, 0); nav.player = true }
     }
     fun onCenterTap(it: FlowItem) {
         if (canExpand) expandedKey = if (expandedKey == it.key) null else it.key else openDetail(it)
@@ -314,11 +314,11 @@ import kotlin.math.roundToInt
                 itemCount = items.size,
                 sliderValue = { pos.value },
                 onPlay = {
-                    if (curItem.presetTracks != null && curItem.presetTracks.isNotEmpty()) { Engine.playList(curItem.presetTracks, 0); nav.player = true }
+                    if (curItem.presetTracks != null && curItem.presetTracks.isNotEmpty()) { Ctl.playList(curItem.presetTracks, 0); nav.player = true }
                     else scope.launch {
                         val ts = runCatching {
                             when (curItem.kind) { "album" -> SourceApi.album(curItem.id).second; "pl" -> SourceApi.playlistTracks(curItem.id); else -> emptyList() } }.getOrDefault(emptyList())
-                        if (ts.isNotEmpty()) { Engine.playList(ts, 0); nav.player = true } else nav.toast = "暂无可播曲目"
+                        if (ts.isNotEmpty()) { Ctl.playList(ts, 0); nav.player = true } else nav.toast = "暂无可播曲目"
                     }
                 },
                 onToggleExpand = { onCenterTap(curItem) },

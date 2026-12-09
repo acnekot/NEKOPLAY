@@ -17,7 +17,7 @@ object PluginBase {
         "backup.transport", "credentials.sync", "bus",
         "player.execute", "player.items",
         "player.handoffTx", "player.localRefs", "backup.snapshot",
-        "events.lifecycle", "device.identity", "ui.qr", "accounts.migrate")
+        "events.lifecycle", "device.identity", "ui.qr", "accounts.migrate", "player.remote")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -79,6 +79,7 @@ object PluginBase {
                     "busSend" -> {}
                     "execute", "txPrepare", "txFreeze", "txCommit", "txAbort", "txTakeover" -> need(s, "player.control")
                     "txStatus" -> need(s, "player.read", "player.control")
+                    "rsReg", "rsUpd", "rsDel", "rsTarget" -> need(s, "player.remote")
                     "snapCreate", "snapRestore" -> need(s, "backup.snapshot")
                     "snapInspect" -> {}
                     "qrShow", "qrRead" -> {}
@@ -100,6 +101,10 @@ object PluginBase {
                         "credImport" -> CredSync.import(s, o)
                         "busSend" -> PluginBus.send(s, o)
                         "execute" -> PlayerCommands.execute(s, o)
+                        "rsReg" -> JSONObject().put("session", Remote.register(s, o))
+                        "rsUpd" -> { Remote.update(s, o.optString("session"), o); JSONObject().put("ok", true) }
+                        "rsDel" -> { Remote.unregister(s.id, o.optString("session")); JSONObject().put("ok", true) }
+                        "rsTarget" -> Remote.targetJson(s.id)
                         "txPrepare" -> HandoffTx.prepare(s, o)
                         "snapCreate" -> ConfigSnapshot.create(s, o)
                         "qrShow" -> HostAsk.qrShow(s.id, o)
@@ -150,6 +155,10 @@ object PluginBase {
           nk.player.setMode = (m) => P('setMode', String(m));
           // 带回执的命令（#57）：{ op, expect?: { queueRev?, item? }, wait?, ... } → { ok, settled, rev, queueRev, snapshot } 或 { ok:false, reason }
           nk.player.execute = (cmd) => A('execute', cmd || {});
+          // 远端会话（#57）：发布另一台设备的播放状态；用户选中它后，界面和系统控件的命令经导出的 onRemoteCommand(cmd) 转给插件
+          nk.player.session = { registerProvider: (o) => A('rsReg', o || {}).then(r => r.session),
+            update: (sid, o) => A('rsUpd', Object.assign({}, o, { session: String(sid) })), unregister: (sid) => A('rsDel', { session: String(sid) }),
+            target: () => A('rsTarget', {}) };
           // 跨设备曲目引用：refOf(曲目) → 引用；resolveTrack(引用) → { ok, track, verified } 或 { ok:false, reason, message }
           nk.player.refOf = (t) => P('refOf', t || {});
           nk.player.resolveTrack = (ref) => A('resolve', ref);

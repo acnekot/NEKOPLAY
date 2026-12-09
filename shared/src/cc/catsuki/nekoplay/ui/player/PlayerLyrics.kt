@@ -81,8 +81,8 @@ val LocalLyricsActive = compositionLocalOf { true }
     val offset = LyricOffset.of(t.id)
     // 只在当前句索引变化时才重组整份歌词列表，避免每 50ms 重组上百行
     val cur by remember(l, offset) {
-        Engine.position.map { Lrc.indexAt(l, it + offset) }.distinctUntilChanged()
-    }.collectAsState(Lrc.indexAt(l, Engine.position.value + offset))
+        Now.position.map { Lrc.indexAt(l, it + offset) }.distinctUntilChanged()
+    }.collectAsState(Lrc.indexAt(l, Now.position.value + offset))
     val extraPx = with(LocalDensity.current) { extraAbove.roundToPx() }
     if (LyricPref.style == 3) AmllLyricsFlow(l, cur, showTr, offset, onBlank, extraPx)
     else LyricsFlow(l, cur, showTr, offset, onBlank, extraPx)
@@ -185,7 +185,7 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
                     manual.snapTo(0f)
                     layoutRev++
                 }
-                Engine.seek((tMs - offset).coerceAtLeast(0))
+                Ctl.seek((tMs - offset).coerceAtLeast(0))
             }
             Unit
         }
@@ -306,7 +306,7 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     val lit = if (active) {
         val span = (next - start).coerceAtLeast(300L)
         remember(start, span, offset) {
-            Engine.position.map { pos ->
+            Now.position.map { pos ->
                 val prog = ((pos + offset - start).toFloat() / span).coerceIn(0f, 1f)
                 when { prog > 2f / 3f -> 3; prog > 1f / 3f -> 2; prog > 0f -> 1; else -> 0 }
             }.distinctUntilChanged()
@@ -321,11 +321,11 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
 @Composable private fun KaraokeLine(line: LyricLine, offset: Long) {
     val p = c
     val words = line.words ?: return
-    val playing by remember { Engine.state.map { it.playing }.distinctUntilChanged() }.collectAsState(Engine.state.value.playing)
+    val playing by remember { Now.state.map { it.playing }.distinctUntilChanged() }.collectAsState(Now.state.value.playing)
     val active = playing && LocalLyricsActive.current
-    val now = remember(line.t) { mutableLongStateOf(Engine.position.value + offset) }
+    val now = remember(line.t) { mutableLongStateOf(Now.position.value + offset) }
     LaunchedEffect(line.t, active, offset) {
-        now.longValue = Engine.position.value + offset
+        now.longValue = Now.position.value + offset
         if (active) runLyricClock(now, offset, UiPref.lowMem)
     }
     var lay by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }

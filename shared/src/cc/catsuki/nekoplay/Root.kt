@@ -151,10 +151,10 @@ object Boot {
     SideEffect { Keys.nav = nav }
     LaunchedEffect(Unit) { withFrameNanos { Perf.markHomeReady() } }
     // 只关心「有没有歌」：播放 / 暂停 / 缓冲切换不再让整个 Root 重组
-    val hasTrack by remember { Engine.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Engine.state.value.current != null)
+    val hasTrack by remember { Now.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Now.state.value.current != null)
     val err by Engine.error.collectAsState()
     val openPlayer by PlayerBus.openSeq.collectAsState()
-    LaunchedEffect(openPlayer) { if (openPlayer > 0 && Engine.state.value.current != null) nav.player = true }
+    LaunchedEffect(openPlayer) { if (openPlayer > 0 && Now.state.value.current != null) nav.player = true }
     val openRecog by RecognizeBus.openSeq.collectAsState()
     LaunchedEffect(openRecog) {
         if (openRecog > 0 && Features.on("recog") && Plat.impl.mic != null) { nav.player = false; if (nav.stack.lastOrNull() != Page.Recognize) nav.push(Page.Recognize) }
@@ -173,6 +173,8 @@ object Boot {
         }
     }
     LaunchedEffect(err) { if (err != null) { nav.toast = err; Engine.error.value = null } }
+    val remoteNote by Remote.notice.collectAsState()
+    LaunchedEffect(remoteNote) { remoteNote?.let { nav.toast = it; Remote.notice.value = null } }
     LaunchedEffect(nav.toast) { if (nav.toast != null) { delay(2200); nav.toast = null } }
     Plat.impl.BackHandler(Updater.dialog != null || nav.input != null || nav.sheet != null || nav.comments != null || nav.menu || nav.queue || nav.player || nav.stack.isNotEmpty() || nav.tab == 1) {
         if (Updater.dialog != null) Updater.dialog = null else nav.back()

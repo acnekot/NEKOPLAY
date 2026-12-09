@@ -23,6 +23,7 @@ object PluginPerms {
         Perm("hotkeys", "全局快捷键", "注册系统级全局快捷键（窗口未聚焦时也能响应）", Risk.MID),
         Perm("network", "联网", "访问互联网上的服务", Risk.MID),
         Perm("player.read", "读取播放状态", "知道你正在听什么、播放进度和播放队列", Risk.MID),
+        Perm("player.remote", "远端播放会话", "把另一台设备的播放状态显示在这里，并把你在这里的播放、暂停、切歌等操作转给那台设备", Risk.MID),
         Perm("player.control", "播放控制", "播放、暂停、切歌、跳转进度、替换播放列表（包含读取播放状态）", Risk.MID),
         Perm("library.read", "读取曲库", "读取你的歌单、喜欢的歌和播放历史", Risk.MID),
         Perm("lyric", "处理歌词", "拿到正在显示的歌词并修改（翻译、罗马音等）", Risk.MID),
@@ -73,6 +74,7 @@ object PluginPerms {
         if (!on && perm == "overlay") PluginExtV4.releaseDeskStyles(id)
         if (!on && perm == "lan.serve") Plat.impl.lan?.stop(id, null)
         if (!on && (perm == "network" || perm == "lan")) PluginSessions.closeAll(id)
+        if (!on && perm == "player.remote") Remote.dropPlugin(id)
         if (!on && (perm == "backup" || perm == "network" || perm == "lan")) PluginBackup.revoke(id)
     }
 

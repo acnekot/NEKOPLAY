@@ -22,7 +22,7 @@ fun openPluginTarget(nav: Nav, target: String) {
         target.startsWith("settings:") -> { nav.player = false; nav.push(Page.SetSub(target.removePrefix("settings:"))) }
         target == "settings" -> { nav.player = false; nav.push(Page.Settings) }
         target == "coverflow" -> { nav.player = false; nav.push(Page.CoverFlow) }
-        target == "player" -> if (Engine.state.value.current != null) nav.player = true
+        target == "player" -> if (Now.state.value.current != null) nav.player = true
         target == "search" -> { nav.player = false; nav.push(Page.Search) }
     }
 }

@@ -198,7 +198,7 @@ import java.util.Calendar
 // ======================= 列表详情 =======================
 @Composable fun DetailPage(p: Page.Detail) {
     val nav = LocalNav.current
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
     val ver by Store.plVersion.collectAsState()
     val pls by Store.playlists.collectAsState()
@@ -256,8 +256,8 @@ import java.util.Calendar
                 }
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
-                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Engine.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Engine.playList(list, 0, shuffle = true) }
+                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(list, 0, shuffle = true) }
                     if (!isRecent && list.isNotEmpty() && Features.on("dl")) {
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.size(48.dp).press(.96f, true) {
@@ -288,7 +288,7 @@ import java.util.Calendar
                         grp = grp,
                         collapsed = collapsed,
                         onToggle = { collapsedDays = if (collapsed) collapsedDays - grp.day else collapsedDays + grp.day },
-                        onPlayDay = { Engine.playList(grp.entries.map { it.track }, 0) },
+                        onPlayDay = { Ctl.playList(grp.entries.map { it.track }, 0) },
                     )
                 }
                 if (!collapsed) {
@@ -298,14 +298,14 @@ import java.util.Calendar
                         contentType = { _, _ -> "track" },
                     ) { i, e ->
                         TrackRow(e.track, st.current?.id == e.track.id, label = Store.timeLabel(e.playedAt), onLong = { trackActions(nav, e.track) }) {
-                            Engine.playList(list, grp.startIndex + i)
+                            Ctl.playList(list, grp.startIndex + i)
                         }
                     }
                 }
             }
         } else {
             itemsIndexed(list, key = { i, t -> "$i-${t.id}" }, contentType = { _, _ -> "track" }) { i, t ->
-                TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t, if (mine) p.id else null) }) { Engine.playList(list, i) }
+                TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t, if (mine) p.id else null) }) { Ctl.playList(list, i) }
             }
         }
     }

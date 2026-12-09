@@ -21,7 +21,7 @@ import org.json.JSONObject
     val nav = LocalNav.current
     val p = c
     val scope = rememberCoroutineScope()
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val pls by Store.playlists.collectAsState()
     val rec by Store.recents.collectAsState()
     var seq by remember(pid) { mutableIntStateOf(0) }

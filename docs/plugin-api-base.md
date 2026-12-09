@@ -23,6 +23,7 @@
 | `ui.qr` | `await nk.ui.qr.show(text, o)`、`await nk.ui.qr.read(o)`、`nk.ui.qr.close()` | 不需要 |
 | `device.identity` | `nk.device.identity()` | 不需要 |
 | `events.lifecycle` | `nk.on('onLifecycle', fn)` 或导出 `onLifecycle(e)` | 不需要 |
+| `player.remote` | `await nk.player.session.registerProvider / update / unregister / target`，导出 `onRemoteCommand(cmd)` | `player.remote`（新，中风险） |
 | `accounts.migrate` | `await nk.accounts.list / recipient / exportEncrypted / importEncrypted` | `accounts.migrate`（新，高风险） |
 | `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
@@ -341,6 +342,44 @@ const res = await nk.credentials.import(envelope);   // 对象或 JSON 字符串
 - 信封格式和加密备份相同（AES-256-CBC + 校验），外层带 `kind: 'nekoplay-credentials'`；不是这个格式的直接报错，不弹框。
 - 导入只写进**本机已安装的音源插件**的存储和 WebDAV 曲库，整份替换；写完重启这些音源插件让新登录生效。本机没装的插件跳过并在结果里列出。
 - 信封最大 2 MB。
+
+---
+
+## 远端会话：`player.remote`（#57）
+
+插件把**另一台设备**的播放状态发布到本机。用户在播放条或播放页的「播放设备」按钮里选中它后，播放条、播放页、队列、进度条、桌面歌词、Windows 系统媒体控件、媒体键和托盘菜单都改为显示那台设备，并把操作转给插件。本机实际在放的歌不受影响，用户随时可以切回本机。
+
+```js
+const sid = await nk.player.session.registerProvider({
+  name: '客厅电脑',             // 必填，最多 40 字
+  platform: 'windows',
+  connected: true,
+  ops: ['play', 'pause', 'toggle', 'next', 'prev', 'seek', 'playItem', 'add', 'remove', 'move', 'clearUpcoming', 'replace', 'mode'],  // 省略 = 全部
+  actions: [{ id: 'here', label: '在此设备播放' }],   // 设备列表里这台设备下面的按钮，最多 6 个
+  snapshot,                     // 那台设备 nk.player.snapshot({ queue: true }) 的结果
+});
+await nk.player.session.update(sid, { snapshot });             // 只带变化的字段；snapshot 不带 queue 时沿用上次的队列
+await nk.player.session.update(sid, { connected: false, error: '网络断了' });
+await nk.player.session.unregister(sid);
+await nk.player.session.target();   // { kind:'local' } / { kind:'remote', session, name, connected } / { kind:'other' }
+
+nk.registerFeature({
+  // 用户在这里操作时调用；cmd 和 nk.player.execute 的格式相同，另外带 session
+  async onRemoteCommand(cmd) {
+    // cmd = { session, op:'next' } / { op:'seek', position } / { op:'playItem', item } / { op:'add', tracks:[引用…], after } / { op:'action', id } …
+    const r = await sendToThatDevice(cmd);   // 那台设备收到后调 nk.player.execute(cmd)
+    return { ok: r.ok, message: r.message, snapshot: r.snapshot };   // 带 snapshot 会立刻刷新显示
+  },
+  onSessionTarget(e) { /* { session, selected } 用户选中 / 取消这台设备，可以用来调整同步频率 */ },
+});
+```
+
+- **快照**：格式和 `nk.player.snapshot({ queue: true })` 相同。队列项可以是 `refOf` 给的引用（带 `kind`），本机能认出时显示本机曲目（歌词、喜欢都能用），认不出只显示歌名、歌手和封面。进度按收到快照的时间往前推，不受两台设备时钟差影响。队列最多 2000 项。
+- **命令**：`tracks` 里是跨设备引用（本机曲目能转成引用时）或曲目信息；播放设备把命令原样交给 `nk.player.execute`，执行的是本机入口，不会再被转走。`seek` 会先在本机把进度挪过去。插件返回 `{ ok:false, message }` 时本体把 `message` 提示给用户；8 秒没回应提示「设备没有回应」。
+- **断开**：`connected:false` 时保留选中、显示「已断开」，用户的操作不发出，也不会落到本机；恢复后插件推最新快照，断开期间的操作不会重放。
+- **结束**：插件调 `unregister`、被停用、删除或收回权限时，它发布的会话全部撤掉；正在控制的话切回本机并提示。
+- 私人 FM 等只有本机能做的操作，在控制远端时会提示先切回本机。
+- 安卓通知栏 / 锁屏和 iOS 锁屏控件目前仍控制本机，下一步接入。
 
 ---
 

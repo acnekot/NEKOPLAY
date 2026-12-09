@@ -59,7 +59,9 @@ object QueueItems {
 object PlayerCommands {
     private fun fail(reason: String, msg: String) = JSONObject().put("ok", false).put("reason", reason).put("message", msg)
     private fun tracks(s: JsSource, a: JSONArray?): List<Track> =
-        (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it)?.let { o -> PluginBridge.trackFrom(s, o).takeIf { t -> t.id.isNotEmpty() } } }
+        (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it)?.let { o ->
+            // 远端会话转来的命令带的是跨设备引用（有 kind），在这台设备上按引用构造曲目
+            if (o.has("kind")) TrackRefs.lazyTrack(s, o) else PluginBridge.trackFrom(s, o).takeIf { t -> t.id.isNotEmpty() } } }
 
     suspend fun execute(s: JsSource, c: JSONObject): JSONObject {
         val op = c.optString("op")

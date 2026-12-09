@@ -27,13 +27,13 @@ object LyricNotify {
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             while (isActive) {
                 delay(300)
-                val st = Engine.state.value; val t = st.current
+                val st = Now.state.value; val t = st.current
                 if (!Features.on("notify") || !DeskLyric.notify || t == null || !st.playing) {
                     if (last.isNotEmpty()) { nm.cancel(ID); audio.setLyric(null); last = "" }
                     continue
                 }
                 val lines = LyricCache.peek(t.id) ?: runCatching { LyricCache.get(t.id) }.getOrNull() ?: continue
-                val line = DeskLyric.lineAt(lines, Engine.position.value + LyricOffset.of(t.id))?.first ?: ""
+                val line = DeskLyric.lineAt(lines, Now.position.value + LyricOffset.of(t.id))?.first ?: ""
                 if (line == last && t.id == lastTrack) continue
                 last = line; lastTrack = t.id
                 audio.setLyric(line.ifEmpty { null })

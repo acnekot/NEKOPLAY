@@ -32,8 +32,8 @@ object DiscordRpc {
         val id = DiscordPref.clientId.trim()
         if (!DiscordPref.on || !Features.on("discord") || id.isEmpty()) { if (conn != null) { clear(); close() }; DiscordPref.status = if (DiscordPref.on) "请先填 Client ID" else ""; return }
         if (conn == null || connectedId != id) { close(); connect(id) }
-        val st = Engine.state.value; val t = st.current
-        val pos = Engine.position.value
+        val st = Now.state.value; val t = st.current
+        val pos = Now.position.value
         // 歌、播放状态变了，或者进度跳了（拖动）才更新
         val key = "${t?.id}|${st.playing}|${pos / 5000}"
         if (key == lastKey && st.playing) return
