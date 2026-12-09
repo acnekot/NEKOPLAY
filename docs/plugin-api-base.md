@@ -17,6 +17,7 @@
 | `net.session` | `nk.net.session(url, options)` | 同上，且服务器已配对 |
 | `backup.transport` | `await nk.backup.bind / upload`、`nk.backup.state()`、`nk.backup.unbind()` | `backup`（新，中风险），服务器已配对 |
 | `credentials.sync` | `await nk.credentials.export()`、`await nk.credentials.import(envelope)` | `credentials.sync`（新，高风险） |
+| `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
 `player.control` 包含 `player.read`。
 
@@ -233,4 +234,28 @@ const res = await nk.credentials.import(envelope);   // 对象或 JSON 字符串
 - 信封格式和加密备份相同（AES-256-CBC + 校验），外层带 `kind: 'nekoplay-credentials'`；不是这个格式的直接报错，不弹框。
 - 导入只写进**本机已安装的音源插件**的存储和 WebDAV 曲库，整份替换；写完重启这些音源插件让新登录生效。本机没装的插件跳过并在结果里列出。
 - 信封最大 2 MB。
+
+---
+
+## 插件之间互发消息：`bus`
+
+让插件之间直接协作（比如同步插件问音源插件「这个曲目 id 在你那里叫什么」「账号还有效吗」），不用每次都给本体加接口。
+
+```js
+// 接收方：导出 onPluginMessage 才算接收；返回值原样交回发送方，抛错则发送方收到同样的错误
+nk.registerFeature({
+  onPluginMessage({ from, fromName, topic, data }) {
+    if (from !== 'nk_sync') return null;          // from 由本体填写，可以信
+    if (topic === 'ping') return { ok: true, version: '1.0' };
+  },
+});
+
+// 发送方
+nk.bus.peers();                                    // [{ id, name, version }]：已启用、愿意接收的插件
+const r = await nk.bus.send('nk_music_ncm', 'ping', { want: 'status' });
+```
+
+- 只送达**已启用**、导出了 `onPluginMessage` 的插件；对方没运行时会先启动它。用 `nk.on('onPluginMessage', fn)` 订阅也能收到，但只有导出的函数的返回值会交回。
+- 不需要额外权限：消息只带发送方愿意给的、接收方愿意回的东西，本体不转交任何插件的存储或登录状态。
+- 限制：`topic` 1–64 字；`data` 序列化后最多 256 KB；每个发送方 10 秒内最多 50 条；对方 15 秒不回当作返回 `null`；不能发给自己。
 

@@ -14,7 +14,7 @@ import org.json.JSONObject
 object PluginBase {
     val FEATURES = listOf("player.snapshot", "events.player", "player.resolveTrack", "player.handoff", "player.mode", "events.on",
         "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair",
-        "backup.transport", "credentials.sync")
+        "backup.transport", "credentials.sync", "bus")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -59,6 +59,7 @@ object PluginBase {
                     else -> throw SourceError("不支持的备份操作：${args[0]}")
                 }
             }
+            function("busPeers") { _ -> PluginBus.peers(s).toString() }
             function("async") { args ->
                 val rid = (args[0] as Number).toLong()
                 val op = args[1] as String
@@ -70,6 +71,7 @@ object PluginBase {
                     "pair" -> {}
                     "backupBind", "backupUpload" -> need(s, "backup")
                     "credExport", "credImport" -> need(s, "credentials.sync")
+                    "busSend" -> {}
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -85,6 +87,7 @@ object PluginBase {
                         "backupUpload" -> PluginBackup.upload(s)
                         "credExport" -> CredSync.export(s)
                         "credImport" -> CredSync.import(s, o)
+                        "busSend" -> PluginBus.send(s, o)
                         else -> Handoff.start(o)
                     }.let { if (it is String) it else it.toString() }
                 }
@@ -149,6 +152,11 @@ object PluginBase {
             state: () => JSON.parse(__nk5.backup('state')), unbind: () => { __nk5.backup('unbind'); },
           };
           nk.credentials = { export: () => A('credExport', {}), import: (env) => A('credImport', typeof env === 'string' ? JSON.parse(env) : env) };
+          // 插件之间互发消息：对方导出 onPluginMessage({ from, fromName, topic, data }) 才收，返回值交回来
+          nk.bus = {
+            send: (to, topic, data) => A('busSend', { to: String(to), topic: String(topic), data: data === undefined ? null : data }).then(r => r[0]),
+            peers: () => JSON.parse(__nk5.busPeers()),
+          };
           nk.net = {
             pair: (url) => A('pair', { url: String(url) }),
             paired: () => JSON.parse(__nk5.session('paired')),
