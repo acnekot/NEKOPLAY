@@ -17,7 +17,7 @@ object PluginBase {
         "backup.transport", "credentials.sync", "bus",
         "player.execute", "player.items",
         "player.handoffTx", "player.localRefs", "backup.snapshot",
-        "events.lifecycle", "device.identity", "ui.qr")
+        "events.lifecycle", "device.identity", "ui.qr", "accounts.migrate")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -82,6 +82,7 @@ object PluginBase {
                     "snapCreate", "snapRestore" -> need(s, "backup.snapshot")
                     "snapInspect" -> {}
                     "qrShow", "qrRead" -> {}
+                    "acctList", "acctRecipient", "acctExport", "acctImport" -> need(s, "accounts.migrate")
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -102,6 +103,10 @@ object PluginBase {
                         "txPrepare" -> HandoffTx.prepare(s, o)
                         "snapCreate" -> ConfigSnapshot.create(s, o)
                         "qrShow" -> HostAsk.qrShow(s.id, o)
+                        "acctList" -> AccountMigrate.list()
+                        "acctRecipient" -> AccountMigrate.recipient()
+                        "acctExport" -> AccountMigrate.export(s, o)
+                        "acctImport" -> AccountMigrate.import(s, o)
                         "qrRead" -> HostAsk.qrRead(s.id, o)?.let { org.json.JSONObject.quote(it) } ?: "null"
                         "snapInspect" -> ConfigSnapshot.inspect(o)
                         "snapRestore" -> ConfigSnapshot.restore(s, o)
@@ -159,6 +164,10 @@ object PluginBase {
           nk.ui.qr = { show: (text, o) => A('qrShow', Object.assign({}, o, { text: String(text) })), read: (o) => A('qrRead', o || {}),
             close: () => { __nk5.uiClose(); } };
           nk.ui.close = () => { __nk5.uiClose(); };
+          // 逐账号凭据迁移（#57）：本体弹窗选账号、用接收设备公钥加密，插件只搬密文
+          nk.accounts = { list: () => A('acctList', {}), recipient: () => A('acctRecipient', {}),
+            exportEncrypted: (selected, recipient) => A('acctExport', { selected: selected || null, recipient: typeof recipient === 'string' ? JSON.parse(recipient) : recipient }),
+            importEncrypted: (env) => A('acctImport', typeof env === 'string' ? JSON.parse(env) : env) };
           // 设备身份（#57）：每个插件拿到的 id 不同，重启不变
           nk.device = { identity: () => JSON.parse(__nk5.device()) };
           nk.ui.confirm = (title, text, o) => A('confirm', Object.assign({}, o, { title, text }));

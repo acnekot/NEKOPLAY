@@ -23,6 +23,7 @@
 | `ui.qr` | `await nk.ui.qr.show(text, o)`、`await nk.ui.qr.read(o)`、`nk.ui.qr.close()` | 不需要 |
 | `device.identity` | `nk.device.identity()` | 不需要 |
 | `events.lifecycle` | `nk.on('onLifecycle', fn)` 或导出 `onLifecycle(e)` | 不需要 |
+| `accounts.migrate` | `await nk.accounts.list / recipient / exportEncrypted / importEncrypted` | `accounts.migrate`（新，高风险） |
 | `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
 `player.control` 包含 `player.read`。
@@ -339,6 +340,59 @@ const res = await nk.credentials.import(envelope);   // 对象或 JSON 字符串
 
 - 信封格式和加密备份相同（AES-256-CBC + 校验），外层带 `kind: 'nekoplay-credentials'`；不是这个格式的直接报错，不弹框。
 - 导入只写进**本机已安装的音源插件**的存储和 WebDAV 曲库，整份替换；写完重启这些音源插件让新登录生效。本机没装的插件跳过并在结果里列出。
+- 信封最大 2 MB。
+
+---
+
+## 逐账号迁移：`accounts.migrate`（#57）
+
+和 `credentials.sync` 的区别：不用密码，改用**接收设备的公钥**加密，只有那一台设备能解开；按账号逐个导出、导入并验证，音源插件可以自己决定导出什么。
+
+```js
+// 接收设备（新手机）：把自己的公钥交给同步插件，由插件带到原设备（二维码、自己的服务器都行）
+const me = await nk.accounts.recipient();
+// { kind:'nekoplay-recipient', v:1, key:'base64 公钥', fp:'16 位指纹', name:'设备名', platform }
+
+// 原设备：列出能迁移的账号（只有展示信息，不含凭据）
+const list = await nk.accounts.list();
+// [{ id:'plugin:ncm', name:'网易云音乐', kind:'plugin', migrate:'native' | 'storage', user:'昵称' }, { id:'webdav', kind:'webdav', migrate:'host', … }]
+
+const out = await nk.accounts.exportEncrypted(['plugin:ncm'], me);   // 第一个参数是默认勾上的账号，null 表示全选
+// 本体弹框：显示接收设备名和指纹，逐个勾选账号
+// out = { ok:true, envelope, accounts:['网易云音乐'], failed:[] } 或 { ok:false, reason:'cancelled' / 'nothing' / 'export_failed' }
+
+// 接收设备：
+const res = await nk.accounts.importEncrypted(envelope);   // 对象或 JSON 字符串都行
+// 本体弹框：显示来源设备，再勾一次
+// res = { ok:true, results:[{ id, name, state, message? }] }
+```
+
+`state` 的取值：
+
+| 值 | 含义 |
+| --- | --- |
+| `restored` | 导入了，并且验证通过 |
+| `relogin_required` | 导入了，但插件说登录已失效，需要重新登录 |
+| `unverified` | 导入了，暂时没法验证（插件没有 `verifyCredentials`，或网络不通） |
+| `unsupported` | 本机没装这个音源插件，或插件版本不支持导入 |
+| `skipped` | 用户没勾 |
+| `failed` | 写入时出错 |
+
+音源插件可选导出这三个函数（都没有时本体整份搬插件存储，即 `migrate:'storage'`）：
+
+```js
+nk.register({
+  // 只导出真正需要的登录凭据，可以带自己的格式版本；返回值会被加密，插件以外谁都看不到
+  exportCredentials() { return { format: 'ncm-v1', cookie: nk.store.get('cookie') }; },
+  // 接收设备上调用，参数就是上面的返回值；返回 { ok:false, message } 表示这份凭据不能用
+  importCredentials(p) { nk.store.set('cookie', p.cookie); return { ok: true }; },
+  // 导入后调用，用来确认登录有效；网络问题请返回 { ok:false, reason:'network' }，本体会显示为 unverified
+  async verifyCredentials() { return { ok: !!(await this.profile()) }; },
+});
+```
+
+- 加密：X25519 临时密钥协商 + HMAC-SHA256 派生 + AES-256-CBC + HMAC-SHA256 校验，信封带接收设备指纹。被改过或发错设备都会直接报错，不弹框。
+- 接收密钥只存在本机，不进备份、配置快照和 `credentials.sync`；重装应用后会换新密钥，旧信封解不开。
 - 信封最大 2 MB。
 
 ---

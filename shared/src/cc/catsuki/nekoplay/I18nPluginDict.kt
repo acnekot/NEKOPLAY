@@ -150,6 +150,21 @@ internal object I18nPluginDict {
         "图片里没认出二维码" to "No QR code found in the image",
         "从图片识别二维码" to "Read QR Code from Image",
         "完成" to "Done",
+        // 逐账号迁移（#57）
+        "迁移账号" to "Move Accounts",
+        "在你逐个确认后，把选中账号的登录状态加密交给指定的另一台设备，或导入别的设备交过来的；插件看不到内容" to
+            "After you confirm each one, encrypt the sign-ins you pick for one specific device, or import ones another device sent here. The plugin can't read them.",
+        "把账号交给另一台设备" to "Send Accounts to Another Device",
+        "选中的账号会加密后交给插件转交，只有下面这台设备能解开；插件和它的服务器看不到内容。" to
+            "The accounts you pick are encrypted and handed to the plugin to deliver. Only the device below can open them; the plugin and its server can't read them.",
+        "接收设备" to "Receiving device",
+        "指纹" to "fingerprint",
+        "本机没装这个音源插件" to "This music source plugin isn't installed here",
+        "本机的插件版本不支持导入" to "The plugin version here can't import it",
+        "暂时连不上服务器，稍后再试" to "Can't reach the server right now. Try again later.",
+        "暂时没法验证" to "Can't check it right now",
+        "需要重新登录" to "Sign in again",
+        "出错了" to "Something went wrong",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -296,5 +311,20 @@ internal object I18nPluginDict {
         "图片里没认出二维码" to "画像から QR コードが見つかりません",
         "从图片识别二维码" to "画像から QR コードを読み取る",
         "完成" to "完了",
+        // 逐账号迁移（#57）
+        "迁移账号" to "アカウントの移行",
+        "在你逐个确认后，把选中账号的登录状态加密交给指定的另一台设备，或导入别的设备交过来的；插件看不到内容" to
+            "一つずつ確認したうえで、選んだアカウントのログイン状態を指定した別のデバイス向けに暗号化して渡すか、別のデバイスから届いたものを読み込みます。プラグインは中身を見られません",
+        "把账号交给另一台设备" to "アカウントを別のデバイスへ渡す",
+        "选中的账号会加密后交给插件转交，只有下面这台设备能解开；插件和它的服务器看不到内容。" to
+            "選んだアカウントは暗号化してプラグインに渡し、転送してもらいます。開けるのは下のデバイスだけで、プラグインとそのサーバーは中身を見られません。",
+        "接收设备" to "受け取るデバイス",
+        "指纹" to "フィンガープリント",
+        "本机没装这个音源插件" to "この音源プラグインはこのデバイスに入っていません",
+        "本机的插件版本不支持导入" to "このデバイスのプラグインのバージョンでは読み込めません",
+        "暂时连不上服务器，稍后再试" to "サーバーに接続できません。しばらくしてからお試しください。",
+        "暂时没法验证" to "今は確認できません",
+        "需要重新登录" to "もう一度ログインしてください",
+        "出错了" to "エラーが発生しました",
     )
 }
