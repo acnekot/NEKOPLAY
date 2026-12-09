@@ -33,13 +33,14 @@ class PlayerSessionTest {
         override fun applyFx(fx: Fx) {}
     }
     private lateinit var real: PlatImpl
+    private val fake = FakeAudio()
 
     @BeforeTest fun setUp() {
         TestEnv.init(); real = Plat.impl
-        Plat.impl = object : PlatImpl by real { override val audio: Audio = FakeAudio() }
+        Plat.impl = object : PlatImpl by real { override val audio: Audio = fake }
         Store.init(); Engine.init()
     }
-    @AfterTest fun tearDown() { Plugins.delete("_e57"); Plat.impl = real }
+    @AfterTest fun tearDown() { Plugins.delete("_e57"); kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { Engine.pause() }; fake.listener = null; Plat.impl = real }
 
     @Test fun itemIdsSurviveEditsAndTellDuplicatesApart() {
         var n = 0

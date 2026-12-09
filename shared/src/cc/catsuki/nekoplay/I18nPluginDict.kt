@@ -111,6 +111,10 @@ internal object I18nPluginDict {
         "已绑定到插件配对的服务器" to "Bound to a server paired with a plugin",
         "解除绑定" to "Unbind",
         "已解除绑定，恢复原来的 WebDAV 设置" to "Unbound; your WebDAV settings are back",
+        // 接力事务（#57）
+        "从最后已知进度在这里播放？" to "Play here from the last known position?",
+        "联系不上原来播放的设备，无法确认它已经停下，两台设备可能会同时出声。" to "The device that was playing can't be reached, so there's no way to confirm it stopped. Both devices may play at the same time.",
+        "在这里播放" to "Play here",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -219,5 +223,9 @@ internal object I18nPluginDict {
         "已绑定到插件配对的服务器" to "プラグインとペアリングしたサーバーに連携中",
         "解除绑定" to "連携を解除",
         "已解除绑定，恢复原来的 WebDAV 设置" to "連携を解除し、元の WebDAV 設定に戻しました",
+        // 接力事务（#57）
+        "从最后已知进度在这里播放？" to "最後に分かっている位置からここで再生しますか？",
+        "联系不上原来播放的设备，无法确认它已经停下，两台设备可能会同时出声。" to "再生していたデバイスに接続できないため、停止したか確認できません。両方のデバイスで同時に音が出る可能性があります。",
+        "在这里播放" to "ここで再生",
     )
 }

@@ -213,6 +213,7 @@ class CoreStateTest {
             "下一步", "密码不正确或数据已损坏", "导入哪些账号？",
             "导入后这些账号在本机的登录状态会被替换。", "本机没装对应插件，跳过：", "导入",
             "已绑定到插件配对的服务器", "解除绑定", "已解除绑定，恢复原来的 WebDAV 设置",
+            "从最后已知进度在这里播放？", "联系不上原来播放的设备，无法确认它已经停下，两台设备可能会同时出声。", "在这里播放",
             PluginHotkeys.ST_OK, PluginHotkeys.ST_BUSY, PluginHotkeys.ST_INVALID, PluginHotkeys.ST_CONFLICT, PluginHotkeys.ST_NO_PERM, PluginHotkeys.ST_UNSUPPORTED,
         )
         for (s in texts) {

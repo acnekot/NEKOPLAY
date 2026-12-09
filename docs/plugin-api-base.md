@@ -18,6 +18,7 @@
 | `backup.transport` | `await nk.backup.bind / upload`、`nk.backup.state()`、`nk.backup.unbind()` | `backup`（新，中风险），服务器已配对 |
 | `credentials.sync` | `await nk.credentials.export()`、`await nk.credentials.import(envelope)` | `credentials.sync`（新，高风险） |
 | `player.items`、`player.execute` | 快照里的 `sessionId` / `itemId` / `items`，`await nk.player.execute(命令)` | `player.read` / `player.control` |
+| `player.handoffTx`、`player.localRefs` | `nk.player.handoff.prepareTx / freeze / commit / abort / status / takeover`，本地曲目引用 | `player.control`（`status` 只要 `player.read`） |
 | `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
 `player.control` 包含 `player.read`。
@@ -112,16 +113,17 @@ if (r.ok) nk.player.playTracks([r.track]);
 else nk.ui.toast(r.message);             // r.reason 见下表
 ```
 
-引用只有两种，都不带本地绝对路径、播放地址和账号密码：
+引用有三种，都不带本地绝对路径、播放地址和账号密码：
 
 ```js
 { kind: 'plugin', plugin: 'qqmusic', id: '原始曲目 id', title, artist, album, duration, cover? }
 { kind: 'webdav', library: '曲库标识', path: '相对起始路径的路径', title, artist, album, duration }
+{ kind: 'local', title, artist, album, duration, size? }
 ```
 
 - `plugin`：音源插件 id 加插件自己的原始曲目 id。
 - `webdav`：`library` 是「服务器主机名 + 起始路径」的摘要，两台设备连同一个 WebDAV 地址时相同；`path` 不能以 `/` 开头，不能有 `..`。
-- 本地文件这一版不支持（`refOf` 返回 `null`）。
+- `local`（#57）：本地文件只带显示信息和文件大小。目标设备在自己的本地曲库里找同一副本：歌名一致、歌手一致（引用里有时）、时长差 2 秒以内，有大小时优先选大小一致的；结果里 `exact: true` 表示大小也一致。
 
 `resolveTrack` 的结果：
 
@@ -134,7 +136,8 @@ else nk.ui.toast(r.message);             // r.reason 见下表
 | `reason: 'login_required'` | 音源插件说要先登录 |
 | `reason: 'not_found'` | 音源插件或 WebDAV 服务器说没有这首 |
 | `reason: 'library_missing'` | 这台设备没连同一个 WebDAV 曲库 |
-| `reason: 'unsupported'` | 本地文件 |
+| `reason: 'no_local_copy'` | 本机本地曲库里没有对应的歌 |
+| `reason: 'unreadable'` | 找到了但文件读不到（被删、移走） |
 | `reason: 'invalid_ref'` | 引用格式不对 |
 | `reason: 'error'` | 其他错误（网络、插件出错），看 `message` |
 
@@ -178,6 +181,31 @@ await nk.player.handoff.start({ position });
 目标设备准备失败、或者等不到它的回应时，原设备调 `nk.player.play()` 接着放。
 
 ---
+
+### 接力事务：`player.handoffTx`（#57）
+
+需要「有确认、有取消、可查询」时用这一组；上面的 `prepare / release / start` 照旧可用。事务 ID 由目标设备生成，插件和服务器把它带给原设备。
+
+```js
+// 目标：只解析并检查当前这首能不能在本机放（音源插件会实际取一次播放地址），不动自己的播放队列
+const p = await nk.player.handoff.prepareTx({ tracks: refs, index: 3, ttl: 60000 });
+// { ok, txId, expiresAt, track, warning? }；warning: 'trial_only' 表示本机只能放试听片段
+
+// 原设备：核对期望后停止出声，返回实际停下时的状态
+const f = await nk.player.handoff.freeze({ txId, expect: { item: lastItemId } });
+// { ok, txId, wasPlaying, position, index, mode, itemId, tracks: [引用或 null], snapshot }；期望不符返回 reason:'conflict'，不停
+
+// 目标：按最终快照提交（原来暂停的接力后仍暂停）；重复提交返回同一个结果
+const c = await nk.player.handoff.commit({ txId, snapshot: f });   // { ok, state:'committed' / 'failed', ... }
+
+await nk.player.handoff.abort({ txId, role?, resume? });   // 原设备 resume:true 时接着放
+await nk.player.handoff.status(txId, role?);               // { state: prepared / expired / frozen / committing / committed / failed / aborted / unknown }
+```
+
+- 后面的歌按原顺序放进队列，到播放时再由本机的音源、WebDAV、本地曲库解析；只有当前这首在准备和提交时验证。
+- 准备好的事务默认 60 秒过期（`ttl` 5 秒–5 分钟）；过期、取消后不能提交。
+- 事务只在内存里：App 重启后查询为 `unknown`，表示结果不明，应该提示用户，不要自动恢复原设备。
+- 原设备失联时：`await nk.player.handoff.takeover({ tracks, index, position, mode })` 会先弹本体提醒「无法确认原设备已经停下」，用户确认后才在本机从这个进度开始放。正常接力不要走这条路。
 
 ## 事件订阅：`events.on`
 

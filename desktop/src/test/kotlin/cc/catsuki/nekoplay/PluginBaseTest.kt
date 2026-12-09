@@ -53,6 +53,7 @@ class PluginBaseTest {
     }
     @AfterTest fun tearDown() {
         listOf("_b55_feat", "_b55_src", "_b55_read").forEach { Plugins.delete(it) }
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { Engine.pause() }; fake.listener = null
         Plat.impl = real
     }
 
@@ -138,7 +139,7 @@ class PluginBaseTest {
         assertEquals("plugin", ref.getString("kind")); assertEquals("_b55_src", ref.getString("plugin")); assertEquals("a", ref.getString("id"))
         assertEquals("https://img.example/a.jpg", ref.getString("cover"))
         assertFalse(ref.toString().contains("file:"), "引用里不能有本地路径")
-        assertNull(s.call("ref", PluginBridge.trackJson(Track("local:1", "本地", "A", "", 0, null, src = "file:///home/me/a.mp3"))), "本地文件第一版不给引用")
+        assertNull(s.call("ref", PluginBridge.trackJson(Track("local:1", "本地", "A", "", 0, null, src = "file:///home/me/a.mp3"))), "不在本地曲库里的文件不给引用")
 
         val ok = s.call("resolve", ref) as JSONObject
         assertTrue(ok.getBoolean("ok")); assertTrue(ok.getBoolean("verified"))
@@ -148,7 +149,8 @@ class PluginBaseTest {
         assertEquals("login_required", reason(JSONObject(ref.toString()).put("id", "c")))
         assertEquals("plugin_missing", reason(JSONObject(ref.toString()).put("plugin", "_b55_nope")))
         assertEquals("invalid_ref", reason(JSONObject().put("kind", "plugin")))
-        assertEquals("unsupported", reason(JSONObject().put("kind", "local").put("path", "/home/me/a.mp3")))
+        assertEquals("invalid_ref", reason(JSONObject().put("kind", "local").put("path", "/home/me/a.mp3")))
+        assertEquals("no_local_copy", reason(JSONObject().put("kind", "local").put("title", "_b55_没有这首")))
         assertEquals("invalid_ref", reason(JSONObject().put("kind", "webdav").put("library", "x").put("path", "../etc/passwd")))
         assertEquals("library_missing", reason(JSONObject().put("kind", "webdav").put("library", "someone-else").put("path", "music/a.mp3")))
         Plugins.set(src.id, false)

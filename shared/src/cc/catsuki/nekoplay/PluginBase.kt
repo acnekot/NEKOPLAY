@@ -15,7 +15,8 @@ object PluginBase {
     val FEATURES = listOf("player.snapshot", "events.player", "player.resolveTrack", "player.handoff", "player.mode", "events.on",
         "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair",
         "backup.transport", "credentials.sync", "bus",
-        "player.execute", "player.items")
+        "player.execute", "player.items",
+        "player.handoffTx", "player.localRefs")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -73,7 +74,8 @@ object PluginBase {
                     "backupBind", "backupUpload" -> need(s, "backup")
                     "credExport", "credImport" -> need(s, "credentials.sync")
                     "busSend" -> {}
-                    "execute" -> need(s, "player.control")
+                    "execute", "txPrepare", "txFreeze", "txCommit", "txAbort", "txTakeover" -> need(s, "player.control")
+                    "txStatus" -> need(s, "player.read", "player.control")
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -91,6 +93,12 @@ object PluginBase {
                         "credImport" -> CredSync.import(s, o)
                         "busSend" -> PluginBus.send(s, o)
                         "execute" -> PlayerCommands.execute(s, o)
+                        "txPrepare" -> HandoffTx.prepare(s, o)
+                        "txFreeze" -> HandoffTx.freeze(o)
+                        "txCommit" -> HandoffTx.commit(s, o)
+                        "txAbort" -> HandoffTx.abort(o)
+                        "txStatus" -> HandoffTx.status(o.optString("txId"), o.optString("role").takeIf { it == "source" || it == "target" })
+                        "txTakeover" -> HandoffTx.takeover(s, o)
                         else -> Handoff.start(o)
                     }.let { if (it is String) it else it.toString() }
                 }
@@ -130,7 +138,10 @@ object PluginBase {
           nk.player.refOf = (t) => P('refOf', t || {});
           nk.player.resolveTrack = (ref) => A('resolve', ref);
           // 播放接力：prepare 准备好但不出声，release 暂停并返回最终进度，start 从指定进度开始
-          nk.player.handoff = { prepare: (o) => A('prepare', o), release: () => A('release', {}), start: (o) => A('start', o) };
+          nk.player.handoff = { prepare: (o) => A('prepare', o), release: () => A('release', {}), start: (o) => A('start', o),
+            // 接力事务（#57）：目标 prepareTx → 原设备 freeze → 目标 commit；两边都能 abort / status
+            prepareTx: (o) => A('txPrepare', o), freeze: (o) => A('txFreeze', o), commit: (o) => A('txCommit', o),
+            abort: (o) => A('txAbort', o), status: (txId, role) => A('txStatus', { txId: String(txId), role: role || '' }), takeover: (o) => A('txTakeover', o) };
           // 本体弹窗：标题上写明插件名；取消返回 false / null
           nk.ui = nk.ui || {};
           nk.ui.confirm = (title, text, o) => A('confirm', Object.assign({}, o, { title, text }));
