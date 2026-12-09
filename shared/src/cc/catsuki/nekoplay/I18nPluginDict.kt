@@ -142,6 +142,14 @@ internal object I18nPluginDict {
         "部分设置重启后生效" to "Some settings take effect after a restart",
         "配置快照" to "Settings Snapshots",
         "项" to "items",
+        // 二维码与配对（#57）
+        "扫码配对" to "Scan to Pair",
+        "输入配对码" to "Enter Pairing Code",
+        "配对码或二维码里的内容" to "Pairing code or QR code content",
+        "请输入配对码，或从图片识别二维码" to "Enter the pairing code, or read a QR code from an image",
+        "图片里没认出二维码" to "No QR code found in the image",
+        "从图片识别二维码" to "Read QR Code from Image",
+        "完成" to "Done",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -280,5 +288,13 @@ internal object I18nPluginDict {
         "部分设置重启后生效" to "一部の設定は再起動後に反映されます",
         "配置快照" to "設定スナップショット",
         "项" to "項目",
+        // 二维码与配对（#57）
+        "扫码配对" to "スキャンしてペアリング",
+        "输入配对码" to "ペアリングコードを入力",
+        "配对码或二维码里的内容" to "ペアリングコードまたは QR コードの内容",
+        "请输入配对码，或从图片识别二维码" to "ペアリングコードを入力するか、画像から QR コードを読み取ってください",
+        "图片里没认出二维码" to "画像から QR コードが見つかりません",
+        "从图片识别二维码" to "画像から QR コードを読み取る",
+        "完成" to "完了",
     )
 }

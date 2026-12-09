@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -168,7 +169,11 @@ object PluginSessions {
                     val again = !stopped && (suspended || (retry && code !in 4000..4999))
                     emit("close", JSONObject().put("code", code).put("reason", reason.take(200)).put("willRetry", again))
                     if (!again) break
-                    if (!suspended) { setState("reconnecting"); delay(backoff(attempt++)) }
+                    if (!suspended) {
+                        setState("reconnecting")
+                        val k = kicks.value
+                        withTimeoutOrNull(backoff(attempt++)) { kicks.first { it != k } }   // 网络恢复时提前重连
+                    }
                 }
             } catch (e: SourceError) {
                 emit("close", JSONObject().put("code", 1008).put("reason", e.message ?: "").put("willRetry", false))
@@ -180,12 +185,16 @@ object PluginSessions {
         }
     }
 
+    private val kicks = MutableStateFlow(0L)
+    /** 网络恢复：正在等待重连的连接马上重试 */
+    fun kick() { kicks.value = kicks.value + 1 }
+
     private val all = HashMap<String, LinkedHashMap<Long, Sess>>()
     private var seq = 0L
     fun list(pid: String): List<Sess> = synchronized(all) { all[pid]?.values?.toList() ?: emptyList() }
     fun has(pid: String): Boolean = list(pid).isNotEmpty()
     fun get(pid: String, sid: Long): Sess? = synchronized(all) { all[pid]?.get(sid) }
-    fun closeAll(pid: String) = list(pid).forEach { it.stop() }
+    fun closeAll(pid: String, only: JsSource? = null) = list(pid).filter { only == null || it.s === only }.forEach { it.stop() }
     /** 连接结束后还没交给脚本的最后几条事件 */
     private val orphans = LinkedHashMap<Long, JSONArray>()
     internal fun keepOrphan(sid: Long, a: JSONArray) {

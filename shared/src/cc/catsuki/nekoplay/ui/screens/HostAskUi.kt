@@ -61,8 +61,10 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                 }
                 Spacer(Modifier.height(16.dp))
                 Row {
-                    Box(Modifier.weight(1f)) { OutlineBtn(r.cancel, 44.dp) { HostAsk.cancel(r) } }
-                    Spacer(Modifier.width(10.dp))
+                    if (r.cancel.isNotEmpty()) {
+                        Box(Modifier.weight(1f)) { OutlineBtn(r.cancel, 44.dp) { HostAsk.cancel(r) } }
+                        Spacer(Modifier.width(10.dp))
+                    }
                     Box(Modifier.weight(1f).press(.96f) { submit() }.height(44.dp).background(if (r.danger) p.bad else p.p), contentAlignment = Alignment.Center) {
                         T(if (r.busy) "…" else trKnown(r.ok), 15, Color.White, 700)
                     }
@@ -82,6 +84,26 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             }
             NSwitch(checks[f.key] == true) { checks[f.key] = it }
         }
+        "qr" -> Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val img = remember(f.value) { runCatching { qrBitmap(f.value) }.getOrNull() }
+            if (img != null) androidx.compose.foundation.Image(img, null, Modifier.size(220.dp).background(Color.White).padding(8.dp))
+            val code = f.label.ifEmpty { f.value.takeIf { it.length <= 64 } ?: "" }
+            if (code.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer {
+                T(code, 16, w = 700, mono = true, lines = 3, modifier = Modifier.padding(top = 10.dp))
+            }
+        }
+        "qrread" -> Column(Modifier.padding(top = 10.dp)) {
+            var msg by remember { mutableStateOf("") }
+            val pick = Plat.impl.imagePicker { bytes ->
+                askScope.launch {
+                    val t = kotlinx.coroutines.withContext(Dispatchers.Default) { Plat.impl.qrText(bytes) }
+                    if (t.isNullOrBlank()) msg = tr("图片里没认出二维码") else { texts[f.key] = t.take(HostAsk.MAX_QR); msg = "" }
+                }
+            }
+            AskText(f, texts, submit)
+            Box(Modifier.padding(top = 8.dp).press(.96f) { pick() }.nb(1.dp, p.k).padding(horizontal = 12.dp, vertical = 8.dp)) { T(tr("从图片识别二维码"), 13, w = 700) }
+            if (msg.isNotEmpty()) T(msg, 12, p.bad, modifier = Modifier.padding(top = 4.dp))
+        }
         "choice" -> Column(Modifier.padding(top = 6.dp)) {
             f.options.forEach { (id, label) ->
                 val on = texts[f.key] == id
@@ -93,17 +115,22 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             }
         }
         else -> Column(Modifier.padding(top = 10.dp)) {
-            if (f.label.isNotEmpty()) T(f.label, 13, w = 700, modifier = Modifier.padding(bottom = 6.dp))
-            val v = texts[f.key] ?: ""
-            Box(Modifier.fillMaxWidth().nbf(1.dp, p.k).padding(12.dp)) {
-                if (v.isEmpty() && f.hint.isNotEmpty()) T(f.hint, 15, p.s)
-                BasicTextField(v, { texts[f.key] = it.take(HostAsk.MAX_TEXT) }, Modifier.fillMaxWidth(), singleLine = true,
-                    textStyle = TextStyle(color = p.k, fontSize = TextUnit(15f, TextUnitType.Sp), fontFamily = Typo.family), cursorBrush = SolidColor(p.p),
-                    visualTransformation = if (f.kind == "password") PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }))
-            }
+            AskText(f, texts, submit)
             if (f.sub.isNotEmpty()) T(f.sub, 12, p.s, lines = 3, modifier = Modifier.padding(top = 4.dp))
         }
+    }
+}
+
+@Composable private fun AskText(f: HostAsk.Field, texts: MutableMap<String, String>, submit: () -> Unit) {
+    val p = c
+    if (f.label.isNotEmpty()) T(f.label, 13, w = 700, modifier = Modifier.padding(bottom = 6.dp))
+    val v = texts[f.key] ?: ""
+    Box(Modifier.fillMaxWidth().nbf(1.dp, p.k).padding(12.dp)) {
+        if (v.isEmpty() && f.hint.isNotEmpty()) T(f.hint, 15, p.s)
+        BasicTextField(v, { texts[f.key] = it.take(HostAsk.MAX_TEXT) }, Modifier.fillMaxWidth(), singleLine = true,
+            textStyle = TextStyle(color = p.k, fontSize = TextUnit(15f, TextUnitType.Sp), fontFamily = Typo.family), cursorBrush = SolidColor(p.p),
+            visualTransformation = if (f.kind == "password") PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }))
     }
 }

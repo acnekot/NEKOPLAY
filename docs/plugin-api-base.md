@@ -20,6 +20,9 @@
 | `player.items`、`player.execute` | 快照里的 `sessionId` / `itemId` / `items`，`await nk.player.execute(命令)` | `player.read` / `player.control` |
 | `player.handoffTx`、`player.localRefs` | `nk.player.handoff.prepareTx / freeze / commit / abort / status / takeover`，本地曲目引用 | `player.control`（`status` 只要 `player.read`） |
 | `backup.snapshot` | `await nk.backup.create / inspect / restore` | `backup.snapshot`（新，中风险）；`inspect` 不需要 |
+| `ui.qr` | `await nk.ui.qr.show(text, o)`、`await nk.ui.qr.read(o)`、`nk.ui.qr.close()` | 不需要 |
+| `device.identity` | `nk.device.identity()` | 不需要 |
+| `events.lifecycle` | `nk.on('onLifecycle', fn)` 或导出 `onLifecycle(e)` | 不需要 |
 | `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
 `player.control` 包含 `player.read`。
@@ -231,6 +234,44 @@ const ids = await nk.ui.choose('同步哪些内容', ['喜欢', '歌单', '播�
 ```
 
 选项可以是字符串（id 和文字相同）或 `{ id, label, sub? }`，最多 50 个。标题最长 80 字，正文最长 1000 字，按钮文字最长 12 字。
+
+### 二维码：`ui.qr`（#57）
+
+```js
+// 显示二维码（本体画），下面可以配一行文字配对码；用户点「完成」返回 true，插件调 close() 或超时返回 false
+const shown = nk.ui.qr.show('https://sync.example.com/pair?c=8F3K', { title: '用手机扫码加入', sub: '5 分钟内有效', code: '8F3K-2Q' });
+// 对方配对成功后插件自己关掉
+nk.ui.qr.close();          // 关掉这个插件当前的本体弹窗（nk.ui.close() 同义）
+
+// 读配对码：用户输入文字，或点「从图片识别二维码」选一张截图 / 照片；取消为 null
+const code = await nk.ui.qr.read({ title: '输入另一台设备上的配对码' });
+```
+
+- 内容最长 1024 字符。文字配对码是各端都能用的入口；从图片识别在安卓、iOS、桌面都支持。
+- 和其它本体弹窗一样，同一插件同时只能有一个。
+
+### 设备身份：`device.identity`（#57）
+
+```js
+nk.device.identity();   // { id: '32 位十六进制', name: '书房电脑', platform: 'desktop' / 'android' / 'ios', app: '版本号' }
+```
+
+- `id` 每个插件不同（本机随机密钥 + 插件 id 算出），重启、更新插件都不变；不进备份和配置快照，所以换机后是新 id。
+- `name` 是电脑名 / 手机型号，用户在系统里改了这里跟着变。设备改名、移除、在线状态由插件和服务器自己管。
+- 设备凭证（配对后服务器发的令牌）先用 `nk.store` 存；安全存储接口等独立登录会话（#58）的平台安全存储合并后再开。
+
+### 生命周期通知：`events.lifecycle`（#57）
+
+```js
+nk.on('onLifecycle', (e) => {
+  // e.type: 'foreground' | 'background' | 'network' | 'disable' | 'uninstall'
+  // network 时还有 e.online、e.kind（'wifi' / 'cellular' / 'ethernet' / 'other' / 'none'）
+});
+```
+
+- 只发给**正在运行**的插件，不会为了这个把闲置插件拉起来。
+- 网络恢复或换了网络时，本体管理的长连接（`net.session`）会立刻重连，不用等退避时间。
+- `disable` / `uninstall`：插件被停用或删除前发，给 1.5 秒收尾（比如告诉服务器「我下线了」），之后照常关闭。删除时插件的权限已经收回，只适合本地清理和已有长连接上的告别。
 
 ---
 

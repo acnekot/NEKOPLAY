@@ -26,6 +26,10 @@ class DesktopPlat : PlatImpl {
     }
 
     override val name = "desktop"
+    override fun deviceName(): String = System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME")
+        ?: runCatching { File("/etc/hostname").readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("desktop")
+    override fun qrText(png: ByteArray): String? = DesktopNet.qrText(png)
     override fun systemLang(): String = java.util.Locale.getDefault().toLanguageTag()
     private val home: File = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY" else ".nekoplay").apply { mkdirs() }
     override val filesDir: File = File(home, "files").apply { mkdirs() }

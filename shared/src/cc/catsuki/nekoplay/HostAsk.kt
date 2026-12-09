@@ -71,6 +71,22 @@ object HostAsk {
         ok = o.optString("ok").ifEmpty { "确定" }.take(12))?.optString("v")
 
     /** 单选返回 id，多选返回 id 数组；取消返回 null */
+    // ---------- 二维码（#57 ui.qr） ----------
+    const val MAX_QR = 1024
+    /** 显示二维码，用户点「完成」返回 true；取消、超时、插件调 close 返回 false */
+    suspend fun qrShow(pid: String, o: JSONObject): Boolean {
+        val text = o.optString("text").ifEmpty { throw SourceError("二维码内容不能为空") }
+        if (text.length > MAX_QR) throw SourceError("二维码内容太长（最多 $MAX_QR 个字符）")
+        return ask(pid, o.optString("title").ifEmpty { tr("扫码配对") }, o.optString("text2").ifEmpty { o.optString("sub") },
+            listOf(Field("qr", "qr", label = o.optString("code").take(MAX_TITLE), value = text)), ok = "完成", cancel = "") != null
+    }
+    /** 读配对码：输入文字，或在支持的平台从图片识别二维码；取消返回 null */
+    suspend fun qrRead(pid: String, o: JSONObject): String? =
+        ask(pid, o.optString("title").ifEmpty { tr("输入配对码") }, o.optString("text"),
+            listOf(Field("v", "qrread", hint = o.optString("hint").ifEmpty { tr("配对码或二维码里的内容") }.take(MAX_TITLE))), ok = "确定") { v ->
+            if (v.optString("v").isBlank()) tr("请输入配对码，或从图片识别二维码") else null
+        }?.optString("v")?.trim()?.take(MAX_QR)
+
     suspend fun choose(pid: String, o: JSONObject): Any? {
         val items = o.optJSONArray("items") ?: JSONArray()
         val opts = (0 until minOf(items.length(), MAX_ITEMS)).mapNotNull { i ->

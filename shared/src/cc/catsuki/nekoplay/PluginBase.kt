@@ -16,7 +16,8 @@ object PluginBase {
         "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair",
         "backup.transport", "credentials.sync", "bus",
         "player.execute", "player.items",
-        "player.handoffTx", "player.localRefs", "backup.snapshot")
+        "player.handoffTx", "player.localRefs", "backup.snapshot",
+        "events.lifecycle", "device.identity", "ui.qr")
 
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
@@ -62,6 +63,8 @@ object PluginBase {
                 }
             }
             function("busPeers") { _ -> PluginBus.peers(s).toString() }
+            function("device") { _ -> DeviceIdentity.json(s.id).toString() }
+            function("uiClose") { _ -> HostAsk.dropAll(s.id); null }
             function("async") { args ->
                 val rid = (args[0] as Number).toLong()
                 val op = args[1] as String
@@ -78,6 +81,7 @@ object PluginBase {
                     "txStatus" -> need(s, "player.read", "player.control")
                     "snapCreate", "snapRestore" -> need(s, "backup.snapshot")
                     "snapInspect" -> {}
+                    "qrShow", "qrRead" -> {}
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -97,6 +101,8 @@ object PluginBase {
                         "execute" -> PlayerCommands.execute(s, o)
                         "txPrepare" -> HandoffTx.prepare(s, o)
                         "snapCreate" -> ConfigSnapshot.create(s, o)
+                        "qrShow" -> HostAsk.qrShow(s.id, o)
+                        "qrRead" -> HostAsk.qrRead(s.id, o)?.let { org.json.JSONObject.quote(it) } ?: "null"
                         "snapInspect" -> ConfigSnapshot.inspect(o)
                         "snapRestore" -> ConfigSnapshot.restore(s, o)
                         "txFreeze" -> HandoffTx.freeze(o)
@@ -149,6 +155,12 @@ object PluginBase {
             abort: (o) => A('txAbort', o), status: (txId, role) => A('txStatus', { txId: String(txId), role: role || '' }), takeover: (o) => A('txTakeover', o) };
           // 本体弹窗：标题上写明插件名；取消返回 false / null
           nk.ui = nk.ui || {};
+          // 二维码（#57）：show 显示到用户关掉或插件调 close；read 让用户输入配对码或从图片识别
+          nk.ui.qr = { show: (text, o) => A('qrShow', Object.assign({}, o, { text: String(text) })), read: (o) => A('qrRead', o || {}),
+            close: () => { __nk5.uiClose(); } };
+          nk.ui.close = () => { __nk5.uiClose(); };
+          // 设备身份（#57）：每个插件拿到的 id 不同，重启不变
+          nk.device = { identity: () => JSON.parse(__nk5.device()) };
           nk.ui.confirm = (title, text, o) => A('confirm', Object.assign({}, o, { title, text }));
           nk.ui.prompt = (title, o) => A('prompt', Object.assign({}, o, { title }));
           nk.ui.choose = (title, items, o) => A('choose', Object.assign({}, o, { title,
