@@ -31,6 +31,7 @@ object DeskLyric {
 
     var on by mutableStateOf(false)          // 电脑：显示悬浮歌词窗
     var locked by mutableStateOf(false)      // 锁定：不能拖动，鼠标点击穿透
+    var hoverUnlock by mutableStateOf(true)
     var size by mutableIntStateOf(30)
     var x by mutableIntStateOf(-1); var y by mutableIntStateOf(-1)
     var width by mutableIntStateOf(860); var height by mutableIntStateOf(140)
@@ -53,6 +54,7 @@ object DeskLyric {
     private val k get() = Plat.prefs("ui")
     fun load() {
         on = k.getBoolean("dl_on", false); locked = k.getBoolean("dl_lock", false); size = k.getInt("dl_size", if (Plat.isDesktop) 30 else 22).coerceIn(18, 60)
+        hoverUnlock = k.getBoolean("dl_hover_unlock", true)
         x = k.getInt("dl_x", -1); y = k.getInt("dl_y", -1); notify = k.getBoolean("lyric_notify", false); showTr = k.getBoolean("dl_tr", true)
         width = k.getInt("dl_w", 860).coerceAtLeast(320); height = k.getInt("dl_h", 140).coerceAtLeast(80)
         styleKey = k.getString("dl_style", "") ?: ""
@@ -69,6 +71,7 @@ object DeskLyric {
     fun save() {
         showTr = lineMode == 1
         k.edit().putBoolean("dl_on", on).putBoolean("dl_lock", locked).putInt("dl_size", size)
+            .putBoolean("dl_hover_unlock", hoverUnlock)
             .putInt("dl_x", x).putInt("dl_y", y).putInt("dl_w", width).putInt("dl_h", height).putString("dl_style", styleKey)
             .putBoolean("lyric_notify", notify).putBoolean("dl_tr", showTr)
             .putInt("dl_lines", lineMode).putInt("dl_align", align).putInt("dl_color", colorIdx)
@@ -167,7 +170,18 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
     item { Group("WINDOW") }
     if (!Plat.isDesktop) item { SwitchRow("在 NEKOPLAY 里隐藏", "回到本应用时先收起桌面歌词，离开后再出现", DeskLyric.hideInApp) { DeskLyric.hideInApp = it; DeskLyric.save() } }
     item {
-        SwitchRow("锁定桌面歌词", if (Plat.isDesktop) "锁定后不能拖动且点击穿透；鼠标移到歌词上悬停 3 秒自动弹出解锁按钮" else "锁定后不能拖动且点击穿透；在通知栏或这里解锁", DeskLyric.locked) { DeskLyric.locked = it; DeskLyric.save() }
+        val sub = when {
+            !Plat.isDesktop -> "锁定后不能拖动且点击穿透；在通知栏或这里解锁"
+            DeskLyric.hoverUnlock -> "锁定后不能拖动且点击穿透；鼠标移到歌词上悬停 3 秒自动弹出解锁按钮"
+            else -> "锁定后不能拖动且点击穿透"
+        }
+        SwitchRow("锁定桌面歌词", sub, DeskLyric.locked) { DeskLyric.locked = it; DeskLyric.save() }
+    }
+    if (Plat.isDesktop) item {
+        SwitchRow("悬停 3 秒显示解锁按钮", "锁定后生效；关闭后仍可通过托盘解锁", DeskLyric.hoverUnlock) {
+            DeskLyric.hoverUnlock = it
+            DeskLyric.save()
+        }
     }
     item {
         val where = when {
