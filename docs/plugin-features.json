@@ -77,7 +77,8 @@
     "accounts.migrate",
     "player.remote",
     "errors.code",
-    "async.cancel"
+    "async.cancel",
+    "meta.i18n"
   ],
   "conditional": [
     {"name": "storage.secure", "platforms": ["desktop","android","ios"], "note": "有系统密钥库（Linux 要装 secret-tool）"},

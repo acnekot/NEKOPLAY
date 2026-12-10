@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
     val name = inst?.name ?: item!!.name
     val version = inst?.version ?: item!!.version
     val author = inst?.meta?.get("author") ?: item?.author.orEmpty()
-    val desc = inst?.meta?.get("desc") ?: item?.desc.orEmpty()
+    val desc = inst?.desc ?: item?.desc.orEmpty()
     val details = inst?.details?.takeIf { it.isNotBlank() } ?: item?.details.orEmpty()
     val shots = item?.screenshots?.takeIf { it.isNotEmpty() } ?: inst?.let { PluginSubs.shotsOf(it) }.orEmpty()
     val kindKey = inst?.kind?.name?.lowercase() ?: item!!.type.lowercase()

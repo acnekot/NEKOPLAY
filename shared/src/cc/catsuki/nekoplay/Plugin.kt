@@ -46,14 +46,13 @@ enum class PluginKind(val id: String, val label: String) {
 class JsSource(val file: File, internal val isolated: Boolean = false, private val script: String = file.readText()) {
     internal fun isolatedCopy() = JsSource(file, isolated = true, script = script)
     /** 脚本开头注释里的信息：// @id xx  // @name xx  // @type source|feature|page|motion  // @version 1.0.0  // @minHost 0.6.8  // @permissions ... */
-    val meta: Map<String, String> = Regex("""^\s*//\s*@(\w+)\s+(.+)$""", RegexOption.MULTILINE).findAll(script.take(4000))
-        .associate { it.groupValues[1] to it.groupValues[2].trim() }
-    /** 详情页长介绍：头注释里可以写多行 // @details …，按顺序拼成段落 */
-    val details: String by lazy {
-        Regex("""^\s*//\s*@details\s+(.+)$""", RegexOption.MULTILINE).findAll(script.take(8000)).joinToString("\n") { it.groupValues[1].trim() }
-    }
+    val meta: Map<String, String> = PluginI18n.meta(script)
+    /** 详情页长介绍：头注释里可以写多行 // @details …（或 @details:en …），按当前语言拼成段落 */
+    val details: String get() = PluginI18n.details(script)
     val id: String get() = meta["id"] ?: file.nameWithoutExtension
-    val name: String get() = meta["name"] ?: id
+    val name: String get() = PluginI18n.pick(meta, "name") ?: id
+    /** 一句话简介（@desc，按当前语言） */
+    val desc: String? get() = PluginI18n.pick(meta, "desc")
     val version: String get() = meta["version"] ?: "0"
     val apiVersion: Int get() = meta["api"]?.toIntOrNull() ?: 1
     val minHost: String get() = meta["minHost"].orEmpty()

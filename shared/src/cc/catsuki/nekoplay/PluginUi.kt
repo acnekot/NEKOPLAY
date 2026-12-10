@@ -120,7 +120,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.installedSection(nav:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(s.name, 16, if (on) p.k else p.s, 700, modifier = Modifier.weight(1f, fill = false)); Spacer(Modifier.width(8.dp)); T("v" + s.version, 11, p.s, mono = true)
             }
-            s.meta["desc"]?.let { T(it, 13, p.s, lines = 2, lh = 1.45f, modifier = Modifier.padding(top = 2.dp)) }
+            s.desc?.let { T(it, 13, p.s, lines = 2, lh = 1.45f, modifier = Modifier.padding(top = 2.dp)) }
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).background(tone)); Spacer(Modifier.width(6.dp)); T(status, 12, tone, 600, lines = 1)
             }

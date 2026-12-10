@@ -21,14 +21,20 @@ object PluginSubs {
     private const val LEGACY_OFFICIAL = "https://raw.githubusercontent.com/acnekot/NEKOPLAY/main/plugins/index.json"
 
     class Item(
-        val id: String, val name: String, val version: String, val author: String, val desc: String, val url: String, val from: String, val type: String = "source",
+        val id: String, private val name0: String, val version: String, val author: String, private val desc0: String, val url: String, val from: String,
+        val type: String = "source",
         /** 详情页用：长介绍、展示图（已换成完整地址）、最低宿主版本、权限 */
-        val details: String = "", val screenshots: List<String> = emptyList(), val minHost: String = "", val permissions: String = "",
+        private val details0: String = "", val screenshots: List<String> = emptyList(), val minHost: String = "", val permissions: String = "",
         /** 插件接口版本（@api），高于本体支持的版本时不能装 */
         val api: Int = 1,
         /** 脚本的 SHA-256（十六进制）；有就校验，下载到的内容对不上拒绝安装 */
         val sha256: String = "",
+        /** 名字 / 简介 / 详情的其它语言版本（index.json 的 i18n） */
+        val i18n: Map<String, Map<String, String>> = emptyMap(),
     ) {
+        val name: String get() = PluginI18n.pickSub(i18n, "name", name0)
+        val desc: String get() = PluginI18n.pickSub(i18n, "desc", desc0)
+        val details: String get() = PluginI18n.pickSub(i18n, "details", details0)
         val isFeature: Boolean get() = !type.equals("source", ignoreCase = true)
     }
     class Sub(val url: String, val name: String, val items: List<Item>, val error: String?)
@@ -99,7 +105,8 @@ object PluginSubs {
                                     val sa = p.optJSONArray("screenshots")
                                     val shots = (0 until (sa?.length() ?: 0)).mapNotNull { sa?.optString(it)?.takeIf { x -> x.isNotBlank() } }.map { resolve(imgBase, it) }
                                     Item(id, p.optString("name").ifEmpty { id }, p.optString("version", "0"), p.optString("author"), p.optString("desc"), resolve(u, url), name, p.optString("type", "source"),
-                                        p.optString("details"), shots, p.optString("minHost"), p.optString("permissions"), p.optInt("api", 1), p.optString("sha256").lowercase())
+                                        p.optString("details"), shots, p.optString("minHost"), p.optString("permissions"), p.optInt("api", 1), p.optString("sha256").lowercase(),
+                                        PluginI18n.fromJson(p.optJSONObject("i18n")))
                                 }
                             }
                             Sub(u, name, items, null)

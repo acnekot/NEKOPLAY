@@ -127,7 +127,7 @@ import cc.catsuki.nekoplay.trKnown
             items(extFeatures, key = { "ext_${it.id}" }) { s ->
                 val kindTag = when (s.kind) { PluginKind.MOTION -> "动效"; PluginKind.PAGE -> "页面"; PluginKind.METER -> "仪表"; else -> "功能" }
                 val on = Plugins.on(s.id)
-                val desc = listOfNotNull("[$kindTag]", s.meta["desc"]).joinToString(" ")
+                val desc = listOfNotNull("[$kindTag]", s.desc).joinToString(" ")
                 Row(
                     Modifier.fillMaxWidth().padding(start = if (viewMode == 0) 10.dp else 0.dp),
                     verticalAlignment = Alignment.CenterVertically,

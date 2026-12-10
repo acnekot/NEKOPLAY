@@ -35,6 +35,22 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 // @search track,album,artist,playlist,user,lyric   // 仅 source 插件：支持的搜索类型
 ```
 
+**多语言名字和简介（`meta.i18n`）**：`@name`、`@desc`、`@details` 后面可以加语言，界面按用户选的语言显示，依次找完整语言（`zh-TW`）→ 主语言（`zh`）→ 不带语言的原文。`@details` 是多行的，当前语言有就只用那一组。
+
+```js
+// @name 桌面歌词
+// @name:en Desktop Lyrics
+// @name:ja デスクトップ歌詞
+// @desc 在桌面上显示当前歌词
+// @desc:en Shows the current lyric line on your desktop
+// @details 第一段介绍
+// @details:en First paragraph
+```
+
+- 语言写法：`en`、`ja`、`zh`、`zh-TW`（大小写不限）。本体目前的界面语言是 `zh-CN`、`zh-TW`、`en`、`ja`。
+- 旧版本体不认带冒号的键，会忽略这些行，照旧显示不带语言的原文；所以加上不会影响旧版本。
+- 用 `nk.host.has('meta.i18n')` 可以判断本体是否支持（一般不需要：这是给界面看的）。
+
 ### 安全模型（v3 冻结）
 
 插件是别人写的代码，本体的原则是：**能力给得足，但每一项都要用户知情、可以收回**。
@@ -435,7 +451,10 @@ try {
 {
   "name": "订阅名",
   "plugins": [
-    { "id": "demo", "name": "示例插件", "type": "feature", "version": "1.0.0", "api": 3, "sha256": "…", "author": "…", "desc": "…", "url": "demo.js" }
+    { "id": "demo", "name": "示例插件", "type": "feature", "version": "1.0.0", "api": 3, "sha256": "…", "author": "…", "desc": "…", "url": "demo.js",
+      "i18n": { "en": { "name": "Demo", "desc": "…", "details": "…" } } }
   ]
 }
 ```
+
+`i18n` 可选，键是语言（同上），值里可以有 `name`、`desc`、`details`；没写的字段用外面的原文。官方仓库的 `gen-index.py` 会按脚本头注释里的 `@name:语言` 等自动生成。
