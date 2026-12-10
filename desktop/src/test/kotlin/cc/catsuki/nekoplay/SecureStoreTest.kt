@@ -12,7 +12,8 @@ class SecureStoreTest {
     private fun withVault(test: suspend (MutableMap<String, String>) -> Unit) = runBlocking<Unit> {
         TestEnv.init()
         val real = Plat.impl
-        val data = mutableMapOf<String, String>()
+        // 卸载插件时在后台线程清理，测试线程同时在遍历：假密钥库要能并发读写
+        val data: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
         Plat.impl = object : PlatImpl by real {
             override val sourceSessionVault = object : SourceSessionVault {
                 override fun read(key: String) = data[key]
