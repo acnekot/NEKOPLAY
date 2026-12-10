@@ -385,9 +385,38 @@ catch (e) {
 | `busy` | 同一个插件已经有一个本体弹窗在等回答 |
 | `failed` | 其它操作失败 |
 | `internal` | 本体内部出错（请反馈） |
+| `aborted` | 插件自己用 `signal` 取消了这次调用（见下一节） |
+| `timeout` | 超过了 `timeoutMs`，或网络请求等待超时 |
 
 - 插件自己 `throw` 的错误不会被加上 `code`。
 - 这份表只增不减；遇到不认识的 `code` 按 `failed` 处理。用 `nk.host.has('errors.code')` 判断本体是否支持。
+
+### 取消和超时（`async.cancel`）
+
+本体的异步接口（返回 Promise 的 `nk.http`、`nk.player.execute`、`nk.secureStorage.*`、`nk.auth.status` 等）最后一个对象参数都可以多带两个字段：
+
+| 字段 | 作用 |
+|---|---|
+| `signal` | `AbortSignal`。调用 `abort()` 后 Promise 马上拒绝，本体那边的工作（比如网络连接）一起停掉 |
+| `timeoutMs` | 毫秒，最长 600000。到时没完成就以 `e.code === 'timeout'` 拒绝，本体那边同样停掉 |
+
+```js
+const c = new AbortController();
+onLeavePage(() => c.abort());                 // 离开页面就不等了
+try {
+  const r = await nk.http({ url, signal: c.signal, timeoutMs: 8000 });
+} catch (e) {
+  if (e.code === 'aborted') return;           // 自己取消的，不用提示
+  if (e.code === 'timeout') nk.ui.toast('服务器太慢了');
+  else throw e;
+}
+```
+
+- 运行环境提供 `AbortController`、`AbortSignal.abort()`、`AbortSignal.timeout(ms)`、`AbortSignal.any([...])`，用法和浏览器一样。`AbortSignal.timeout` 靠 `setTimeout` 计时，占一个定时器名额；只要限时的话用 `timeoutMs` 更省。
+- 没传 `abort(原因)` 时拒绝的错误是 `name: 'AbortError'`、`code: 'aborted'`；传了原因就原样拒绝那个原因。`AbortSignal.timeout` 到时是 `name: 'TimeoutError'`、`code: 'timeout'`。
+- 参数本来不是对象的接口（如 `nk.auth.status(slot)`）在后面多传一个对象：`nk.auth.status(slot, { signal })`。
+- `nk.http` 原有的 `timeout`（秒，只管等响应的时间）照旧；它到时现在报 `timeout`（以前是 `network`）。`timeoutMs` 管整次调用，包括重定向和读完响应体。
+- 用 `nk.host.has('async.cancel')` 判断本体是否支持；不支持的本体会忽略这两个字段，Promise 照常等到底。
 
 ---
 

@@ -19,7 +19,9 @@ object ErrCode {
     const val BUSY = "busy"
     const val FAILED = "failed"
     const val INTERNAL = "internal"
-    val ALL = listOf(PERMISSION, UNSUPPORTED, INVALID, NOT_FOUND, LIMIT, NETWORK, NOT_PAIRED, LOGIN, BUSY, FAILED, INTERNAL)
+    const val ABORTED = "aborted"
+    const val TIMEOUT = "timeout"
+    val ALL = listOf(PERMISSION, UNSUPPORTED, INVALID, NOT_FOUND, LIMIT, NETWORK, NOT_PAIRED, LOGIN, BUSY, FAILED, INTERNAL, ABORTED, TIMEOUT)
 }
 
 /** 交给脚本的错误：文字前面带上错误码，JS 那层的 __fixErr 拆出来放到 e.code（本体自己显示的报错文字不受影响） */
@@ -27,6 +29,7 @@ internal object JsErr {
     private const val MARK = '\u0001'
     fun code(e: Throwable): String = when (e) {
         is SourceError -> e.code
+        is kotlinx.coroutines.TimeoutCancellationException, is java.net.SocketTimeoutException -> ErrCode.TIMEOUT
         is java.io.IOException -> ErrCode.NETWORK
         else -> ErrCode.INTERNAL
     }

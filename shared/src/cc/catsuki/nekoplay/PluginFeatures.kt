@@ -26,7 +26,7 @@ object PluginFeatures {
         "player.execute", "player.items", "player.handoffTx", "player.localRefs", "backup.snapshot",
         "events.lifecycle", "device.identity", "ui.qr", "accounts.migrate", "player.remote",
         // 插件接口整理
-        "errors.code",
+        "errors.code", "async.cancel",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

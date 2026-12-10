@@ -198,7 +198,7 @@ object PluginBridge {
           const feats = JSON.parse(__nk3.features());
           nk.host.api = $API; nk.host.features = feats; nk.host.has = (f) => feats.indexOf(f) >= 0;
           nk.auth = {
-            status: (slot) => __later(id => __nk3.authStatus(id, String(slot))).then(JSON.parse),
+            status: (slot, o) => __later(id => __nk3.authStatus(id, String(slot)), __ctl(o)[1]).then(JSON.parse),
             open: ({ slot, mode } = {}) => ({ auth: { op: 'open', slot, mode } }),
             remove: (slot) => ({ auth: { op: 'remove', slot } }),
           };
@@ -231,7 +231,7 @@ object PluginBridge {
           // 局域网投放（#46，桌面端）：serve 给一首本地 / 已下载的歌开局域网地址，stop 收回，discover 用 SSDP 找设备
           nk.lan = { serve: (track, o) => JSON.parse(__nk3.lan('serve', JSON.stringify(track || {}), JSON.stringify(o || {}))),
             stop: (url) => __nk3.lan('stop', url ? String(url) : '', ''),
-            discover: (o) => __later(id => __nk3.lan('discover', String(id), JSON.stringify(o || {}))).then(JSON.parse) };
+            discover: (o) => { const [c, ctl] = __ctl(o || {}); return __later(id => __nk3.lan('discover', String(id), JSON.stringify(c)), ctl).then(JSON.parse); } };
           const __origInvoke = globalThis.__invoke;
           globalThis.__invoke = async (fn, args) => {
             if (fn === '__overlayLayout') {

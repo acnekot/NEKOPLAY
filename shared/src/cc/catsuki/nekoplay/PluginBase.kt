@@ -91,7 +91,7 @@ object PluginBase {
             for (const f of ls.slice()) { try { await f(...a); } catch (e) { nk.log('nk.on', fn, String(e && e.message || e)); } }
             return out;
           };
-          const A = (op, o) => __later(id => __nk5.async(id, op, JSON.stringify(o == null ? {} : o))).then(JSON.parse);
+          const A = (op, o) => { const [c, ctl] = __ctl(o); return __later(id => __nk5.async(id, op, JSON.stringify(c == null ? {} : c)), ctl).then(JSON.parse); };
           const P = (op, a) => { const r = __nk5.player(op, a == null ? null : JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
           // 播放快照（#55）：{ rev, queueRev, at, playing, loading, ready, index, mode, position, duration, track, queueSize, queue }
           nk.player.snapshot = (o) => P('snapshot', o || {});

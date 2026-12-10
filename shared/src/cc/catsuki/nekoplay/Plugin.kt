@@ -194,7 +194,7 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
      */
     fun close(): kotlinx.coroutines.Job {
         if (!isolated) { PluginSessions.closeAll(id, this); HostAsk.dropAll(id); Remote.dropPlugin(id) }
-        scope.coroutineContext.cancelChildren(); synchronized(timers) { timers.clear() }
+        scope.coroutineContext.cancelChildren(); synchronized(timers) { timers.clear() }; synchronized(jobs) { jobs.clear(); limits.clear() }
         return closer.launch {
             lock.withLock {
                 waiting.values.forEach { it.complete(false to "插件已关闭") }
@@ -255,11 +255,26 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
 
     /** 耗时操作在脚本外面跑，完成后把结果交回脚本里 __later 给的 Promise（nk.http、nk.lan.discover） */
     internal fun asyncStart(rid: Long, block: suspend () -> String) {
-        scope.launch {
-            val r = try { true to block() }
+        val ms = synchronized(jobs) { limits.remove(rid) }
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            val r = try { true to (if (ms == null) block() else kotlinx.coroutines.withTimeoutOrNull(ms) { block() } ?: throw timedOut(ms)) }
+                catch (e: kotlinx.coroutines.TimeoutCancellationException) { false to JsErr.mark(e) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { false to JsErr.mark(e) }
+            synchronized(jobs) { jobs.remove(rid) }
             runCatching { lock.withLock { val q = js ?: return@withLock; results[rid] = r; runJs(q, "__resolve($rid)", "resolve.js") } }
         }
+        synchronized(jobs) { jobs[rid] = job }
+        job.start()
+    }
+    /** 进行中的异步调用（async.cancel）：脚本 abort 或超时时按 id 停掉 */
+    private val jobs = HashMap<Long, kotlinx.coroutines.Job>()
+    private val limits = HashMap<Long, Long>()
+    internal val pendingAsync: Int get() = synchronized(jobs) { jobs.size }
+    private fun timedOut(ms: Long) = SourceError("操作超时（${ms}ms）", ErrCode.TIMEOUT)
+    private fun asyncCancel(rid: Long) { synchronized(jobs) { limits.remove(rid); jobs.remove(rid) }?.cancel(); results.remove(rid) }
+    private fun asyncLimit(rid: Long, ms: Double) {
+        if (ms.isNaN() || ms < 1) throw SourceError("timeoutMs 要是正数", ErrCode.INVALID)
+        synchronized(jobs) { limits[rid] = ms.toLong().coerceAtMost(PluginAbort.MAX_TIMEOUT_MS) }
     }
 
     // ---------------- 给脚本用的宿主接口 ----------------
@@ -283,6 +298,8 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
         q.define("__host") {
             fn("httpStart") { args -> httpStart((args[0] as Number).toLong(), args[1] as String); null }
             fn("take") { args -> results.remove((args[0] as Number).toLong())?.let { (ok, v) -> JSONArray().put(ok).put(v).toString() } }
+            fn("cancel") { args -> asyncCancel((args[0] as Number).toLong()); null }
+            fn("limit") { args -> asyncLimit((args[0] as Number).toLong(), (args[1] as Number).toDouble()); null }
             fn("done") { args -> waiting.remove((args[0] as Number).toLong())?.complete((args[1] as Boolean) to (args.getOrNull(2) as? String)); null }
             fn("md5") { args -> Hash.md5((args[0] as String).encodeToByteArray()) }
             fn("md5b64") { args -> Hash.md5(Base64.decode(args[0] as String)) }
@@ -327,14 +344,11 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
               for (const k of Object.getOwnPropertyNames(o)) { const f = o[k]; if (typeof f !== 'function') continue;
                 Object.defineProperty(o, k, { value: (...a) => { try { return f.apply(o, a); } catch (e) { throw __fixErr(e); } }, configurable: true }); }
             }
-            const __p = {}; let __seq = 0;
-            globalThis.__later = (start) => new Promise((res, rej) => { const id = ++__seq; __p[id] = { res, rej }; start(id); });
-            const __http = (req) => __later(id => __host.httpStart(id, req));
-            globalThis.__resolve = (id) => { const p = __p[id]; delete __p[id]; const r = JSON.parse(__host.take(id) || '[false,"无结果"]');
-              if (p) r[0] ? p.res(r[1]) : p.rej(__fixErr(new Error(r[1]))); };
+${PluginAbort.JS.trimIndent().prependIndent("            ")}
             globalThis.__call = (cid, fn, args) => { __invoke(fn, args).then(r => __host.done(cid, true, r), e => __host.done(cid, false, String(e && e.message || e))); };
             globalThis.nk = {
-              http: async (o) => { const r = JSON.parse(await __http(JSON.stringify(typeof o === 'string' ? { url: o } : o)));
+              http: async (o) => { const [c, ctl] = __ctl(typeof o === 'string' ? { url: o } : o);
+                const r = JSON.parse(await __later(id => __host.httpStart(id, JSON.stringify(c)), ctl));
                 r.header = (n) => (r.headers[n.toLowerCase()] || [])[0];
                 r.cookies = () => { const m = {}; (r.headers['set-cookie'] || []).forEach(c => { const kv = c.split(';')[0]; const i = kv.indexOf('='); if (i > 0) m[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); }); return m; };
                 r.json = () => JSON.parse(r.body); return r; },

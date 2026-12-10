@@ -52,7 +52,7 @@ class PluginErrorCodeTest {
     /** 文档里的错误码表要和 [ErrCode.ALL] 一致 */
     @Test fun docsListAllCodes() {
         val doc = java.io.File("../docs/plugin-api.md").readText()
-        val listed = Regex("""^\| `([a-z_]+)` \|""", RegexOption.MULTILINE).findAll(doc.substringAfter("### 错误码")).map { it.groupValues[1] }.toList()
+        val listed = Regex("""^\| `([a-z_]+)` \|""", RegexOption.MULTILINE).findAll(doc.substringAfter("### 错误码").substringBefore("\n### ")).map { it.groupValues[1] }.toList()
         assertEquals(ErrCode.ALL, listed)
     }
 }
