@@ -58,17 +58,28 @@ class LyricPropertyTest {
     }
 
     @Test fun clockStaysWithinTheSnapDistanceOfTheEngine() = runBlocking<Unit> {
-        checkAll(500, playbacks) { p ->
-            val clock = LyricClock()
-            for ((i, fr) in frames(p).withIndex()) {
-                val shown = clock.tick(fr.first, fr.second)
-                // 显示值最多领先引擎采样「外推上限 + 一帧」，落后不超过跳转阈值加一帧的追赶量
-                val lead = shown - fr.second
-                assertTrue(lead <= 500 + p.frameMs + p.hitchMs, "第 $i 帧领先引擎 $lead ms（$p）")
-                assertTrue(lead >= -(600 + p.frameMs + p.hitchMs), "第 $i 帧落后引擎 ${-lead} ms（$p）")
-            }
+        checkAll(500, playbacks) { p -> checkBounds(p) }
+    }
+
+    /**
+     * 显示值不跑到真实进度前面（最多「外推上限 + 一帧」）；落后引擎采样不超过跳转阈值加一帧的追赶量。
+     * 领先「引擎采样」本身可以超过外推上限：采样比采样周期还旧时，开头一段引擎一直报 0，
+     * 时钟先外推了一段，之后来的采样偏小，时钟又不许倒退，只能放慢等它——这时显示值仍落后真实进度，是对的。
+     */
+    private fun checkBounds(p: Playback) {
+        val clock = LyricClock()
+        for ((i, fr) in frames(p).withIndex()) {
+            val shown = clock.tick(fr.first, fr.second)
+            val lead = shown - fr.second
+            val aheadOfReal = shown - fr.third
+            assertTrue(aheadOfReal <= 500 + p.frameMs + p.hitchMs, "第 $i 帧领先真实进度 $aheadOfReal ms（$p）")
+            assertTrue(lead <= 500 + p.frameMs + p.hitchMs || shown <= fr.third, "第 $i 帧领先引擎 $lead ms 且跑到了真实进度前面（$p）")
+            assertTrue(lead >= -(600 + p.frameMs + p.hitchMs), "第 $i 帧落后引擎 ${-lead} ms（$p）")
         }
     }
+
+    /** CI 随机撞到过的例子（seed 3014576272606636187 缩小后）：领先引擎 565 ms，但仍落后真实进度 */
+    @Test fun staleFirstSamplesStayBehindRealPosition() = checkBounds(Playback(4, 2, 60, 413, 439, 0, 60))
 
     @Test fun seekingJumpsStraightToTheNewPosition() = runBlocking<Unit> {
         checkAll(300, playbacks, Arb.long(0L..600_000L)) { p, target ->
