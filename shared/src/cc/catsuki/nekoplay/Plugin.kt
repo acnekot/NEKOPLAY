@@ -108,13 +108,13 @@ class JsSource(val file: File) {
     internal fun touch() { lastUsedAt = System.currentTimeMillis() }
     internal val lock = Mutex()
     /** 脚本实现了哪些接口（search / stream / lyric …），界面按这个决定显示什么；优先从本地缓存恢复以实现按需启动 */
-    private val capsKey get() = "caps_${id}_${version}"
+    private val capsKey get() = "caps_${id}_$version"
     var caps by mutableStateOf<Set<String>>(Plat.prefs("plugins").getStringSet(capsKey, null) ?: emptySet()); private set
     /** 插件声明的媒体请求头规则（见 MediaHeaders），同样缓存下来，插件未启动时也能给封面 / 音频请求用 */
-    private val mediaKey get() = "media_${id}_${version}"
+    private val mediaKey get() = "media_${id}_$version"
     @kotlin.concurrent.Volatile var media: List<MediaHeaders.Rule> = MediaHeaders.parse(Plat.prefs("plugins").getString(mediaKey, null) ?: "[]", allowLan = canLan); private set
     /** API v3 挂载点声明（entries / actions），同样缓存，插件未启动时界面也能显示入口 */
-    private val contribKey get() = "contrib_${id}_${version}"
+    private val contribKey get() = "contrib_${id}_$version"
     @kotlin.concurrent.Volatile var contrib: JSONObject = runCatching { JSONObject(Plat.prefs("plugins").getString(contribKey, null) ?: "{}") }.getOrDefault(JSONObject()); private set
     /** setTimeout / setInterval 正在跑的定时器；有定时器时不做空闲回收 */
     private val timers = HashMap<Long, kotlinx.coroutines.Job>()

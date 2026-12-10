@@ -1,8 +1,5 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+// 依赖和插件版本写在 gradle/libs.versions.toml（根目录自动读取，桌面 / iOS 也引用同一份）
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-plugins {
-    id("com.android.application") version "9.3.1" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.20" apply false
-}
 rootProject.name = "nekoplay-native"
 include(":app")

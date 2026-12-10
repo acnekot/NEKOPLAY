@@ -16,10 +16,10 @@ import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody
 import okhttp3.mockwebserver.Dispatcher
-import okio.Buffer
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okio.Buffer
 import org.json.JSONObject
 import kotlin.test.Test
 import kotlin.test.assertEquals

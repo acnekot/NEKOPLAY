@@ -66,7 +66,7 @@ object Downloads {
             (0 until a.length()).map { a.getJSONObject(it) }.map {
                 DlItem(Track.fromJson(it.getJSONObject("t")), it.getString("p"), it.optString("f"), it.optLong("b"), it.optLong("at"))
             }.filter { File(it.path).exists() } // 被删掉的文件不再显示
-        }.getOrDefault(emptyList()))
+        }.logFailure("Download.init").getOrDefault(emptyList()))
         scope.launch {
             for (r in queue) {
                 // 排队时被取消或被新一次下载取代了：跳过。先建好不启动的任务再放开锁，这之后的取消一定能取消到它

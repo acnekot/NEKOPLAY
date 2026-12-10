@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -344,7 +343,7 @@ object Engine {
         state.value = state.value.copy(mode = m)
     }
 
-    fun removeAt(i: Int) { dropNext();
+    fun removeAt(i: Int) { dropNext()
         val s = state.value
         if (i == s.index || i !in s.queue.indices) return
         EngineHistory.onRemove(i)

@@ -1,7 +1,7 @@
 package cc.catsuki.nekoplay.props
 
-import cc.catsuki.nekoplay.spectroSlices
 import cc.catsuki.nekoplay.SmoothBezierEasing
+import cc.catsuki.nekoplay.spectroSlices
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.int

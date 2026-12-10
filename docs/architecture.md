@@ -19,24 +19,26 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 
 `shared/src` 以源码目录形式参与三端联合编译；iOS 缺失的最小 JVM 兼容层在 `ios/src/iosArm64Main` 补齐。每次提交均由 `./gradlew archCheck` 强制校验 **0 反向 UI 依赖** 与 **共享 `.kt` 单文件 ≤ 400 行**。
 
+下表的分层是逻辑分层：共享代码都在 `cc.catsuki.nekoplay` 包里，除 `ui/`、`skin/`、`meters/` 子目录外文件平铺在一层。`archCheck` 默认把所有共享文件当作非界面文件检查，只有 `ui/`、`skin/` 和 `desktop/build.gradle.kts` 里 `uiFiles` 登记的文件（如 `Root`、`Wide`、`Bg`、`DeskLyric`、`EngineScrub` 里带界面的部分）可以依赖界面；新文件不用登记就自动受检。
+
 ## 分层职责
 
 | 层 | 核心模块 | 依赖方向 |
 |---|---|---|
 | `core` | `Plat` / `PlatImpl`、`AppGraph`、`Version`、`Hash`（MD5 + 原子写盘）、`Features`（5 大关联功能集群）、`Backup`（可选 AES-256 加密）、`Updater`、`Perf`、`Debug` | 无 |
-| `data` | `SourceApi`（音源统一调用层，原 `Ncm`）、`Plugin` / `Plugins` / `PluginSubs` / `PluginBridge`（QuickJS 插件接口 v3）、`Store`、`LocalLib`、`LocalMusic`、`Dav`、`Download`、`Stats`（异步防抖原子落盘） | `core` |
-| `player` | `Engine` / `EngineQueue`（随机历史栈、FM、缓存检索）、`EngineScrub`（`@feature scrub` 插件槽位）、`Fx`、`Sleep`、`Lrc`、`DeskLyric` | `core`、`data` |
+| `data` | `SourceApi`（音源统一调用层，原 `Ncm`）、`Plugin` / `Plugins` / `PluginSubs` / `PluginBridge` / `PluginExtV4` / `PluginOverlayRuntime`（QuickJS 插件接口 v3 / v4）、`Store`、`LocalLib`、`LocalMusic`、`Dav`、`Download`、`Stats`（异步防抖原子落盘） | `core` |
+| `player` | `Engine` / `EngineQueue`（随机历史栈、FM、缓存检索）、`EngineFade`、`EngineScrub`（`@feature scrub` 插件槽位）、`Fx`、`Sleep`、`Lrc`、`LyricCache`、`AudioMatch` / `AudioPrint`（听歌识曲）、`DeskLyric` | `core`、`data` |
 | `ui` | `ui/Motion` / `ui/MotionEasings`（简单/高级分层 + `@type motion` 剥离）、`ui/InputBus`、`ui/RootNav`、`ui/components/`、`ui/player/`、`ui/screens/`、`ui/settings/` | 全部 |
 
-## 插件体系（Plugin API v3）
+## 插件体系（Plugin API v3 / v4）
 
 - 原则：新功能默认做成插件；本体只提供稳定的通用能力（播放控制、曲库读取、界面请求、定时器、入口 / 菜单挂载点、页面控件），能力名登记在 `PluginBridge.FEATURES`，只增不减，插件用 `nk.host.has()` 探测。
 
 - 本体不内置任何在线音源，官方插件托管于独立 MIT 仓库 `acnekot/NEKOPLAY_PLUGINS`。
-- 划分四大插件类型：`source`（音源）、`feature`（功能槽位，如 `coverflow` / `scrub`）、`page`（声明式原生页）、`motion`（外置动效引擎，如瀑布入场与长留尾缓动）。
+- 插件类型：`source`（音源）、`feature`（功能槽位，如 `coverflow` / `scrub`）、`page`（声明式原生页）、`motion`（外置动效引擎，如瀑布入场与长留尾缓动）、`meter`（音频仪表）。v4 增加了声明式浮窗和节点树渲染（`PluginOverlayRuntime`，护栏：≤ 200 节点、深度 ≤ 8、单段文字 ≤ 500 字）。
 - 权限守门：声明 `@permissions` 的非音源插件未包含 `network` 时自动拦截 `nk.http`。
 - 并发调度：`JsSource` 内建事件循环，慢速网络请求在 QuickJS 锁外异步并发执行；`Plugins` 使用单一托管 `SupervisorJob` 作用域并对并发刷新去重。
-- 详细接口规范见 [plugin-api.md](plugin-api.md)。
+- 详细接口规范见 [plugin-api.md](plugin-api.md) 和 [plugin-api-v4.md](plugin-api-v4.md)。插件仓库的 `smoke-test.mjs` 抄了 `FEATURES` 和节点树上限，由 `check-host-sync.mjs` 每天核对。
 
 ## 功能开关集群（`Features`）
 
@@ -54,5 +56,6 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 
 ## 构建与质量守门
 
-- `.github/workflows/check.yml`：每次推送与 PR 自动执行 `archCheck`、桌面单测、Android 与 iOS 三端编译校验。
+- `.github/workflows/check.yml`：每次推送与 PR 自动执行 `archCheck`、`ktlintCheck`、桌面单测、Android 与 iOS 三端编译校验。
+- 依赖版本统一在 `gradle/libs.versions.toml`；`BuildMeta.kt` 和版本号由 `gradle/build-meta.gradle.kts` 为三端生成。
 - `.github/workflows/build.yml`：支持全平台标签发版与按平台勾选的 `workflow_dispatch` 预发布构建。

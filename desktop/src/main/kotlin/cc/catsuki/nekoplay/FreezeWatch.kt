@@ -92,7 +92,7 @@ object FreezeWatch {
         sb.append("运行 ${"%.1f".format(mins)} 分钟：界面线程卡顿（>${JANK_MS}ms）$stalls 次，共 ${stallMs}ms；>250ms $over250 次，>1s $over1000 次\n")
         sb.append("采样 $samples 次（每次约 ${SAMPLE_MS}ms）。下面按占用时间排序，最上面的就是最费时的地方。\n\n")
         stacks.entries.sortedByDescending { it.value }.take(25).forEach { (k, n) ->
-            sb.append("== ${n * SAMPLE_MS}ms (${n} 次) ==\n").append(k).append("\n\n")
+            sb.append("== ${n * SAMPLE_MS}ms ($n 次) ==\n").append(k).append("\n\n")
         }
         dir.mkdirs()
         File(dir, "jank.txt").writeText(sb.toString())

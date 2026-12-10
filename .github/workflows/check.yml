@@ -1,4 +1,4 @@
-name: 代码检查（架构分层 + 三端编译）
+name: 代码检查（架构分层 + 代码风格 + 三端编译）
 on:
   pull_request:
     branches: [main, PLUGIN]
@@ -13,9 +13,13 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - name: 架构守门检查 + 桌面端编译与单测
+      - name: 架构守门检查 + 代码风格 + 桌面端编译与单测
         working-directory: desktop
-        run: chmod +x gradlew && ./gradlew archCheck compileKotlin test --no-daemon
+        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck compileKotlin test --continue --no-daemon
+      - name: 出错时上传 ktlint 报告
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: ktlint-report, path: desktop/build/reports/ktlint/, if-no-files-found: ignore }
 
   # 桌面版主要在 Windows 上用；文件替换、计时这类问题只在 Windows 上出（#49），单测在 Windows 上也跑一遍
   windows-desktop-test:

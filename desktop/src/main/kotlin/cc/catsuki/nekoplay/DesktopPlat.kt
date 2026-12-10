@@ -1,3 +1,6 @@
+// JNA 绑定的函数名必须和 C / Win32 导出名一致
+@file:Suppress("ktlint:standard:function-naming")
+
 package cc.catsuki.nekoplay
 
 import androidx.compose.runtime.*

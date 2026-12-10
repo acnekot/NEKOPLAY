@@ -34,7 +34,7 @@ class SettingsPagePropertyTest {
                 val on = pages.filterValues { s in it }.keys
                 val styleOwner = s.pid in styled
                 val expected = when {
-                    s.section == "lyric" && styleOwner || s.section == "desklyric" -> if (!styleOwner || s.pid == selected) setOf("desklyric") else emptySet()
+                    (s.section == "lyric" && styleOwner) || s.section == "desklyric" -> if (!styleOwner || s.pid == selected) setOf("desklyric") else emptySet()
                     else -> setOf(s.section)
                 }
                 assertEquals(expected, on, "$s 出现在 $on\n$at")
