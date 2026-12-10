@@ -56,11 +56,4 @@ internal object SecureStore {
         runCatching { saveIndex(pid, emptyList()) }
     }
 
-    /** 插件调用入口：op = get / set / remove / keys */
-    fun call(s: JsSource, op: String, o: JSONObject): Any = when (op) {
-        "secGet" -> get(s.id, o.optString("key"))?.let { JSONObject.quote(it) } ?: "null"
-        "secSet" -> { set(s.id, o.optString("key"), if (o.isNull("value")) null else o.optString("value")); "true" }
-        "secDel" -> { remove(s.id, o.optString("key")); "true" }
-        else -> JSONArray(keys(s.id))
-    }
 }

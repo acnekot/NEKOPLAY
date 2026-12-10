@@ -31,6 +31,7 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 ## 插件体系（Plugin API v3）
 
 - 原则：新功能默认做成插件；本体只提供稳定的通用能力（播放控制、曲库读取、界面请求、定时器、入口 / 菜单挂载点、页面控件），能力名登记在 `PluginFeatures`（生成 `docs/plugin-features.json`），只增不减，插件用 `nk.host.has()` 探测。
+- 插件里返回 Promise 的接口走 `PluginOps` 操作表：一行写清操作名、需要的权限和处理函数，再在 `PluginBase.prelude` 里包一层 JS；`PluginOpsTest` 检查两边对得上、权限名都存在。
 
 - 本体不内置任何在线音源，官方插件托管于独立 MIT 仓库 `acnekot/NEKOPLAY_PLUGINS`。
 - 划分四大插件类型：`source`（音源）、`feature`（功能槽位，如 `coverflow` / `scrub`）、`page`（声明式原生页）、`motion`（外置动效引擎，如瀑布入场与长留尾缓动）。

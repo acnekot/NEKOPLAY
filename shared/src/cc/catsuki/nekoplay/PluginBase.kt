@@ -64,62 +64,9 @@ object PluginBase {
                 val rid = (args[0] as Number).toLong()
                 val op = args[1] as String
                 val o = obj(args.getOrNull(2))
-                when (op) {
-                    "resolve" -> need(s, "player.read", "player.control")
-                    "prepare", "release", "start" -> need(s, "player.control")
-                    "confirm", "prompt", "choose" -> {}
-                    "pair" -> {}
-                    "backupBind", "backupUpload" -> need(s, "backup")
-                    "credExport", "credImport" -> need(s, "credentials.sync")
-                    "busSend" -> {}
-                    "execute", "txPrepare", "txFreeze", "txCommit", "txAbort", "txTakeover" -> need(s, "player.control")
-                    "txStatus" -> need(s, "player.read", "player.control")
-                    "rsReg", "rsUpd", "rsDel", "rsTarget" -> need(s, "player.remote")
-                    "snapCreate", "snapRestore" -> need(s, "backup.snapshot")
-                    "snapInspect" -> {}
-                    "qrShow", "qrRead" -> {}
-                    "acctList", "acctRecipient", "acctExport", "acctImport" -> need(s, "accounts.migrate")
-                    "secGet", "secSet", "secDel", "secKeys" -> need(s, "storage")
-                    else -> throw SourceError("不支持的操作：$op")
-                }
-                s.asyncStart(rid) {
-                    when (op) {
-                        "resolve" -> TrackRefs.resolve(o)
-                        "prepare" -> Handoff.prepare(s, o)
-                        "release" -> Handoff.release()
-                        "confirm" -> HostAsk.confirm(s.id, o)
-                        "prompt" -> HostAsk.prompt(s.id, o)?.let { org.json.JSONObject.quote(it) } ?: "null"
-                        "choose" -> HostAsk.choose(s.id, o)?.let { if (it is String) org.json.JSONObject.quote(it) else it.toString() } ?: "null"
-                        "pair" -> PluginSessions.pair(s, o.optString("url"))
-                        "backupBind" -> PluginBackup.bind(s, o)
-                        "backupUpload" -> PluginBackup.upload(s)
-                        "credExport" -> CredSync.export(s)
-                        "credImport" -> CredSync.import(s, o)
-                        "busSend" -> PluginBus.send(s, o)
-                        "execute" -> PlayerCommands.execute(s, o)
-                        "rsReg" -> JSONObject().put("session", Remote.register(s, o))
-                        "rsUpd" -> { Remote.update(s, o.optString("session"), o); JSONObject().put("ok", true) }
-                        "rsDel" -> { Remote.unregister(s.id, o.optString("session")); JSONObject().put("ok", true) }
-                        "rsTarget" -> Remote.targetJson(s.id)
-                        "txPrepare" -> HandoffTx.prepare(s, o)
-                        "snapCreate" -> ConfigSnapshot.create(s, o)
-                        "qrShow" -> HostAsk.qrShow(s.id, o)
-                        "acctList" -> AccountMigrate.list()
-                        "acctRecipient" -> AccountMigrate.recipient()
-                        "acctExport" -> AccountMigrate.export(s, o)
-                        "acctImport" -> AccountMigrate.import(s, o)
-                        "secGet", "secSet", "secDel", "secKeys" -> SecureStore.call(s, op, o)
-                        "qrRead" -> HostAsk.qrRead(s.id, o)?.let { org.json.JSONObject.quote(it) } ?: "null"
-                        "snapInspect" -> ConfigSnapshot.inspect(o)
-                        "snapRestore" -> ConfigSnapshot.restore(s, o)
-                        "txFreeze" -> HandoffTx.freeze(o)
-                        "txCommit" -> HandoffTx.commit(s, o)
-                        "txAbort" -> HandoffTx.abort(o)
-                        "txStatus" -> HandoffTx.status(o.optString("txId"), o.optString("role").takeIf { it == "source" || it == "target" })
-                        "txTakeover" -> HandoffTx.takeover(s, o)
-                        else -> Handoff.start(o)
-                    }.let { if (it is String) it else it.toString() }
-                }
+                val def = PluginOps.ALL[op] ?: throw SourceError("不支持的操作：$op")
+                if (def.perms.isNotEmpty()) need(s, *def.perms.toTypedArray())
+                s.asyncStart(rid) { def.run(s, o).let { if (it is String) it else it.toString() } }
                 null
             }
         }
