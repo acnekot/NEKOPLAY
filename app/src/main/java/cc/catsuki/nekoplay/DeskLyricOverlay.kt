@@ -164,7 +164,8 @@ private class DeskLyricWindow(private val ctx: Context) {
     ).apply { gravity = Gravity.TOP or Gravity.START; x = 0; y = DeskLyric.y }
 
     fun show(): Boolean {
-        val compose = ComposeView(ctx).apply { setContent { NekoTheme { Content() } } }
+        // 别在 ComposeView.apply 里调叫 Content() 的函数：会解析成 ComposeView.Content()，自己调自己直到栈溢出
+        val compose = ComposeView(ctx).apply { setContent { NekoTheme { LyricBar() } } }
         val v = DragFrame(ctx, ::moveTo) { DeskLyric.y = lp.y; DeskLyric.save() }.apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
             addView(compose)
@@ -202,7 +203,7 @@ private class DeskLyricWindow(private val ctx: Context) {
         lp.alpha = if (locked && Build.VERSION.SDK_INT >= 31) ctx.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch else 1f
     }
 
-    @Composable private fun Content() {
+    @Composable private fun LyricBar() {
         var hover by remember { mutableStateOf(false) }
         var touch by remember { mutableIntStateOf(0) }
         LaunchedEffect(hover, touch) { if (hover) { delay(4000); hover = false } }
