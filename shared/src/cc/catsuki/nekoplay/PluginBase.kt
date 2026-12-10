@@ -12,13 +12,6 @@ import org.json.JSONObject
  * 和 v3 / v4 一样只增不减，插件用 nk.host.has() 探测；宿主函数挂在 __nk5 上，JS 包装在 [prelude] 里。
  */
 object PluginBase {
-    val FEATURES = listOf("player.snapshot", "events.player", "player.resolveTrack", "player.handoff", "player.mode", "events.on",
-        "ui.confirm", "ui.prompt", "ui.choose", "net.session", "net.pair",
-        "backup.transport", "credentials.sync", "bus",
-        "player.execute", "player.items",
-        "player.handoffTx", "player.localRefs", "backup.snapshot",
-        "events.lifecycle", "device.identity", "ui.qr", "accounts.migrate", "player.remote")
-
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
         if (perms.none { s.allowed(it) }) throw SourceError("插件「${s.name}」没有 ${perms.first()} 权限（未声明或已被收回）")

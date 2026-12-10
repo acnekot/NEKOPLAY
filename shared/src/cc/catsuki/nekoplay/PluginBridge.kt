@@ -21,20 +21,8 @@ import org.json.JSONObject
  */
 object PluginBridge {
     const val API = 4
-    /** 本宿主支持的能力名（只增不减；新增能力时在这里登记，插件按名字探测） */
-    val FEATURES = listOf(
-        "player.read", "player.control", "library.read", "ui.toast", "ui.open", "ui.openUrl", "ui.refresh",
-        "timer", "entries.nav", "entries.home", "actions.track", "events.track", "events.play", "events.like",
-        "nodes.switch", "nodes.slider", "nodes.select", "nodes.input", "nodes.image", "nodes.item", "nodes.progress", "nodes.tracks",
-        "lyric.transform", "page.route", "crypto.sha", "crypto.hmac", "ui.copy", "net.hosts", "perms.query", "menu.track", "meters.bar",
-        "overlay.window", "overlay.surface", "overlay.layoutFn", "settings.section", "tray.menu", "commands", "layout.tokens", "lyric.binding",
-        "view.box", "view.style", "view.fit", "view.sweep", "view.live", "view.transition", "view.toolbarColor",
-        "settings.when", "settings.color", "settings.text", "settings.desklyric", "settings.button",
-    )
-    /** 平台支持了才有的能力 */
-    fun features(): List<String> = FEATURES + PluginBase.FEATURES + SourceSessions.features +
-        (if (SecureStore.available) listOf("storage.secure") else emptyList()) +
-        (if (Plat.impl.lan != null) listOf("lan.serve", "lan.discover") else emptyList())
+    /** 能力表在 [PluginFeatures] */
+    fun features(): List<String> = PluginFeatures.current()
     /** 事件 / 钩子需要的权限：没有就收不到（插件拿不到你在听什么） */
     val HOOK_PERMS = mapOf("onTrackChange" to "player.read", "onPlayState" to "player.read", "onPlayerChange" to "player.read", "onLikeChange" to "library.read", "transformLyric" to "lyric")
     fun hookAllowed(s: JsSource, fn: String) = HOOK_PERMS[fn]?.let { s.allowed(it) } ?: true

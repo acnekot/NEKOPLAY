@@ -112,13 +112,13 @@ class PluginApiV4Test {
     }
     @Test fun hostDoesNotAdvertiseUnwiredCapabilities() {
         // nk.host.has(x) 返回 true 必须真实生效：未接上的 ui.slots 不对外声明，已接上的能力正常声明
-        assertFalse("ui.slots" in PluginBridge.FEATURES)
-        assertTrue("commands" in PluginBridge.FEATURES)
-        assertTrue("overlay.surface" in PluginBridge.FEATURES)
-        assertTrue("overlay.layoutFn" in PluginBridge.FEATURES)
+        assertFalse("ui.slots" in PluginFeatures.BASE)
+        assertTrue("commands" in PluginFeatures.BASE)
+        assertTrue("overlay.surface" in PluginFeatures.BASE)
+        assertTrue("overlay.layoutFn" in PluginFeatures.BASE)
         assertTrue(PluginPerms.ALL.any { it.id == "hotkeys" })
-        assertTrue("overlay.window" in PluginBridge.FEATURES)
-        assertTrue(listOf("view.style", "view.fit", "view.sweep", "view.toolbarColor", "settings.color").all { it in PluginBridge.FEATURES })
+        assertTrue("overlay.window" in PluginFeatures.BASE)
+        assertTrue(listOf("view.style", "view.fit", "view.sweep", "view.toolbarColor", "settings.color").all { it in PluginFeatures.BASE })
     }
 
     @Test fun onlyApiV1IsMarkedLegacy() {

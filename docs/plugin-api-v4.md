@@ -316,7 +316,7 @@ data class OverlayTreeState(
 
 ### 5.9 能力名
 
-实现合入后加入 `PluginBridge.FEATURES`，插件用 `nk.host.has()` 探测，没有时退回第 3 节的静态写法：
+实现合入后加入 `PluginFeatures`，插件用 `nk.host.has()` 探测，没有时退回第 3 节的静态写法：
 
 | 能力名 | 内容 |
 |---|---|

@@ -16,10 +16,6 @@ interface SourceSessionVault {
 }
 
 internal object SourceSessions {
-    val features get() = if (Plat.impl.sourceSessionVault == null) emptyList() else
-        listOf("source.sessions", "auth.slot", "source.resolvePlayback") +
-            if (Plat.impl.hasIsolatedWebView) listOf("auth.slot.web") else emptyList()
-
     private val slotName = Regex("[A-Za-z0-9_-]{1,48}")
     fun slot(source: JsSource): String? = source.meta["playbackSession"]
         ?.takeIf { source.isSource && slotName.matches(it) && Plat.impl.sourceSessionVault != null }

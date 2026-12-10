@@ -91,7 +91,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | 只增不减 | 同一个大版本内，本体只会新增能力，不会删除或改变已有能力的含义；旧插件不用改 |
 | 能力探测 | 插件用 `nk.host.has('名字')` 判断本体有没有某个能力，没有就降级或提示，不要靠版本号猜 |
 
-`nk.host.has` 可查询的能力名（新能力会继续往后加）：
+`nk.host.has` 可查询的能力名（新能力会继续往后加）。完整清单以 [`plugin-features.json`](plugin-features.json) 为准：`base` 是各平台都有的，`conditional` 是要看平台的（写了哪些平台会有、条件是什么），`snapshots` 是历史版本本体的能力。这份文件由本体代码生成，插件仓的冒烟测试直接读它。
 
 音源的独立登录槽与仅在线取流见 [独立播放会话](plugin-source-sessions.md)。
 
@@ -102,7 +102,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | 界面 | `ui.toast`、`ui.open`、`ui.openUrl`、`ui.refresh`、`page.route` |
 | 挂载点 | `entries.nav`、`entries.home`、`actions.track`、`menu.track`（菜单项定位 / 按来源显示 / 隐藏内置项） |
 | 局域网 | `lan.serve`、`lan.discover`（只有桌面端有，见「局域网投放」） |
-| 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`，见 [插件底座接口](plugin-api-base.md) |
+| 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`、`player.remote`、`accounts.migrate`、`storage.secure`（有系统密钥库时），见 [插件底座接口](plugin-api-base.md) |
 | 事件 | `events.track`、`events.play`、`events.like` |
 | 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks` |
 | 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query` |
