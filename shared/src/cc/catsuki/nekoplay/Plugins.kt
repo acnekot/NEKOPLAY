@@ -54,9 +54,11 @@ object Plugins {
         }
     }
     fun load() = synchronized(this) {
+        PluginLife.start()
         off = prefs.getStringSet("off", null) ?: emptySet()
         list.value = (dir.listFiles() ?: emptyArray()).filter { it.extension == "js" }.sortedBy { it.name }.map { JsSource(it) }
         loaded = true; bump()
+        PlayerSnapshot.start()
         // 老版本装的插件没有授予记录：按「声明的都授予、都看过」迁移，之后更新只问新增的权限
         list.value.forEach { if (PluginPerms.granted(it.id) == null) PluginPerms.record(it.id, it.declared, it.declared) }
         // 按需启动：已有 caps 缓存的插件不立即创建 QuickJS；首次安装的插件后台跑一次拿 caps；5 分钟未用自动释放
@@ -67,7 +69,7 @@ object Plugins {
             while (true) {
                 kotlinx.coroutines.delay(60_000L)
                 val now = System.currentTimeMillis()
-                list.value.forEach { s -> if (s.isRunning && !s.background && !s.hasTimers && s.lastUsedAt > 0L && now - s.lastUsedAt > 5 * 60_000L) s.close() }
+                list.value.forEach { s -> if (s.isRunning && !s.background && !s.hasTimers && !PluginSessions.has(s.id) && s.lastUsedAt > 0L && now - s.lastUsedAt > 5 * 60_000L) s.close() }
             }
         }
     }
@@ -129,6 +131,12 @@ object Plugins {
             targets.forEach { s -> runCatching { if (s.start() && s.has(fn)) s.call(fn, payload) } }
         }
     }
+    /** 只发给已经在跑的启用插件（生命周期通知用，不为它把闲置插件拉起来） */
+    fun emitRunning(fn: String, payload: JSONObject) {
+        val targets = list.value.filter { it.isRunning && on(it.id) && it.has(fn) && PluginBridge.hookAllowed(it, fn) }
+        if (targets.isEmpty()) return
+        scope.launch { targets.forEach { s -> runCatching { s.call(fn, payload) } } }
+    }
     /** 功能插件歌词后处理管道（如罗马音/排版清洗/翻译增强） */
     suspend fun transformLyric(track: Track, data: LyricData): LyricData {
         val targets = enabledFeatures.filter { (it.caps.isEmpty() || it.has("transformLyric")) && PluginBridge.hookAllowed(it, "transformLyric") }
@@ -169,18 +177,18 @@ object Plugins {
             val base = off - id
             if (target?.isMotion == true) base + list.value.filter { it.isMotion && it.id != id }.map { it.id } else base
         } else off + id
-        if (!v) PluginExtV4.releaseDeskStyles(id)
+        if (!v) { PluginExtV4.releaseDeskStyles(id); Plat.impl.lan?.stop(id, null) }
         off = nextOff
         prefs.edit().putStringSet("off", off).apply()
         bump()
         if (target == null || target.isSource) {
             scheduleRefresh {
-                if (v) target?.start() else target?.close()?.join()
+                if (v) target?.start() else target?.let { PluginLife.farewell(it, "disable"); it.close().join() }
                 bump()
             }
         } else {
             scope.launch {
-                if (v) target.start() else target.close().join()
+                if (v) target.start() else { PluginLife.farewell(target, "disable"); target.close().join() }
                 bump()
             }
         }
@@ -225,9 +233,10 @@ object Plugins {
     fun originOf(id: String): String = prefs.getString("origin_$id", null) ?: ""
     fun delete(id: String) {
         val wasSource = get(id)?.isSource != false
-        get(id)?.close()
+        // 在跑又接了 onLifecycle 的插件先收尾（最多 farewellMs），其余照旧马上关
+        get(id)?.let { s -> if (s.isRunning && s.has(PluginLife.EVENT)) scope.launch { PluginLife.farewell(s, "uninstall"); s.close() } else s.close() }
         File(dir, "$id.js").delete()
-        PluginExtV4.releaseDeskStyles(id)
+        PluginExtV4.releaseDeskStyles(id); Plat.impl.lan?.stop(id, null)
         PluginPerms.forget(id); prefs.edit().remove("origin_$id").apply()
         list.value = list.value.filter { it.id != id }
         off = off - id; prefs.edit().putStringSet("off", off).apply()

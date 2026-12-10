@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  */
 @Composable fun WideLayout() {
     val nav = LocalNav.current
-    val hasTrack by remember { Engine.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Engine.state.value.current != null)
+    val hasTrack by remember { Now.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Now.state.value.current != null)
     // 手机版里「打开队列」的操作，在宽屏上改为打开右侧队列面板
     LaunchedEffect(nav.queue) { if (nav.queue) { nav.side = if (nav.side == 2) 0 else 2; nav.queue = false } }
     val playerDepth = animateFloatAsState(if (nav.player && MotionEffects.pageScale && !AnimStyle.off) 1f else 0f, Motion.page(), label = "wpDepth")
@@ -330,7 +330,7 @@ import kotlinx.coroutines.launch
 
 /** 右侧面板：歌词、播放队列与评论统一平滑切换 */
 @Composable private fun SidePanel() {
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val nav = LocalNav.current
     val p = c
     val t = st.current ?: return
@@ -380,12 +380,12 @@ import kotlinx.coroutines.launch
     Column(Modifier.fillMaxSize()) {
         val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
         Row(Modifier.padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f)); LinkBtn("清空待播") { Engine.clearUpcoming() }
+            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f)); LinkBtn("清空待播") { Ctl.clearUpcoming() }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, bottom = 12.dp)) {
             itemsIndexed(st.queue, key = { i, x -> rowKey(i, x.id) }, contentType = { _, _ -> "track" }) { i, x ->
-                TrackRow(x, i == st.index, null) { Engine.playAt(i) }
+                TrackRow(x, i == st.index, null) { Ctl.playAt(i) }
             }
         }
         LocateBtn(ls, st.index)

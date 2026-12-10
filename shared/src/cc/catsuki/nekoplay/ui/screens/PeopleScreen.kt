@@ -32,7 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 // ======================= 操作菜单（底部弹出） =======================
 @Composable fun ArtistPage(pg: Page.Artist) {
     val nav = LocalNav.current
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
     val info by produceState<Artist?>(null, pg.id) { try { value = SourceApi.artist(pg.id) } catch (e: Exception) { err = e.message } }
     val albums by produceState<List<Album>>(emptyList(), pg.id) { runCatching { value = SourceApi.artistAlbums(pg.id) } }
@@ -62,8 +62,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
                 }
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
-                    PrimaryBar("播放热门歌曲", NIcons.play, Modifier.weight(1f)) { Engine.playList(hot, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Engine.playList(hot, 0, shuffle = true) }
+                    PrimaryBar("播放热门歌曲", NIcons.play, Modifier.weight(1f)) { Ctl.playList(hot, 0) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(hot, 0, shuffle = true) }
                     if (SourceApi.loggedIn && a != null) {
                         Spacer(Modifier.width(10.dp))
                         FollowBtn(a.followed, "关注", "已关注") { on -> SourceApi.followArtist(pg.id, on) }
@@ -103,14 +103,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
         }
         item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("HOT SONGS", 12.dp) { T("${two(hot.size)} 首", 13, p.s, mono = true) } } }
         if (a == null && err == null) item { T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp)) }
-        itemsIndexed(hot, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Engine.playList(hot, i) } }
+        itemsIndexed(hot, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(hot, i) } }
     }
 }
 
 // ======================= 专辑页 =======================
 @Composable fun AlbumPage(pg: Page.Album) {
     val nav = LocalNav.current
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
     val data by produceState<Pair<Album, List<Track>>?>(null, pg.id) { try { value = SourceApi.album(pg.id) } catch (e: Exception) { err = e.message } }
     val list = data?.second ?: emptyList()
@@ -134,8 +134,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
                 }
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
-                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Engine.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Engine.playList(list, 0, shuffle = true) }
+                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(list, 0, shuffle = true) }
                     if (SourceApi.loggedIn) {
                         val subbed by produceState<Boolean?>(null, pg.id) { value = runCatching { SourceApi.subAlbums().any { it.id == pg.id } }.getOrDefault(false) }
                         Spacer(Modifier.width(10.dp)); FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subAlbum(pg.id, on); Store.refreshPlaylists() }
@@ -146,7 +146,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
                 else if (data == null) T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
             }
         }
-        itemsIndexed(list, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Engine.playList(list, i) } }
+        itemsIndexed(list, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) } }
     }
 }
 

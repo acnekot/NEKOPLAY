@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.Intent
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -17,6 +21,8 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         Plat.impl = AndroidPlat(this)
         Boot.init()
+        // 要在设置读完之后：开关、位置、锁定都从设置里来
+        AndroidDeskLyric.start(this)
     }
 
     // 图片：内存缓存 24MB，磁盘缓存 200MB；音源插件声明的 CDN 请求头（MediaHeaders）在这里附加，避免 403
@@ -45,18 +51,29 @@ class App : Application(), SingletonImageLoader.Factory {
 }
 
 /** 通知栏 / 锁屏 / 耳机按键的播放控制 */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private var remotePlayer: RemoteSessionPlayer? = null
     override fun onCreate() {
         super.onCreate()
         session = MediaSession.Builder(this, AndroidPlat.exoAudio.player)
             .setSessionActivity(MainActivity.openPlayerPendingIntent(this, 100))
             .build()
+        // 控制远端会话（#57）时通知栏 / 锁屏换成那台设备，切回本机再换回来
+        scope.launch {
+            Remote.active.map { it != null }.distinctUntilChanged().collect { remote ->
+                val s = session ?: return@collect
+                if (remote) s.player = (remotePlayer ?: RemoteSessionPlayer().also { remotePlayer = it })
+                else { s.player = AndroidPlat.exoAudio.player; remotePlayer?.release(); remotePlayer = null }
+            }
+        }
     }
     override fun onGetSession(info: MediaSession.ControllerInfo) = session
     override fun onTaskRemoved(rootIntent: Intent?) {
         Engine.savePosition()
         if (!Engine.isPlaying) stopSelf()
     }
-    override fun onDestroy() { session?.release(); session = null; super.onDestroy() }
+    override fun onDestroy() { scope.cancel(); session?.release(); session = null; remotePlayer?.release(); remotePlayer = null; super.onDestroy() }
 }

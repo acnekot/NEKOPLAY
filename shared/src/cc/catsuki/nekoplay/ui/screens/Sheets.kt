@@ -45,15 +45,15 @@ fun trackActions(nav: Nav, t: Track, fromPl: String? = null) {
     val liked = t.id in Store.likedIds.value
     val items = mutableListOf<Pair<String, SheetItem>>()
     fun add(id: String, item: SheetItem) { items += id to item }
-    add("next", SheetItem("下一首播放") { Engine.enqueueNext(t); nav.toast = "已加入「下一首播放」" })
-    add("queue", SheetItem("加入播放队列") { Engine.enqueue(t); nav.toast = "已加入播放队列" })
+    add("next", SheetItem("下一首播放") { Ctl.enqueueNext(t); nav.toast = "已加入「下一首播放」" })
+    add("queue", SheetItem("加入播放队列") { Ctl.enqueue(t); nav.toast = "已加入播放队列" })
     // 本地 / WebDAV 的歌：没有在线来源的那几项
     if (t.local) {
         add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」") { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已加入「本机喜欢」" })
         add("addToPlaylist", SheetItem("添加到歌单…") { addToPlaylist(nav, t) })
         if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true) { LocalLib.remove(fromPl, t.id); nav.toast = "已从歌单删除" })
         if (Features.on("card")) add("card", SheetItem("歌词卡片") { nav.player = false; nav.push(Page.LyricCard(t)) })
-        if (Features.on("offset") && Engine.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移") { offsetSheet(nav, t) })
+        if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移") { offsetSheet(nav, t) })
         add("effects", SheetItem("效果器 / 均衡器") { nav.player = false; nav.push(Page.Effects) })
         if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)") { nav.player = false; nav.push(Page.Vst) })
         nav.sheet = SheetSpec(t.title, t.artist, withPluginMenu(nav, t, items))
@@ -72,7 +72,7 @@ fun trackActions(nav: Nav, t: Track, fromPl: String? = null) {
     add("comments", SheetItem("查看评论") { nav.comments = t })
     if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科") { nav.player = false; nav.push(Page.SongWiki(t)) })
     if (Features.on("card")) add("card", SheetItem("歌词卡片") { nav.player = false; nav.push(Page.LyricCard(t)) })
-    if (Features.on("offset") && Engine.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.of(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }) { offsetSheet(nav, t) })
+    if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.of(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }) { offsetSheet(nav, t) })
     add("effects", SheetItem("效果器 / 均衡器") { nav.player = false; nav.push(Page.Effects) })
     if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)") { nav.player = false; nav.push(Page.Vst) })
     add("similar", SheetItem("相似歌曲") { nav.player = false; nav.push(Page.Detail("simi", t.id, "相似：${t.title}", t.cover)) })

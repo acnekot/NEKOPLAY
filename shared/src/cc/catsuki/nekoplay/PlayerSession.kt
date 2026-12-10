@@ -1,0 +1,144 @@
+package cc.catsuki.nekoplay
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.random.Random
+
+/**
+ * 队列项 ID（#57）：同一首歌在队列里出现多次时也能分清是哪一项。
+ * 队列每次变化后按「最长公共子序列 + 同曲目就近配对」把旧 ID 挪到新队列上，留下来的项 ID 不变，移动的项也尽量保留 ID。
+ */
+object QueueItems {
+    /** 每次启动 App 换一个，插件据此知道对方重启过（修订号从头算） */
+    val sessionId: String = (1..8).joinToString("") { "%02x".format(Random.nextInt(256)) }
+    private var ref: List<Track>? = null
+    private var ids: List<String> = emptyList()
+    private var seq = 0L
+
+    @Synchronized fun of(queue: List<Track>): List<String> {
+        if (queue === ref) return ids
+        val old = ref?.map { it.id } ?: emptyList()
+        val new = queue.map { it.id }
+        ids = remap(old, ids, new) { "q" + (++seq).toString(36) }
+        ref = queue
+        return ids
+    }
+
+    internal fun remap(old: List<String>, oldIds: List<String>, new: List<String>, fresh: () -> String): List<String> {
+        val out = arrayOfNulls<String>(new.size)
+        if (old.size * new.size <= 4_000_000) {
+            // 最长公共子序列：保持相对顺序的项沿用原来的 ID
+            val dp = Array(old.size + 1) { IntArray(new.size + 1) }
+            for (i in old.indices.reversed()) for (j in new.indices.reversed())
+                dp[i][j] = if (old[i] == new[j]) dp[i + 1][j + 1] + 1 else maxOf(dp[i + 1][j], dp[i][j + 1])
+            var i = 0; var j = 0
+            val used = BooleanArray(old.size)
+            while (i < old.size && j < new.size) when {
+                old[i] == new[j] -> { out[j] = oldIds.getOrNull(i); used[i] = true; i++; j++ }
+                dp[i + 1][j] >= dp[i][j + 1] -> i++
+                else -> j++
+            }
+            // 剩下的同曲目项（被移动过的）就近配对
+            val left = HashMap<String, ArrayDeque<Int>>()
+            old.indices.filter { !used[it] }.forEach { left.getOrPut(old[it]) { ArrayDeque() }.addLast(it) }
+            for (k in new.indices) if (out[k] == null) left[new[k]]?.removeFirstOrNull()?.let { out[k] = oldIds.getOrNull(it) }
+        }
+        return out.map { it ?: fresh() }
+    }
+
+    fun indexOf(itemId: String): Int = synchronized(this) { of(Engine.state.value.queue).indexOf(itemId) }
+}
+
+/**
+ * 带回执的播放命令（#57 player.session.execute）：命令在主线程上对照「期望」检查后执行，
+ * 返回执行后的修订号和快照；涉及加载的命令可以 wait 到真正开始（或失败）再返回。
+ */
+object PlayerCommands {
+    private fun fail(reason: String, msg: String) = JSONObject().put("ok", false).put("reason", reason).put("message", msg)
+    private fun tracks(s: JsSource, a: JSONArray?): List<Track> =
+        (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it)?.let { o ->
+            // 远端会话转来的命令带的是跨设备引用（有 kind），在这台设备上按引用构造曲目
+            if (o.has("kind")) TrackRefs.lazyTrack(s, o) else PluginBridge.trackFrom(s, o).takeIf { t -> t.id.isNotEmpty() } } }
+
+    suspend fun execute(s: JsSource, c: JSONObject): JSONObject {
+        val op = c.optString("op")
+        val r = withContext(Dispatchers.Main) { apply(s, op, c) }
+        if (!r.optBoolean("ok")) return r.put("snapshot", PlayerSnapshot.json(queue = false))
+        val loads = op in setOf("next", "prev", "playItem", "replace") && Engine.state.value.let { it.loading || it.want }
+        if (loads && c.optBoolean("wait")) {
+            val t0 = System.currentTimeMillis(); val target = Engine.state.value.current?.id
+            while (System.currentTimeMillis() - t0 < Handoff.READY_TIMEOUT_MS) {
+                delay(100)
+                val st = Engine.state.value
+                if (st.current?.id != target) return fail("superseded", "执行期间又换了歌").put("snapshot", PlayerSnapshot.json(queue = false))
+                if (!st.loading) {
+                    if (Engine.error.value != null && !Engine.ready) return fail("load_failed", Engine.error.value ?: "打不开这首歌").put("snapshot", PlayerSnapshot.json(queue = false))
+                    break
+                }
+            }
+        }
+        val snap = PlayerSnapshot.json(queue = false)
+        return JSONObject().put("ok", true).put("settled", !loads || c.optBoolean("wait")).put("rev", snap.getLong("rev"))
+            .put("queueRev", snap.getLong("queueRev")).put("snapshot", snap)
+    }
+
+    /** 在主线程里：先核对期望（队列修订号、当前项），再执行 */
+    private fun apply(s: JsSource, op: String, c: JSONObject): JSONObject {
+        val st = Engine.state.value
+        val ids = QueueItems.of(st.queue)
+        PlayerSnapshot.json(queue = false) // 让修订号追上当前状态
+        c.optJSONObject("expect")?.let { e ->
+            if (e.has("queueRev") && e.optLong("queueRev") != PlayerSnapshot.queueRev) return fail("conflict", "队列已经变了（期望修订号 ${e.optLong("queueRev")}，现在 ${PlayerSnapshot.queueRev}）")
+            if (e.has("item") && e.optString("item") != ids.getOrNull(st.index)) return fail("conflict", "当前播放的已经不是期望的那一项")
+        }
+        fun idx(key: String): Int? = c.optString(key).takeIf { it.isNotEmpty() }?.let { ids.indexOf(it) }?.takeIf { it >= 0 }
+        when (op) {
+            "play" -> if (!st.playing && !(st.loading && st.want)) { if (st.current == null) return fail("empty", "没有要放的歌"); Engine.toggle() }
+            "pause" -> if (st.loading && st.want) Engine.toggle() else if (st.playing) Engine.pause()
+            "toggle" -> Engine.toggle()
+            "next" -> { if (st.queue.isEmpty()) return fail("empty", "队列是空的"); Engine.next() }
+            "prev" -> { if (st.queue.isEmpty()) return fail("empty", "队列是空的"); Engine.prev() }
+            "seek" -> { if (st.current == null) return fail("empty", "没有在放的歌"); Engine.seek(c.optLong("position").coerceAtLeast(0L)) }
+            "playItem" -> {
+                val i = idx("item") ?: return fail("not_found", "队列里没有这一项")
+                if (c.has("position")) Engine.prepare(st.queue, i, c.optLong("position").coerceAtLeast(0L)).also { Engine.toggle() } else Engine.playAt(i)
+            }
+            "add" -> {
+                val add = tracks(s, c.optJSONArray("tracks")).ifEmpty { return fail("invalid", "缺少 tracks") }
+                if (st.queue.isEmpty()) { Engine.prepare(add, 0, 0L); return JSONObject().put("ok", true) }
+                val at = when (val a = c.optString("after", "end")) {
+                    "end" -> st.queue.size
+                    "current" -> st.index + 1
+                    else -> (ids.indexOf(a).takeIf { it >= 0 } ?: return fail("not_found", "队列里没有这一项")) + 1
+                }
+                Engine.editQueue(st.queue.toMutableList().apply { addAll(at, add) }, if (at <= st.index) st.index + add.size else st.index)
+            }
+            "remove" -> {
+                val i = idx("item") ?: return fail("not_found", "队列里没有这一项")
+                if (i == st.index) return fail("invalid", "不能移除正在放的这一项，先切到别的歌")
+                Engine.editQueue(st.queue.toMutableList().apply { removeAt(i) }, if (i < st.index) st.index - 1 else st.index)
+            }
+            "move" -> {
+                val i = idx("item") ?: return fail("not_found", "队列里没有这一项")
+                val to = c.optInt("to", -1).takeIf { it in st.queue.indices } ?: return fail("invalid", "to 要是 0 到 ${st.queue.size - 1}")
+                val q = st.queue.toMutableList(); val t = q.removeAt(i); q.add(to, t)
+                val cur = when { i == st.index -> to; i < st.index && to >= st.index -> st.index - 1; i > st.index && to <= st.index -> st.index + 1; else -> st.index }
+                Engine.editQueue(q, cur)
+            }
+            "clearUpcoming" -> Engine.clearUpcoming()
+            "replace" -> {
+                val list = tracks(s, c.optJSONArray("tracks")).ifEmpty { return fail("invalid", "缺少 tracks") }
+                val i = c.optInt("index", 0).takeIf { it in list.indices } ?: return fail("invalid", "index 超出范围")
+                val mode = c.optString("mode").takeIf { it.isNotEmpty() }?.let { PlayerSnapshot.modeOf(it) ?: return fail("invalid", "不认识的播放模式：$it") }
+                Engine.prepare(list, i, c.optLong("position").coerceAtLeast(0L), mode)
+                if (c.optBoolean("play", true)) Engine.toggle()
+            }
+            "mode" -> Engine.setMode(PlayerSnapshot.modeOf(c.optString("mode")) ?: return fail("invalid", "播放模式只能是 loop_all / loop_one / shuffle"))
+            else -> return fail("invalid", "不支持的命令：$op")
+        }
+        return JSONObject().put("ok", true)
+    }
+}

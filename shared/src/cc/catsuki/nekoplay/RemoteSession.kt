@@ -1,0 +1,241 @@
+package cc.catsuki.nekoplay
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 远端会话（#57 player.session.registerProvider）：插件把另一台设备的播放状态发布进来，用户可以选它当「当前会话」。
+ * 本机实际播放的永远是 [Engine]；界面、系统媒体控件、快捷键读 [Now]、发命令走 [Ctl]，由当前目标决定去本机还是转给插件。
+ * 远端掉线时保留目标、显示断开，命令不发、也不落到本机；重连后插件推最新快照，断线期间的操作不重放。
+ */
+object Remote {
+    const val CMD_TIMEOUT_MS = 8_000L
+    const val MAX_PER_PLUGIN = 8
+    const val MAX_QUEUE = 2000
+    val OPS = listOf("play", "pause", "toggle", "next", "prev", "seek", "playItem", "add", "remove", "move", "clearUpcoming", "replace", "mode")
+
+    class Session(
+        val key: String, val pid: String, val sid: String, val name: String, val platform: String,
+        val connected: Boolean, val ops: Set<String>, val error: String, val actions: List<Pair<String, String>>,
+        val state: PlayState, val items: List<String>, val position: Long, val posAt: Long, val duration: Long,
+    ) {
+        fun posNow(now: Long = System.currentTimeMillis()): Long {
+            val p = if (state.playing && connected) position + (now - posAt) else position
+            return if (duration > 0) p.coerceIn(0, duration) else p.coerceAtLeast(0)
+        }
+        internal fun with(connected: Boolean = this.connected, error: String = this.error, ops: Set<String> = this.ops, name: String = this.name,
+                          actions: List<Pair<String, String>> = this.actions, state: PlayState = this.state, items: List<String> = this.items,
+                          position: Long = this.position, posAt: Long = this.posAt, duration: Long = this.duration) =
+            Session(key, pid, sid, name, platform, connected, ops, error, actions, state, items, position, posAt, duration)
+    }
+
+    val sessions = MutableStateFlow<List<Session>>(emptyList())
+    /** 当前展示和控制的远端会话；null = 本机 */
+    val active = MutableStateFlow<Session?>(null)
+    /** 远端会话的进度（按快照采样点推算） */
+    val pos = MutableStateFlow(0L)
+    /** 给用户看的提示（断开没发出、远端拒绝、切回本机） */
+    val notice = MutableStateFlow<String?>(null)
+    private var target: String? = null
+    private var seq = 0
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var ticker: Job? = null
+
+    private fun refresh() {
+        val a = sessions.value.firstOrNull { it.key == target }
+        if (a == null && target != null) target = null
+        active.value = a
+        if (a != null) { pos.value = a.posNow(); if (ticker?.isActive != true) ticker = scope.launch { tick() } }
+    }
+    private suspend fun tick() { while (kotlinx.coroutines.currentCoroutineContext().isActive) { val a = active.value ?: break; pos.value = a.posNow(); delay(250) } }
+
+    private fun src(pid: String) = Plugins.get(pid)
+
+    // ---------- 插件这一侧 ----------
+    fun register(s: JsSource, o: JSONObject): String = synchronized(this) {
+        if (sessions.value.count { it.pid == s.id } >= MAX_PER_PLUGIN) throw SourceError("远端会话最多 $MAX_PER_PLUGIN 个")
+        val name = o.optString("name").trim().take(40).ifEmpty { throw SourceError("缺少设备名 name") }
+        val sid = "r" + (++seq).toString(36)
+        val ops = o.optJSONArray("ops")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in OPS }.toSet() } ?: OPS.toSet()
+        val empty = Session("${s.id}/$sid", s.id, sid, name, o.optString("platform").take(16), o.optBoolean("connected", true), ops, "", emptyList(),
+            PlayState(), emptyList(), 0L, System.currentTimeMillis(), 0L)
+        sessions.value = sessions.value + merge(s, empty, o)
+        refresh()
+        sid
+    }
+
+    fun update(s: JsSource, sid: String, o: JSONObject): Unit = synchronized(this) {
+        val cur = sessions.value.firstOrNull { it.pid == s.id && it.sid == sid } ?: throw SourceError("没有这个远端会话：$sid")
+        sessions.value = sessions.value.map { if (it === cur) merge(s, cur, o) else it }
+        refresh()
+    }
+
+    fun unregister(pid: String, sid: String?) {
+        val gone = synchronized(this) {
+            val g = sessions.value.filter { it.pid == pid && (sid == null || it.sid == sid) }
+            sessions.value = sessions.value - g.toSet()
+            g.firstOrNull { it.key == target }.also { refresh() }
+        }
+        if (gone != null) notice.value = tr("远端会话已关闭，已切回本机") + "：${gone.name}"
+    }
+    /** 插件关掉、被删或收回权限：它发布的会话全部撤掉 */
+    fun dropPlugin(pid: String) = unregister(pid, null)
+
+    private fun merge(s: JsSource, cur: Session, o: JSONObject): Session {
+        var n = cur
+        if (o.has("name")) n = n.with(name = o.optString("name").trim().take(40).ifEmpty { cur.name })
+        if (o.has("connected")) n = n.with(connected = o.optBoolean("connected"))
+        if (o.has("error")) n = n.with(error = o.optString("error").take(200))
+        if (o.has("ops")) n = n.with(ops = o.optJSONArray("ops")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in OPS }.toSet() } ?: cur.ops)
+        o.optJSONArray("actions")?.let { a ->
+            n = n.with(actions = (0 until minOf(a.length(), 6)).mapNotNull { a.optJSONObject(it) }
+                .mapNotNull { x -> x.optString("id").takeIf { it.isNotEmpty() }?.let { it to x.optString("label").take(24).ifEmpty { it } } })
+        }
+        o.optJSONObject("snapshot")?.let { n = snapshot(s, n, it) }
+        return n
+    }
+
+    /** 和 nk.player.snapshot({ queue:true }) 同样的格式；不带 queue 时沿用上次的队列 */
+    internal fun snapshot(s: JsSource, cur: Session, o: JSONObject): Session {
+        val qa = o.optJSONArray("queue")
+        var items = cur.items
+        val queue: List<Track> = if (qa != null) {
+            val ia = o.optJSONArray("items")
+            val n = minOf(qa.length(), MAX_QUEUE)
+            items = (0 until n).map { ia?.optString(it)?.takeIf { x -> x.isNotEmpty() } ?: "i$it" }
+            (0 until n).map { trackOf(s, qa.optJSONObject(it) ?: JSONObject(), items[it]) }
+        } else cur.state.queue
+        val item = o.optString("itemId").takeIf { it.isNotEmpty() && it != "null" }
+        var index = item?.let { items.indexOf(it) }?.takeIf { it >= 0 } ?: o.optInt("index", cur.state.index)
+        var q = queue
+        // 只有当前曲目、没有队列（比如事件里的快照）：先把它当成一首的队列
+        if (q.isEmpty()) o.optJSONObject("track")?.let { q = listOf(trackOf(s, it, item ?: "i0")); items = listOf(item ?: "i0"); index = 0 }
+        val playing = o.optBoolean("playing", cur.state.playing)
+        val st = PlayState(queue = q, index = index.coerceIn(-1, q.lastIndex), playing = playing, loading = o.optBoolean("loading", false),
+            mode = PlayerSnapshot.modeOf(o.optString("mode")) ?: cur.state.mode, want = playing)
+        val dur = o.optLong("duration", st.current?.durationMs ?: 0L)
+        return cur.with(state = st, items = items, position = o.optLong("position", cur.posNow()), posAt = System.currentTimeMillis(), duration = dur)
+    }
+
+    /** 远端曲目只用来显示：带引用的尽量换成本机能认的曲目（歌词、喜欢能用），否则只留显示信息 */
+    private fun trackOf(s: JsSource, o: JSONObject, item: String): Track {
+        val ref = o.optJSONObject("ref") ?: o.takeIf { it.has("kind") }
+        ref?.let { r -> runCatching { TrackRefs.lazyTrack(s, r) }.getOrNull()?.let { return it } }
+        val m = ref ?: o
+        val id = o.optString("id").takeIf { it.startsWith("@") } ?: "remote:$item"
+        return Track(id, m.optString("title"), m.optString("artist").ifEmpty { "未知艺人" }, m.optString("album"), m.optLong("duration"),
+            m.optString("cover").takeIf { it.startsWith("https://") || it.startsWith("http://") })
+    }
+
+    // ---------- 用户这一侧 ----------
+    /** 选当前会话：null = 本机。通知双方插件（可选导出 onSessionTarget） */
+    fun select(key: String?) {
+        val (old, new) = synchronized(this) {
+            val o = active.value; target = key?.takeIf { k -> sessions.value.any { it.key == k } }; refresh(); o to active.value
+        }
+        if (old?.key == new?.key) return
+        old?.let { hook(it, "onSessionTarget", JSONObject().put("session", it.sid).put("selected", false)) }
+        new?.let { hook(it, "onSessionTarget", JSONObject().put("session", it.sid).put("selected", true)) }
+    }
+    private fun hook(a: Session, fn: String, payload: JSONObject) {
+        scope.launch { runCatching { src(a.pid)?.takeIf { it.isRunning && it.has(fn) }?.call(fn, payload) } }
+    }
+
+    /** 把命令转给发布这个会话的插件；断开时不发（也不落到本机），只提示 */
+    fun send(a: Session, c: JSONObject) {
+        val op = c.optString("op")
+        if (!a.connected && op != "action") { notice.value = tr("设备已断开，这次操作没有发出") + "：${a.name}"; return }
+        if (op != "action" && op !in a.ops) { notice.value = tr("这台设备不支持这个操作") + "：${a.name}"; return }
+        if (op == "seek") synchronized(this) {
+            // 先在本机把进度挪过去，不用等对方回快照
+            sessions.value = sessions.value.map { if (it.key == a.key) it.with(position = c.optLong("position"), posAt = System.currentTimeMillis()) else it }
+            refresh()
+        }
+        scope.launch {
+            val p = src(a.pid)
+            val r = if (p == null || !p.start() || !p.has("onRemoteCommand")) null
+                else withTimeoutOrNull(CMD_TIMEOUT_MS) {
+                    runCatching { p.call("onRemoteCommand", JSONObject(c.toString()).put("session", a.sid)) }.getOrElse { JSONObject().put("ok", false).put("message", it.message) }
+                }
+            val o = r as? JSONObject
+            when {
+                r == null -> notice.value = tr("设备没有回应") + "：${a.name}"
+                o?.optBoolean("ok", true) == false -> notice.value = o.optString("message").ifEmpty { tr("设备没有执行这个操作") + "：${a.name}" }
+            }
+            o?.optJSONObject("snapshot")?.let { snap -> p?.let { runCatching { update(it, a.sid, JSONObject().put("snapshot", snap)) } } }
+        }
+    }
+
+    fun json(a: Session) = JSONObject().put("session", a.sid).put("name", a.name).put("connected", a.connected)
+    fun targetJson(pid: String): JSONObject = active.value?.let { if (it.pid == pid) json(it).put("kind", "remote") else JSONObject().put("kind", "other") }
+        ?: JSONObject().put("kind", "local")
+    fun reset() = synchronized(this) { sessions.value = emptyList(); target = null; refresh() }
+}
+
+/** 一个随时能读、能订阅的「二选一」状态：值直接读源头，订阅时合并两路 */
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+private class Pick<T>(private val get: () -> T, private val flow: Flow<T>) : StateFlow<T> {
+    override val value: T get() = get()
+    override val replayCache: List<T> get() = listOf(value)
+    override suspend fun collect(collector: FlowCollector<T>): Nothing { flow.distinctUntilChanged().collect(collector); awaitCancellation() }
+}
+
+/** 界面和系统媒体控件读的「当前会话」：选了远端就是远端，否则是本机 */
+object Now {
+    val state: StateFlow<PlayState> = Pick({ Remote.active.value?.state ?: Engine.state.value }, combine(Engine.state, Remote.active) { e, r -> r?.state ?: e })
+    val position: StateFlow<Long> = Pick({ Remote.active.value?.posNow() ?: Engine.position.value },
+        combine(Engine.position, Remote.pos, Remote.active) { e, r, a -> if (a != null) r else e })
+    val remote: Boolean get() = Remote.active.value != null
+    val isPlaying: Boolean get() = Remote.active.value?.state?.playing ?: Engine.isPlaying
+}
+
+/**
+ * 界面、系统媒体控件、快捷键、托盘发的播放命令：当前会话是本机就交给 [Engine]，是远端就转成 player.execute 同样格式的命令发给插件。
+ * 插件在播放设备上执行收到的命令时调 nk.player.execute，走的是本机入口，不会再被转走。
+ */
+object Ctl {
+    private fun cur() = Remote.active.value
+    private inline fun route(local: () -> Unit, cmd: (Remote.Session) -> JSONObject?) {
+        val a = cur() ?: return local()
+        cmd(a)?.let { Remote.send(a, it) } ?: run { Remote.notice.value = tr("正在控制别的设备，切回本机后再用这个功能") + "：${a.name}" }
+    }
+    private fun op(name: String) = JSONObject().put("op", name)
+    private fun enc(t: Track): JSONObject = TrackRefs.refOf(t) ?: PluginBridge.trackJson(t)
+
+    fun toggle() = route({ Engine.toggle() }) { op("toggle") }
+    fun pause() = route({ Engine.pause() }) { op("pause") }
+    fun next() = route({ Engine.next() }) { op("next") }
+    fun prev() = route({ Engine.prev() }) { op("prev") }
+    fun seek(ms: Long) = route({ Engine.seek(ms) }) { op("seek").put("position", ms.coerceAtLeast(0)) }
+    fun playAt(i: Int) = route({ Engine.playAt(i) }) { a -> a.items.getOrNull(i)?.let { op("playItem").put("item", it) } }
+    fun setMode(m: Mode) = route({ Engine.setMode(m) }) { op("mode").put("mode", PlayerSnapshot.modeName(m)) }
+    fun cycleMode() = setMode(Mode.entries[(Now.state.value.mode.ordinal + 1) % 3])
+    fun removeAt(i: Int) = route({ Engine.removeAt(i) }) { a -> a.items.getOrNull(i)?.let { op("remove").put("item", it) } }
+    fun enqueue(t: Track) = route({ Engine.enqueue(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "end") }
+    fun enqueueNext(t: Track) = route({ Engine.enqueueNext(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "current") }
+    fun clearUpcoming() = route({ Engine.clearUpcoming() }) { op("clearUpcoming") }
+    fun playList(list: List<Track>, start: Int, shuffle: Boolean = false) = route({ Engine.playList(list, start, shuffle) }) {
+        if (list.isEmpty()) return@route null
+        val l = (if (shuffle) list.shuffled() else list).take(Remote.MAX_QUEUE)
+        op("replace").put("tracks", JSONArray(l.map { enc(it) })).put("index", if (shuffle) 0 else start.coerceIn(0, l.lastIndex))
+            .apply { if (shuffle) put("mode", "shuffle") }
+    }
+    fun startFm(onError: (String) -> Unit = {}) = route({ Engine.startFm(onError) }) { null }
+    fun fmTrash() = route({ Engine.fmTrash() }) { null }
+}

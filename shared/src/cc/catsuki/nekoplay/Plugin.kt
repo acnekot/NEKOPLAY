@@ -91,7 +91,7 @@ class JsSource(val file: File) {
             "profile" in caps && "stream" !in caps -> PluginKind.MOTION
             "render" in caps && "stream" !in caps -> PluginKind.PAGE
             featureSlot.isNotEmpty() || (caps.isNotEmpty() && "stream" !in caps && "search" !in caps &&
-                listOf("manifest", "config", "onTrackChange", "onPlayState", "transformLyric", "action").any { it in caps }) -> PluginKind.FEATURE
+                listOf("manifest", "config", "onTrackChange", "onPlayState", "onPlayerChange", "transformLyric", "action").any { it in caps }) -> PluginKind.FEATURE
             else -> PluginKind.SOURCE
         }
     }
@@ -128,6 +128,8 @@ class JsSource(val file: File) {
     var error by mutableStateOf<String?>(null); private set
     val isRunning get() = js != null
     fun has(cap: String) = cap in caps
+    /** 运行中用 nk.on 订阅的事件也算插件能接的（不写进缓存：下次启动时脚本会重新订阅） */
+    internal fun addCap(c: String) { if (c.isNotEmpty() && c !in caps) caps = caps + c }
     /** 是否支持任意登录方式（扫码 / 网页 / Cookie） */
     val canLogin: Boolean get() = has("loginQr") || has("loginWeb") || has("setCookie")
     suspend fun start(): Boolean = lock.withLock {
@@ -138,9 +140,11 @@ class JsSource(val file: File) {
             q.memoryLimit = MEMORY_LIMIT
             installHost(q)
             PluginBridge.install(this, q)
+            PluginBase.install(this, q)
             watch(q)
             runJs(q, prelude(), "prelude.js")
             runJs(q, PluginBridge.prelude, "prelude3.js")
+            runJs(q, PluginBase.prelude, "prelude5.js")
             runJs(q, file.readText(), file.name)
             val c = JSONArray(runJs(q, "__caps()", "caps.js") as String).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
             val m = runJs(q, "__media()", "media.js") as String
@@ -186,6 +190,7 @@ class JsSource(val file: File) {
      * 后台可能正好在把网络结果交回脚本（evaluate 中途），不拿锁就销毁会让原生层崩溃。
      */
     fun close(): kotlinx.coroutines.Job {
+        PluginSessions.closeAll(id, this); HostAsk.dropAll(id); Remote.dropPlugin(id)
         scope.coroutineContext.cancelChildren(); synchronized(timers) { timers.clear() }
         return closer.launch {
             lock.withLock {
@@ -243,9 +248,12 @@ class JsSource(val file: File) {
     /** 同一个插件最多同时 8 个网络请求，多的排队 */
     private val net = kotlinx.coroutines.sync.Semaphore(8)
     /** 网络请求在脚本外面跑，完成后把结果交回脚本 */
-    private fun httpStart(rid: Long, req: String) {
+    private fun httpStart(rid: Long, req: String) = asyncStart(rid) { net.withPermit { PluginNet.http(this@JsSource, JSONObject(req)).toString() } }
+
+    /** 耗时操作在脚本外面跑，完成后把结果交回脚本里 __later 给的 Promise（nk.http、nk.lan.discover） */
+    internal fun asyncStart(rid: Long, block: suspend () -> String) {
         scope.launch {
-            val r = try { net.withPermit { true to PluginNet.http(this@JsSource, JSONObject(req)).toString() } }
+            val r = try { true to block() }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { false to (e.message ?: e.toString()) }
             runCatching { lock.withLock { val q = js ?: return@withLock; results[rid] = r; runJs(q, "__resolve($rid)", "resolve.js") } }
         }
@@ -299,7 +307,8 @@ class JsSource(val file: File) {
         /** 脚本运行前先注入的工具：nk.http / nk.md5 / nk.aes / nk.store / nk.log / nk.host，以及注册入口 */
         fun prelude() = """
             const __p = {}; let __seq = 0;
-            const __http = (req) => new Promise((res, rej) => { const id = ++__seq; __p[id] = { res, rej }; __host.httpStart(id, req); });
+            globalThis.__later = (start) => new Promise((res, rej) => { const id = ++__seq; __p[id] = { res, rej }; start(id); });
+            const __http = (req) => __later(id => __host.httpStart(id, req));
             globalThis.__resolve = (id) => { const p = __p[id]; delete __p[id]; const r = JSON.parse(__host.take(id) || '[false,"无结果"]'); if (p) r[0] ? p.res(r[1]) : p.rej(new Error(r[1])); };
             globalThis.__call = (cid, fn, args) => { __invoke(fn, args).then(r => __host.done(cid, true, r), e => __host.done(cid, false, String(e && e.message || e))); };
             globalThis.nk = {

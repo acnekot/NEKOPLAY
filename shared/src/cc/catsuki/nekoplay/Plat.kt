@@ -124,6 +124,8 @@ interface PlatImpl {
     fun systemSeed(): Int? = null
     /** 当前网络是否按流量计费（手机流量 / 热点） */
     fun metered(): Boolean = false
+    /** 设备名（给插件的 device.identity 用）：电脑名、手机型号等 */
+    fun deviceName(): String = name
     /** 扫描本地音乐 */
     fun scanLocal(): List<LocalSong>
     /** 读取音乐的权限：(已允许, 去申请) */
@@ -169,6 +171,10 @@ interface PlatImpl {
     val deviceAudio: DeviceAudio? get() = null
     /** 浮窗识曲（#42）；平台不支持时为 null */
     val floatRecognize: FloatRecognize? get() = null
+    /** 把歌临时放到局域网上（#46 投放）；平台不支持时为 null */
+    val lan: LanHost? get() = null
+    /** 手机桌面歌词（#53）：在其他应用上层显示歌词；电脑版的悬浮窗不走这里，不支持的平台为 null */
+    val deskLyric: DeskLyricHost? get() = null
 }
 
 /** 录本机正在播放的声音（#42）：别的应用放的媒体声音，不含麦克风 */
@@ -186,6 +192,11 @@ interface FloatRecognize {
     val showing: kotlinx.coroutines.flow.StateFlow<Boolean>
     /** 返回开关函数；打开时缺的权限（上层显示、录音、录制确认）依次去申请 */
     @Composable fun toggler(): (on: Boolean) -> Unit
+}
+
+interface DeskLyricHost {
+    /** 返回开关函数；打开时缺「显示在其他应用上层」权限就先去申请，这时返回 false，授权回来后再自己打开 */
+    @Composable fun toggler(): (on: Boolean) -> Boolean
 }
 
 /** 麦克风录音（#34 听歌识曲） */

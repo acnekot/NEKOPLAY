@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
     val sel = remember(t.id) { mutableStateListOf<Int>() }
     LaunchedEffect(all.size) {
         if (sel.isEmpty() && all.isNotEmpty()) {
-            val pos = Engine.position.value + LyricOffset.of(t.id)
+            val pos = Now.position.value + LyricOffset.of(t.id)
             sel += all.indexOfLast { it.t <= pos }.coerceAtLeast(0)
         }
     }

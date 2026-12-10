@@ -85,7 +85,7 @@ import kotlinx.coroutines.launch
                     }
                     if (inst.has("action")) LinkBtn("执行", 14) {
                         scope.launch {
-                            runCatching { Plugins.runFeatureAction(id, Engine.state.value.current) }.onSuccess { r ->
+                            runCatching { Plugins.runFeatureAction(id, Now.state.value.current) }.onSuccess { r ->
                                 r?.open?.takeIf { it.isNotEmpty() }?.let { openPluginTarget(nav, it) }
                                 r?.message?.let { nav.toast = it }
                             }.onFailure { nav.toast = "执行失败：${it.message}" }
@@ -167,6 +167,17 @@ import kotlinx.coroutines.launch
                                 if (inst.isSource && pm == "network") { PluginStore.refresh(); Store.refreshAll() }
                                 nav.toast = if (v) "已授予「${perm.label}」" else "已收回「${perm.label}」，插件用到时会被拦截"
                             }
+                        }
+                    }
+                }
+                // 配对过的服务器（net.session）：可以单独解除，已有的连接立刻断开
+                val pairs = remember(permRev) { PluginSessions.paired(id).sorted() }
+                if (inst != null && pairs.isNotEmpty()) {
+                    T(tr("已配对的服务器"), 14, w = 700, modifier = Modifier.padding(top = 14.dp))
+                    pairs.forEach { o ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            T(o, 12, p.s, mono = true, lines = 2, modifier = Modifier.weight(1f))
+                            OutlineBtn("解除", 32.dp, 12, 12.dp) { PluginSessions.unpair(id, o); permRev++; nav.toast = "已解除配对" }
                         }
                     }
                 }

@@ -18,6 +18,7 @@ import java.util.Properties
 
 /** 桌面平台实现（Windows / macOS / Linux） */
 class DesktopPlat : PlatImpl {
+    init { atomicReplace = AtomicMove::replace }
     companion object {
         private var backStack = ArrayList<Pair<() -> Boolean, () -> Unit>>()
         /** Esc：交给当前启用的返回处理 */
@@ -25,6 +26,10 @@ class DesktopPlat : PlatImpl {
     }
 
     override val name = "desktop"
+    override fun deviceName(): String = System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME")
+        ?: runCatching { File("/etc/hostname").readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("desktop")
+    override fun qrText(png: ByteArray): String? = DesktopNet.qrText(png)
     override fun systemLang(): String = java.util.Locale.getDefault().toLanguageTag()
     private val home: File = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY" else ".nekoplay").apply { mkdirs() }
     override val filesDir: File = File(home, "files").apply { mkdirs() }
@@ -50,6 +55,7 @@ class DesktopPlat : PlatImpl {
     override val vst: VstHost get() = vstHost
     override val tap: AudioTap get() = vstHost.tap
     override val mic: Mic get() = DesktopMic
+    override val lan: LanHost get() = LanServer
 
     override fun decodeImage(path: String, maxSide: Int): ImageBitmap? {
         val img = org.jetbrains.skia.Image.makeFromEncoded(File(path).readBytes()).toComposeImageBitmap()

@@ -55,10 +55,10 @@ class LyricClock(private val snapMs: Long = 600, private val maxExtrapolateMs: L
  */
 @Composable fun rememberLyricNow(trackId: String?, playing: Boolean, offset: Long, smooth: Boolean = true): LongState {
     if (smooth) DisposableEffect(Unit) { Engine.fastPos++; onDispose { Engine.fastPos-- } }
-    val now = remember(trackId) { mutableLongStateOf(Engine.position.value + offset) }
+    val now = remember(trackId) { mutableLongStateOf(Now.position.value + offset) }
     LaunchedEffect(trackId, playing, offset, smooth) {
-        now.longValue = Engine.position.value + offset
-        if (!playing || !smooth) Engine.position.collect { raw -> now.longValue = raw + offset } else runLyricClock(now, offset)
+        now.longValue = Now.position.value + offset
+        if (!playing || !smooth) Now.position.collect { raw -> now.longValue = raw + offset } else runLyricClock(now, offset)
     }
     return now
 }
@@ -67,7 +67,7 @@ class LyricClock(private val snapMs: Long = 600, private val maxExtrapolateMs: L
 suspend fun runLyricClock(now: MutableLongState, offset: Long, lowMem: Boolean = false): Nothing {
     val clock = LyricClock()
     while (true) {
-        withFrameMillis { f -> now.longValue = clock.tick(f, Engine.position.value + offset) }
+        withFrameMillis { f -> now.longValue = clock.tick(f, Now.position.value + offset) }
         if (lowMem) delay(32)
     }
 }

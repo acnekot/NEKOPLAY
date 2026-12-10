@@ -68,7 +68,7 @@ fun PluginOverlayTree(state: OverlayTreeState, pid: String, hovered: Boolean, lo
     val tree = state.tree
     if (tree == null || state.fallback) return
     PluginExtV4.storeRev
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val track = st.current
     val lines = rememberLyricLines(track?.id).value.orEmpty()
     // 和经典桌面歌词同一个时钟：采样之间按帧插值，扫色不再一格一格跳（#27）；只有换句才重组

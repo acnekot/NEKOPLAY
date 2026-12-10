@@ -59,7 +59,24 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         }
     }
 
-    init { exoAudio = ExoAudio(ctx); LyricNotify.start(ctx, exoAudio); WidgetSync.start(ctx); attachTiltSensor(ctx) }
+    init { exoAudio = ExoAudio(ctx); LyricNotify.start(ctx, exoAudio); WidgetSync.start(ctx); attachTiltSensor(ctx); watchNetwork() }
+
+    /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络 */
+    private fun watchNetwork() = runCatching {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        fun kind(c: android.net.NetworkCapabilities?) = when {
+            c == null -> "other"
+            c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            else -> "other"
+        }
+        cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { PluginLife.onNetwork(true, kind(cm.getNetworkCapabilities(network)), network.toString()) }
+            override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) { PluginLife.onNetwork(true, kind(c), network.toString()) }
+            override fun onLost(network: android.net.Network) { PluginLife.onNetwork(false, "none") }
+        })
+    }
 
     /** 移动端按需陀螺仪 / 重力倾斜传感（仅封面墙打开时监听，自动以初始握持角度为零点平滑偏移） */
     private fun attachTiltSensor(context: Context) {
@@ -153,6 +170,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     /** #42 内录：安卓 10+ 才有 AudioPlaybackCapture */
     override val deviceAudio: DeviceAudio? by lazy { if (android.os.Build.VERSION.SDK_INT >= 29) AndroidDeviceAudio(ctx) else null }
     override val floatRecognize: FloatRecognize by lazy { AndroidFloat(ctx) }
+    override val deskLyric: DeskLyricHost get() = AndroidDeskLyric
 
     override fun decodeImage(path: String, maxSide: Int): ImageBitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -166,9 +184,14 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     override fun qrText(png: ByteArray): String? = runCatching {
         val b = BitmapFactory.decodeByteArray(png, 0, png.size)
         val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
-        com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(b.width, b.height, px))),
-            mapOf(com.google.zxing.DecodeHintType.PURE_BARCODE to true)).text
+        val bmp = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(b.width, b.height, px)))
+        // 先当纯二维码（本体生成的图），不行再仔细找（截图、照片）
+        listOf(mapOf(com.google.zxing.DecodeHintType.PURE_BARCODE to true), mapOf(com.google.zxing.DecodeHintType.TRY_HARDER to true)).firstNotNullOfOrNull { h ->
+            runCatching { com.google.zxing.qrcode.QRCodeReader().decode(bmp, h).text }.getOrNull()
+        }
     }.getOrNull()
+    override fun deviceName(): String = runCatching { android.provider.Settings.Global.getString(ctx.contentResolver, "device_name") }.getOrNull()
+        ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
     override fun savePicture(img: ImageBitmap, name: String): String {
         val v = android.content.ContentValues().apply {

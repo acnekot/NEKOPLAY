@@ -161,11 +161,11 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
         "tracks" -> {
             val src = Plugins.get(pid)
             val list = remember(node.toString()) { (node.optJSONArray("tracks") ?: JSONArray()).objs().mapNotNull { o -> src?.let { PluginBridge.trackFrom(it, o) } } }
-            val cur by Engine.state.collectAsState()
+            val cur by Now.state.collectAsState()
             Column(Modifier.fillMaxWidth()) {
                 list.forEachIndexed { i, t ->
                     TrackRow(t, cur.current?.id == t.id, onLong = { trackActions(nav, t) }) {
-                        if (act != null) dispatch(act, withValue(payload, i)) else Engine.playList(list, i)
+                        if (act != null) dispatch(act, withValue(payload, i)) else Ctl.playList(list, i)
                     }
                 }
             }

@@ -35,10 +35,10 @@ object WinMediaKeys {
     private const val MOD_NOREPEAT = 0x4000
     /** 热键 id → (虚拟键码, 动作) */
     private val KEYS: Map<Int, Pair<Int, () -> Unit>> = mapOf(
-        1 to (0xB3 to { Engine.toggle() }),   // VK_MEDIA_PLAY_PAUSE
-        2 to (0xB0 to { Engine.next() }),     // VK_MEDIA_NEXT_TRACK
-        3 to (0xB1 to { Engine.prev() }),     // VK_MEDIA_PREV_TRACK
-        4 to (0xB2 to { Engine.pause() }),    // VK_MEDIA_STOP
+        1 to (0xB3 to { Ctl.toggle() }),   // VK_MEDIA_PLAY_PAUSE
+        2 to (0xB0 to { Ctl.next() }),     // VK_MEDIA_NEXT_TRACK
+        3 to (0xB1 to { Ctl.prev() }),     // VK_MEDIA_PREV_TRACK
+        4 to (0xB2 to { Ctl.pause() }),    // VK_MEDIA_STOP
     )
     @Volatile var registered: Set<Int> = emptySet(); private set
 

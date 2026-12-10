@@ -184,7 +184,7 @@ object ScrubController {
     onClick: () -> Unit,
 ): Modifier {
     val pluginOn = Plugins.hasScrubPlugin
-    if (!pluginOn) {
+    if (!pluginOn || Now.remote) {
         if (ScrubController.dir != 0) SideEffect { ScrubController.stop() }
         return this.press(scale, haptic, onClick = onClick)
     }
