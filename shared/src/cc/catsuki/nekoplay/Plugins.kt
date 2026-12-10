@@ -241,7 +241,7 @@ object Plugins {
         source?.let { s -> if (s.isRunning && s.has(PluginLife.EVENT)) scope.launch { PluginLife.farewell(s, "uninstall"); s.close() } else s.close() }
         File(dir, "$id.js").delete()
         PluginExtV4.releaseDeskStyles(id); Plat.impl.lan?.stop(id, null)
-        PluginPerms.forget(id); prefs.edit().remove("origin_$id").apply()
+        PluginPerms.forget(id); scope.launch(Dispatchers.IO) { SecureStore.clear(id) }; prefs.edit().remove("origin_$id").apply()
         list.value = list.value.filter { it.id != id }
         if (source != null) SourceSessions.invalidate(source)
         off = off - id; prefs.edit().putStringSet("off", off).apply()

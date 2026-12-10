@@ -22,6 +22,7 @@
 | `backup.snapshot` | `await nk.backup.create / inspect / restore` | `backup.snapshot`（新，中风险）；`inspect` 不需要 |
 | `ui.qr` | `await nk.ui.qr.show(text, o)`、`await nk.ui.qr.read(o)`、`nk.ui.qr.close()` | 不需要 |
 | `device.identity` | `nk.device.identity()` | 不需要 |
+| `storage.secure` | `await nk.secureStorage.get / set / remove / keys` | `storage` |
 | `events.lifecycle` | `nk.on('onLifecycle', fn)` 或导出 `onLifecycle(e)` | 不需要 |
 | `player.remote` | `await nk.player.session.registerProvider / update / unregister / target`，导出 `onRemoteCommand(cmd)` | `player.remote`（新，中风险） |
 | `accounts.migrate` | `await nk.accounts.list / recipient / exportEncrypted / importEncrypted` | `accounts.migrate`（新，高风险） |
@@ -260,7 +261,24 @@ nk.device.identity();   // { id: '32 位十六进制', name: '书房电脑', pla
 
 - `id` 每个插件不同（本机随机密钥 + 插件 id 算出），重启、更新插件都不变；不进备份和配置快照，所以换机后是新 id。
 - `name` 是电脑名 / 手机型号，用户在系统里改了这里跟着变。设备改名、移除、在线状态由插件和服务器自己管。
-- 设备凭证（配对后服务器发的令牌）先用 `nk.store` 存；安全存储接口等独立登录会话（#58）的平台安全存储合并后再开。
+- 设备凭证（配对后服务器发的令牌）存进 `nk.secureStorage`，见下一节。
+
+### 设备凭证：`storage.secure`（#57）
+
+```js
+if (nk.host.has('storage.secure')) {
+  await nk.secureStorage.set('deviceToken', token);   // 值是字符串，null 等于删除
+  const t = await nk.secureStorage.get('deviceToken'); // 没有就是 null
+  await nk.secureStorage.keys();                       // ['deviceToken']
+  await nk.secureStorage.remove('deviceToken');
+}
+```
+
+- 存进系统密钥库：Windows DPAPI、macOS 钥匙串、Linux Secret Service（要装 `secret-tool`）、Android Keystore、iOS 钥匙串。没有密钥库的设备不报这个能力。
+- 每个插件只能读写自己的。需要 `storage` 权限。
+- 键名只能用字母、数字和 `_ . -`，最长 64 个字符；每个插件最多 32 项，每项最多 16384 个字符。
+- 不进备份、配置快照和账号迁移；卸载插件时一起删掉。换设备、重装系统后要重新配对。
+- 适合放配对令牌、设备密钥这类小东西；普通设置和缓存继续用 `nk.store`。
 
 ### 生命周期通知：`events.lifecycle`（#57）
 

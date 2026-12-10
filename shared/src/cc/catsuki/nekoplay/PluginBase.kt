@@ -86,6 +86,7 @@ object PluginBase {
                     "snapInspect" -> {}
                     "qrShow", "qrRead" -> {}
                     "acctList", "acctRecipient", "acctExport", "acctImport" -> need(s, "accounts.migrate")
+                    "secGet", "secSet", "secDel", "secKeys" -> need(s, "storage")
                     else -> throw SourceError("不支持的操作：$op")
                 }
                 s.asyncStart(rid) {
@@ -114,6 +115,7 @@ object PluginBase {
                         "acctRecipient" -> AccountMigrate.recipient()
                         "acctExport" -> AccountMigrate.export(s, o)
                         "acctImport" -> AccountMigrate.import(s, o)
+                        "secGet", "secSet", "secDel", "secKeys" -> SecureStore.call(s, op, o)
                         "qrRead" -> HostAsk.qrRead(s.id, o)?.let { org.json.JSONObject.quote(it) } ?: "null"
                         "snapInspect" -> ConfigSnapshot.inspect(o)
                         "snapRestore" -> ConfigSnapshot.restore(s, o)
@@ -181,6 +183,9 @@ object PluginBase {
             importEncrypted: (env) => A('acctImport', typeof env === 'string' ? JSON.parse(env) : env) };
           // 设备身份（#57）：每个插件拿到的 id 不同，重启不变
           nk.device = { identity: () => JSON.parse(__nk5.device()) };
+          // 设备凭证（#57）：存进系统密钥库，只有本插件能读；不进备份和快照，卸载时删除
+          nk.secureStorage = { get: (k) => A('secGet', { key: String(k) }), keys: () => A('secKeys', {}),
+            set: (k, v) => A('secSet', { key: String(k), value: v == null ? null : String(v) }), remove: (k) => A('secDel', { key: String(k) }) };
           nk.ui.confirm = (title, text, o) => A('confirm', Object.assign({}, o, { title, text }));
           nk.ui.prompt = (title, o) => A('prompt', Object.assign({}, o, { title }));
           nk.ui.choose = (title, items, o) => A('choose', Object.assign({}, o, { title,
