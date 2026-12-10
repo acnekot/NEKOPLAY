@@ -166,7 +166,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 
 /** 其它歌单来源（第 2 批起：歌单广场等） */
 suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kind) {
-    "top" -> SourceApi.toplists(); "rec" -> SourceApi.recPlaylists(); else -> throw SourceError("暂不支持")
+    "top" -> SourceApi.toplists(); "rec" -> SourceApi.recPlaylists(); else -> throw SourceError("暂不支持", ErrCode.UNSUPPORTED)
 }
 
 

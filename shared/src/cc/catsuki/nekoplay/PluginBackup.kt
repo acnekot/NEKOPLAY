@@ -22,12 +22,12 @@ object PluginBackup {
 
     suspend fun bind(s: JsSource, o: JSONObject): JSONObject {
         val url = o.optString("url").trim()
-        if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) throw SourceError("备份地址要是 http:// 或 https:// 开头")
+        if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) throw SourceError("备份地址要是 http:// 或 https:// 开头", ErrCode.INVALID)
         PluginNet.check(s, url)
-        val origin = PluginSessions.originOf(url) ?: throw SourceError("备份地址无法识别：$url")
-        if (origin !in PluginSessions.paired(s.id)) throw SourceError("先用 nk.net.pair 配对 ${origin.substringAfter("://")}，再绑定备份")
+        val origin = PluginSessions.originOf(url) ?: throw SourceError("备份地址无法识别：$url", ErrCode.INVALID)
+        if (origin !in PluginSessions.paired(s.id)) throw SourceError("先用 nk.net.pair 配对 ${origin.substringAfter("://")}，再绑定备份", ErrCode.NOT_PAIRED)
         val token = o.optString("token")
-        if (token.length > 4096 || token.any { it < ' ' || it.code > 126 }) throw SourceError("令牌只能是 4096 字以内的可见 ASCII 字符")
+        if (token.length > 4096 || token.any { it < ' ' || it.code > 126 }) throw SourceError("令牌只能是 4096 字以内的可见 ASCII 字符", ErrCode.INVALID)
         if (mine(s) && Backup.url == url && Backup.token == token) return state(s).put("ok", true)
         val replacing = Backup.boundBy.isNotEmpty() && !mine(s)
         val text = PluginNet.hostOf(url) + "\n\n" + tr("「设置 → 备份」会改用这个服务器上传和恢复，原来的 WebDAV 设置先保留，解除绑定后还原。") + "\n" +
@@ -41,7 +41,7 @@ object PluginBackup {
 
     /** 插件替用户上传一次（只有绑定它的插件可以；最多一分钟一次） */
     suspend fun upload(s: JsSource): JSONObject {
-        if (!mine(s)) throw SourceError("备份没有绑定到插件「${s.name}」，先调用 nk.backup.bind")
+        if (!mine(s)) throw SourceError("备份没有绑定到插件「${s.name}」，先调用 nk.backup.bind", ErrCode.NOT_PAIRED)
         PluginNet.check(s, Backup.url)
         val now = System.currentTimeMillis()
         if (now - lastUpload < minGapMs) return JSONObject().put("ok", false).put("reason", "too_soon").put("retryAfter", minGapMs - (now - lastUpload))
@@ -93,14 +93,14 @@ object CredSync {
     }
 
     suspend fun import(s: JsSource, env: JSONObject): JSONObject {
-        if (env.optString("kind") != KIND || !Backup.isEncrypted(env)) throw SourceError("这不是 NEKOPLAY 的登录数据包")
-        if (env.toString().length > MAX_ENVELOPE) throw SourceError("登录数据包太大")
+        if (env.optString("kind") != KIND || !Backup.isEncrypted(env)) throw SourceError("这不是 NEKOPLAY 的登录数据包", ErrCode.INVALID)
+        if (env.toString().length > MAX_ENVELOPE) throw SourceError("登录数据包太大", ErrCode.LIMIT)
         var plain: JSONObject? = null
         HostAsk.ask(s.id, tr("导入登录数据"), tr("插件带来了另一台设备导出的登录数据。输入导出时设的密码："),
             listOf(HostAsk.Field("pw", "password", tr("加密密码"))), ok = "下一步") { v ->
             runCatching { withContext(Dispatchers.Default) { Backup.unseal(env, v.optString("pw")) } }.fold({ plain = it; null }, { tr("密码不正确或数据已损坏") })
         } ?: return JSONObject().put("ok", false).put("reason", "cancelled")
-        val p = plain?.takeIf { it.optString("kind") == KIND } ?: throw SourceError("这不是 NEKOPLAY 的登录数据包")
+        val p = plain?.takeIf { it.optString("kind") == KIND } ?: throw SourceError("这不是 NEKOPLAY 的登录数据包", ErrCode.INVALID)
         val keys = p.keys().asSequence().filter { it == "davmusic" || it.startsWith("plugin_") }.filter { p.optJSONObject(it) != null }.toList()
         val ok = keys.mapNotNull { importable(it) }
         val skipped = keys.filter { importable(it) == null }.map { it.removePrefix("plugin_") }

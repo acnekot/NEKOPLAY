@@ -53,9 +53,9 @@ object AccountMigrate {
     private fun fail(reason: String, msg: String = "") = JSONObject().put("ok", false).put("reason", reason).apply { if (msg.isNotEmpty()) put("message", msg) }
 
     suspend fun export(s: JsSource, o: JSONObject): JSONObject {
-        val r = o.optJSONObject("recipient") ?: throw SourceError("缺少接收设备（对方 nk.accounts.recipient() 的结果）")
-        if (r.optString("kind") != RECIPIENT) throw SourceError("接收设备信息格式不对")
-        val pub = runCatching { Base64.decode(r.getString("key")) }.getOrNull()?.takeIf { it.size == 32 } ?: throw SourceError("接收设备的公钥不对")
+        val r = o.optJSONObject("recipient") ?: throw SourceError("缺少接收设备（对方 nk.accounts.recipient() 的结果）", ErrCode.INVALID)
+        if (r.optString("kind") != RECIPIENT) throw SourceError("接收设备信息格式不对", ErrCode.INVALID)
+        val pub = runCatching { Base64.decode(r.getString("key")) }.getOrNull()?.takeIf { it.size == 32 } ?: throw SourceError("接收设备的公钥不对", ErrCode.INVALID)
         val acc = accounts()
         if (acc.isEmpty()) return fail("nothing")
         val want = o.optJSONArray("selected")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
@@ -87,10 +87,10 @@ object AccountMigrate {
     }
 
     suspend fun import(s: JsSource, env: JSONObject): JSONObject {
-        if (env.optString("kind") != KIND) throw SourceError("这不是 NEKOPLAY 的账号迁移数据")
-        if (env.toString().length > MAX_ENVELOPE) throw SourceError("账号迁移数据太大")
+        if (env.optString("kind") != KIND) throw SourceError("这不是 NEKOPLAY 的账号迁移数据", ErrCode.INVALID)
+        if (env.toString().length > MAX_ENVELOPE) throw SourceError("账号迁移数据太大", ErrCode.LIMIT)
         val plain = withContext(Dispatchers.Default) { JSONObject(DeviceBox.open(env, priv()).decodeToString()) }
-        if (plain.optString("kind") != KIND) throw SourceError("这不是 NEKOPLAY 的账号迁移数据")
+        if (plain.optString("kind") != KIND) throw SourceError("这不是 NEKOPLAY 的账号迁移数据", ErrCode.INVALID)
         val items = plain.optJSONObject("accounts") ?: JSONObject()
         val results = JSONArray()
         fun report(id: String, name: String, state: String, msg: String = "") =

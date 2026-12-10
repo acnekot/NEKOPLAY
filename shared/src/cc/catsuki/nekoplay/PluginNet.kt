@@ -61,12 +61,12 @@ object PluginNet {
     /** 按上限读响应体；声明的长度或实际读到的超过上限就报错，不再继续读 */
     fun readCapped(body: okhttp3.ResponseBody, max: Long): ByteArray {
         val len = body.contentLength()
-        if (len > max) throw SourceError("响应过大（${len shr 20}MB，上限 ${max shr 20}MB）")
+        if (len > max) throw SourceError("响应过大（${len shr 20}MB，上限 ${max shr 20}MB）", ErrCode.LIMIT)
         val chunks = ArrayList<ByteArray>(); var total = 0L
         body.byteStream().use { ins ->
             while (true) {
                 val b = ByteArray(64 * 1024); val n = ins.read(b, 0, b.size); if (n < 0) break
-                total += n; if (total > max) throw SourceError("响应过大（超过 ${max shr 20}MB 上限）")
+                total += n; if (total > max) throw SourceError("响应过大（超过 ${max shr 20}MB 上限）", ErrCode.LIMIT)
                 chunks += if (n == b.size) b else b.copyOf(n)
             }
         }
@@ -77,13 +77,13 @@ object PluginNet {
 
     /** 这个插件能不能访问这个地址；不能就抛出说明原因的错误 */
     fun check(s: JsSource, url: String) {
-        if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) throw SourceError("插件只能访问 http / https 地址")
-        val h = NetAddr.host(url) ?: throw SourceError("插件访问的地址主机名无法识别（国际化域名请写成 xn-- 形式）：$url")
+        if (!url.startsWith("https://", ignoreCase = true) && !url.startsWith("http://", ignoreCase = true)) throw SourceError("插件只能访问 http / https 地址", ErrCode.INVALID)
+        val h = NetAddr.host(url) ?: throw SourceError("插件访问的地址主机名无法识别（国际化域名请写成 xn-- 形式）：$url", ErrCode.INVALID)
         if (isPrivateHost(h)) {
-            if (!s.canLan) throw SourceError("插件「${s.name}」没有 lan 权限，已拦截访问本机 / 局域网地址")
+            if (!s.canLan) throw SourceError("插件「${s.name}」没有 lan 权限，已拦截访问本机 / 局域网地址", ErrCode.PERMISSION)
         } else {
-            if (!s.canNetwork) throw SourceError("插件「${s.name}」没有 network 权限，已拦截网络请求")
-            if (!PluginPerms.hostAllowed(h, s.hosts)) throw SourceError("插件「${s.name}」只声明了访问 ${s.hosts.joinToString()}，已拦截 $h")
+            if (!s.canNetwork) throw SourceError("插件「${s.name}」没有 network 权限，已拦截网络请求", ErrCode.PERMISSION)
+            if (!PluginPerms.hostAllowed(h, s.hosts)) throw SourceError("插件「${s.name}」只声明了访问 ${s.hosts.joinToString()}，已拦截 $h", ErrCode.PERMISSION)
         }
     }
 
@@ -102,14 +102,14 @@ object PluginNet {
             method == "POST" || method == "PUT" || method == "PATCH" -> "".toRequestBody((ctype.ifEmpty { "application/x-www-form-urlencoded" }).toMediaType())
             else -> null
         }
-        if (body != null && (method == "GET" || method == "HEAD")) throw SourceError("$method 请求不能带 body / form / json，参数请写在 URL 里")
+        if (body != null && (method == "GET" || method == "HEAD")) throw SourceError("$method 请求不能带 body / form / json，参数请写在 URL 里", ErrCode.INVALID)
         val follow = o.optBoolean("redirect", true)
         // timeout：秒，长轮询（微信扫码状态）要等得久一点
         val client = o.optInt("timeout", 0).takeIf { it > 0 }?.let { t -> noRedirect.newBuilder().readTimeout(t.toLong(), java.util.concurrent.TimeUnit.SECONDS).build() } ?: noRedirect
         val firstHost = hostOf(url)
         var hops = 0
         while (true) {
-            val b = try { Request.Builder().url(url) } catch (e: IllegalArgumentException) { throw SourceError("插件访问的地址格式不对：${e.message}") }
+            val b = try { Request.Builder().url(url) } catch (e: IllegalArgumentException) { throw SourceError("插件访问的地址格式不对：${e.message}", ErrCode.INVALID) }
             val curHost = hostOf(url)
             // 同一站点（同一个注册域名，如 y.qq.com 和 c.y.qq.com）之间保留凭据；换了站点就去掉
             val crossHost = siteOf(curHost) != siteOf(firstHost)
@@ -119,15 +119,15 @@ object PluginNet {
                 if (!(crossHost && (k.equals("Authorization", true) || k.equals("Cookie", true)))) b.header(k, hs.optString(k))
             }
             if (!hasUa) b.header("User-Agent", UA)
-            try { b.method(method, body) } catch (e: IllegalArgumentException) { throw SourceError("请求方法 $method 用法不对：${e.message}") }
+            try { b.method(method, body) } catch (e: IllegalArgumentException) { throw SourceError("请求方法 $method 用法不对：${e.message}", ErrCode.INVALID) }
             val call = client.newCall(b.build())
             // 调用方取消（比如退出登录页）时把连接也断掉，不让长轮询挂着
             val r = try { coroutineScope { val job = async { call.execute() }; try { job.await() } catch (e: kotlinx.coroutines.CancellationException) { call.cancel(); throw e } } }
-                catch (e: java.io.IOException) { throw SourceError("网络错误：${e.message}") }
+                catch (e: java.io.IOException) { throw SourceError("网络错误：${e.message}", ErrCode.NETWORK) }
             val loc = r.header("Location")
             if (follow && r.code in listOf(301, 302, 303, 307, 308) && !loc.isNullOrEmpty()) {
                 r.close()
-                if (++hops > MAX_HOPS) throw SourceError("重定向次数过多")
+                if (++hops > MAX_HOPS) throw SourceError("重定向次数过多", ErrCode.LIMIT)
                 url = resolve(url, loc)
                 check(s, url)
                 if (r.code == 303 || ((r.code == 301 || r.code == 302) && method == "POST")) { method = "GET"; body = null }

@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.define
-import com.dokar.quickjs.binding.function
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
@@ -122,7 +121,7 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     private val timers = HashMap<Long, kotlinx.coroutines.Job>()
     val hasTimers: Boolean get() = synchronized(timers) { timers.isNotEmpty() }
     internal fun timerStart(tid: Long, ms: Long, repeat: Boolean) = synchronized(timers) {
-        if (timers.size >= 32) throw SourceError("插件「$name」定时器过多（上限 32 个）")
+        if (timers.size >= 32) throw SourceError("插件「$name」定时器过多（上限 32 个）", ErrCode.LIMIT)
         timers.put(tid, PluginBridge.timerLoop(this, tid, ms, repeat))?.cancel()
     }
     internal fun timerStop(tid: Long) { synchronized(timers) { timers.remove(tid) }?.cancel() }
@@ -222,14 +221,14 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     /** 调用脚本里 source 对象的方法：参数和返回值都是 JSON */
     suspend fun call(fn: String, vararg args: Any?): Any? {
         lastUsedAt = System.currentTimeMillis()
-        if (js == null && !start()) throw SourceError("音源「$name」加载失败：$error")
+        if (js == null && !start()) throw SourceError("音源「$name」加载失败：$error", ErrCode.FAILED)
         val argJson = JSONArray().apply { args.forEach { put(it ?: JSONObject.NULL) } }.toString()
         val t0 = System.currentTimeMillis()
         val d = kotlinx.coroutines.CompletableDeferred<Pair<Boolean, String?>>()
         var cid = 0L
         val (ok, out) = try {
             lock.withLock {
-                val q = js ?: throw SourceError("音源「$name」已关闭")
+                val q = js ?: throw SourceError("音源「$name」已关闭", ErrCode.FAILED)
                 cid = ++seq; waiting[cid] = d
                 runJs(q, "__call($cid, ${q(fn)}, ${q(argJson)})", "call.js")
             }
@@ -258,7 +257,7 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     internal fun asyncStart(rid: Long, block: suspend () -> String) {
         scope.launch {
             val r = try { true to block() }
-                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { false to (e.message ?: e.toString()) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { false to JsErr.mark(e) }
             runCatching { lock.withLock { val q = js ?: return@withLock; results[rid] = r; runJs(q, "__resolve($rid)", "resolve.js") } }
         }
     }
@@ -269,8 +268,8 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     /** 供原生设置页 / 浮窗数据绑定直接读写隔离存储（JSON 序列化值），不冷启动 QuickJS */
     internal fun storeRaw(key: String): String? = if (isolated) transientStore[key] else store.getString(key, null)
     internal fun writeStoreRaw(key: String, raw: String?) {
-        if (key.length > 200) throw SourceError("存储键太长（上限 200 字符）")
-        if (raw != null && raw.length > STORE_VALUE_MAX) throw SourceError("单个存储值太大（上限 ${STORE_VALUE_MAX shr 10}KB）")
+        if (key.length > 200) throw SourceError("存储键太长（上限 200 字符）", ErrCode.LIMIT)
+        if (raw != null && raw.length > STORE_VALUE_MAX) throw SourceError("单个存储值太大（上限 ${STORE_VALUE_MAX shr 10}KB）", ErrCode.LIMIT)
         if (isolated) {
             if (raw == null) transientStore.remove(key) else transientStore[key] = raw
             return
@@ -282,18 +281,18 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     @OptIn(ExperimentalEncodingApi::class)
     private fun installHost(q: QuickJs) {
         q.define("__host") {
-            function("httpStart") { args -> httpStart((args[0] as Number).toLong(), args[1] as String); null }
-            function("take") { args -> results.remove((args[0] as Number).toLong())?.let { (ok, v) -> JSONArray().put(ok).put(v).toString() } }
-            function("done") { args -> waiting.remove((args[0] as Number).toLong())?.complete((args[1] as Boolean) to (args.getOrNull(2) as? String)); null }
-            function("md5") { args -> Hash.md5((args[0] as String).encodeToByteArray()) }
-            function("md5b64") { args -> Hash.md5(Base64.decode(args[0] as String)) }
-            function("aes") { args -> PluginNet.aes(JSONObject(args[0] as String)) }
-            function("b64enc") { args -> Base64.encode((args[0] as String).encodeToByteArray()) }
-            function("b64dec") { args -> Base64.decode(args[0] as String).decodeToString() }
-            function("get") { args -> storeRaw(args[0] as String) }
-            function("set") { args -> writeStoreRaw(args[0] as String, args.getOrNull(1)?.toString()); null }
-            function("lang") { _ -> I18n.active }
-            function("log") { args -> if (!isolated) Debug.log("js:$id", 0, 0, "log", Debug.redact(args.joinToString(" "))); null }
+            fn("httpStart") { args -> httpStart((args[0] as Number).toLong(), args[1] as String); null }
+            fn("take") { args -> results.remove((args[0] as Number).toLong())?.let { (ok, v) -> JSONArray().put(ok).put(v).toString() } }
+            fn("done") { args -> waiting.remove((args[0] as Number).toLong())?.complete((args[1] as Boolean) to (args.getOrNull(2) as? String)); null }
+            fn("md5") { args -> Hash.md5((args[0] as String).encodeToByteArray()) }
+            fn("md5b64") { args -> Hash.md5(Base64.decode(args[0] as String)) }
+            fn("aes") { args -> PluginNet.aes(JSONObject(args[0] as String)) }
+            fn("b64enc") { args -> Base64.encode((args[0] as String).encodeToByteArray()) }
+            fn("b64dec") { args -> Base64.decode(args[0] as String).decodeToString() }
+            fn("get") { args -> storeRaw(args[0] as String) }
+            fn("set") { args -> writeStoreRaw(args[0] as String, args.getOrNull(1)?.toString()); null }
+            fn("lang") { _ -> I18n.active }
+            fn("log") { args -> if (!isolated) Debug.log("js:$id", 0, 0, "log", Debug.redact(args.joinToString(" "))); null }
         }
     }
 
@@ -315,10 +314,24 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
 
         /** 脚本运行前先注入的工具：nk.http / nk.md5 / nk.aes / nk.store / nk.log / nk.host，以及注册入口 */
         fun prelude() = """
+            // 宿主函数报的错带着错误码（PluginErrors.kt）：拆成 e.message 和 e.code
+            globalThis.__fixErr = (e) => {
+              const m = e && typeof e.message === 'string' ? e.message : '';
+              const j = m.charCodeAt(0) === 1 ? m.indexOf(String.fromCharCode(1), 1) : -1;
+              if (j < 0) return e;
+              const n = new Error(m.slice(j + 1)); n.code = m.slice(1, j); return n;
+            };
+            // 宿主对象和它的属性都不可写、但可重新定义：原地把每个函数换成带 __fixErr 的
+            for (const name of ['__host', '__nk3', '__nk5']) {
+              const o = globalThis[name]; if (!o) continue;
+              for (const k of Object.getOwnPropertyNames(o)) { const f = o[k]; if (typeof f !== 'function') continue;
+                Object.defineProperty(o, k, { value: (...a) => { try { return f.apply(o, a); } catch (e) { throw __fixErr(e); } }, configurable: true }); }
+            }
             const __p = {}; let __seq = 0;
             globalThis.__later = (start) => new Promise((res, rej) => { const id = ++__seq; __p[id] = { res, rej }; start(id); });
             const __http = (req) => __later(id => __host.httpStart(id, req));
-            globalThis.__resolve = (id) => { const p = __p[id]; delete __p[id]; const r = JSON.parse(__host.take(id) || '[false,"无结果"]'); if (p) r[0] ? p.res(r[1]) : p.rej(new Error(r[1])); };
+            globalThis.__resolve = (id) => { const p = __p[id]; delete __p[id]; const r = JSON.parse(__host.take(id) || '[false,"无结果"]');
+              if (p) r[0] ? p.res(r[1]) : p.rej(__fixErr(new Error(r[1]))); };
             globalThis.__call = (cid, fn, args) => { __invoke(fn, args).then(r => __host.done(cid, true, r), e => __host.done(cid, false, String(e && e.message || e))); };
             globalThis.nk = {
               http: async (o) => { const r = JSON.parse(await __http(JSON.stringify(typeof o === 'string' ? { url: o } : o)));

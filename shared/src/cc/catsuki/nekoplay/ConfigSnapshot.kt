@@ -72,8 +72,8 @@ object ConfigSnapshot {
 
     /** 看一眼快照：来源、时间、每个范围的大致内容；不写任何东西 */
     fun inspect(snap: JSONObject): JSONObject {
-        if (snap.optString("kind") != KIND) throw SourceError("这不是 NEKOPLAY 的配置快照")
-        if (snap.optInt("v") > 1) throw SourceError("快照来自更新的 NEKOPLAY（格式 v${snap.optInt("v")}），请先更新")
+        if (snap.optString("kind") != KIND) throw SourceError("这不是 NEKOPLAY 的配置快照", ErrCode.INVALID)
+        if (snap.optInt("v") > 1) throw SourceError("快照来自更新的 NEKOPLAY（格式 v${snap.optInt("v")}），请先更新", ErrCode.UNSUPPORTED)
         val d = snap.optJSONObject("data") ?: JSONObject()
         val items = JSONArray()
         SCOPES.forEach { (k, label) ->
@@ -114,8 +114,8 @@ object ConfigSnapshot {
 
     /** 插件入口：先给用户看快照内容并勾选，再逐项恢复；返回每项的结果 */
     suspend fun restore(s: JsSource, o: JSONObject): JSONObject {
-        val snap = o.optJSONObject("snapshot") ?: throw SourceError("缺少快照")
-        if (snap.toString().length > MAX_BYTES) throw SourceError("快照太大")
+        val snap = o.optJSONObject("snapshot") ?: throw SourceError("缺少快照", ErrCode.INVALID)
+        if (snap.toString().length > MAX_BYTES) throw SourceError("快照太大", ErrCode.LIMIT)
         val info = inspect(snap)
         val d = snap.getJSONObject("data")
         val want = scopesOf(o)
@@ -203,7 +203,7 @@ object ConfigSnapshot {
                 ""
             }
             "stats" -> { d.optString(k).takeIf { it.isNotEmpty() }?.let { Stats.restore(it) }; "" }
-            else -> throw SourceError("未知范围：$k")
+            else -> throw SourceError("未知范围：$k", ErrCode.INVALID)
         }
     }
 }

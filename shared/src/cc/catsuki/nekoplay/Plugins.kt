@@ -203,7 +203,7 @@ object Plugins {
      */
     suspend fun import(text: String, approved: Set<String>, origin: String, shown: Set<String> = approved): JsSource = withContext(Dispatchers.IO) {
         val id = Regex("""^\s*//\s*@id\s+([A-Za-z0-9_\-]+)\s*$""", RegexOption.MULTILINE).find(text.take(4000))?.groupValues?.get(1)
-            ?: throw SourceError("不是 NEKOPLAY 插件：脚本开头要有「// @id 名字」")
+            ?: throw SourceError("不是 NEKOPLAY 插件：脚本开头要有「// @id 名字」", ErrCode.INVALID)
         val old = get(id)
         old?.close()?.join()
         val f = File(dir, "$id.js")
@@ -216,7 +216,7 @@ object Plugins {
         if (!s.hostCompatible) { rollback()
             throw SourceError(if (s.apiVersion > PluginBridge.API) "插件需要更新的 NEKOPLAY（插件接口 v${s.apiVersion}，当前支持 v${PluginBridge.API}）"
                 else "插件需要 NEKOPLAY v${s.minHost} 或更高版本（当前 v$APP_VERSION）") }
-        if (!s.start()) { rollback(); throw SourceError("脚本运行出错：${s.error}") }
+        if (!s.start()) { rollback(); throw SourceError("脚本运行出错：${s.error}", ErrCode.FAILED) }
         prefs.edit().putString("origin_$id", origin).apply()
         list.value = list.value.filter { it.id != id } + s
         if (old != null) SourceSessions.invalidate(old)
@@ -230,7 +230,7 @@ object Plugins {
     }
     /** 下载脚本文本（导入前先给用户看权限） */
     suspend fun download(url: String): String = withContext(Dispatchers.IO) {
-        SourceApi.http.newCall(Request.Builder().url(url.trim()).build()).execute().use { r -> if (!r.isSuccessful) throw SourceError("下载失败：HTTP ${r.code}"); r.body?.string() ?: "" }
+        SourceApi.http.newCall(Request.Builder().url(url.trim()).build()).execute().use { r -> if (!r.isSuccessful) throw SourceError("下载失败：HTTP ${r.code}", ErrCode.NETWORK); r.body?.string() ?: "" }
     }
     /** 插件从哪来：sub:订阅脚本地址 / url:网址 / file / restore（老版本装的没有记录） */
     fun originOf(id: String): String = prefs.getString("origin_$id", null) ?: ""
@@ -268,7 +268,7 @@ object Plugins {
     fun wrap(pid: String, raw: Any?): String = raw?.toString()?.takeIf { it.isNotEmpty() && it != "null" }?.let { if (pid == "netease") it else "@$pid:$it" } ?: ""
     fun nameOf(pid: String) = get(pid)?.name ?: NAMES[pid] ?: pid
     /** id 所属的插件；没装或关着时报错（提示去导入） */
-    fun of(id: String): JsSource = get(pidOf(id))?.takeIf { on(it.id) } ?: throw SourceError("需要「${nameOf(pidOf(id))}」插件：到 设置 → 插件 导入或打开")
+    fun of(id: String): JsSource = get(pidOf(id))?.takeIf { on(it.id) } ?: throw SourceError("需要「${nameOf(pidOf(id))}」插件：到 设置 → 插件 导入或打开", ErrCode.NOT_FOUND)
     fun ofOrNull(id: String): JsSource? = get(pidOf(id))?.takeIf { on(it.id) }
     /** 调 id 所属插件的方法；插件没实现时返回 null */
     suspend fun callFor(id: String, fn: String, vararg args: Any?): Any? { val s = ofOrNull(id) ?: return null; if (!s.start() || !s.has(fn)) return null; return s.call(fn, *args) }
@@ -306,7 +306,7 @@ object Plugins {
     fun tracksOf(pid: String, v: Any?) = arr(if (v is JSONObject) v.opt("tracks") ?: v.opt("items") else v).map { track(pid, it) }
 
     suspend fun search(pid: String, q: String, type: String, page: Int = 1): Any {
-        val s = get(pid) ?: throw SourceError("插件没有安装")
+        val s = get(pid) ?: throw SourceError("插件没有安装", ErrCode.NOT_FOUND)
         val r = s.call("search", q, type, page)
         val items = arr(if (r is JSONObject) r.opt("items") ?: r.opt(type + "s") else r)
         return when (type) {
@@ -318,14 +318,14 @@ object Plugins {
     fun forgetStream(id: String) { scope.launch { SourcePlayback.forget(id) } }
     suspend fun stream(id: String, quality: Int): Stream {
         val result = SourcePlayback.resolve(id, quality, MediaPurpose.DOWNLOAD)
-        if (result.restricted) throw SourceError("会员试听不能下载")
+        if (result.restricted) throw SourceError("会员试听不能下载", ErrCode.UNSUPPORTED)
         return result.requireStream()
     }
     /** 音源给的原始歌词（不经过功能插件后处理） */
     suspend fun lyricRaw(id: String): LyricData {
-        val o = callFor(id, "lyric", raw(id)) as? JSONObject ?: throw SourceError("暂无歌词")
+        val o = callFor(id, "lyric", raw(id)) as? JSONObject ?: throw SourceError("暂无歌词", ErrCode.NOT_FOUND)
         val l = LyricData(o.optString("lrc"), o.optString("tr").takeIf { it.isNotBlank() && it != "null" }, o.optString("yrc").takeIf { it.isNotBlank() && it != "null" })
-        if (l.lrc.isBlank() && l.yrc == null) throw SourceError("暂无歌词")
+        if (l.lrc.isBlank() && l.yrc == null) throw SourceError("暂无歌词", ErrCode.NOT_FOUND)
         return l
     }
     suspend fun lyric(id: String): LyricData = transformLyric(trackFor(id), lyricRaw(id))
@@ -349,7 +349,7 @@ object Plugins {
     suspend fun toplists(pid: String): List<Playlist> = arr(get(pid)?.call("toplists")).map { playlist(pid, it) }
     suspend fun newAlbums(pid: String): List<Album> = arr(get(pid)?.call("newAlbums", 0, 0).let { if (it is JSONObject) it.opt("albums") ?: it.opt("items") else it }).map { album(pid, it) }
     /** 插件不在（卸载中、订阅更新正在替换脚本）时报错，不当成「没有歌单」（#35） */
-    suspend fun myPlaylists(pid: String): List<Playlist> = arr((get(pid) ?: throw SourceError("音源插件暂时不可用")).call("myPlaylists")).map { playlist(pid, it) }
+    suspend fun myPlaylists(pid: String): List<Playlist> = arr((get(pid) ?: throw SourceError("音源插件暂时不可用", ErrCode.FAILED)).call("myPlaylists")).map { playlist(pid, it) }
     suspend fun like(id: String, on: Boolean) { callFor(id, "like", raw(id), on) }
 
     /** 来源的显示名：组件上的小标签用；本地文件返回 null */

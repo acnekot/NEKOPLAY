@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.define
-import com.dokar.quickjs.binding.function
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -14,14 +13,14 @@ import org.json.JSONObject
 object PluginBase {
     private val main = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     private fun need(s: JsSource, vararg perms: String) {
-        if (perms.none { s.allowed(it) }) throw SourceError("插件「${s.name}」没有 ${perms.first()} 权限（未声明或已被收回）")
+        if (perms.none { s.allowed(it) }) throw SourceError("插件「${s.name}」没有 ${perms.first()} 权限（未声明或已被收回）", ErrCode.PERMISSION)
     }
     private fun obj(raw: Any?): JSONObject = (raw as? String)?.takeIf { it.isNotEmpty() && it != "null" }?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
 
     internal fun install(s: JsSource, q: QuickJs) {
         q.define("__nk5") {
-            function("listen") { args -> s.addCap(args[0] as String); null }
-            function("player") { args ->
+            fn("listen") { args -> s.addCap(args[0] as String); null }
+            fn("player") { args ->
                 val op = args[0] as String
                 val a = args.getOrNull(1) as? String
                 when (op) {
@@ -29,14 +28,14 @@ object PluginBase {
                     "refOf" -> { need(s, "player.read", "player.control"); TrackRefs.refOf(PluginBridge.trackFrom(s, obj(a)))?.toString() ?: "null" }
                     "setMode" -> {
                         need(s, "player.control")
-                        val m = PlayerSnapshot.modeOf(a?.let { org.json.JSONArray("[$it]").optString(0) }.orEmpty()) ?: throw SourceError("播放模式只能是 loop_all / loop_one / shuffle")
+                        val m = PlayerSnapshot.modeOf(a?.let { org.json.JSONArray("[$it]").optString(0) }.orEmpty()) ?: throw SourceError("播放模式只能是 loop_all / loop_one / shuffle", ErrCode.INVALID)
                         main.launch { Engine.setMode(m) }; null
                     }
-                    else -> throw SourceError("不支持的播放操作：$op")
+                    else -> throw SourceError("不支持的播放操作：$op", ErrCode.UNSUPPORTED)
                 }
             }
-            function("session") { args ->
-                if (s.isolated) throw SourceError("独立会话回调不支持插件配对或长连接")
+            fn("session") { args ->
+                if (s.isolated) throw SourceError("独立会话回调不支持插件配对或长连接", ErrCode.UNSUPPORTED)
                 val op = args[0] as String
                 when (op) {
                     "open" -> PluginSessions.open(s, obj(args.getOrNull(1)))
@@ -45,26 +44,26 @@ object PluginBase {
                     "take" -> PluginSessions.get(s.id, (args[1] as Number).toLong())?.take()?.toString() ?: PluginSessions.takeOrphan(s.id, (args[1] as Number).toLong())
                     "paired" -> org.json.JSONArray(PluginSessions.paired(s.id).sorted()).toString()
                     "unpair" -> { PluginSessions.unpair(s.id, args.getOrNull(1) as? String); null }
-                    else -> throw SourceError("不支持的长连接操作：$op")
+                    else -> throw SourceError("不支持的长连接操作：$op", ErrCode.UNSUPPORTED)
                 }
             }
-            function("backup") { args ->
+            fn("backup") { args ->
                 need(s, "backup")
                 when (args[0] as String) {
                     "state" -> PluginBackup.state(s).toString()
                     "unbind" -> { main.launch { PluginBackup.unbind(s) }; null }
-                    else -> throw SourceError("不支持的备份操作：${args[0]}")
+                    else -> throw SourceError("不支持的备份操作：${args[0]}", ErrCode.UNSUPPORTED)
                 }
             }
-            function("busPeers") { _ -> PluginBus.peers(s).toString() }
-            function("device") { _ -> DeviceIdentity.json(s.id).toString() }
-            function("uiClose") { _ -> HostAsk.dropAll(s.id); null }
-            function("async") { args ->
-                if (s.isolated) throw SourceError("独立会话回调不支持播放器和界面请求")
+            fn("busPeers") { _ -> PluginBus.peers(s).toString() }
+            fn("device") { _ -> DeviceIdentity.json(s.id).toString() }
+            fn("uiClose") { _ -> HostAsk.dropAll(s.id); null }
+            fn("async") { args ->
+                if (s.isolated) throw SourceError("独立会话回调不支持播放器和界面请求", ErrCode.UNSUPPORTED)
                 val rid = (args[0] as Number).toLong()
                 val op = args[1] as String
                 val o = obj(args.getOrNull(2))
-                val def = PluginOps.ALL[op] ?: throw SourceError("不支持的操作：$op")
+                val def = PluginOps.ALL[op] ?: throw SourceError("不支持的操作：$op", ErrCode.UNSUPPORTED)
                 if (def.perms.isNotEmpty()) need(s, *def.perms.toTypedArray())
                 s.asyncStart(rid) { def.run(s, o).let { if (it is String) it else it.toString() } }
                 null

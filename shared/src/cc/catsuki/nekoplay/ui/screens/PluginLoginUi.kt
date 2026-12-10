@@ -59,7 +59,7 @@ import org.json.JSONObject
     var ck by remember { mutableStateOf("") }
     suspend fun done(result: Any? = null) {
         if (source != null && slot != null && lease != null) {
-            if (!SourceSessions.completeLogin(source, slot, lease, result)) throw SourceError("会话已更改，请重新打开登录页")
+            if (!SourceSessions.completeLogin(source, slot, lease, result)) throw SourceError("会话已更改，请重新打开登录页", ErrCode.FAILED)
             Plugins.bump()
         } else {
             PluginStore.refresh()
@@ -75,13 +75,13 @@ import org.json.JSONObject
         if (m == null || web || cookieTab || s == null) return@LaunchedEffect
         img = null; qrInfo = null; status = "正在获取二维码…"
         try {
-            val q = s.loginCall("loginQr", ctx, m.optString("id")) as? org.json.JSONObject ?: throw SourceError("插件不支持扫码登录")
+            val q = s.loginCall("loginQr", ctx, m.optString("id")) as? org.json.JSONObject ?: throw SourceError("插件不支持扫码登录", ErrCode.UNSUPPORTED)
             val bytes = q.optString("image").takeIf { it.isNotEmpty() }?.let { kotlin.io.encoding.Base64.decode(it) }
             img = if (bytes != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val f = java.io.File(Plat.impl.cacheDir, "plugin_qr_${kotlin.random.Random.nextLong()}")
                 try { f.writeBytes(bytes); Plat.impl.decodeImage(f.path, 600) } finally { f.delete() }
             }
-                else q.optString("text").takeIf { it.isNotEmpty() }?.let { qrBitmap(it) } ?: throw SourceError("插件没有给出二维码")
+                else q.optString("text").takeIf { it.isNotEmpty() }?.let { qrBitmap(it) } ?: throw SourceError("插件没有给出二维码", ErrCode.NOT_FOUND)
             qrInfo = q
             status = q.optString("hint").ifEmpty { "扫码并在手机上确认" }
             val key = q.optString("key")

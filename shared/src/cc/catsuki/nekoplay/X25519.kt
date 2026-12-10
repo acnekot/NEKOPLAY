@@ -112,10 +112,10 @@ object DeviceBox {
     /** 打不开（不是给本机的、被改过）抛异常 */
     fun open(box: JSONObject, priv: ByteArray): ByteArray {
         val pub = X25519.publicKey(priv)
-        if (box.optString("to") != fingerprint(pub)) throw SourceError("这份数据是给另一台设备的")
+        if (box.optString("to") != fingerprint(pub)) throw SourceError("这份数据是给另一台设备的", ErrCode.INVALID)
         val epk = unb64(box.getString("epk")); val iv = unb64(box.getString("iv")); val ct = unb64(box.getString("data"))
         val (k, mk) = keys(X25519.scalarMult(priv, epk), epk, pub)
-        if (!Sha.hmac("sha256", mk, epk + iv + ct).contentEquals(unb64(box.getString("mac")))) throw SourceError("数据已损坏或被改过")
+        if (!Sha.hmac("sha256", mk, epk + iv + ct).contentEquals(unb64(box.getString("mac")))) throw SourceError("数据已损坏或被改过", ErrCode.INVALID)
         val c = Cipher.getInstance("AES/CBC/PKCS5Padding").apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), IvParameterSpec(iv)) }
         return c.doFinal(ct)
     }

@@ -39,7 +39,7 @@ object HostAsk {
     suspend fun ask(pid: String, title: String, text: String = "", fields: List<Field> = emptyList(), ok: String = "确定", cancel: String = "取消",
         danger: Boolean = false, check: (suspend (JSONObject) -> String?)? = null): JSONObject? {
         val r = synchronized(this) {
-            if (queue.any { it.pid == pid }) throw SourceError("插件「${Plugins.get(pid)?.name ?: pid}」已经有一个弹窗在等回答")
+            if (queue.any { it.pid == pid }) throw SourceError("插件「${Plugins.get(pid)?.name ?: pid}」已经有一个弹窗在等回答", ErrCode.BUSY)
             Req(pid, title.take(MAX_TITLE), text.take(MAX_TEXT), fields.take(MAX_ITEMS), ok, cancel, danger, check).also { queue += it }
         }
         try { return withTimeoutOrNull(TIMEOUT_MS) { r.done.await() } }
@@ -75,8 +75,8 @@ object HostAsk {
     const val MAX_QR = 1024
     /** 显示二维码，用户点「完成」返回 true；取消、超时、插件调 close 返回 false */
     suspend fun qrShow(pid: String, o: JSONObject): Boolean {
-        val text = o.optString("text").ifEmpty { throw SourceError("二维码内容不能为空") }
-        if (text.length > MAX_QR) throw SourceError("二维码内容太长（最多 $MAX_QR 个字符）")
+        val text = o.optString("text").ifEmpty { throw SourceError("二维码内容不能为空", ErrCode.INVALID) }
+        if (text.length > MAX_QR) throw SourceError("二维码内容太长（最多 $MAX_QR 个字符）", ErrCode.LIMIT)
         return ask(pid, o.optString("title").ifEmpty { tr("扫码配对") }, o.optString("text2").ifEmpty { o.optString("sub") },
             listOf(Field("qr", "qr", label = o.optString("code").take(MAX_TITLE), value = text)), ok = "完成", cancel = "") != null
     }
@@ -92,7 +92,7 @@ object HostAsk {
         val opts = (0 until minOf(items.length(), MAX_ITEMS)).mapNotNull { i ->
             items.optJSONObject(i)?.let { it.optString("id").ifEmpty { null }?.let { id -> Triple(id, it.optString("label").ifEmpty { id }.take(MAX_TITLE), it.optString("sub").take(MAX_TITLE)) } }
         }
-        if (opts.isEmpty()) throw SourceError("choose 至少要有一个选项（{ id, label }）")
+        if (opts.isEmpty()) throw SourceError("choose 至少要有一个选项（{ id, label }）", ErrCode.INVALID)
         val sel = o.optJSONArray("selected")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
         val multi = o.optBoolean("multi")
         val fields = if (multi) opts.map { (id, l, s) -> Field(id, "check", l, s, on = id in sel) }

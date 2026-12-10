@@ -84,7 +84,7 @@ object PluginSessions {
 
     /** 插件请求配对：先过权限检查，再弹本体确认框；已配对直接返回 true */
     suspend fun pair(s: JsSource, url: String): Boolean {
-        val o = originOf(url) ?: throw SourceError("配对地址要是 ws:// / wss:// / http:// / https:// 开头")
+        val o = originOf(url) ?: throw SourceError("配对地址要是 ws:// / wss:// / http:// / https:// 开头", ErrCode.INVALID)
         PluginNet.check(s, httpUrl(o)!!)
         if (o in paired(s.id)) return true
         val lan = PluginNet.isPrivateHost(NetAddr.host(httpUrl(o)!!) ?: "")
@@ -120,7 +120,7 @@ object PluginSessions {
         private fun setState(v: String) { if (state != v) { state = v; emit("state", JSONObject().put("state", v)) } }
 
         fun send(text: String): Boolean {
-            if (text.length > MAX_MSG) throw SourceError("单条消息太大（上限 ${MAX_MSG shr 10}KB）")
+            if (text.length > MAX_MSG) throw SourceError("单条消息太大（上限 ${MAX_MSG shr 10}KB）", ErrCode.LIMIT)
             return state == "open" && ws?.send(text) == true
         }
         /** 插件主动关闭：不再重连 */
@@ -138,7 +138,7 @@ object PluginSessions {
                 while (!stopped) {
                     if (!active.value) { setState("suspended"); active.first { it } }
                     PluginNet.check(s, httpUrl(url)!!)
-                    if (origin !in paired(s.id)) throw SourceError("服务器已解除配对")
+                    if (origin !in paired(s.id)) throw SourceError("服务器已解除配对", ErrCode.NOT_PAIRED)
                     setState(if (attempt == 0) "connecting" else "reconnecting")
                     val req = Request.Builder().url(httpUrl(url)!!).apply {
                         o.optJSONObject("headers")?.let { h -> h.keys().asSequence().take(16).forEach { k -> runCatching { header(k, h.optString(k)) } } }
@@ -205,13 +205,13 @@ object PluginSessions {
 
     fun open(s: JsSource, o: JSONObject): Long {
         val url = o.optString("url").trim()
-        if (!url.startsWith("ws://", true) && !url.startsWith("wss://", true)) throw SourceError("长连接地址要是 ws:// 或 wss:// 开头")
+        if (!url.startsWith("ws://", true) && !url.startsWith("wss://", true)) throw SourceError("长连接地址要是 ws:// 或 wss:// 开头", ErrCode.INVALID)
         PluginNet.check(s, httpUrl(url)!!)
-        val origin = originOf(url) ?: throw SourceError("长连接地址无法识别：$url")
-        if (origin !in paired(s.id)) throw SourceError("还没有配对 ${origin.substringAfter("://")}，先调用 nk.net.pair(地址) 让用户确认")
+        val origin = originOf(url) ?: throw SourceError("长连接地址无法识别：$url", ErrCode.INVALID)
+        if (origin !in paired(s.id)) throw SourceError("还没有配对 ${origin.substringAfter("://")}，先调用 nk.net.pair(地址) 让用户确认", ErrCode.NOT_PAIRED)
         val sess = synchronized(all) {
             val m = all.getOrPut(s.id) { LinkedHashMap() }
-            if (m.size >= MAX_PER_PLUGIN) throw SourceError("插件「${s.name}」长连接过多（上限 $MAX_PER_PLUGIN 个）")
+            if (m.size >= MAX_PER_PLUGIN) throw SourceError("插件「${s.name}」长连接过多（上限 $MAX_PER_PLUGIN 个）", ErrCode.LIMIT)
             Sess(s, ++seq, url, origin, o).also { m[it.sid] = it }
         }
         sess.job = s.scope.launch { sess.run() }

@@ -53,7 +53,7 @@ object PluginPerms {
     class Inspect(val id: String, val name: String, val version: String, val api: Int, val declared: Set<String>, val hosts: List<String>, val need: Set<String>, val update: Boolean)
     fun inspect(text: String): Inspect {
         val meta = Regex("""^\s*//\s*@(\w+)\s+(.+)$""", RegexOption.MULTILINE).findAll(text.take(4000)).associate { it.groupValues[1] to it.groupValues[2].trim() }
-        val id = meta["id"]?.takeIf { Regex("[A-Za-z0-9_\\-]+").matches(it) } ?: throw SourceError("不是 NEKOPLAY 插件：脚本开头要有「// @id 名字」")
+        val id = meta["id"]?.takeIf { Regex("[A-Za-z0-9_\\-]+").matches(it) } ?: throw SourceError("不是 NEKOPLAY 插件：脚本开头要有「// @id 名字」", ErrCode.INVALID)
         val api = meta["api"]?.toIntOrNull() ?: 1
         val raw = normalize(meta["permissions"]?.split(',') ?: emptyList())
         val type = meta["type"]?.lowercase().orEmpty()

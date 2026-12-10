@@ -69,8 +69,8 @@ object Remote {
 
     // ---------- 插件这一侧 ----------
     fun register(s: JsSource, o: JSONObject): String = synchronized(this) {
-        if (sessions.value.count { it.pid == s.id } >= MAX_PER_PLUGIN) throw SourceError("远端会话最多 $MAX_PER_PLUGIN 个")
-        val name = o.optString("name").trim().take(40).ifEmpty { throw SourceError("缺少设备名 name") }
+        if (sessions.value.count { it.pid == s.id } >= MAX_PER_PLUGIN) throw SourceError("远端会话最多 $MAX_PER_PLUGIN 个", ErrCode.LIMIT)
+        val name = o.optString("name").trim().take(40).ifEmpty { throw SourceError("缺少设备名 name", ErrCode.INVALID) }
         val sid = "r" + (++seq).toString(36)
         val ops = o.optJSONArray("ops")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in OPS }.toSet() } ?: OPS.toSet()
         val empty = Session("${s.id}/$sid", s.id, sid, name, o.optString("platform").take(16), o.optBoolean("connected", true), ops, "", emptyList(),
@@ -81,7 +81,7 @@ object Remote {
     }
 
     fun update(s: JsSource, sid: String, o: JSONObject): Unit = synchronized(this) {
-        val cur = sessions.value.firstOrNull { it.pid == s.id && it.sid == sid } ?: throw SourceError("没有这个远端会话：$sid")
+        val cur = sessions.value.firstOrNull { it.pid == s.id && it.sid == sid } ?: throw SourceError("没有这个远端会话：$sid", ErrCode.NOT_FOUND)
         sessions.value = sessions.value.map { if (it === cur) merge(s, cur, o) else it }
         refresh()
     }

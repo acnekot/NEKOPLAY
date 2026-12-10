@@ -49,7 +49,7 @@ object PluginSubs {
         if (migrated != raw) save()
     }
     private fun save() { prefs.edit().putString("subs", urls.joinToString("\n")).apply() }
-    fun add(url: String) { val u = url.trim(); if (!u.startsWith("http")) throw SourceError("订阅地址要以 http:// 或 https:// 开头"); if (u !in urls) { urls = urls + u; save() } }
+    fun add(url: String) { val u = url.trim(); if (!u.startsWith("http")) throw SourceError("订阅地址要以 http:// 或 https:// 开头", ErrCode.INVALID); if (u !in urls) { urls = urls + u; save() } }
     fun remove(url: String) { urls = urls - url; subs = subs - url; save() }
 
     /** raw.githubusercontent.com 在有的网络打不开：同一个文件的 jsDelivr 地址当备用 */
@@ -65,13 +65,13 @@ object PluginSubs {
         for (u in mirrors(url)) {
             try {
                 return@withContext SourceApi.http.newCall(Request.Builder().url(u).header("Cache-Control", "no-cache").build()).execute().use { r ->
-                    if (!r.isSuccessful) throw SourceError("HTTP ${r.code}")
+                    if (!r.isSuccessful) throw SourceError("HTTP ${r.code}", ErrCode.NETWORK)
                     synchronized(okMirror) { okMirror[url] = u }
                     r.body?.string() ?: ""
                 }
             } catch (e: Exception) { last = e }
         }
-        throw SourceError("下载失败：${last?.message}")
+        throw SourceError("下载失败：${last?.message}", ErrCode.NETWORK)
     }
     /** index.json 里的相对路径换成完整地址 */
     private fun resolve(base: String, u: String) = when {
@@ -133,8 +133,8 @@ object PluginSubs {
     suspend fun download(i: Item): String {
         val text = fetch(i.url)
         val id = Regex("""^\s*//\s*@id\s+([A-Za-z0-9_\-]+)\s*$""", RegexOption.MULTILINE).find(text.take(4000))?.groupValues?.get(1)
-        if (id != i.id) throw SourceError("下载到的脚本 id 是「${id ?: "无"}」，和订阅里写的「${i.id}」不一致")
-        if (i.sha256.isNotEmpty() && Sha.hex(Sha.sha256(text.encodeToByteArray())) != i.sha256) throw SourceError("脚本校验失败：下载到的内容和订阅清单不一致（可能被篡改或镜像未同步），已拒绝安装")
+        if (id != i.id) throw SourceError("下载到的脚本 id 是「${id ?: "无"}」，和订阅里写的「${i.id}」不一致", ErrCode.INVALID)
+        if (i.sha256.isNotEmpty() && Sha.hex(Sha.sha256(text.encodeToByteArray())) != i.sha256) throw SourceError("脚本校验失败：下载到的内容和订阅清单不一致（可能被篡改或镜像未同步），已拒绝安装", ErrCode.INVALID)
         return text
     }
     /** 安装或更新（text 来自 download，approved 是用户同意的权限）；更新时保持原来的开关状态 */

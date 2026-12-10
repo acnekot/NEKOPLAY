@@ -359,6 +359,36 @@ nk.log(...args);
 nk.host; // { version, platform, lang } — lang 为当前界面语言（zh-CN / zh-TW / en / ja）
 ```
 
+### 错误码（`errors.code`）
+
+本体接口报的错（同步抛出或 Promise 拒绝）除了给人看的 `e.message`，还带一个固定的 `e.code`。按 `e.code` 分支处理，换了界面语言也不会失效；文字以后可能调整，不要拿它做判断。
+
+```js
+try { await nk.player.execute({ op: 'play' }); }
+catch (e) {
+  if (e.code === 'permission_denied') nk.ui.toast('请在插件详情里打开「播放控制」权限');
+  else if (e.code === 'network') retryLater();
+  else throw e;
+}
+```
+
+| `e.code` | 含义 |
+|---|---|
+| `permission_denied` | 没声明或被收回了需要的权限，或访问了没声明的域名 |
+| `unsupported` | 这个平台、这台设备或这个插件不支持这个操作 |
+| `invalid_argument` | 参数不对：格式、取值、缺字段，或数据不是本体认得的 |
+| `not_found` | 要的东西不存在：插件没装、会话没了、没有提供这个功能的插件 |
+| `limit_exceeded` | 超过数量、大小或频率上限 |
+| `network` | 网络请求失败（连不上、HTTP 出错、返回内容不对） |
+| `not_paired` | 服务器还没配对或已解除配对，或者备份还没绑定 |
+| `login_required` | 需要先登录，或登录信息不对 |
+| `busy` | 同一个插件已经有一个本体弹窗在等回答 |
+| `failed` | 其它操作失败 |
+| `internal` | 本体内部出错（请反馈） |
+
+- 插件自己 `throw` 的错误不会被加上 `code`。
+- 这份表只增不减；遇到不认识的 `code` 按 `failed` 处理。用 `nk.host.has('errors.code')` 判断本体是否支持。
+
 ---
 
 ## 许可与责任说明

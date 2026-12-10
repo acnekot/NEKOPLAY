@@ -63,7 +63,7 @@ object Sha {
     }
     fun hash(alg: String, data: ByteArray): ByteArray = when (alg.lowercase().replace("-", "")) {
         "sha256" -> sha256(data); "sha1" -> sha1(data)
-        else -> throw SourceError("不支持的摘要算法：$alg（可用 sha1 / sha256）")
+        else -> throw SourceError("不支持的摘要算法：$alg（可用 sha1 / sha256）", ErrCode.UNSUPPORTED)
     }
     fun hmac(alg: String, key: ByteArray, data: ByteArray): ByteArray {
         val k = (if (key.size > 64) hash(alg, key) else key).copyOf(64)

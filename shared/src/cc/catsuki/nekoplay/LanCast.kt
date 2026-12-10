@@ -48,11 +48,11 @@ internal object LanCast {
 
     /** 插件的 nk.lan.serve：返回 {url, mime, size, name, title, artist, album, duration, cover} */
     fun serve(s: JsSource, host: LanHost, t: Track, peer: String?): JSONObject {
-        if (peer != null && (peer.isBlank() || !NetAddr.isPrivate(peer))) throw SourceError("接收端要是局域网地址：$peer")
-        if (t.src?.startsWith("dav:") == true) throw SourceError("WebDAV 上的歌暂不支持投放，先下载到本机")
-        val f = fileOf(t) ?: throw SourceError("只能投放本地歌或已下载的歌")
+        if (peer != null && (peer.isBlank() || !NetAddr.isPrivate(peer))) throw SourceError("接收端要是局域网地址：$peer", ErrCode.INVALID)
+        if (t.src?.startsWith("dav:") == true) throw SourceError("WebDAV 上的歌暂不支持投放，先下载到本机", ErrCode.UNSUPPORTED)
+        val f = fileOf(t) ?: throw SourceError("只能投放本地歌或已下载的歌", ErrCode.UNSUPPORTED)
         val ext = f.extension.lowercase()
-        val mime = MIME[ext] ?: throw SourceError("不支持投放这种格式：.$ext")
+        val mime = MIME[ext] ?: throw SourceError("不支持投放这种格式：.$ext", ErrCode.UNSUPPORTED)
         val r = host.serve(s.id, f, safeName(t.title, ext), mime, peer)
         return PluginBridge.trackJson(t).put("url", r.url).put("mime", mime).put("size", r.size).put("ext", ext)
     }

@@ -25,7 +25,7 @@ object PluginBus {
         val now = System.currentTimeMillis()
         val q = sent.getOrPut(id) { ArrayDeque() }
         while (q.isNotEmpty() && now - q.first() > WINDOW_MS) q.removeFirst()
-        if (q.size >= RATE) throw SourceError("插件「$id」发消息太频繁（10 秒内最多 $RATE 条）")
+        if (q.size >= RATE) throw SourceError("插件「$id」发消息太频繁（10 秒内最多 $RATE 条）", ErrCode.LIMIT)
         q.addLast(now)
     }
 
@@ -33,13 +33,13 @@ object PluginBus {
     suspend fun send(s: JsSource, o: JSONObject): String {
         val to = o.optString("to")
         val topic = o.optString("topic")
-        if (topic.isEmpty() || topic.length > MAX_TOPIC) throw SourceError("topic 要是 1–$MAX_TOPIC 个字的字符串")
+        if (topic.isEmpty() || topic.length > MAX_TOPIC) throw SourceError("topic 要是 1–$MAX_TOPIC 个字的字符串", ErrCode.INVALID)
         val data = o.opt("data") ?: JSONObject.NULL
-        if (data.toString().length > MAX_DATA) throw SourceError("消息太大（上限 ${MAX_DATA shr 10}KB）")
-        if (to == s.id) throw SourceError("不能给自己发消息")
+        if (data.toString().length > MAX_DATA) throw SourceError("消息太大（上限 ${MAX_DATA shr 10}KB）", ErrCode.LIMIT)
+        if (to == s.id) throw SourceError("不能给自己发消息", ErrCode.INVALID)
         rate(s.id)
-        val t = Plugins.enabled.firstOrNull { it.id == to } ?: throw SourceError("插件 $to 没有安装或没有启用")
-        if (!t.start() || !t.has("onPluginMessage")) throw SourceError("插件「${t.name}」不接收消息")
+        val t = Plugins.enabled.firstOrNull { it.id == to } ?: throw SourceError("插件 $to 没有安装或没有启用", ErrCode.NOT_FOUND)
+        if (!t.start() || !t.has("onPluginMessage")) throw SourceError("插件「${t.name}」不接收消息", ErrCode.UNSUPPORTED)
         val msg = JSONObject().put("from", s.id).put("fromName", s.name).put("topic", topic).put("data", data)
         val r = withTimeoutOrNull(TIMEOUT_MS) { t.call("onPluginMessage", msg) } ?: return JSONArray().put(JSONObject.NULL).toString()
         return JSONArray().put(r).toString()

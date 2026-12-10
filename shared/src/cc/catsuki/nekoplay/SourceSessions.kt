@@ -70,9 +70,9 @@ internal object SourceSessions {
     suspend fun completeLogin(source: JsSource, slot: String, lease: Lease, result: Any?): Boolean {
         val response = result as? JSONObject
         val credential = response?.takeIf { it.optString("state") == "done" }?.opt("credential")
-        if (credential !is JSONObject && (credential !is String || credential.isBlank())) throw SourceError("插件未确认独立会话登录成功")
+        if (credential !is JSONObject && (credential !is String || credential.isBlank())) throw SourceError("插件未确认独立会话登录成功", ErrCode.FAILED)
         val raw = JSONObject().put("credential", credential).toString()
-        if (raw.encodeToByteArray().size > 32 * 1024) throw SourceError("登录凭证过长")
+        if (raw.encodeToByteArray().size > 32 * 1024) throw SourceError("登录凭证过长", ErrCode.LIMIT)
         return change(source, slot, lease, raw)
     }
 

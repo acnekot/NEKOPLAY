@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.define
-import com.dokar.quickjs.binding.function
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -95,15 +94,15 @@ object PluginBridge {
     private fun onMain(block: () -> Unit) { main.launch { runCatching(block) } }
 
     private fun need(s: JsSource, vararg perms: String) {
-        if (perms.none { s.allowed(it) }) throw SourceError("插件「${s.name}」没有 ${perms.first()} 权限（未声明或已被收回）")
+        if (perms.none { s.allowed(it) }) throw SourceError("插件「${s.name}」没有 ${perms.first()} 权限（未声明或已被收回）", ErrCode.PERMISSION)
     }
 
     /** 注入 __nk3：v3 宿主函数（在 JsSource.start 里调用） */
     internal fun install(s: JsSource, q: QuickJs) {
         q.define("__nk3") {
-            function("features") { _ -> JSONArray(features()).toString() }
-            function("authStatus") { args ->
-                if (s.isolated) throw SourceError("独立会话回调不能查询其他会话")
+            fn("features") { _ -> JSONArray(features()).toString() }
+            fn("authStatus") { args ->
+                if (s.isolated) throw SourceError("独立会话回调不能查询其他会话", ErrCode.UNSUPPORTED)
                 val slot = args[1] as String
                 s.asyncStart((args[0] as Number).toLong()) {
                     val status = SourceSessions.snapshot(s, slot).status
@@ -111,11 +110,11 @@ object PluginBridge {
                 }
                 null
             }
-            function("player") { args ->
+            fn("player") { args ->
                 val op = args[0] as String
                 val a = (args.getOrNull(1) as? String)?.let { JSONArray(it) } ?: JSONArray()
-                if (op == "state") { need(s, "player.read", "player.control"); return@function playerState() }
-                if (op == "queue") { need(s, "player.read", "player.control"); return@function tracksJson(Engine.state.value.queue).toString() }
+                if (op == "state") { need(s, "player.read", "player.control"); return@fn playerState() }
+                if (op == "queue") { need(s, "player.read", "player.control"); return@fn tracksJson(Engine.state.value.queue).toString() }
                 need(s, "player.control")
                 when (op) {
                     "play" -> onMain { if (!Engine.state.value.playing) Engine.toggle() }
@@ -131,11 +130,11 @@ object PluginBridge {
                     "enqueue" -> a.optJSONObject(0)?.let { trackFrom(s, it) }?.takeIf { it.id.isNotEmpty() }?.let { t ->
                         val next = a.optBoolean(1); onMain { if (next) Engine.enqueueNext(t) else Engine.enqueue(t) }
                     }
-                    else -> throw SourceError("不支持的播放操作：$op")
+                    else -> throw SourceError("不支持的播放操作：$op", ErrCode.UNSUPPORTED)
                 }
                 null
             }
-            function("library") { args ->
+            fn("library") { args ->
                 need(s, "library.read")
                 when (args[0] as String) {
                     "playlists" -> JSONArray().apply {
@@ -146,30 +145,30 @@ object PluginBridge {
                     else -> "[]"
                 }
             }
-            function("ui") { args ->
-                if (s.isolated) return@function null
+            fn("ui") { args ->
+                if (s.isolated) return@fn null
                 val kind = args[0] as String
                 val raw = (args.getOrNull(1) as? String).orEmpty()
                 val text = if (kind == "toast") raw.take(4000) else raw
                 ui.tryEmit(UiReq(s.id, kind, text)); null
             }
-            function("allowed") { args -> PluginPerms.normalize(listOf(args[0] as String)).firstOrNull()?.let { s.allowed(it) } ?: false }
-            function("hash") { args -> Sha.hex(Sha.hash(args[0] as String, bytesOf(args[1] as String, args.getOrNull(2) as? String))) }
-            function("hmac") { args -> Sha.hex(Sha.hmac(args[0] as String, bytesOf(args[1] as String, args.getOrNull(3) as? String), bytesOf(args[2] as String, args.getOrNull(3) as? String))) }
-            function("timer") { args -> s.timerStart((args[0] as Number).toLong(), (args[1] as Number).toLong(), args[2] as Boolean); null }
-            function("untimer") { args -> s.timerStop((args[0] as Number).toLong()); null }
-            function("overlay") { args ->
+            fn("allowed") { args -> PluginPerms.normalize(listOf(args[0] as String)).firstOrNull()?.let { s.allowed(it) } ?: false }
+            fn("hash") { args -> Sha.hex(Sha.hash(args[0] as String, bytesOf(args[1] as String, args.getOrNull(2) as? String))) }
+            fn("hmac") { args -> Sha.hex(Sha.hmac(args[0] as String, bytesOf(args[1] as String, args.getOrNull(3) as? String), bytesOf(args[2] as String, args.getOrNull(3) as? String))) }
+            fn("timer") { args -> s.timerStart((args[0] as Number).toLong(), (args[1] as Number).toLong(), args[2] as Boolean); null }
+            fn("untimer") { args -> s.timerStop((args[0] as Number).toLong()); null }
+            fn("overlay") { args ->
                 need(s, "overlay")
                 val op = args[0] as String
                 val oid = (args.getOrNull(1) as? String).orEmpty()
                 val arg = args.getOrNull(2)
                 PluginExtV4.handleOverlayOp(s.id, op, oid, arg)
             }
-            function("lan") { args ->
+            fn("lan") { args ->
                 val op = args[0] as String
                 val a = (args.getOrNull(1) as? String).orEmpty(); val b = (args.getOrNull(2) as? String).orEmpty()
                 need(s, if (op == "discover") "lan" else "lan.serve")
-                val host = Plat.impl.lan ?: throw SourceError("这个平台不支持局域网投放")
+                val host = Plat.impl.lan ?: throw SourceError("这个平台不支持局域网投放", ErrCode.UNSUPPORTED)
                 when (op) {
                     "serve" -> LanCast.serve(s, host, trackFrom(s, JSONObject(a.ifEmpty { "{}" })), JSONObject(b.ifEmpty { "{}" }).optString("peer").ifEmpty { null }).toString()
                     "stop" -> host.stop(s.id, a.ifEmpty { null })
@@ -178,11 +177,11 @@ object PluginBridge {
                         val st = o.optString("st").filter { it.code in 0x21..0x7e }
                         s.asyncStart(a.toLong()) { LanCast.discoverJson(host, st, o.optLong("timeout", 2_500)) }; null
                     }
-                    else -> throw SourceError("不支持的局域网操作：$op")
+                    else -> throw SourceError("不支持的局域网操作：$op", ErrCode.UNSUPPORTED)
                 }
             }
-            function("cmd") { args ->
-                if (s.isolated) return@function null
+            fn("cmd") { args ->
+                if (s.isolated) return@fn null
                 val cmd = args[0] as String
                 if (cmd.startsWith("player.")) need(s, "player.control")
                 if (cmd.startsWith("overlay.")) need(s, "overlay")

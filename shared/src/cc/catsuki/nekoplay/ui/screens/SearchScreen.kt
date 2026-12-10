@@ -80,7 +80,7 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
         job?.cancel()
         job = scope.launch {
             try {
-                val pid = SearchSource.plugin ?: throw SourceError("没有可用的音源")
+                val pid = SearchSource.plugin ?: throw SourceError("没有可用的音源", ErrCode.NOT_FOUND)
                 val kind = SEARCH_KINDS[t]
                 if (kind !in (Plugins.get(pid)?.searchTypes ?: emptySet())) { nav.toast = "${Plugins.nameOf(pid)}不支持搜${SEARCH_TYPES[t]}"; res = SearchRes(t); busy = false; return@launch }
                 @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind) as List<Any>

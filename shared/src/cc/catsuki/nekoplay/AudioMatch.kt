@@ -38,15 +38,15 @@ internal object AudioMatch {
         val t0 = System.currentTimeMillis()
         val (code, text) = try {
             SourceApi.http.newCall(req).execute().use { r -> r.code to (r.body?.string() ?: "") }
-        } catch (e: Exception) { throw SourceError("识曲服务连不上：${e.message ?: e::class.simpleName}") }
+        } catch (e: Exception) { throw SourceError("识曲服务连不上：${e.message ?: e::class.simpleName}", ErrCode.NETWORK) }
         Debug.log("audio/match", code, System.currentTimeMillis() - t0, "POST", text)
-        if (code != 200) throw SourceError("识曲服务返回 HTTP $code")
+        if (code != 200) throw SourceError("识曲服务返回 HTTP $code", ErrCode.NETWORK)
         parse(text)
     }
 
     /** 解析返回；code 不是 200 时报错，没命中返回空列表 */
     fun parse(text: String): List<Hit> {
-        val j = runCatching { JSONObject(text) }.getOrNull() ?: throw SourceError("识曲服务返回的不是 JSON")
+        val j = runCatching { JSONObject(text) }.getOrNull() ?: throw SourceError("识曲服务返回的不是 JSON", ErrCode.NETWORK)
         val code = j.optInt("code", 200)
         if (code != 200) throw SourceError((j.optString("message").ifEmpty { j.optString("msg") }.ifEmpty { "识曲失败" }) + "（$code）")
         val a = j.optJSONObject("data")?.optJSONArray("result") ?: return emptyList()

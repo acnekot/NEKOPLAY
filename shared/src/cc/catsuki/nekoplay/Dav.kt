@@ -45,8 +45,8 @@ object DavMusic {
     suspend fun list(path: String): List<Entry> = withContext(Dispatchers.IO) {
         val body = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/></d:prop></d:propfind>"""
         val text = SourceApi.http.newCall(req(path).header("Depth", "1").method("PROPFIND", body.toRequestBody("application/xml".toMediaType())).build()).execute().use { r ->
-            if (r.code == 401) throw SourceError("账号或密码不对")
-            if (!r.isSuccessful) throw SourceError("WebDAV 出错：HTTP ${r.code}")
+            if (r.code == 401) throw SourceError("账号或密码不对", ErrCode.LOGIN)
+            if (!r.isSuccessful) throw SourceError("WebDAV 出错：HTTP ${r.code}", ErrCode.NETWORK)
             r.body?.string() ?: ""
         }
         val self = path.trimEnd('/')
