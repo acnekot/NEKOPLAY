@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="版本" src="https://img.shields.io/badge/版本-0.8.0-1f1f23">
+  <img alt="版本" src="https://img.shields.io/badge/版本-0.8.1-1f1f23">
   <img alt="平台" src="https://img.shields.io/badge/平台-Android%20·%20Windows%20·%20macOS%20·%20Linux%20·%20iOS-1f1f23">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-Compose%20Multiplatform-7F52FF">
   <a href="https://nekoplay.catsuki.cc"><img alt="官网" src="https://img.shields.io/badge/官网-nekoplay.catsuki.cc-1A4BE0"></a>
@@ -124,6 +124,7 @@ design/    图标源文件
 
 | 版本 | 分支 | 内容 |
 |---|---|---|
+| 0.8.1 | `main` | 修复安卓开着桌面歌词时闪退 |
 | 0.8.0 | `main` | 听歌识曲（麦克风 / 安卓本机声音、浮窗识曲、识曲记录、连续识别）；安卓桌面歌词；插件底座接口（播放快照与回执、弹窗与长连接、备份与登录同步、插件间消息、遥控另一台设备、配置快照、逐账号迁移、局域网投放）；插件接口取消与限时、错误码、多语言名字、能力等级与 `@requires` |
 | 0.7.1 | `main` | 插件接口 v4 画面插件（置顶浮窗、桌面歌词样式、`layout(ctx)` 节点树、托盘菜单与全局快捷键命令）；音频仪表插件类型（频谱、瀑布频谱、波形、示波器、相位图、响度表）；音乐百科与插件扩展曲目菜单；Frutiger Aero 内置皮肤；主题与皮肤合并；逐字歌词高亮不再回跳 |
 | 0.7.0 | `main` | 插件接口 v3 定型冻结（入口与菜单挂载点、播放 / 曲库 / 界面能力、定时器、更多页面控件）与权限安全模型（安装确认、逐项收回、逐跳网络守门、沙箱上限、订阅脚本校验）；皮肤工坊；安装包 OpenPGP 签名；插件中心改版与插件详情页；歌词后台处理与歌词翻译插件 |
