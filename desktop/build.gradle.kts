@@ -184,5 +184,9 @@ tasks.test {
     doFirst { home.deleteRecursively(); home.mkdirs() }
     systemProperty("user.home", home.absolutePath)
     systemProperty("nekoplay.repo", rootDir.parentFile.absolutePath)
+    // PluginRepoTest 读的官方插件目录：目录或里面的插件变了要重跑，不能当成 up-to-date
+    val pluginsDir = System.getenv("NEKOPLAY_PLUGINS_DIR").orEmpty()
+    inputs.property("pluginsDir", pluginsDir)
+    if (pluginsDir.isNotEmpty()) inputs.files(fileTree(pluginsDir) { include("*.js", "index.json") }).withPropertyName("plugins")
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

@@ -27,6 +27,7 @@
 ### 改进
 - 插件能力带等级：同一个能力加了新用法时等级 +1，插件用 `nk.host.has('名字@2')` / `nk.host.level('名字')` 探测；头注释 `@requires` 列出离了就没法用的能力，缺了本体拒绝安装，并说明是要更新本体还是这台设备不支持（订阅详情页提前显示）。能力名 `features.levels`。
 - 插件的名字、简介和详细介绍可以按界面语言显示：头注释写 `// @name:en …`、`// @desc:ja …`、`// @details:zh-TW …`，订阅的 `index.json` 条目可带 `i18n`；没有对应语言时用原文，旧版本体会忽略这些行。能力名 `meta.i18n`。
+- 本体 CI 会把官方插件逐个装进真实的插件运行环境跑一遍（装得上、跑得起来、浮窗算得出合法画面、探测的能力名和权限名本体认得），本体改动弄坏官方插件时提前发现；插件仓的 CI 也会拉本体跑同一个检查。
 - 插件的异步调用可以取消和限时：最后一个对象参数带 `signal`（AbortController）或 `timeoutMs`，到时或取消后 Promise 马上拒绝（`e.code` 为 `aborted` / `timeout`），本体那边的网络请求等也一起停掉；运行环境补上了 `AbortController` / `AbortSignal`。能力名 `async.cancel`。
 - **插件拿到的报错带错误码**：本体接口报的错除了文字，还有固定的 `e.code`（如 `permission_denied`、`unsupported`、`network`、`limit_exceeded`），插件可以按它分别处理，换了界面语言也不受影响；见 `docs/plugin-api.md`「错误码」。
 - **插件能力表只有一份**：本体报给插件的能力名集中在一处，并导出成 `docs/plugin-features.json`（哪些各平台都有、哪些看平台、历史版本有哪些）；插件仓的冒烟测试直接读这份文件，加新能力时不用再两边手抄。

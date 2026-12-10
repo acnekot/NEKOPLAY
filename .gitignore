@@ -18,3 +18,4 @@ xcuserdata/
 *.xcuserstate
 .DS_Store
 tla2tools.jar
+_plugins/

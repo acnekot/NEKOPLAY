@@ -56,4 +56,5 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 ## 构建与质量守门
 
 - `.github/workflows/check.yml`：每次推送与 PR 自动执行 `archCheck`、桌面单测、Android 与 iOS 三端编译校验。
+- 官方插件在真实运行环境里的检查（`PluginRepoTest`）：`check.yml` 会拉官方插件仓，把每个插件装进 QuickJS 跑一遍——装得上、跑得起来、音源导出了接口、浮窗 `layout(ctx)` 在播放中和空闲两种状态下都算得出合法节点树、`nk.host.has()` 探测的能力名本体认得、声明的权限本体认得。本体改动把官方插件弄坏时在这里就会红；插件仓的 CI 也会拉本体跑同一个测试。本地跑：`NEKOPLAY_PLUGINS_DIR=../NEKOPLAY_PLUGINS ./gradlew test --tests '*PluginRepoTest*'`（在 `desktop/` 下；不设时自动找本体仓库旁边的插件仓，找不到就跳过）。
 - `.github/workflows/build.yml`：支持全平台标签发版与按平台勾选的 `workflow_dispatch` 预发布构建。
