@@ -20,6 +20,6 @@ class PluginFeaturesTest {
         val text = PluginFeatures.exportText()
         org.json.JSONObject(text) // 必须是合法 JSON
         if (System.getenv("UPDATE_FEATURES") == "1") file.writeText(text)
-        assertEquals(text, file.takeIf { it.exists() }?.readText(), "docs/plugin-features.json 过期了：带 UPDATE_FEATURES=1 重跑 PluginFeaturesTest")
+        assertEquals(text, file.takeIf { it.exists() }?.readText()?.replace("\r\n", "\n"), "docs/plugin-features.json 过期了：带 UPDATE_FEATURES=1 重跑 PluginFeaturesTest")
     }
 }
