@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /*
@@ -174,10 +175,13 @@ private fun smooth(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t *
      */
     fun start(auto: Boolean = false, open: () -> MicStream) {
         stop(); result = null; silent = false; meter.reset()
-        job = scope.launch {
+        // 先记下 job 再开跑：在别的线程上跑时，协程可能比赋值先看到 job
+        val j = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val me = coroutineContext[kotlinx.coroutines.Job]
             try {
                 while (true) {
+                    // delay(0) 不检查取消：停下后别再把 recording 拨回 true
+                    ensureActive(); if (job !== me) break
                     meter.reset(); recording = true; waitUntil = 0L; recAt = 0L
                     val r = try {
                         AudioListen.run(open(), { s, lv -> if (recAt == 0L) recAt = System.currentTimeMillis() - (s * 1000).toLong(); meter.tick(s, lv) }, meter::attempt, matcher)
@@ -190,8 +194,9 @@ private fun smooth(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t *
                     waitUntil = System.currentTimeMillis() + wait
                     kotlinx.coroutines.delay(wait)
                 }
-            } finally { if (job === me) { recording = false; waitUntil = 0L; job = null } }
+            } finally { if (job === me || job == null) { recording = false; waitUntil = 0L; job = null } }
         }
+        job = j; j.start()
     }
     fun stop() { job?.cancel(); job = null; recording = false; waitUntil = 0L }
     fun clear() { result = null; silent = false }
