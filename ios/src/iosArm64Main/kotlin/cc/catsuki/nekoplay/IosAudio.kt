@@ -43,6 +43,8 @@ class IosAudio(cacheRoot: File) : Audio {
             s.setActive(true, null)
         }
         player.automaticallyWaitsToMinimizeStalling = true
+        // 控制远端会话（#57）：锁屏 / 控制中心显示那台设备；切回本机恢复本机信息
+        scope.launch { kotlinx.coroutines.flow.combine(Now.state, Remote.active) { _, a -> a }.collect { a -> if (a != null) remoteNowPlaying(a) else updateNowPlaying() } }
         observer = NSNotificationCenter.defaultCenter.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, null, NSOperationQueue.mainQueue) { n ->
             val item = n?.`object` as? AVPlayerItem ?: return@addObserverForName
             if (item != cur) return@addObserverForName
@@ -224,18 +226,19 @@ class IosAudio(cacheRoot: File) : Audio {
         c.nextTrackCommand.enabled = true
         c.previousTrackCommand.enabled = true
         c.changePlaybackPositionCommand.enabled = true
-        c.playCommand.addTargetWithHandler { if (!Engine.isPlaying) Engine.toggle(); MPRemoteCommandHandlerStatusSuccess }
-        c.pauseCommand.addTargetWithHandler { Engine.pause(); MPRemoteCommandHandlerStatusSuccess }
-        c.togglePlayPauseCommand.addTargetWithHandler { Engine.toggle(); MPRemoteCommandHandlerStatusSuccess }
-        c.nextTrackCommand.addTargetWithHandler { Engine.next(); MPRemoteCommandHandlerStatusSuccess }
-        c.previousTrackCommand.addTargetWithHandler { Engine.prev(); MPRemoteCommandHandlerStatusSuccess }
+        c.playCommand.addTargetWithHandler { if (!Now.isPlaying) Ctl.toggle(); MPRemoteCommandHandlerStatusSuccess }
+        c.pauseCommand.addTargetWithHandler { Ctl.pause(); MPRemoteCommandHandlerStatusSuccess }
+        c.togglePlayPauseCommand.addTargetWithHandler { Ctl.toggle(); MPRemoteCommandHandlerStatusSuccess }
+        c.nextTrackCommand.addTargetWithHandler { Ctl.next(); MPRemoteCommandHandlerStatusSuccess }
+        c.previousTrackCommand.addTargetWithHandler { Ctl.prev(); MPRemoteCommandHandlerStatusSuccess }
         c.changePlaybackPositionCommand.addTargetWithHandler { e ->
-            (e as? MPChangePlaybackPositionCommandEvent)?.let { Engine.seek((it.positionTime * 1000).toLong()) }
+            (e as? MPChangePlaybackPositionCommandEvent)?.let { Ctl.seek((it.positionTime * 1000).toLong()) }
             MPRemoteCommandHandlerStatusSuccess
         }
     }
 
     private fun updateNowPlaying() {
+        if (Now.remote) return
         val t = curMeta ?: return
         val playing = player.timeControlStatus == AVPlayerTimeControlStatusPlaying
         val info = mutableMapOf<Any?, Any?>(
@@ -252,6 +255,25 @@ class IosAudio(cacheRoot: File) : Audio {
         val center = MPNowPlayingInfoCenter.defaultCenter()
         center.nowPlayingInfo = info
         center.playbackState = if (playing) MPNowPlayingPlaybackStatePlaying else MPNowPlayingPlaybackStatePaused
+    }
+
+    /** iOS 只在本 App 持有播放音频会话时显示锁屏信息：手机从没出过声时，锁屏可能不显示远端设备 */
+    private fun remoteNowPlaying(a: Remote.Session) {
+        val t = a.state.current ?: return
+        val dur = if (a.duration > 0) a.duration else t.durationMs
+        val info = mutableMapOf<Any?, Any?>(
+            MPMediaItemPropertyTitle to t.title,
+            MPMediaItemPropertyArtist to "${t.artist} · ${a.name}" + if (!a.connected) " · " + tr("已断开") else "",
+            MPMediaItemPropertyAlbumTitle to t.album,
+            MPMediaItemPropertyPlaybackDuration to dur / 1000.0,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime to a.posNow() / 1000.0,
+            MPNowPlayingInfoPropertyPlaybackRate to if (a.state.playing && a.connected) 1.0 else 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate to 1.0,
+            MPNowPlayingInfoPropertyMediaType to MPNowPlayingInfoMediaTypeAudio,
+        )
+        val center = MPNowPlayingInfoCenter.defaultCenter()
+        center.nowPlayingInfo = info
+        center.playbackState = if (a.state.playing) MPNowPlayingPlaybackStatePlaying else MPNowPlayingPlaybackStatePaused
     }
 
     private fun loadArtwork(t: Track) {

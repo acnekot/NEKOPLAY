@@ -255,7 +255,7 @@ data class SkinBtnResolved(
     val layers = SkinStore.layersFor(page, zRange)
     if (layers.isEmpty()) return
     val p = c
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val info by Engine.info.collectAsState()
     val dens = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {

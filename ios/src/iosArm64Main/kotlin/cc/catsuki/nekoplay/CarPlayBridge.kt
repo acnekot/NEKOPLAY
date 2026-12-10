@@ -162,6 +162,7 @@ object CarPlayBridge {
     }
 
     private fun syncNowPlaying(st: PlayState) {
+        if (Now.remote) return   // 控制远端会话时锁屏信息由 IosAudio 写（#57）
         val t = st.current ?: return
         runCatching { AVAudioSession.sharedInstance().setActive(true, null) }
         val info = mutableMapOf<Any?, Any?>(

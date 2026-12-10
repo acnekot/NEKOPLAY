@@ -170,7 +170,7 @@ import kotlinx.coroutines.launch
 /** 独立作用域：避免播放状态变动牵连整个 SubLayer 重组 */
 @Composable private fun SubMiniBarHost(allow: Boolean) {
     if (!allow) return
-    val hasTrack by remember { Engine.state }.collectAsState().let { s -> remember { derivedStateOf { s.value.current != null } } }
+    val hasTrack by remember { Now.state }.collectAsState().let { s -> remember { derivedStateOf { s.value.current != null } } }
     if (hasTrack) MiniBar()
 }
 

@@ -14,6 +14,8 @@ import cc.catsuki.nekoplay.ActionRow
 import cc.catsuki.nekoplay.DlPref
 import cc.catsuki.nekoplay.Downloads
 import cc.catsuki.nekoplay.Engine
+import cc.catsuki.nekoplay.Now
+import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.InputSpec
 import cc.catsuki.nekoplay.LinkBtn
@@ -60,7 +62,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
     val act by Downloads.active.collectAsState()
     val jobs by Downloads.jobs.collectAsState()
     val failed by Downloads.failed.collectAsState()
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val p = c
     val list = items.map { it.track }
     val total = items.sumOf { it.bytes }
@@ -73,8 +75,8 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
                 T(Downloads.dir.absolutePath + "  ✎", 12, p.s, lines = 2, modifier = Modifier.press { dirSheet(nav) })
                 Spacer(Modifier.height(14.dp))
                 if (list.isNotEmpty()) ActionRow {
-                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Engine.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Engine.playList(list, 0, shuffle = true) }
+                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(list, 0, shuffle = true) }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (items.isEmpty() && jobs.isEmpty() && failed.isEmpty()) T(tr("还没有下载的歌：长按歌曲选「下载」，或在歌单页点下载按钮"), 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
@@ -119,7 +121,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
         }
         if (items.isNotEmpty() && (jobs.isNotEmpty() || failed.isNotEmpty())) item { Box(Modifier.padding(top = 16.dp, bottom = 4.dp)) { Tag("DOWNLOADED · ${items.size}") } }
         itemsIndexed(list, key = { _, t -> "dl" + t.id }) { i, t ->
-            TrackRow(t, st.current?.id == t.id, items[i].format, onLong = { trackActions(nav, t) }) { Engine.playList(list, i) }
+            TrackRow(t, st.current?.id == t.id, items[i].format, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
         }
     }
 }

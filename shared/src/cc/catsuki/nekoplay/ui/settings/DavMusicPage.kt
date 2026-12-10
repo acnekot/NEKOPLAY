@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.sp
 import cc.catsuki.nekoplay.ActionRow
 import cc.catsuki.nekoplay.DavMusic
 import cc.catsuki.nekoplay.Engine
+import cc.catsuki.nekoplay.Now
+import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.IconCover
 import cc.catsuki.nekoplay.LinkBtn
@@ -35,7 +37,7 @@ import cc.catsuki.nekoplay.nbf
 @Composable fun DavMusicPage() {
     val nav = LocalNav.current
     val p = c
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     var editing by remember { mutableStateOf(!DavMusic.ready) }
     var path by remember { mutableStateOf(DavMusic.root) }
     var list by remember { mutableStateOf<List<DavMusic.Entry>?>(null) }
@@ -95,13 +97,13 @@ import cc.catsuki.nekoplay.nbf
                 else -> {
                     val songs = l.filter { !it.dir }.map { DavMusic.trackOf(it) }
                     if (songs.isNotEmpty()) item {
-                        ActionRow { PrimaryBar("播放这个文件夹", NIcons.play, Modifier.weight(1f)) { Engine.playList(songs, 0) } }
+                        ActionRow { PrimaryBar("播放这个文件夹", NIcons.play, Modifier.weight(1f)) { Ctl.playList(songs, 0) } }
                         Spacer(Modifier.height(8.dp))
                     }
                     items(l.filter { it.dir }, key = { "d" + it.path }) { e -> ListRow({ IconCover(NIcons.disc, 56.dp) }, e.name, "文件夹") { path = e.path } }
                     items(songs.indices.toList(), key = { songs[it].id }) { i ->
                         val t = songs[i]
-                        TrackRow(t, st.current?.id == t.id, t.src?.substringAfterLast('.')?.uppercase()?.take(4)) { Engine.playList(songs, i) }
+                        TrackRow(t, st.current?.id == t.id, t.src?.substringAfterLast('.')?.uppercase()?.take(4)) { Ctl.playList(songs, i) }
                     }
                 }
             }

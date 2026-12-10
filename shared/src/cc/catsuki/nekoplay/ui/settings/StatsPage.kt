@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ChipRow
 import cc.catsuki.nekoplay.Engine
+import cc.catsuki.nekoplay.Now
+import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.LocalNav
@@ -29,7 +31,7 @@ import cc.catsuki.nekoplay.two
     val p = c
     val songs by Stats.songs.collectAsState()
     val days by Stats.days.collectAsState()
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     var range by remember { mutableIntStateOf(1) } // 0 今天 / 1 7 天 / 2 30 天 / 3 全部
     val last30 = remember(days) { Stats.lastDays(30) }
     val total = when (range) { 0 -> days[Stats.today()] ?: 0; 1 -> last30.takeLast(7).sumOf { it.second }; 2 -> last30.sumOf { it.second }; else -> days.values.sum() }
@@ -77,7 +79,7 @@ import cc.catsuki.nekoplay.two
         itemsIndexed(top, key = { _, s -> "s" + s.t.id }) { i, s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(two(i + 1), 13, if (i < 3) p.p else p.s, 700, mono = true, modifier = Modifier.width(30.dp))
-                Box(Modifier.weight(1f)) { TrackRow(s.t, st.current?.id == s.t.id, "${s.plays} 次") { Engine.playList(top.map { it.t }, i) } }
+                Box(Modifier.weight(1f)) { TrackRow(s.t, st.current?.id == s.t.id, "${s.plays} 次") { Ctl.playList(top.map { it.t }, i) } }
             }
         }
         if (top.isNotEmpty()) item { Box(Modifier.padding(top = 16.dp)) { LinkBtn("清空统计", 13, p.bad) { nav.sheet = SheetSpec("清空听歌统计？", "清空后无法恢复", listOf(SheetItem("清空", danger = true) { Stats.clear() })) } } }

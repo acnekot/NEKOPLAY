@@ -53,7 +53,7 @@ import androidx.compose.runtime.withFrameMillis
 // ======================= 迷你播放条 =======================
 @Composable fun MiniBar() {
     val nav = LocalNav.current
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val t = st.current ?: return
     val p = c; var barW by remember { mutableFloatStateOf(1f) }
     val dens = LocalDensity.current
@@ -68,10 +68,10 @@ import androidx.compose.runtime.withFrameMillis
             .press { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }.padding(start = 14.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(t.cover, 40.dp, t.title, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2).geomReveal(t.id))
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) { T(t.title, 15, w = 700, lh = 1.3f); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s, lh = 1.3f) }
-            Box(Modifier.size(40.dp, 48.dp).holdScrub(-1, enabled = !st.fm, haptic = true) { if (st.fm) { Engine.fmTrash(); nav.toast = "不再推荐这首" } else Engine.prev() }, contentAlignment = Alignment.Center) { NIcon(if (st.fm) NIcons.trash else NIcons.prev, 19.dp, if (ScrubController.dir < 0) p.p else p.k) }
-            Box(Modifier.size(44.dp, 48.dp).press(haptic = true) { Engine.toggle() }, contentAlignment = Alignment.Center) { NIcon(if (st.playing) NIcons.pause else NIcons.play, 21.dp) }
-            Box(Modifier.size(40.dp, 48.dp).holdScrub(1, haptic = true) { Engine.next() }, contentAlignment = Alignment.Center) { NIcon(NIcons.next, 19.dp, if (ScrubController.dir > 0) p.p else p.k) }
+            Column(Modifier.weight(1f)) { T(t.title, 15, w = 700, lh = 1.3f); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s, lh = 1.3f) }; DeviceBtn(40.dp)
+            Box(Modifier.size(40.dp, 48.dp).holdScrub(-1, enabled = !st.fm, haptic = true) { if (st.fm) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else Ctl.prev() }, contentAlignment = Alignment.Center) { NIcon(if (st.fm) NIcons.trash else NIcons.prev, 19.dp, if (ScrubController.dir < 0) p.p else p.k) }
+            Box(Modifier.size(44.dp, 48.dp).press(haptic = true) { Ctl.toggle() }, contentAlignment = Alignment.Center) { NIcon(if (st.playing) NIcons.pause else NIcons.play, 21.dp) }
+            Box(Modifier.size(40.dp, 48.dp).holdScrub(1, haptic = true) { Ctl.next() }, contentAlignment = Alignment.Center) { NIcon(NIcons.next, 19.dp, if (ScrubController.dir > 0) p.p else p.k) }
         }
         var scrub by remember { mutableStateOf<Float?>(null) }
         val floatInset = if (sh?.miniBarPos == "floatBottom") ((sh.miniBarShape?.tl ?: 14f) * 0.65f).coerceIn(8f, 20f).dp else null // 悬浮底栏：进度条缩进到圆角里、贴底
@@ -102,7 +102,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
     LaunchedEffect(nav.player, customExp) {
         if (wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
-        if (wasOpen && !nav.player && drag.value < 24f) Engine.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
+        if (wasOpen && !nav.player && drag.value < 24f) Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
         wasOpen = nav.player
         if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
         else originProg.snapTo(if (nav.player) 1f else 0f)
@@ -112,7 +112,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         enter = if (customExp) fadeIn(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f) else slideInVertically(sp) { it },
         exit = if (customExp) fadeOut(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f) else slideOutVertically(sp) { it }) {
         LaunchedEffect(Unit) { drag.snapTo(0f) }
-        val st by Engine.state.collectAsState()
+        val st by Now.state.collectAsState()
         val t = st.current
         val ltState = animateFloatAsState(if (nav.lyrics) 1f else 0f, spF, label = "ly")
         val isLyricsTitle by remember { derivedStateOf { ltState.value > .5f } }
@@ -263,9 +263,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         Spacer(Modifier.height(2.dp)); TimeRow(t.durationMs, scrub)
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (st.fm) SquareBtn(NIcons.trash) { Engine.fmTrash(); nav.toast = "不再推荐这首" } else SquareBtn(NIcons.prev, scrubDir = -1) { Engine.prev() }
+            if (st.fm) SquareBtn(NIcons.trash) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else SquareBtn(NIcons.prev, scrubDir = -1) { Ctl.prev() }
             Spacer(Modifier.width(10.dp))
-            Row(Modifier.weight(1f).fillMaxHeight().press(.98f, true) { Engine.toggle() }.background(c.p).padding(horizontal = 18.dp),
+            Row(Modifier.weight(1f).fillMaxHeight().press(.98f, true) { Ctl.toggle() }.background(c.p).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 val lbl = when {
                     ScrubController.dir > 0 -> "快进 >> %.1f×".format(ScrubController.rate)
@@ -278,7 +278,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 if (st.loading && st.want && !st.playing) LoadingDots() else NIcon(if (st.playing) NIcons.pause else NIcons.play, 20.dp, Color.White)
             }
             Spacer(Modifier.width(10.dp))
-            SquareBtn(NIcons.next, scrubDir = 1) { Engine.next() }
+            SquareBtn(NIcons.next, scrubDir = 1) { Ctl.next() }
         }
         if (row != null) { Spacer(Modifier.height(10.dp)); Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, content = row) }
     }

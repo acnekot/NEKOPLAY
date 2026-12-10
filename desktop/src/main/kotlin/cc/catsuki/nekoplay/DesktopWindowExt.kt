@@ -96,10 +96,10 @@ object ClickThrough {
     }
 }
 
-/** 把 Engine.state 订阅隔离开，避免播放状态变化触发整个 application 顶层重组 */
+/** 把 Now.state 订阅隔离开，避免播放状态变化触发整个 application 顶层重组 */
 @Composable
 internal fun NekoTrayHost(appIcon: androidx.compose.ui.graphics.painter.Painter, show: () -> Unit, quit: () -> Unit) {
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     NekoTray(appIcon, st.playing, st.current?.let { "${it.title} - ${it.artist}" } ?: "NEKOPLAY", show, quit)
 }
 
@@ -137,8 +137,8 @@ object TrayState { var menuAt by mutableStateOf<java.awt.Point?>(null) }
 private fun TrayMenu(appIcon: androidx.compose.ui.graphics.painter.Painter, at: java.awt.Point, playing: Boolean, close: () -> Unit, show: () -> Unit, quit: () -> Unit) {
     val items = buildList<Pair<String, (() -> Unit)?>> {
         add("显示窗口" to show); add("" to null)
-        add((if (playing) "暂停" else "播放") to { Engine.toggle() })
-        add("上一首" to { Engine.prev() }); add("下一首" to { Engine.next() }); add("" to null)
+        add((if (playing) "暂停" else "播放") to { Ctl.toggle() })
+        add("上一首" to { Ctl.prev() }); add("下一首" to { Ctl.next() }); add("" to null)
         if (Features.on("desk")) {
             add((if (DeskLyric.on) "关闭桌面歌词" else "打开桌面歌词") to { DeskLyric.on = !DeskLyric.on; DeskLyric.save() })
             if (DeskLyric.on) add("回正桌面歌词" to { DeskLyric.resetPos() })

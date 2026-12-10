@@ -58,7 +58,7 @@ internal object WinMediaSession {
                         }
                         initialized = true
                     }
-                    val state = Engine.state.value
+                    val state = Now.state.value
                     val track = state.current
                     if (track == null) {
                         if (previousTrack != null) lib.neko_smtc_clear()
@@ -68,7 +68,7 @@ internal object WinMediaSession {
                     } else {
                         val metadata = Metadata(track.id, track.title, track.artist, track.album, coverUri(track.cover))
                         val duration = track.durationMs.coerceIn(0, 7L * 24 * 60 * 60 * 1000)
-                        val pos = Engine.position.value.coerceIn(0L, duration)
+                        val pos = Now.position.value.coerceIn(0L, duration)
                         val playing = state.playing && !state.loading
                         val canNext = state.queue.size > 1 || state.fm
                         val canPrev = state.queue.size > 1 || pos > 3000
@@ -93,14 +93,14 @@ internal object WinMediaSession {
                             if (action == 0) return@repeat
                             val seekTo = requested.value
                             EventQueue.invokeLater {
-                                val current = Engine.state.value
+                                val current = Now.state.value
                                 if (current.current?.id != track.id) return@invokeLater
                                 when (action) {
-                                    1 -> if (!(if (current.loading) current.want else Engine.isPlaying)) Engine.toggle()
-                                    2 -> if (if (current.loading) current.want else Engine.isPlaying) Engine.toggle()
-                                    3 -> if (canNext) Engine.next()
-                                    4 -> if (canPrev) Engine.prev()
-                                    5 -> if (duration > 0 && !current.loading) Engine.seek(seekTo.coerceIn(0, duration))
+                                    1 -> if (!(if (current.loading) current.want else Now.isPlaying)) Ctl.toggle()
+                                    2 -> if (if (current.loading) current.want else Now.isPlaying) Ctl.toggle()
+                                    3 -> if (canNext) Ctl.next()
+                                    4 -> if (canPrev) Ctl.prev()
+                                    5 -> if (duration > 0 && !current.loading) Ctl.seek(seekTo.coerceIn(0, duration))
                                 }
                             }
                         }

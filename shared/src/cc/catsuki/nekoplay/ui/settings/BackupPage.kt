@@ -27,6 +27,8 @@ import cc.catsuki.nekoplay.PrimaryBar
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
 import cc.catsuki.nekoplay.SwitchRow
+import cc.catsuki.nekoplay.Plugins
+import cc.catsuki.nekoplay.PluginNet
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.c
@@ -57,9 +59,20 @@ import org.json.JSONObject
                 T(tr("WebDAV 备份"), Fs.HERO, w = 800, lh = 1.3f)
                 T(tr("将设置、主题、首页布局、效果器、歌词偏移、听歌统计、喜欢和最近播放同步到你的 WebDAV 网盘，手机和电脑可互通恢复"), 13, p.s, lines = 3)
                 Spacer(Modifier.height(10.dp))
-                Field("地址（文件夹）", Backup.url, "https://example.com/dav/NEKOPLAY/") { Backup.url = it }
-                Field("用户名", Backup.user, "") { Backup.user = it }
-                Field("密码", Backup.pass, "", secret = true) { Backup.pass = it }
+                if (Backup.boundBy.isNotEmpty()) {
+                    // 插件绑定的备份服务器（#55）：地址和令牌由插件给，解除后还原原来的 WebDAV 设置
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            T("${tr("已绑定到插件配对的服务器")} · ${Plugins.get(Backup.boundBy)?.name ?: Backup.boundBy}", 13, w = 700, lines = 2)
+                            T(PluginNet.hostOf(Backup.url), 12, p.s, mono = true)
+                        }
+                        OutlineBtn("解除绑定", 36.dp, 13, 12.dp) { Backup.unbind(); nav.toast = "已解除绑定，恢复原来的 WebDAV 设置" }
+                    }
+                } else {
+                    Field("地址（文件夹）", Backup.url, "https://example.com/dav/NEKOPLAY/") { Backup.url = it }
+                    Field("用户名", Backup.user, "") { Backup.user = it }
+                    Field("密码", Backup.pass, "", secret = true) { Backup.pass = it }
+                }
                 Field("备份加密口令（可选，AES-256）", Backup.cryptPass, "留空则明文备份；包含账号登录时强烈建议设置", secret = true) { Backup.cryptPass = it }
                 SwitchRow("包含账号登录", "恢复后免重新登录；若未设置加密口令，凭证将以明文存放在网盘", Backup.withLogin) { Backup.withLogin = it; Backup.save() }
                 Spacer(Modifier.height(14.dp))

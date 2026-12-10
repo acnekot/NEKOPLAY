@@ -91,7 +91,7 @@ object AndroidDeskLyric : DeskLyricHost {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val wanted = combine(
             snapshotFlow { (Features.on("desk") && DeskLyric.on) to DeskLyric.hideInApp },
-            Engine.state.map { it.current != null }.distinctUntilChanged(),
+            Now.state.map { it.current != null }.distinctUntilChanged(),
             inApp,
         ) { (on, hide), hasTrack, visible -> on && hasTrack && !(hide && visible) }
         // 权限只能查不能听：每次条件变化（包括从系统设置回来）都重查一次

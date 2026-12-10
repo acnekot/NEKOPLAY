@@ -77,12 +77,14 @@ object PlayerSnapshot {
         val st = Engine.state.value
         observe(st)
         val t = st.current
-        JSONObject().put("rev", rev).put("queueRev", queueRev).put("at", System.currentTimeMillis())
+        val items = QueueItems.of(st.queue)
+        JSONObject().put("sessionId", QueueItems.sessionId).put("rev", rev).put("queueRev", queueRev).put("at", System.currentTimeMillis())
+            .put("itemId", items.getOrNull(st.index) ?: JSONObject.NULL)
             .put("playing", st.playing).put("loading", st.loading).put("ready", t != null && Engine.ready)
             .put("index", st.index).put("mode", modeName(st.mode)).put("fm", st.fm)
             .put("position", Engine.position.value).put("duration", t?.durationMs ?: 0L)
             .put("track", t?.let { PluginBridge.trackJson(it) } ?: JSONObject.NULL).put("queueSize", st.queue.size)
-            .apply { if (queue) put("queue", PluginBridge.tracksJson(st.queue)) }
+            .apply { if (queue) put("queue", PluginBridge.tracksJson(st.queue)).put("items", JSONArray(items)) }
     }
 }
 
@@ -100,7 +102,7 @@ object TrackRefs {
                 if (!DavMusic.ready || !path.startsWith(DavMusic.root)) return null
                 JSONObject().put("kind", "webdav").put("library", DavMusic.libraryId()).put("path", path.removePrefix(DavMusic.root))
             }
-            t.local -> return null
+            t.local -> LocalRefs.ref(t) ?: return null
             Plugins.isPlugin(t.id) -> JSONObject().put("kind", "plugin").put("plugin", Plugins.pidOf(t.id)).put("id", Plugins.raw(t.id))
             else -> return null
         }
@@ -119,8 +121,25 @@ object TrackRefs {
     suspend fun resolve(ref: JSONObject): JSONObject = when (ref.optString("kind")) {
         "plugin" -> resolvePlugin(ref)
         "webdav" -> resolveDav(ref)
-        "local" -> fail("unsupported", "本地文件不能跨设备引用")
-        else -> fail("invalid_ref", "引用格式不对：kind 要是 plugin 或 webdav")
+        "local" -> LocalRefs.resolve(ref, { ok(it, verified = true) }, ::fail)
+        else -> fail("invalid_ref", "引用格式不对：kind 要是 plugin、webdav 或 local")
+    }
+
+    /** 不验证、只构造：接力时队列里后面的歌先按引用放进去，播到时再由音源 / WebDAV / 本地曲库解析 */
+    fun lazyTrack(s: JsSource, ref: JSONObject): Track? {
+        val meta = JSONObject().put("title", ref.optString("title")).put("artist", ref.optString("artist")).put("album", ref.optString("album"))
+            .put("duration", ref.optLong("duration")).put("cover", ref.optString("cover"))
+        return when (ref.optString("kind")) {
+            "plugin" -> ref.optString("plugin").takeIf { it.isNotEmpty() && ref.optString("id").isNotEmpty() }?.let { Plugins.track(it, meta.put("id", ref.optString("id"))) }
+            "webdav" -> safeRel(ref.optString("path"))?.takeIf { DavMusic.ready && ref.optString("library") == DavMusic.libraryId() }?.let { rel ->
+                val path = DavMusic.root + rel
+                DavMusic.trackOf(DavMusic.Entry(path.trimEnd('/').substringAfterLast('/'), path, false, 0)).let { t ->
+                    t.copy(title = ref.optString("title").ifEmpty { t.title }, artist = ref.optString("artist").ifEmpty { t.artist })
+                }
+            }
+            "local" -> LocalRefs.resolve(ref, { JSONObject().put("t", it) }, { _, _ -> JSONObject() }).opt("t") as? Track
+            else -> null
+        }
     }
 
     private suspend fun resolvePlugin(ref: JSONObject): JSONObject {

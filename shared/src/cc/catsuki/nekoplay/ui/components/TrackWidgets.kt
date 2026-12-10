@@ -124,12 +124,12 @@ import kotlinx.coroutines.launch
     val dur = durMs.coerceAtLeast(1L)
     val scope = rememberCoroutineScope()
     val dragState = remember(dur) { mutableStateOf<Float?>(null) }
-    val fill = remember(dur) { Animatable((Engine.position.value.toFloat() / dur).coerceIn(0f, 1f)) }
+    val fill = remember(dur) { Animatable((Now.position.value.toFloat() / dur).coerceIn(0f, 1f)) }
     val bufFrac = remember(dur) { mutableFloatStateOf((Engine.buffered.value.toFloat() / dur).coerceIn(0f, 1f)) }
     val dragAnim = remember { Animatable(0f) }
     val curScrub by rememberUpdatedState(onScrub)
     LaunchedEffect(dur) {
-        Engine.position.collectLatest { pos ->
+        Now.position.collectLatest { pos ->
             if (dragState.value != null) return@collectLatest
             val target = (pos.toFloat() / dur).coerceIn(0f, 1f)
             if (AnimStyle.off || kotlin.math.abs(target - fill.value) > 0.08f) fill.snapTo(target)
@@ -156,7 +156,7 @@ import kotlinx.coroutines.launch
                 } else if (dragState.value != null) {
                     val d = dragState.value!!
                     dragState.value = null; curScrub(null)
-                    Engine.seek((d * dur).toLong())
+                    Ctl.seek((d * dur).toLong())
                     scope.launch { dragAnim.animateTo(0f, tween(150, easing = LinearEasing)) }
                 }
             }
@@ -178,7 +178,7 @@ import kotlinx.coroutines.launch
 }
 
 @Composable fun TimeRow(durMs: Long, scrub: Float? = null, size: Int = 12) {
-    val sec by remember { Engine.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Engine.position.value / 1000L)
+    val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
     Row(Modifier.fillMaxWidth()) {
         T(fmt(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L), size, c.p, mono = true, modifier = Modifier.weight(1f))
         T(fmt(durMs), size, c.s, mono = true)

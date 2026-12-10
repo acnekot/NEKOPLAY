@@ -45,8 +45,7 @@ object Engine {
     private var localKbps = 0
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var loadJob: Job? = null
-    private var borrowed: SourcePlayback.Borrowed? = null
-    private var retryOnline = false
+    private var borrowed: SourcePlayback.Borrowed? = null; private var retryOnline = false
     var quality by androidx.compose.runtime.mutableIntStateOf(3) // 默认无损，见 SourceApi.LEVELS（界面会跟着刷新）
     /** 用流量时的音质（-1 = 和 Wi-Fi 一样） */
     var qualityCell by androidx.compose.runtime.mutableIntStateOf(-1)
@@ -391,10 +390,11 @@ object Engine {
     private fun cacheKey(id: String, level: String) = EngineCache.key(id, level)
     private fun cachedLevel(id: String): Pair<String, String>? = EngineCache.cachedLevel(id, q, audio, prefs)
     private fun prefetchNext() = EngineOnline.prefetch(scope, state.value, q, ::cachedLevel)
-    fun cacheBytes(): Long = runCatching { audio.cacheBytes() }.getOrDefault(0)
-    fun clearCache() { runCatching { audio.clearCache() } }
+    fun cacheBytes(): Long = runCatching { audio.cacheBytes() }.getOrDefault(0); fun clearCache() { runCatching { audio.clearCache() } }
     fun changeQuality(q: Int) { quality = q; prefs?.edit()?.putInt("q2", q)?.apply(); if (state.value.current != null) load(state.value.index, audio.isPlaying, audio.position) }
     fun changeCellQuality(v: Int) { qualityCell = v; prefs?.edit()?.putInt("qCell", v)?.apply(); if (state.value.current != null && Plat.impl.metered()) load(state.value.index, audio.isPlaying, audio.position) }
+    /** 插件按队列项改队列（#57）：正在放的那项在新队列的 newIndex 处，不重新加载 */
+    fun editQueue(q: List<Track>, newIndex: Int) { dropNext(); EngineHistory.clear(); state.value = state.value.copy(queue = q, index = newIndex, fm = false) }
     fun clearUpcoming() { dropNext(); EngineHistory.clear(); val s = state.value; s.current?.let { state.value = s.copy(queue = listOf(it), index = 0) } }
     fun savePosition() { val s = state.value; if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value) }
 }

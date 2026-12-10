@@ -129,6 +129,8 @@ interface PlatImpl {
     fun systemSeed(): Int? = null
     /** 当前网络是否按流量计费（手机流量 / 热点） */
     fun metered(): Boolean = false
+    /** 设备名（给插件的 device.identity 用）：电脑名、手机型号等 */
+    fun deviceName(): String = name
     /** 扫描本地音乐 */
     fun scanLocal(): List<LocalSong>
     /** 读取音乐的权限：(已允许, 去申请) */

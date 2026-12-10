@@ -26,12 +26,12 @@ class NekoWidget : AppWidgetProvider() {
     override fun onReceive(ctx: Context, i: Intent) {
         super.onReceive(ctx, i)
         when (i.action) {
-            A_PREV -> Engine.prev()
-            A_NEXT -> Engine.next()
+            A_PREV -> Ctl.prev()
+            A_NEXT -> Ctl.next()
             A_TOGGLE -> {
                 // App 没开着时先连上播放服务，播放才能在后台继续
                 runCatching { MediaController.Builder(ctx, SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))).buildAsync() }
-                Engine.toggle()
+                Ctl.toggle()
             }
         }
     }
@@ -50,7 +50,7 @@ object WidgetSync {
     /** 播放状态一变就刷新小部件（没放小部件时什么都不做） */
     fun start(ctx: Context) {
         scope.launch {
-            Engine.state.map { Triple(it.current?.id, it.playing, it.current?.cover) }.distinctUntilChanged().collect { push(ctx) }
+            Now.state.map { Triple(it.current?.id, it.playing, it.current?.cover) }.distinctUntilChanged().collect { push(ctx) }
         }
     }
 
@@ -58,7 +58,7 @@ object WidgetSync {
         val mgr = AppWidgetManager.getInstance(ctx)
         val ids = mgr.getAppWidgetIds(ComponentName(ctx, NekoWidget::class.java))
         if (ids.isEmpty()) return
-        val st = Engine.state.value; val t = st.current
+        val st = Now.state.value; val t = st.current
         fun pi(action: String, code: Int) = PendingIntent.getBroadcast(ctx, code, Intent(ctx, NekoWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val v = RemoteViews(ctx.packageName, R.layout.widget).apply {
             setTextViewText(R.id.w_title, t?.title ?: "NEKOPLAY")

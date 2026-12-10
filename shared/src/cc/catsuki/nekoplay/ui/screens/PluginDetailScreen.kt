@@ -85,7 +85,7 @@ import kotlinx.coroutines.launch
                     }
                     if (inst.has("action")) LinkBtn("执行", 14) {
                         scope.launch {
-                            runCatching { Plugins.runFeatureAction(id, Engine.state.value.current) }.onSuccess { r ->
+                            runCatching { Plugins.runFeatureAction(id, Now.state.value.current) }.onSuccess { r ->
                                 r?.open?.takeIf { it.isNotEmpty() }?.let { openPluginTarget(nav, it) }
                                 r?.message?.let { nav.toast = it }
                             }.onFailure { nav.toast = "执行失败：${it.message}" }

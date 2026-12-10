@@ -209,7 +209,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
 // ======================= 听歌排行 =======================
 @Composable fun RankPage(pg: Page.Rank) {
     val nav = LocalNav.current
-    val st by Engine.state.collectAsState()
+    val st by Now.state.collectAsState()
     val p = c
     var sel by remember { mutableIntStateOf(0) }
     var err by remember(sel) { mutableStateOf<String?>(null) }
@@ -224,7 +224,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 T("听歌排行", Fs.HERO, w = 800, lh = 1.3f); T(pg.name, 13, p.s)
                 Spacer(Modifier.height(12.dp)); ChipRow(listOf("最近一周", "所有时间"), sel) { sel = it }
                 Spacer(Modifier.height(12.dp))
-                ActionRow { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Engine.playList(list, 0) } }
+                ActionRow { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) } }
                 Spacer(Modifier.height(12.dp)); Rule()
                 when { err != null -> T("加载失败：$err（对方可能隐藏了排行）", 13, p.bad, lines = 3, modifier = Modifier.padding(vertical = 24.dp))
                     data == null -> T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
@@ -234,7 +234,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         itemsIndexed(data ?: emptyList(), key = { i, x -> rowKey(i, x.first.id) }) { i, (t, n) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(two(i + 1), 13, if (i < 3) p.p else p.s, 700, mono = true, modifier = Modifier.width(30.dp))
-                Box(Modifier.weight(1f)) { TrackRow(t, st.current?.id == t.id, if (sel == 0) "$n 次" else "$n 分", onLong = { trackActions(nav, t) }) { Engine.playList(list, i) } }
+                Box(Modifier.weight(1f)) { TrackRow(t, st.current?.id == t.id, if (sel == 0) "$n 次" else "$n 分", onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) } }
             }
         }
     }
