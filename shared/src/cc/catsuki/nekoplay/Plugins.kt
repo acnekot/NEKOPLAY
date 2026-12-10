@@ -214,8 +214,11 @@ object Plugins {
         val s = JsSource(f)
         PluginPerms.record(id, PluginPerms.grantAfter(id, s.declared, approved), oldSeen + shown)
         if (!s.hostCompatible) { rollback()
-            throw SourceError(if (s.apiVersion > PluginBridge.API) "插件需要更新的 NEKOPLAY（插件接口 v${s.apiVersion}，当前支持 v${PluginBridge.API}）"
-                else "插件需要 NEKOPLAY v${s.minHost} 或更高版本（当前 v$APP_VERSION）") }
+            throw SourceError(when {
+                s.apiVersion > PluginBridge.API -> "插件需要更新的 NEKOPLAY（插件接口 v${s.apiVersion}，当前支持 v${PluginBridge.API}）"
+                s.missingFeatures.isNotEmpty() -> PluginFeatures.missingText(s.missingFeatures)
+                else -> "插件需要 NEKOPLAY v${s.minHost} 或更高版本（当前 v$APP_VERSION）"
+            }, ErrCode.UNSUPPORTED) }
         if (!s.start()) { rollback(); throw SourceError("脚本运行出错：${s.error}", ErrCode.FAILED) }
         prefs.edit().putString("origin_$id", origin).apply()
         list.value = list.value.filter { it.id != id } + s

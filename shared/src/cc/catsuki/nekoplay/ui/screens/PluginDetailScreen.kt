@@ -42,7 +42,9 @@ import kotlinx.coroutines.launch
     val minHost = inst?.minHost ?: item?.minHost.orEmpty()
     val perms = inst?.permissions ?: item?.permissions.orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
     val upd = inst != null && item != null && PluginSubs.newer(item.version, inst.version)
-    val tooOld = (minHost.isNotEmpty() && PluginSubs.newer(minHost, APP_VERSION)) || (inst?.apiVersion ?: item?.api ?: 1) > PluginBridge.API
+    val missing = PluginFeatures.missing(inst?.requires ?: item?.requires.orEmpty())
+    val tooOld = (minHost.isNotEmpty() && PluginSubs.newer(minHost, APP_VERSION)) || (inst?.apiVersion ?: item?.api ?: 1) > PluginBridge.API || missing.isNotEmpty()
+    val deviceOnly = missing.isNotEmpty() && missing.none { PluginFeatures.needsNewerHost(it) } && !PluginSubs.newer(minHost.ifEmpty { "0" }, APP_VERSION)
     var busy by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf<String?>(null) }
     fun install() {
@@ -67,13 +69,14 @@ import kotlinx.coroutines.launch
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     when {
                         busy -> T(tr("安装中…"), 14, p.s, modifier = Modifier.weight(1f))
-                        inst == null -> PrimaryBar(if (tooOld) "需要更新 NEKOPLAY" else "安装", NIcons.plus, Modifier.weight(1f)) { if (!tooOld) install() }
+                        inst == null -> PrimaryBar(if (deviceOnly) "这台设备不支持" else if (tooOld) "需要更新 NEKOPLAY" else "安装", NIcons.plus, Modifier.weight(1f)) { if (!tooOld) install() }
                         upd -> PrimaryBar("更新到 v${item!!.version}", NIcons.download, Modifier.weight(1f)) { install() }
                         else -> T(tr(if (on) "已安装 · 已启用" else "已安装 · 已停用"), 14, if (on) p.p else p.s, 700, modifier = Modifier.weight(1f))
                     }
                     if (inst != null) { Spacer(Modifier.width(12.dp)); NSwitch(on) { v -> Plugins.set(id, v) } }
                 }
-                if (tooOld) T(tr("这个插件需要 NEKOPLAY $minHost 或更新版本"), 12, p.bad, modifier = Modifier.padding(top = 6.dp))
+                if (tooOld) T(if (missing.isNotEmpty()) PluginFeatures.missingText(missing) else tr("这个插件需要 NEKOPLAY $minHost 或更新版本"), 12, p.bad,
+                    modifier = Modifier.padding(top = 6.dp))
                 if (inst != null && inst in PluginExtV4.legacyPlugins()) T(tr("这个插件使用旧版接口（API v1），没有声明权限，建议更新到新版或卸载"), 12, p.s, modifier = Modifier.padding(top = 6.dp))
                 if (inst != null && on) FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (inst.has("render")) LinkBtn("打开设置页", 14, p.p) { nav.push(Page.PluginPage(id)) }

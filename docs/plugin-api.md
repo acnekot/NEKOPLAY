@@ -33,6 +33,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 // @background true                          // 可选：常驻插件，App 启动时就运行（定时任务、后台记录）
 // @hosts api.example.com, cdn.example.com   // 可选：只访问这些域名（及子域名），安装确认框会显示
 // @search track,album,artist,playlist,user,lyric   // 仅 source 插件：支持的搜索类型
+// @requires storage.secure, player.execute@2      // 可选：离了就没法用的本体能力（可带等级），缺了不让装
 ```
 
 **多语言名字和简介（`meta.i18n`）**：`@name`、`@desc`、`@details` 后面可以加语言，界面按用户选的语言显示，依次找完整语言（`zh-TW`）→ 主语言（`zh`）→ 不带语言的原文。`@details` 是多行的，当前语言有就只用那一组。
@@ -106,6 +107,8 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | `@minHost` | 插件要求的最低本体版本，和 `@api` 同时检查 |
 | 只增不减 | 同一个大版本内，本体只会新增能力，不会删除或改变已有能力的含义；旧插件不用改 |
 | 能力探测 | 插件用 `nk.host.has('名字')` 判断本体有没有某个能力，没有就降级或提示，不要靠版本号猜 |
+| 能力等级 | 同一个能力后来加了新用法时等级 +1：`nk.host.has('名字@2')` 要求至少 2 级，`nk.host.level('名字')` 返回等级（没有是 0）。见下方「能力等级与 `@requires`」 |
+| `@requires` | 头注释列出离了就没法用的能力（可带等级），缺了本体拒绝安装并说明是要更新本体还是这台设备不支持 |
 
 `nk.host.has` 可查询的能力名（新能力会继续往后加）。完整清单以 [`plugin-features.json`](plugin-features.json) 为准：`base` 是各平台都有的，`conditional` 是要看平台的（写了哪些平台会有、条件是什么），`snapshots` 是历史版本本体的能力。这份文件由本体代码生成，插件仓的冒烟测试直接读它。
 
@@ -122,6 +125,28 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | 事件 | `events.track`、`events.play`、`events.like` |
 | 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks` |
 | 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query` |
+
+### 能力等级与 `@requires`（`features.levels`）
+
+能力名只增不减，但同一个能力以后可能加新用法（新字段、新返回值、新选项）。这时本体把它的**等级**加 1，插件不用再等一个新名字：
+
+```js
+if (nk.host.has('player.execute@2')) { /* 用 2 级才有的写法 */ } else { /* 退回 1 级写法 */ }
+nk.host.level('player.execute');   // 2；没有这个能力时是 0
+```
+
+- 没写等级的能力都是 1 级；`nk.host.has('名字')` 等同于 `has('名字@1')`。当前各能力的等级见 [`plugin-features.json`](plugin-features.json) 的 `levels`（没列出的是 1）。
+- 旧版本体不认 `@` 写法，`has('名字@2')` 一律返回 `false`，正好走退回的分支。
+
+离了某个能力就完全没法用的插件，在头注释里写 `@requires`，本体安装前就会检查：
+
+```js
+// @requires storage.secure, player.execute@2
+```
+
+- 缺了能力时本体拒绝安装：要求的能力本体不认得、或等级比本体高，提示「需要更新的 NEKOPLAY」；本体认得但这台设备没有（比如没有系统密钥库时的 `storage.secure`），提示「这台设备不支持」。订阅里的插件在详情页就会显示原因，不用下载。
+- 只是「有更好、没有也能用」的能力不要写进 `@requires`，用 `nk.host.has()` 降级。
+- 旧版本体忽略 `@requires`，插件里该探测的仍要探测。
 
 ### 什么时候需要改本体
 - **用插件做**：新页面、设置页、工具、统计、和第三方服务对接、歌词处理、播放列表生成、菜单里的新动作、定时任务。
@@ -452,9 +477,9 @@ try {
   "name": "订阅名",
   "plugins": [
     { "id": "demo", "name": "示例插件", "type": "feature", "version": "1.0.0", "api": 3, "sha256": "…", "author": "…", "desc": "…", "url": "demo.js",
-      "i18n": { "en": { "name": "Demo", "desc": "…", "details": "…" } } }
+      "requires": "storage.secure", "i18n": { "en": { "name": "Demo", "desc": "…", "details": "…" } } }
   ]
 }
 ```
 
-`i18n` 可选，键是语言（同上），值里可以有 `name`、`desc`、`details`；没写的字段用外面的原文。官方仓库的 `gen-index.py` 会按脚本头注释里的 `@name:语言` 等自动生成。
+`requires` 可选，抄头注释的 `@requires`，本体在详情页提前判断能不能装。`i18n` 可选，键是语言（同上），值里可以有 `name`、`desc`、`details`；没写的字段用外面的原文。官方仓库的 `gen-index.py` 会按脚本头注释里的 `@name:语言` 等自动生成。

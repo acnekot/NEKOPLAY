@@ -31,6 +31,8 @@ object PluginSubs {
         val sha256: String = "",
         /** 名字 / 简介 / 详情的其它语言版本（index.json 的 i18n） */
         val i18n: Map<String, Map<String, String>> = emptyMap(),
+        /** 头注释 @requires 抄过来的本体能力要求（features.levels），装之前就能判断 */
+        val requires: List<String> = emptyList(),
     ) {
         val name: String get() = PluginI18n.pickSub(i18n, "name", name0)
         val desc: String get() = PluginI18n.pickSub(i18n, "desc", desc0)
@@ -106,7 +108,8 @@ object PluginSubs {
                                     val shots = (0 until (sa?.length() ?: 0)).mapNotNull { sa?.optString(it)?.takeIf { x -> x.isNotBlank() } }.map { resolve(imgBase, it) }
                                     Item(id, p.optString("name").ifEmpty { id }, p.optString("version", "0"), p.optString("author"), p.optString("desc"), resolve(u, url), name, p.optString("type", "source"),
                                         p.optString("details"), shots, p.optString("minHost"), p.optString("permissions"), p.optInt("api", 1), p.optString("sha256").lowercase(),
-                                        PluginI18n.fromJson(p.optJSONObject("i18n")))
+                                        PluginI18n.fromJson(p.optJSONObject("i18n")),
+                                        p.optString("requires").split(',').map { it.trim() }.filter { it.isNotEmpty() })
                                 }
                             }
                             Sub(u, name, items, null)

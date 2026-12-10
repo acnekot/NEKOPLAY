@@ -101,6 +101,7 @@ object PluginBridge {
     internal fun install(s: JsSource, q: QuickJs) {
         q.define("__nk3") {
             fn("features") { _ -> JSONArray(features()).toString() }
+            fn("levels") { _ -> JSONObject(PluginFeatures.levels()).toString() }
             fn("authStatus") { args ->
                 if (s.isolated) throw SourceError("独立会话回调不能查询其他会话", ErrCode.UNSUPPORTED)
                 val slot = args[1] as String
@@ -196,7 +197,11 @@ object PluginBridge {
         (() => {
           const P = (op, ...a) => { const r = __nk3.player(op, JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
           const feats = JSON.parse(__nk3.features());
-          nk.host.api = $API; nk.host.features = feats; nk.host.has = (f) => feats.indexOf(f) >= 0;
+          nk.host.api = $API; nk.host.features = feats;
+          // 能力等级（features.levels）：has('名字@2') 要求至少 2 级；level() 没有这个能力时是 0
+          const lv = JSON.parse(__nk3.levels());
+          nk.host.level = (f) => feats.indexOf(String(f)) >= 0 ? (lv[f] || 1) : 0;
+          nk.host.has = (f) => { const m = /^(.+)@(\d+)$/.exec(String(f)); return m ? nk.host.level(m[1]) >= Number(m[2]) : feats.indexOf(String(f)) >= 0; };
           nk.auth = {
             status: (slot, o) => __later(id => __nk3.authStatus(id, String(slot)), __ctl(o)[1]).then(JSON.parse),
             open: ({ slot, mode } = {}) => ({ auth: { op: 'open', slot, mode } }),

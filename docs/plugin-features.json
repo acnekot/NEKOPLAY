@@ -78,7 +78,8 @@
     "player.remote",
     "errors.code",
     "async.cancel",
-    "meta.i18n"
+    "meta.i18n",
+    "features.levels"
   ],
   "conditional": [
     {"name": "storage.secure", "platforms": ["desktop","android","ios"], "note": "有系统密钥库（Linux 要装 secret-tool）"},
@@ -89,6 +90,7 @@
     {"name": "lan.serve", "platforms": ["desktop"], "note": "桌面端"},
     {"name": "lan.discover", "platforms": ["desktop"], "note": "桌面端"}
   ],
+  "levels": {},
   "snapshots": {
     "v4-first": [
       "player.read",

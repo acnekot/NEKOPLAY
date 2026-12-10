@@ -77,7 +77,10 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     /** @hosts 网络白名单（空 = 不限公网域名） */
     val hosts: List<String> get() = PluginPerms.hostsIn(meta)
     /** 宿主够新：@minHost 不高于本体版本，@api 不高于本体支持的接口版本 */
-    val hostCompatible: Boolean get() = apiVersion <= PluginBridge.API && (minHost.isEmpty() || !PluginSubs.newer(minHost, APP_VERSION))
+    val hostCompatible: Boolean get() = apiVersion <= PluginBridge.API && (minHost.isEmpty() || !PluginSubs.newer(minHost, APP_VERSION)) && missingFeatures.isEmpty()
+    /** 头注释 @requires：必须有的本体能力（可写等级：player.execute@2）；这台设备缺的见 [missingFeatures] */
+    val requires: List<String> get() = meta["requires"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+    val missingFeatures: List<String> get() = PluginFeatures.missing(requires)
     /** 功能插件绑定的扩展槽位标识（头注释 // @feature coverflow 等） */
     val featureSlot: String get() = meta["feature"]?.lowercase()?.trim().orEmpty()
     /** 插件类型：默认 source；支持 // @type feature|page|motion 显式声明，未写时自动按槽位与导出能力识别 */

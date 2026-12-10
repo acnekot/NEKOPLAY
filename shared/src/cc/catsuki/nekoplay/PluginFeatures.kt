@@ -26,7 +26,7 @@ object PluginFeatures {
         "player.execute", "player.items", "player.handoffTx", "player.localRefs", "backup.snapshot",
         "events.lifecycle", "device.identity", "ui.qr", "accounts.migrate", "player.remote",
         // 插件接口整理
-        "errors.code", "async.cancel", "meta.i18n",
+        "errors.code", "async.cancel", "meta.i18n", "features.levels",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */
@@ -55,6 +55,38 @@ object PluginFeatures {
         ),
     )
 
+    /**
+     * 能力等级（features.levels）：同一个能力后来加了新用法（新字段、新返回值、新选项）时 +1，
+     * 插件用 nk.host.has('名字@2') / nk.host.level('名字') 探测，或在头注释 @requires 名字@2 里要求。
+     * 没写的是 1；只增不减。改了这里记得重新生成 docs/plugin-features.json（UPDATE_FEATURES=1）。
+     */
+    val LEVELS: Map<String, Int> = emptyMap()
+    /** 测试用：临时换一套等级 */
+    @kotlin.concurrent.Volatile internal var levelsOverride: Map<String, Int>? = null
+    fun levels(): Map<String, Int> = levelsOverride ?: LEVELS
+
+    /** 某个能力在 have 里的等级，没有是 0 */
+    fun level(name: String, have: Collection<String> = current()): Int = if (name in have) levels()[name] ?: 1 else 0
+    /** 「名字」或「名字@等级」拆开；等级写错当 1 */
+    fun parse(req: String): Pair<String, Int> = req.trim().let { r ->
+        val at = r.lastIndexOf('@')
+        if (at > 0) r.substring(0, at) to (r.substring(at + 1).toIntOrNull()?.coerceAtLeast(1) ?: 1) else r to 1
+    }
+    /** @requires 里这台设备满足不了的（按原写法返回） */
+    fun missing(reqs: List<String>, have: Collection<String> = current()): List<String> =
+        reqs.filter { val (n, l) = parse(it); level(n, have) < l }
+    /** 所有平台都不认得、或要求的等级比本体高的：只能更新本体；其余是这台设备不支持 */
+    fun needsNewerHost(req: String): Boolean = parse(req).let { (n, l) -> n !in all() || (levels()[n] ?: 1) < l }
+    /** 给人看的原因：要更新本体的和这台设备不支持的分开说 */
+    fun missingText(miss: List<String>): String {
+        val (newer, device) = miss.partition { needsNewerHost(it) }
+        return listOfNotNull(
+            newer.takeIf { it.isNotEmpty() }?.let { "插件需要更新的 NEKOPLAY（缺少能力：${it.joinToString("、")}）" },
+            device.takeIf { it.isNotEmpty() }?.let { "这台设备不支持插件需要的能力：${it.joinToString("、")}" },
+        ).joinToString("；")
+    }
+    private fun all(): Set<String> = BASE.toSet() + CONDITIONAL.map { it.name }
+
     /** 这台设备现在报给插件的能力 */
     fun current(): List<String> = BASE + CONDITIONAL.filter { it.on() }.map { it.name }
 
@@ -69,6 +101,7 @@ object PluginFeatures {
             "    {\"name\": ${q(it.name)}, \"platforms\": ${JSONArray(it.platforms)}, \"note\": ${q(it.note)}}"
         }
         val snaps = SNAPSHOTS.entries.joinToString(",\n", "{\n", "\n  }") { (k, v) -> "    ${q(k)}: ${list(v, "    ")}" }
-        return "{\n  \"format\": 1,\n  \"base\": ${list(BASE, "  ")},\n  \"conditional\": $cond,\n  \"snapshots\": $snaps\n}\n"
+        val lv = LEVELS.entries.sortedBy { it.key }.joinToString(", ", "{", "}") { "${q(it.key)}: ${it.value}" }
+        return "{\n  \"format\": 1,\n  \"base\": ${list(BASE, "  ")},\n  \"conditional\": $cond,\n  \"levels\": $lv,\n  \"snapshots\": $snaps\n}\n"
     }
 }
