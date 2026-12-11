@@ -106,24 +106,35 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     var settled by remember(l) { mutableStateOf(false) }
     var lastCur by remember(l) { mutableIntStateOf(-1) }
     val readyState = remember(l) { mutableStateOf(false) } // 第一次排好位置之前先不显示，避免从顶部闪一下
+    // 当前句指示条：整页共用一根，位置按「第几句」做动画，换句时从上一句滑到新一句；跳得远就直接过去
+    val rowH = remember(l) { FloatArray(l.size) }
+    val barIdx = remember(l) { Animatable(cur.toFloat()) }
+    LaunchedEffect(l, cur) {
+        if (cur < 0) return@LaunchedEffect
+        if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value) barIdx.snapTo(cur.toFloat())
+        else barIdx.animateTo(cur.toFloat(), tween((340 / Anim.f).toInt().coerceIn(120, 800), easing = HydrogenEase))
+    }
     val gapDp = LyricPref.gap.dp
     val gap = with(LocalDensity.current) { gapDp.toPx() }
     var fullHeight by remember { mutableIntStateOf(0) }
     val vh = (fullHeight - extraPx).toFloat()
     val density = LocalDensity.current.density
     val centered = LyricPref.align == 1
+    val barOn = LyricPref.accentBar && !centered
+    val accent = c.p
     // 手动拖动浏览：拖动时暂停自动滚动、所有行变清晰；松手带惯性，停 idleBackMs 后回到当前句
     val scope = rememberCoroutineScope()
     val manual = remember(l) { Animatable(0f) }
     var browsing by remember(l) { mutableStateOf(false) }
     var backJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val barA = animateFloatAsState(if (!browsing && readyState.value && l.getOrNull(cur)?.text?.isNotEmpty() == true) 1f else 0f, tween(220), label = "bar")
     // 当前句的停靠位置按设置来：顶部 / 第二行（保留上一句）/ 偏上 / 居中
     LaunchedEffect(cur, readyMeasured, layoutRev, vh, LyricPref.anchor, LyricPref.align, LyricPref.style, LyricPref.scrollMs, LyricPref.staggerMs, LyricPref.gap, LyricPref.size, showTr) {
         if (!readyMeasured || vh <= 0f) return@LaunchedEffect
         val top = tops.getOrElse(cur) { 0f }
         val lineH = (tops.getOrNull(cur + 1)?.let { it - top - gap } ?: (LyricPref.size * 1.6f * density)).coerceAtLeast(10f)
         val target = when (LyricPref.anchor) {
-            0 -> -top
+            0 -> lineH * (LyricPref.activeScale.coerceIn(1f, 1.35f) - 1f) / 2f + 4f * density - top
             2 -> vh * .28f - top
             3 -> vh * .5f - lineH / 2 - top
             else -> -(if (cur > 0) tops[cur - 1] else 0f)
@@ -213,7 +224,17 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
             onDragStopped = { v -> scope.launch { manual.animateDecay(v, androidx.compose.animation.core.exponentialDecay(.6f)) }; scheduleBack() })) {
         key(l) {
         Column(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, extraPx) }
-            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 22.dp, end = 30.dp, top = 8.dp)) {
+            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 22.dp, end = 30.dp, top = 8.dp)
+            .then(if (barOn) Modifier.drawBehind {
+                val a = barA.value; if (a <= .01f || l.isEmpty()) return@drawBehind
+                // 某一句（可以是两句之间）当前在屏幕上的中线：跟着每行自己的滚动和手动拖动
+                fun mid(i: Int) = tops[i] + offs[i].value + manual.value + rowH[i] / 2f
+                val f = barIdx.value.coerceIn(0f, l.lastIndex.toFloat()); val i0 = f.toInt(); val i1 = (i0 + 1).coerceAtMost(l.lastIndex)
+                val y = mid(i0) + (mid(i1) - mid(i0)) * (f - i0)
+                // 两行的歌词条也跟着拉长；单行比字略高一点
+                val h = maxOf((LyricPref.size * 1.35f).dp.toPx(), (rowH[i0] + (rowH[i1] - rowH[i0]) * (f - i0)) * .9f)
+                drawRect(accent.copy(alpha = a), Offset(0f, y - h / 2f), Size(3.dp.toPx(), h))
+            } else Modifier)) {
             val sMax = LyricPref.activeScale.coerceIn(1f, 1.35f)
             l.forEachIndexed { i, line ->
                 val distBand = kotlin.math.abs(i - cur).coerceAtMost(6)
@@ -230,6 +251,8 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
                     off = offs[i],
                     manual = manual,
                     readyState = readyState,
+                    barOn = barOn,
+                    onRowH = { rowH[i] = it },
                     onPlacedY = { y ->
                         val prev = tops[i]
                         tops[i] = y
@@ -264,6 +287,8 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     off: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
     manual: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
     readyState: State<Boolean>,
+    barOn: Boolean,
+    onRowH: (Float) -> Unit,
     onPlacedY: (Float) -> Unit,
     onCopy: (String, String) -> Unit,
     onSeek: (Long) -> Unit,
@@ -279,12 +304,9 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
         .then(if (UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur) Modifier.blur(1.2.dp) else Modifier)
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (LyricPref.accentBar && !centered) {
-                val barA = animateFloatAsState(if (isCur && !browsing && line.text.isNotEmpty()) 1f else 0f, tween(220), label = "bar")
-                Box(Modifier.width(3.dp).height((LyricPref.size * 1.15f).dp).graphicsLayer { alpha = barA.value }.background(p.p))
-                Spacer(Modifier.width(10.dp))
-            }
+        Row(Modifier.onSizeChanged { onRowH(it.height.toFloat()) }, verticalAlignment = Alignment.CenterVertically) {
+            // 指示条由整页共用的那根画（见上面的 drawBehind），这里只留出位置
+            if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
                 .graphicsLayer { scaleX = big.value; scaleY = big.value; transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f) }
                 .press(onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {

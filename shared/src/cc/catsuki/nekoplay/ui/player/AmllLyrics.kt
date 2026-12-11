@@ -85,7 +85,7 @@ import kotlinx.coroutines.launch
         val top = tops.getOrElse(cur) { 0f }
         val lineH = (tops.getOrNull(cur + 1)?.let { it - top - gap } ?: (LyricPref.size * 1.6f * density)).coerceAtLeast(10f)
         val target = when (LyricPref.anchor) {
-            0 -> -top
+            0 -> amllTopRoom(vh, extraPx, density) - top
             2 -> vh * .30f - top
             3 -> vh * .5f - lineH / 2 - top
             else -> -(if (cur > 0) tops[cur - 1] else 0f)
@@ -389,3 +389,7 @@ import kotlinx.coroutines.launch
         }
     }
 }
+
+/** 顶部停靠时当前句要落在顶部渐隐（高度的 9%）之下，再留一点给缩放和浮光，不然看着像被切掉 */
+internal fun amllTopRoom(vh: Float, extraPx: Int, density: Float): Float =
+    (vh * .09f + 8f * density - extraPx - 16f * density).coerceAtLeast(0f)
