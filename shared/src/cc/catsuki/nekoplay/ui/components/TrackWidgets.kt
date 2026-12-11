@@ -194,13 +194,16 @@ const val SCRUB_TRAIL_MS = 150
 /** 封面图片按显示尺寸取合适缩略图：各图床的尺寸参数由音源插件声明（MediaHeaders.resize），宿主不写死任何平台 */
 fun img(url: String?, px: Int): String? = url?.let { MediaHeaders.resize(it, px) }
 
+/** 列表底部要给定位按钮留出的空白（按钮 44 + 下边距 16 + 余量），翻到底时最后一行不被压住 */
+val LOCATE_CLEARANCE = 72.dp
+
 /** 定位到正在播放：当前曲目不在可见视口内时右下角显示定位按钮 */
-@Composable fun BoxScope.LocateBtn(ls: LazyListState, target: Int, bottom: Dp = 16.dp) {
+@Composable fun BoxScope.LocateBtn(ls: LazyListState, target: Int, bottom: Dp = 16.dp, end: Dp = 16.dp) {
     val scope = rememberCoroutineScope()
     val show by remember(target) { derivedStateOf {
         target >= 0 && ls.layoutInfo.visibleItemsInfo.let { v -> v.isEmpty() || v.none { it.index == target } || v.first { it.index == target }.let { it.offset < 0 || it.offset + it.size > ls.layoutInfo.viewportEndOffset } }
     } }
-    AnimatedVisibility(show, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom),
+    AnimatedVisibility(show, Modifier.align(Alignment.BottomEnd).padding(end = end, bottom = bottom),
         enter = fadeIn(Motion.quick()) + scaleIn(Motion.quick(), if (MotionEffects.pageScale) .8f else 1f),
         exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), if (MotionEffects.pageScale) .8f else 1f)) {
         Box(Modifier.size(44.dp).press(.92f, true) {

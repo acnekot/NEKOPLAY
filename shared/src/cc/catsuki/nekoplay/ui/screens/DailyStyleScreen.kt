@@ -144,9 +144,15 @@ const val STYLE_MAX_TAGS = 5
     }
 }
 
-/** 每日推荐页标题下的「历史日推」入口（音源支持、已登录时才出现） */
-@Composable fun DailyExtras(nav: Nav) {
-    if (!(SourceApi.loggedIn && HomeSrc.has("historyDates"))) return
-    Spacer(Modifier.height(10.dp))
-    OutlineBtn("历史日推", height = 40.dp, size = 13, pad = 14.dp) { nav.push(Page.History) }
+/** 每日推荐页能不能进「历史日推」（音源支持、已登录时才有） */
+fun dailyHistoryOn() = SourceApi.loggedIn && HomeSrc.has("historyDates")
+
+/** 每日推荐页封面右侧底部的「历史日推」入口：小方块按钮，底边和封面底边对齐 */
+@Composable fun DailyHistoryBtn(nav: Nav) {
+    val p = c
+    Row(Modifier.press(.96f) { nav.push(Page.History) }.height(30.dp).nbf(1.dp, p.k).padding(start = 10.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        T(tr("历史日推"), 12, p.k, 700, ls = .04f)
+        Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 12.dp, p.k)
+    }
 }

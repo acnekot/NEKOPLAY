@@ -251,8 +251,11 @@ import java.util.Calendar
                             else -> listMeta(list)
                         }
                         T(trKnown(metaText), 12, c.s, mono = true, ls = .04f)
-                        Spacer(Modifier.weight(1f))
+                        // 每日推荐：说明文字紧跟在曲目数下面，底部放「历史日推」入口，和封面底边对齐，不再单独掉一行
+                        val dailyHist = p.kind == "daily" && dailyHistoryOn()
+                        if (dailyHist) Spacer(Modifier.height(4.dp)) else Spacer(Modifier.weight(1f))
                         T(trKnown(when (p.kind) { "daily" -> "每日更新"; "recent" -> "本机记录 · 按天划分"; "simi" -> "相似推荐"; "newsong" -> "新歌速递"; "hist" -> "历史日推"; "cloud" -> "音乐云盘"; "radio" -> "播客电台"; "llike", "lpl" -> "本机"; else -> Plugins.sourceName(p.id) ?: "在线歌单" }), 13, c.s)
+                        if (dailyHist) { Spacer(Modifier.weight(1f)); DailyHistoryBtn(nav) }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -275,7 +278,6 @@ import java.util.Calendar
                         FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subscribePlaylist(p.id, on); Store.refreshPlaylists(); PluginStore.refresh() }
                     }
                 }
-                if (p.kind == "daily") DailyExtras(nav)
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (err != null) T("加载失败：$err", 13, c.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
                 else if (!isRecent && tracks == null) T("LOADING", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))

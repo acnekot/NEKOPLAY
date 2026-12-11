@@ -63,25 +63,22 @@ import androidx.compose.runtime.withFrameMillis
             val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
             Column(Modifier.fillMaxWidth().fillMaxHeight(.75f).background(p.sheet).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }
                 .pointerInput(Unit) { detectTapGestures { } }) {
+                // 心动模式开关（当前这首开得了时才有）：和「清空待播」并排放在标题行，不再单独占一行
+                val hbOn = st.mode == Mode.HEARTBEAT
                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { TagRow("QUEUE · ${st.queue.size}", 8.dp) }
+                    if (hbOn || (!Now.remote && Heartbeat.available(st.current))) {
+                        HeartbeatBtn(hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
+                        Spacer(Modifier.width(6.dp))
+                    }
                     LinkBtn("清空待播", 14) { Ctl.clearUpcoming() }
                     Box(Modifier.size(44.dp).press { nav.queue = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 14.dp) }
-                }
-                // 心动模式开关（当前这首开得了时才有）
-                val hbOn = st.mode == Mode.HEARTBEAT
-                if (hbOn || (!Now.remote && Heartbeat.available(st.current))) {
-                    Row(Modifier.padding(start = 18.dp, bottom = 10.dp).press { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
-                        .background(if (hbOn) p.p else Color.Transparent).nbf(1.dp, if (hbOn) p.p else p.k).padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        NIcon(NIcons.modeHeart, 16.dp, if (hbOn) Color.White else p.k); Spacer(Modifier.width(6.dp))
-                        T(tr("心动模式"), 13, if (hbOn) Color.White else p.k, 700)
-                    }
                 }
                 val rec by Heartbeat.recommended.collectAsState()
                 Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 6.dp, bottom = 12.dp)) {
+                // 底部多留出定位按钮的高度，翻到最后一首时它不会压住时长和删除键
+                LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 6.dp, bottom = LOCATE_CLEARANCE)) {
                     itemsIndexed(st.queue, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "queue" }) { i, t ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val tag = st.format.uppercase().takeIf { i == st.index && it.isNotEmpty() } ?: (if (hbOn && t.id in rec) tr("荐") else null)
@@ -90,7 +87,8 @@ import androidx.compose.runtime.withFrameMillis
                         }
                     }
                 }
-                LocateBtn(ls, st.index)
+                // 定位按钮对齐行尾的删除键那一列，不盖住时长
+                LocateBtn(ls, st.index, end = 6.dp)
                 }
                 Spacer(Modifier.navigationBarsPadding())
             }
@@ -98,6 +96,19 @@ import androidx.compose.runtime.withFrameMillis
     }
 }
 
+
+/** 待播弹层标题行里的心动模式开关：和 LinkBtn 同高的小方块，外面留 44 的点击热区 */
+@Composable private fun HeartbeatBtn(on: Boolean, onClick: () -> Unit) {
+    val p = c
+    val fg = if (on) Color.White else p.k
+    Box(Modifier.press(.96f, onClick = onClick).defaultMinSize(44.dp, 44.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.height(28.dp).background(if (on) p.p else Color.Transparent).nbf(1.dp, if (on) p.p else p.k).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            NIcon(NIcons.modeHeart, 14.dp, fg); Spacer(Modifier.width(5.dp))
+            T(tr("心动模式"), 12, fg, 700, ls = .04f, lines = 1)
+        }
+    }
+}
 
 /** 间奏三点进度：只在当前句才订阅进度，不连累整份歌词 */
 
