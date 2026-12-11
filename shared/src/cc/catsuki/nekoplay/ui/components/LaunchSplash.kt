@@ -233,11 +233,12 @@ private val IconCatInk = Color(0xFF111318)
         catPath.close()
         drawPath(catPath, p.k)
 
-        val ew = s * 0.096f
-        val eh = (s * 0.134f * blink.value).coerceAtLeast(1.8f)
+        // 眼睛与应用图标一致：直角竖长方形，宽约为猫身宽的 11.9%、高约 15.8%（高宽比约 4:3）
+        val ew = s * 0.083f
+        val eh = (s * 0.110f * blink.value).coerceAtLeast(1.8f)
         val ey = oy + s * 0.575f - eh * 0.5f
         val eye = p.page
-        drawRoundRect(eye, Offset(ox + s * 0.348f - ew * 0.5f, ey), Size(ew, eh), CornerRadius(ew * 0.45f, ew * 0.45f))
-        drawRoundRect(eye, Offset(ox + s * 0.652f - ew * 0.5f, ey), Size(ew, eh), CornerRadius(ew * 0.45f, ew * 0.45f))
+        drawRect(eye, Offset(ox + s * 0.348f - ew * 0.5f, ey), Size(ew, eh))
+        drawRect(eye, Offset(ox + s * 0.652f - ew * 0.5f, ey), Size(ew, eh))
     }
 }
