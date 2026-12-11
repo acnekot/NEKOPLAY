@@ -62,7 +62,15 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         session = MediaSession.Builder(this, AndroidPlat.exoAudio.player)
             .setSessionActivity(MainActivity.openPlayerPendingIntent(this, 100))
+            .setCallback(NotifyButtonsCallback(this))
+            .setMediaButtonPreferences(NotifyButtonsCallback.buttons())
             .build()
+        // 自定义通知按钮（#113）：选的按钮、收藏状态、桌面歌词开关、播放模式变了就刷新
+        scope.launch {
+            kotlinx.coroutines.flow.combine(NotifyButtons.chosen, Store.likedIds, Now.state.map { it.current?.id to it.mode },
+                androidx.compose.runtime.snapshotFlow { DeskLyric.on }) { _, _, _, _ -> NotifyButtonsCallback.buttons() }
+                .distinctUntilChanged().collect { session?.setMediaButtonPreferences(it) }
+        }
         // 控制远端会话（#57）时通知栏 / 锁屏换成那台设备，切回本机再换回来
         scope.launch {
             Remote.active.map { it != null }.distinctUntilChanged().collect { remote ->
