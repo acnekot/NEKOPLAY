@@ -35,3 +35,14 @@ NEKOPLAY 的 `Qqm.kt` 只依据本文档和 MIT 时期（v0.4.1 及更早）的�
 | MV 分类列表 | MvService.MvInfoProServer | GetAllocMvInfo | area, version, order, start, size | — |
 
 其它变化：设备指纹（QIMEI）生成规则改了几轮；安卓 comm 增加 traceid。只用 PC 身份时不受影响。
+
+## 个性化推荐（2026-12 整理）
+
+来源：公开代码搜索里多个第三方客户端对这几个接口的调用写法，只取模块名、方法名、参数名和返回字段，**不含其代码**。都要登录态（comm 带 uin，Cookie 带 qm_keyst）；未登录时 id 99 会回 1000。
+
+| 功能 | module | method | 参数 | 返回 / 说明 |
+|---|---|---|---|---|
+| 猜你喜欢（个性电台） | mb_track_radio_svr | get_radio_track | id=99, firstplay（第一批 1，之后 0）, num | tracks[]，条目和歌曲信息同形；`pf.radiosvr / GetRadiosonglist` 是其它电台用的，拿 id 99 出的不是个性化结果 |
+| 首页推荐流 | music.recommend.RecommendFeed | get_recommend_feed | direction=0, page=1, s_num=0, v_cache=[], v_uniq=[] | v_shelf[].v_niche[].v_card[]：id, type, subtype, title, subtitle, cover, cnt |
+| 每日30首 | 同上推荐流 | — | — | subtype=510 或 title 为「每日30首」的卡，id 是当天的歌单 disstid（每天变、按账号不同），再用 CgiGetDiss 取歌 |
+| 个性化推荐歌单 | 同上推荐流 | — | — | type=500 且 subtype=0 的卡是歌单；没有时退回 `music.playlist.PlaylistSquare / GetRecommendFeed` |
