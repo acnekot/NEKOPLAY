@@ -3,6 +3,11 @@ package cc.catsuki.nekoplay
 /** 插件页面、插件权限和画面插件（插件接口 v4）的词条；I18nDict 的 en / ja 会合并进来 */
 internal object I18nPluginDict {
     val en: Map<String, String> = mapOf(
+        // 风格日推、心动模式（音源插件提供）
+        "风格日推" to "Style Mix", "一次只能选同一组里的标签" to "Pick tags from one group at a time",
+        "选几个喜欢的风格，每天按这些风格推荐一份歌" to "Pick a few styles you like for a daily mix in those styles",
+        "还没选风格" to "No style picked yet", "保存风格" to "Save Style", "保存中…" to "Saving…", "已换成新风格" to "Style updated",
+        "心动模式：正在挑歌…" to "Heartbeat mode: picking songs…",
         "桌面歌词已锁定" to "Desktop lyrics locked", "点按这里解锁" to "Tap to unlock",
         "在 NEKOPLAY 里隐藏" to "Hide inside NEKOPLAY", "回到本应用时先收起桌面歌词，离开后再出现" to "Hide the lyrics while NEKOPLAY is open and show them again when you leave",
         "请允许 NEKOPLAY 显示在其他应用上层" to "Allow NEKOPLAY to display over other apps",
@@ -183,6 +188,11 @@ internal object I18nPluginDict {
     )
 
     val ja: Map<String, String> = mapOf(
+        // 风格日推、心动模式（音源插件提供）
+        "风格日推" to "スタイル別おすすめ", "一次只能选同一组里的标签" to "タグは同じグループから選んでください",
+        "选几个喜欢的风格，每天按这些风格推荐一份歌" to "好きなスタイルを選ぶと、毎日そのスタイルでおすすめします",
+        "还没选风格" to "スタイル未選択", "保存风格" to "スタイルを保存", "保存中…" to "保存中…", "已换成新风格" to "スタイルを更新しました",
+        "心动模式：正在挑歌…" to "ハートビートモード：選曲中…",
         "桌面歌词已锁定" to "デスクトップ歌詞をロック中", "点按这里解锁" to "タップしてロック解除",
         "在 NEKOPLAY 里隐藏" to "NEKOPLAY の中では隠す", "回到本应用时先收起桌面歌词，离开后再出现" to "NEKOPLAY を開いている間は歌詞を隠し、離れるとまた表示します",
         "请允许 NEKOPLAY 显示在其他应用上层" to "NEKOPLAY に「他のアプリの上に重ねて表示」を許可してください",

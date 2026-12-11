@@ -258,6 +258,9 @@ nk.registerFeature({
 | `lyric(id)` | 返回 `{lrc, tr?, yrc?}` |
 | `playlist(id)` / `album(id)` / `artist(id)` / `artistAlbums(id, page)` | 歌单、专辑、歌手详情 |
 | `toplists()` / `newAlbums()` / `newSongs()` / `daily()` / `fm()` / `recPlaylists()` / `square(cat, page)` | 首页与发现模块 |
+| `historyDates()` / `historySongs(date)` | 历史日推（可选）：日期列表（`YYYY-MM-DD`）和那天的歌。实现了就会在每日推荐页出现「历史日推」 |
+| `dailyStyles()` / `dailyStyleSongs()` / `setDailyStyle(group, tags)` | 风格日推（可选）：`dailyStyles()` 返回 `[{id, name, tags: [{id, name}]}]`，一组是曲风、情绪这类分类，一次只能选同一组里的标签；`dailyStyleSongs()` 返回 `{items: [Track], picked: {group, tags: [id]} \| null}`；`setDailyStyle` 保存选择。实现了就会在每日推荐页出现「风格日推」 |
+| `heartbeat(id, playlistId)` | 心动模式（可选）：以歌曲 `id` 为起点从歌单里挑歌并夹着相似推荐，返回 `[Track]`。实现了就会在「我喜欢」页出现心动按钮，快放完时宿主以最后一首为起点再要一批 |
 | `comments(id, page)` / `commentFloor(...)` / `commentLike(...)` / `commentPost(...)` | 评论与楼中楼互动 |
 | `track(id)` | 单曲信息（可选）：返回曲目对象；没有这首返回 `null`，要登录返回 `{ error: 'login' }`。跨设备接力时本体用它确认歌曲存在，见 [插件底座接口](plugin-api-base.md) |
 | `songWiki(id)` | 歌曲百科（可选）：返回 `{items: [{title, values?: [string], text?}], url?}`。`values` 是短值（曲风、语种、BPM…），`text` 是长文字（简介）；`url` 是完整百科网页。实现了就会在歌曲菜单里出现「音乐百科」 |

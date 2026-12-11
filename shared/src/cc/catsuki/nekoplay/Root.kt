@@ -56,6 +56,8 @@ sealed interface Page {
     data object Square : Page
     data object NewAlbums : Page
     data object History : Page
+    /** 风格日推 */
+    data object DailyStyle : Page
     data class Subs(val kind: String) : Page
     data class Rank(val uid: String, val name: String) : Page
     data class Mv(val id: String, val name: String, val artist: String = "") : Page

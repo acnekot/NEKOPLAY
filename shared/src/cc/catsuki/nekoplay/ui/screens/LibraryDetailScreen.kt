@@ -264,6 +264,12 @@ import java.util.Calendar
                             downloadSheet(nav, list)
                         }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.download, 20.dp) }
                     }
+                    if (p.kind == "liked" && list.isNotEmpty() && Plugins.ofOrNull(p.id)?.has("heartbeat") == true) {
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.size(48.dp).press(.96f, true) { startHeartbeat(nav, p.id, list, st.current) }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) {
+                            NIcon(NIcons.heart, 20.dp, c.p)
+                        }
+                    }
                     // 别人的歌单：所在音源已登录且支持收藏能力时显示收藏按钮
                     val plSrc = if (p.kind == "pl") Plugins.get(Plugins.pidOf(p.id)) else null
                     val plLoggedIn = plSrc != null &&
@@ -274,6 +280,7 @@ import java.util.Calendar
                         FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subscribePlaylist(p.id, on); Store.refreshPlaylists(); PluginStore.refresh() }
                     }
                 }
+                if (p.kind == "daily") DailyExtras(nav)
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (err != null) T("加载失败：$err", 13, c.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
                 else if (!isRecent && tracks == null) T("LOADING", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))

@@ -59,6 +59,11 @@ typealias Ncm = SourceApi
  * 不带 id 的（日推、FM、推荐歌单、账号……）交给提供这个功能的插件（优先主插件，见 Plugins.main）。
  * 名字沿用 SourceApi 是为了少改界面代码；网易云本身也只是一个插件（plugins/netease.js）。
  */
+/** 风格日推的一组风格（曲风、情绪…）：tags 是 (id, 名字) */
+data class StyleGroup(val id: String, val name: String, val tags: List<Pair<String, String>>)
+/** 账号当前选的风格：一组里的几个标签 */
+data class StylePick(val group: String, val tags: List<String>)
+
 object SourceApi {
     val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
     fun init() {}
@@ -139,6 +144,21 @@ object SourceApi {
     suspend fun newSongs(area: Int): List<Track> = listFrom("newSongs", "新歌速递", area).let { (p, v) -> tracks(p, v) }
     suspend fun historyDates(): List<String> = (need("historyDates", "历史日推").call("historyDates") as? JSONArray)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     suspend fun historySongs(date: String): List<Track> = listFrom("historySongs", "历史日推", date).let { (p, v) -> tracks(p, v) }
+    // 风格日推：主插件把风格分成几组（曲风、情绪、场景…），一次只能选同一组里的几个标签，选择存在账号上
+    suspend fun dailyStyles(): List<StyleGroup> =
+        arr(need("dailyStyleSongs", "风格日推").call("dailyStyles")).map(::styleGroup).filter { it.id.isNotEmpty() && it.tags.isNotEmpty() }
+    suspend fun dailyStyleSongs(): Pair<List<Track>, StylePick?> {
+        val s = need("dailyStyleSongs", "风格日推"); val r = s.call("dailyStyleSongs") as? JSONObject ?: JSONObject()
+        val pick = r.optJSONObject("picked")?.let { o -> StylePick(o.optString("group"), o.optJSONArray("tags")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()) }
+        return tracks(s.id, r) to pick?.takeIf { it.group.isNotEmpty() && it.tags.isNotEmpty() }
+    }
+    suspend fun setDailyStyle(group: String, tags: List<String>) { need("dailyStyleSongs", "风格日推").call("setDailyStyle", group, JSONArray(tags)) }
+    private fun styleGroup(o: JSONObject) = StyleGroup(o.optString("id"), o.optString("name"), arr(o.opt("tags")).map { it.optString("id") to it.optString("name") }.filter { it.first.isNotEmpty() })
+    /** 心动模式：从歌单（一般是「我喜欢」）里以 [seed] 为起点挑歌，夹着相似推荐 */
+    suspend fun heartbeat(seed: String, playlist: String): List<Track> {
+        val s = Plugins.ofOrNull(seed)?.takeIf { it.start() && it.has("heartbeat") } ?: throw SourceError("当前音源不支持心动模式", ErrCode.UNSUPPORTED)
+        return tracks(s.id, s.call("heartbeat", Plugins.raw(seed), Plugins.raw(playlist)))
+    }
     suspend fun simiSongs(id: String): List<Track> = tracks(Plugins.pidOf(id), Plugins.callFor(id, "simiSongs", Plugins.raw(id)))
     suspend fun simiArtists(id: String): List<Artist> = arr(Plugins.callFor(id, "simiArtists", Plugins.raw(id))).map { Plugins.artistOf(Plugins.pidOf(id), it) }
     /** 歌曲百科（曲风、语种、BPM、获奖、简介…）；音源没实现 songWiki 时返回 null */
