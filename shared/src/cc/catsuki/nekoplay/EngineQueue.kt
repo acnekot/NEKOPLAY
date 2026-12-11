@@ -104,3 +104,14 @@ internal object EngineFm {
         }
     }
 }
+
+/** 曲目信息里没有时长（电脑扫到的本地歌、个别插件）时，用解码器读到的补上，否则总时长是 00:00、进度条拖不动（#94） */
+internal object EngineDuration {
+    fun fill(state: kotlinx.coroutines.flow.MutableStateFlow<PlayState>, decodedMs: Long) {
+        val s = state.value
+        val cur = s.current ?: return
+        if (cur.durationMs > 0 || decodedMs <= 0) return
+        state.value = s.copy(queue = s.queue.map { if (it.id == cur.id && it.durationMs <= 0) it.copy(durationMs = decodedMs) else it })
+        if (cur.local) LocalMusic.fillDuration(cur.id, decodedMs)
+    }
+}

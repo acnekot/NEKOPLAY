@@ -187,7 +187,7 @@ object Engine {
     }
 
     internal fun pollPosition() {
-        if (!audio.idle && opened) { val p = audio.position; if (position.value != p) position.value = p }
+        if (!audio.idle && opened) { val p = audio.position; if (position.value != p) position.value = p; EngineDuration.fill(state, audio.duration) }
     }
 
     fun playList(list: List<Track>, start: Int, shuffle: Boolean = false) {
