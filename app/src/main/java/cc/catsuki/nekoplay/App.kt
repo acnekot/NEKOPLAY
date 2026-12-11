@@ -21,6 +21,8 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         Plat.impl = AndroidPlat(this)
         Boot.init()
+        // 插件的桌面歌词样式（surface: 'desklyric'）开关、锁定都落到悬浮歌词这一个窗口（#112）
+        PluginExtV4.deskSurface = DeskLyric.pluginSurface
         // 要在设置读完之后：开关、位置、锁定都从设置里来
         AndroidDeskLyric.start(this)
     }
