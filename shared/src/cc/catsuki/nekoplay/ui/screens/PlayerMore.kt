@@ -1,0 +1,127 @@
+package cc.catsuki.nekoplay
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.ui.player.sleepSheet
+import cc.catsuki.nekoplay.ui.settings.downloadSheet
+
+// ======================= 播放页「更多」面板（#105） =======================
+
+/** 分区面板的头部：封面 + 歌名 + 歌手，下面一排大按钮 */
+data class SheetHead(val cover: String?, val title: String, val sub: String, val onSub: (() -> Unit)? = null, val actions: List<SheetAction> = emptyList())
+/** 头部下面的大按钮 */
+data class SheetAction(val id: String, val label: String, val icon: String, val on: Boolean = false, val run: () -> Unit)
+/** 列表行尾的小按钮（比如歌手行的「关注」） */
+data class SheetChip(val label: String, val run: () -> Unit)
+
+/** 播放页「更多」里排在最前面的内置项，其余项按长按菜单的顺序跟在后面 */
+internal val PLAYER_MORE_ORDER = listOf("artist", "album", "similar", "quality", "effects", "style", "sleep", "playSettings")
+/** 放进头部大按钮、不再在列表里重复的项 */
+internal val PLAYER_MORE_BIG = setOf("addToPlaylist", "download", "deleteDownload")
+
+/** 播放页 / 播放条的「更多」：头部 + 大按钮 + 分区列表；内置项 id 和插件的 menu.hide / before / after 照常生效 */
+fun playerMore(nav: Nav, t: Track) {
+    val hidden = PluginBridge.menuHidden()
+    val base = trackItems(nav, t)
+    base.addAll(playerExtras(nav, t))
+    // 歌手行加「关注」（trackItems 按 t.artists 的顺序每位歌手一项）
+    var ai = 0
+    base.replaceAll { (id, it) -> id to (if (id == "artist") t.artists.getOrNull(ai++)?.let { (aid, an) -> it.copy(chip = followChip(nav, t, aid, an)) } ?: it else it) }
+    val byId = base.groupBy { it.first }
+    val ordered = PLAYER_MORE_ORDER.flatMap { byId[it].orEmpty() } +
+        base.filter { it.first !in PLAYER_MORE_ORDER && it.first !in PLAYER_MORE_BIG }
+    val big = buildList {
+        if ("addToPlaylist" !in hidden) add(SheetAction("addToPlaylist", "收藏", NIcons.plus) { addToPlaylist(nav, t) })
+        if (Downloads.has(t.id)) { if ("deleteDownload" !in hidden) add(SheetAction("download", "已下载", NIcons.download, on = true) { nav.toast = "已下载，可在列表里删除下载" }) }
+        else if (!t.local && Features.on("dl") && "download" !in hidden) add(SheetAction("download", "下载", NIcons.download) { downloadSheet(nav, listOf(t)) })
+        add(SheetAction("device", "播放设备", DEVICE_ICON) { deviceSheet(nav) })
+    }
+    // 下载过的歌在列表里留「删除下载」，大按钮只显示状态
+    val list = ordered + base.filter { it.first == "deleteDownload" }
+    nav.sheet = SheetSpec(t.title, t.artist, withPluginMenu(nav, t, list),
+        head = SheetHead(t.cover, t.title, t.artist, onSub = { nav.sheet = null; openArtists(nav, t) }, actions = big))
+}
+
+/** 只在播放页「更多」里有的项：音质、播放器样式、定时关闭、播放设置；歌手行加「关注」 */
+private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = buildList {
+    if (!t.local) {
+        val q = SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, SourceApi.LEVEL_LABELS.lastIndex)].substringBefore(' ')
+        add("quality" to SheetItem("音质：$q", icon = NIcons.cloud) { qualitySheet(nav) })
+    }
+    add("style" to SheetItem("播放器样式", icon = NIcons.phone) { nav.player = false; nav.push(Page.BtnLayout) })
+    add("sleep" to SheetItem("定时关闭" + if (Sleep.active) " · ${Sleep.left()}" else "", icon = NIcons.moon) { sleepSheet(nav) })
+    add("playSettings" to SheetItem("播放设置", icon = NIcons.gear) { nav.player = false; nav.push(Page.SetSub("play")) })
+}
+
+/** 歌手行的「关注」：登录了、这首歌的音源支持 followArtist 才有 */
+internal fun followChip(nav: Nav, t: Track, id: String, name: String): SheetChip? {
+    val src = if (Plugins.isPlugin(t.id)) Plugins.get(Plugins.pidOf(t.id)) else null
+    val loggedIn = src != null && (if (src.id == Plugins.main()?.id) SourceApi.loggedIn else PluginStore.accounts.value[src.id] != null)
+    if (!loggedIn || src?.has("followArtist") != true) return null
+    return SheetChip("关注") {
+        Store.run { try { SourceApi.followArtist(id, true); nav.toast = "已关注「$name」" } catch (e: Exception) { nav.toast = "关注失败：${e.message}" } }
+    }
+}
+
+/** 面板头部：拖动条 + 封面 / 歌名 / 歌手 + 大按钮；在头部上拖可以展开到全高、往下拖收起 / 关闭 */
+@Composable fun SheetHeadView(h: SheetHead, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+    val p = c
+    Column(Modifier.fillMaxWidth().pointerInput(Unit) {
+        detectVerticalDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { ch, dy -> ch.consume(); onDrag(dy) }
+    }) {
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(36.dp).height(4.dp).background(p.l3)) }
+        Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = Sz.PAGE, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(h.cover, 52.dp, h.title, border = false)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                T(h.title, Fs.TITLE, p.k, 800)
+                T(h.sub, Fs.SUB, p.p, 600, modifier = if (h.onSub != null) Modifier.press { h.onSub?.invoke() } else Modifier)
+            }
+        }
+        if (h.actions.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).topLine(p.l1, 1.dp)) {
+            h.actions.forEach { a ->
+                Column(Modifier.weight(1f).height(76.dp).press(.94f, true) { a.run() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    NIcon(a.icon, 24.dp, if (a.on) p.p else p.k)
+                    Spacer(Modifier.height(6.dp))
+                    T(trKnown(a.label), Fs.META, if (a.on) p.p else p.k, 600)
+                }
+            }
+        }
+    }
+}
+
+/** 面板里的一行：有图标时左边放图标；行尾可以有小按钮 */
+@Composable fun SheetRow(it: SheetItem, height: Dp, font: Int, icons: Boolean, onClick: () -> Unit) {
+    val p = c
+    val col = if (it.danger) p.bad else p.k
+    Row(Modifier.fillMaxWidth().height(height).press(onClick = onClick).padding(horizontal = Sz.PAGE).topLine(p.l1, 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icons) { Box(Modifier.width(32.dp)) { if (it.icon != null) NIcon(it.icon, 20.dp, col) } }
+        T(trKnown(it.label), font, col, modifier = Modifier.weight(1f))
+        it.chip?.let { ch -> SmallBtn(ch.label, on = true) { ch.run() } }
+    }
+}
+
+/** 分区面板的展开状态：默认最多 62% 屏高，往上拖展开到 92%，往下拖先收起再关闭 */
+class SheetDrag(private val close: () -> Unit) {
+    var expanded by mutableStateOf(false)
+    private var acc = 0f
+    fun drag(dy: Float) { acc += dy }
+    fun end() {
+        when {
+            acc < -40f -> expanded = true
+            acc > 60f -> if (expanded) expanded = false else close()
+        }
+        acc = 0f
+    }
+}
+
+@Composable fun rememberSheetFrac(drag: SheetDrag?, plain: Float = .5f): State<Float> =
+    animateFloatAsState(when { drag == null -> plain; drag.expanded -> .92f; else -> .62f }, Motion.standard(), label = "sheetFrac")

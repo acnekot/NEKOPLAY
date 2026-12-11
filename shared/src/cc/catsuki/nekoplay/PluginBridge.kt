@@ -39,7 +39,7 @@ object PluginBridge {
     }
     /** 曲目菜单内置项的 id（插件用 after / before 定位，用 menu.hide 隐藏）；只增不减 */
     val TRACK_MENU_IDS = listOf("next", "queue", "like", "artist", "album", "addToPlaylist", "removeFromPlaylist", "download", "deleteDownload",
-        "comments", "wiki", "card", "offset", "effects", "vst", "similar", "playlists")
+        "comments", "wiki", "card", "offset", "effects", "vst", "similar", "playlists", "quality", "style", "sleep", "playSettings")
     /** 歌的来源：插件 id，本地 / WebDAV 的歌是 "local" */
     fun sourceOf(t: Track) = if (t.local) "local" else if (Plugins.isPlugin(t.id)) Plugins.pidOf(t.id) else ""
 
@@ -57,7 +57,11 @@ object PluginBridge {
             o.optString("after"), o.optString("before"), o.optJSONArray("sources").strs(), o.optBoolean("danger"))
     }
     /** 插件要隐藏的内置菜单项：menu: { hide: ['vst', …] }（只认 TRACK_MENU_IDS 里的） */
-    fun menuHiddenOf(s: JsSource): Set<String> = s.contrib.optJSONObject("menu")?.optJSONArray("hide").strs().filter { it in TRACK_MENU_IDS }.toSet()
+    fun menuHiddenOf(s: JsSource): Set<String> {
+        // strs() 会转小写，按不分大小写对回内置 id（addToPlaylist 这类带大写的以前隐藏不掉）
+        val want = s.contrib.optJSONObject("menu")?.optJSONArray("hide").strs()
+        return TRACK_MENU_IDS.filterTo(mutableSetOf()) { it.lowercase() in want }
+    }
     fun menuHidden(): Set<String> = Plugins.enabled.flatMapTo(mutableSetOf()) { menuHiddenOf(it) }
     /** 已启用插件在某个位置的入口 / 动作（界面直接读，Plugins.rev 变了会重组） */
     fun entries(where: String) = Plugins.enabled.filter { it.isFeature || SourceSessions.slot(it) != null }.flatMap { entriesOf(it) }.filter { where in it.where }
