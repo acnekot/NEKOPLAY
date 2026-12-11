@@ -55,6 +55,26 @@ internal fun coverPal(bg: Color) = Dark.copy(
     }
 }
 
+/** 顶栏标题换字：旧的往上淡出、新的从下面淡入（只在绘制层读进度） */
+internal fun Modifier.swapOut(lt: () -> Float) = graphicsLayer { val v = lt(); alpha = (1f - v / .6f).coerceIn(0f, 1f); translationY = -6.dp.toPx() * v }
+internal fun Modifier.swapIn(lt: () -> Float) = graphicsLayer { val v = lt(); alpha = ((v - .4f) / .6f).coerceIn(0f, 1f); translationY = 6.dp.toPx() * (1f - v) }
+
+/** 封面沉浸的顶栏：「正在播放」和「歌词」跟着切换进度交叉淡入 */
+@Composable internal fun CoverTopTitle(base: String, lt: () -> Float) {
+    val col = c.k.copy(alpha = .85f)
+    Box(contentAlignment = Alignment.Center) {
+        T(base, 15, col, 700, modifier = Modifier.swapOut(lt))
+        T(tr("歌词"), 15, col, 700, modifier = Modifier.swapIn(lt))
+    }
+}
+
+/** 封面换成歌词时封面的样子：缩小一点、往上收、淡出（v 是切换进度 0..1） */
+internal data class CoverFx(val alpha: Float, val scale: Float, val dy: Float)
+internal fun coverFx(v: Float) = CoverFx((1f - v / .7f).coerceIn(0f, 1f), 1f - .1f * v, -.06f * v)
+
+/** 歌词进来的样子：后半段淡入，从下面 24dp 滑上来 */
+internal fun lyricsFx(v: Float) = ((v - .35f) / .65f).coerceIn(0f, 1f).let { a -> a to (1f - a) }
+
 /** 封面沉浸布局里各槽位的按钮怎么摆 */
 internal data class CoverSlots(val info: List<String>, val mode: Boolean, val queue: Boolean, val extra: List<String>)
 internal fun coverSlots(title: List<String>, left: List<String>, right: List<String>): CoverSlots {
@@ -72,7 +92,9 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val side = maxWidth
             // 封面：铺满宽度，上下渐隐进背景色；点一下切歌词
-            Box(Modifier.align(Alignment.Center).requiredSize(side).graphicsLayer { alpha = 1f - lt() }
+            Box(Modifier.align(Alignment.Center).requiredSize(side).graphicsLayer {
+                val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
+            }
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
                 .drawWithContent {
                     drawContent()
@@ -81,7 +103,7 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
                 Cover(t.cover, side, t.title, border = false, decodeSize = side)
             }
             // 歌词一直挂着，封面状态下透明且不接收点击
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((lt() - .5f) / .5f).coerceIn(0f, 1f) }
+            Box(Modifier.fillMaxSize().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
                 .then(if (nav.lyrics) Modifier else Modifier.pointerInput(Unit) {
                     awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
                 })) {

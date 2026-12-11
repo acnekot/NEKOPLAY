@@ -80,4 +80,22 @@ class CoverPlayerTest {
         val a = shot(0f); val m = shot(.5f); val b = shot(1f)
         assertTrue(!a.contentEquals(b) && !a.contentEquals(m) && !m.contentEquals(b), "三个进度应当画得不一样")
     }
+    /** 封面沉浸切歌词：两头只显示一边，中间封面缩小上收、歌词从下面上来；顶栏标题也跟着换 */
+    @Test fun coverLyricsSwitchAnimates() {
+        coverFx(0f).let { assertEquals(1f, it.alpha); assertEquals(1f, it.scale); assertEquals(0f, it.dy, 1e-6f) }
+        assertEquals(0f, coverFx(1f).alpha); assertTrue(coverFx(1f).scale < 1f && coverFx(1f).dy < 0f)
+        assertEquals(0f to 1f, lyricsFx(0f)); assertEquals(1f to 0f, lyricsFx(1f))
+        val mid = lyricsFx(.6f); assertTrue(mid.first in .01f..<1f, "中途歌词半透明")
+        assertTrue(coverFx(.2f).alpha > lyricsFx(.2f).first, "前半段封面还在、歌词没出来")
+        TestEnv.init()
+        val pal = coverPal(coverBg(0xFF1A1AE6.toInt()))
+        fun shot(v: Float): ByteArray {
+            val scene = ImageComposeScene(240, 40, Density(1f)) {
+                CompositionLocalProvider(LocalPal provides pal) { Box(Modifier.fillMaxSize().background(pal.page)) { CoverTopTitle("正在播放") { v } } }
+            }
+            try { scene.render(0); return scene.render(50_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes } finally { scene.close() }
+        }
+        val a = shot(0f); val m = shot(.5f); val b = shot(1f)
+        assertTrue(!a.contentEquals(b) && !a.contentEquals(m) && !m.contentEquals(b), "三个进度应当画得不一样")
+    }
 }

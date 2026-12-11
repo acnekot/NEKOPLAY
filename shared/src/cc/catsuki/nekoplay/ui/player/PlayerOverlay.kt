@@ -160,7 +160,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).press { nav.player = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
                     // 矮屏不显示 NOW PLAYING / LYRICS 标题，省出高度给封面
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (coverOn) T(coverTitle(st), 15, p.k.copy(alpha = .85f), 700) else if (!Screen.short) TopTitle(if (st.fm) "PERSONAL FM" else "NOW PLAYING", !wideP) { ltState.value } }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (coverOn) CoverTopTitle(coverTitle(st)) { ltState.value } else if (!Screen.short) TopTitle(if (st.fm) "PERSONAL FM" else "NOW PLAYING", !wideP) { ltState.value } }
                     // 顶栏右侧槽位（默认放「译」，只在歌词页显示）
                     if (t != null) { val x = BtnCtx(t, st, showTr) { showTr = !showTr }
                         PlayerLayout.keys(false, "top").forEach { k -> Box(if (k == "tr") Modifier.graphicsLayer { alpha = ltState.value } else Modifier) { PBtn(k, x) } } }
@@ -364,7 +364,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val col = c.k.copy(alpha = .5f)
     if (!lyrics) { T(base, 12, col, 700, mono = true, ls = .14f); return }
     Box(contentAlignment = Alignment.Center) {
-        T(base, 12, col, 700, mono = true, ls = .14f, modifier = Modifier.graphicsLayer { val v = lt(); alpha = (1f - v / .6f).coerceIn(0f, 1f); translationY = -6.dp.toPx() * v })
-        T("LYRICS", 12, col, 700, mono = true, ls = .14f, modifier = Modifier.graphicsLayer { val v = lt(); alpha = ((v - .4f) / .6f).coerceIn(0f, 1f); translationY = 6.dp.toPx() * (1f - v) })
+        T(base, 12, col, 700, mono = true, ls = .14f, modifier = Modifier.swapOut(lt))
+        T("LYRICS", 12, col, 700, mono = true, ls = .14f, modifier = Modifier.swapIn(lt))
     }
 }
