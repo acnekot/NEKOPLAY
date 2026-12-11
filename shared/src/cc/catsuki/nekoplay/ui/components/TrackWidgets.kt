@@ -119,7 +119,13 @@ import kotlinx.coroutines.launch
     if (lab != null) T(trKnown(lab), 11, c.s, mono = true, ls = .06f)
 }
 
-/** 进度条：热区 16，线 4（拖动时 6），拖动时出现方形滑块；全程纯绘制层驱动，播放中 0 重组 */
+/** 拖动进度条时进度线追上手指用的时间 */
+const val SCRUB_TRAIL_MS = 150
+
+/**
+ * 进度条：热区 16，线 4（拖动时 6），拖动时出现方形滑块；全程纯绘制层驱动，播放中 0 重组。
+ * 按下/拖动时方块立刻跟手，进度线用 150ms 匀速追上方块（拖尾）；关掉动画时直接跳到位。
+ */
 @Composable fun ScrubBar(durMs: Long, hit: Dp = 16.dp, interactive: Boolean = true, onScrub: (Float?) -> Unit = {}) {
     val dur = durMs.coerceAtLeast(1L)
     val scope = rememberCoroutineScope()
@@ -151,7 +157,7 @@ import kotlinx.coroutines.launch
                 if (ch.pressed) {
                     val first = dragState.value == null
                     dragState.value = f; curScrub(f); ch.consume()
-                    scope.launch { fill.snapTo(f) }
+                    scope.launch { if (AnimStyle.off) fill.snapTo(f) else fill.animateTo(f, tween(SCRUB_TRAIL_MS, easing = LinearEasing)) }
                     if (first) scope.launch { dragAnim.animateTo(1f, tween(130, easing = LinearEasing)) }
                 } else if (dragState.value != null) {
                     val d = dragState.value!!
