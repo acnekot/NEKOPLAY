@@ -18,6 +18,8 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
+import cc.catsuki.nekoplay.ui.settings.BackupPage
+import cc.catsuki.nekoplay.ui.settings.DownloadsPage
 
 /** 临时：在改动前后两个版本上各渲染一遍同样的界面，存图做对比（设 SHOT_DIR 才跑） */
 class CompareShotsTest {

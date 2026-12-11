@@ -25,6 +25,6 @@ jobs:
       - name: 输出图片
         run: |
           cd "$GITHUB_WORKSPACE/.."
-          ls -la shots/*
+          ls -la shots/* || true
           cat shots/*/errors.txt 2>/dev/null || true
           for f in shots/*/*.png; do echo "==SHOT $f"; base64 -w0 "$f"; echo; echo "==END"; done
