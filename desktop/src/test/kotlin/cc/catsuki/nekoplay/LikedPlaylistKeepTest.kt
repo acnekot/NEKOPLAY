@@ -65,6 +65,8 @@ class LikedPlaylistKeepTest {
             });
         """.trimIndent())
         Store.init(); Plugins.preferredHomeId = { s.id }
+        // 装插件会在后台刷新曲库并重写歌单缓存；不等它做完，下面读缓存时会撞上它换文件（Windows 上报「文件被占用」）
+        Plugins.awaitRefresh(); Store.awaitWrites()
         try {
             Store.playlists.value = emptyList()
             Store.refreshPlaylists().join()

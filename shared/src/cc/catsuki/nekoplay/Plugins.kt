@@ -48,10 +48,12 @@ object Plugins {
         refreshJob = scope.launch {
             before()
             PluginStore.refresh().join()
-            Store.refreshAll()
+            Store.refreshAll().join()
             bump()
         }
     }
+    /** 测试用：等装插件后排队的登录状态、曲库刷新做完（刷新会重写歌单缓存，Windows 上不能边读边换文件） */
+    internal suspend fun awaitRefresh() { refreshJob?.join() }
     fun load() = synchronized(this) {
         PluginLife.start()
         off = prefs.getStringSet("off", null) ?: emptySet()
