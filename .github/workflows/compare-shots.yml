@@ -1,0 +1,30 @@
+name: 临时：改动前后对比截图
+on:
+  push:
+    branches: [claude/project-thread-dv34ht]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 中文字体
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: 改动后
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/../shots/after" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.CompareShotsTest' --no-daemon || true
+      - name: 改动前（main）
+        run: |
+          cp desktop/src/test/kotlin/cc/catsuki/nekoplay/CompareShotsTest.kt /tmp/
+          git checkout -f origin/main
+          cp /tmp/CompareShotsTest.kt desktop/src/test/kotlin/cc/catsuki/nekoplay/
+          cd desktop && chmod +x gradlew && SHOT_DIR="$GITHUB_WORKSPACE/../shots/before" ./gradlew test --tests 'cc.catsuki.nekoplay.CompareShotsTest' --no-daemon || true
+      - name: 输出图片
+        run: |
+          cd "$GITHUB_WORKSPACE/.."
+          ls -la shots/*
+          cat shots/*/errors.txt 2>/dev/null || true
+          for f in shots/*/*.png; do echo "==SHOT $f"; base64 -w0 "$f"; echo; echo "==END"; done
