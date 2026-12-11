@@ -225,6 +225,11 @@ import java.util.Calendar
     val dayGroups = remember(isRecent, recentEntries) { if (isRecent) Store.groupRecentByDay(recentEntries) else emptyList() }
     var collapsedDays by remember(p.id) { mutableStateOf(emptySet<String>()) }
     val list = if (isRecent) remember(dayGroups) { dayGroups.flatMap { g -> g.entries.map { it.track } } } else (tracks ?: emptyList())
+    // 歌单内搜索：只影响显示，点歌仍按整张列表播放
+    var filterOn by remember(p.id) { mutableStateOf(false) }
+    var fq by remember(p.id) { mutableStateOf("") }
+    val filtering = filterOn && fq.isNotBlank()
+    val hitIdx = remember(list, fq, filtering) { if (filtering) TrackFilter.indices(list, fq) else null }
     val dls = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
@@ -262,6 +267,10 @@ import java.util.Calendar
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
                     Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
+                    if (list.isNotEmpty() || filterOn) {
+                        Spacer(Modifier.width(10.dp))
+                        FilterToggleBtn(filterOn) { filterOn = !filterOn; if (!filterOn) fq = "" }
+                    }
                     if (!isRecent && list.isNotEmpty() && Features.on("dl")) {
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.size(48.dp).press(.96f, true) {
@@ -278,15 +287,20 @@ import java.util.Calendar
                         FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subscribePlaylist(p.id, on); Store.refreshPlaylists(); PluginStore.refresh() }
                     }
                 }
+                if (filterOn) { Spacer(Modifier.height(12.dp)); TrackFilterBar(fq, hitIdx?.size ?: list.size, list.size) { fq = it } }
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (err != null) T("加载失败：$err", 13, c.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
                 else if (!isRecent && tracks == null) T("LOADING", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
                 else if (list.isEmpty()) T("NO TRACKS", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
+                else if (hitIdx?.isEmpty() == true) T("NO MATCH", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
             }
         }
         if (isRecent) {
             dayGroups.forEach { grp ->
-                val collapsed = grp.day in collapsedDays
+                // 搜索时只留有命中的天，并且全部展开
+                val shown = if (filtering) grp.entries.withIndex().filter { TrackFilter.match(it.value.track, fq) } else grp.entries.withIndex().toList()
+                if (shown.isEmpty()) return@forEach
+                val collapsed = !filtering && grp.day in collapsedDays
                 item(key = "day_hdr_${grp.day.ifEmpty { "legacy" }}", contentType = "dayHeader") {
                     RecentDayHeader(
                         grp = grp,
@@ -296,11 +310,11 @@ import java.util.Calendar
                     )
                 }
                 if (!collapsed) {
-                    itemsIndexed(
-                        grp.entries,
-                        key = { i, e -> "rec_${grp.day}_${i}_${e.track.id}_${e.playedAt}" },
-                        contentType = { _, _ -> "track" },
-                    ) { i, e ->
+                    items(
+                        shown,
+                        key = { (i, e) -> "rec_${grp.day}_${i}_${e.track.id}_${e.playedAt}" },
+                        contentType = { "track" },
+                    ) { (i, e) ->
                         TrackRow(e.track, st.current?.id == e.track.id, label = Store.timeLabel(e.playedAt), onLong = { trackActions(nav, e.track) }) {
                             Ctl.playList(list, grp.startIndex + i)
                         }
@@ -308,23 +322,27 @@ import java.util.Calendar
                 }
             }
         } else {
-            itemsIndexed(list, key = { i, t -> "$i-${t.id}" }, contentType = { _, _ -> "track" }) { i, t ->
+            val rows = hitIdx ?: list.indices.toList()
+            items(rows, key = { i -> "$i-${list[i].id}" }, contentType = { "track" }) { i ->
+                val t = list[i]
                 TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t, if (mine) p.id else null) }) { Ctl.playList(list, i) }
             }
         }
     }
-    val targetIdx = remember(isRecent, dayGroups, collapsedDays, list, st.current?.id) {
+    val targetIdx = remember(isRecent, dayGroups, collapsedDays, list, hitIdx, st.current?.id) {
         val curId = st.current?.id ?: return@remember -1
-        if (!isRecent) list.indexOfFirst { it.id == curId }.let { if (it < 0) -1 else it + 1 }
+        if (!isRecent) (hitIdx?.indexOfFirst { list[it].id == curId } ?: list.indexOfFirst { it.id == curId }).let { if (it < 0) -1 else it + 1 }
         else {
             var pos = 1
             var found = -1
             for (g in dayGroups) {
+                val es = if (hitIdx != null) g.entries.filter { TrackFilter.match(it.track, fq) } else g.entries
+                if (es.isEmpty()) continue
                 pos++ // day header
-                if (g.day !in collapsedDays) {
-                    val idx = g.entries.indexOfFirst { it.track.id == curId }
+                if (hitIdx != null || g.day !in collapsedDays) {
+                    val idx = es.indexOfFirst { it.track.id == curId }
                     if (idx >= 0) { found = pos + idx; break }
-                    pos += g.entries.size
+                    pos += es.size
                 }
             }
             found
