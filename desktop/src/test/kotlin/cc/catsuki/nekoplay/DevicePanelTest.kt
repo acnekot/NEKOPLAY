@@ -43,7 +43,7 @@ class DevicePanelTest {
           },
           async onCast(e) {
             if (e.id === 'spk') return { ok: false, message: '音箱没有回应' };
-            nk.store.set('on', e.id); return { ok: true };
+            nk.store.set('on', e.id); return { ok: true, toast: '已投到 ' + e.id };
           },
         });
     """.trimIndent()
@@ -69,6 +69,7 @@ class DevicePanelTest {
         assertFalse(CastTargets.devices.value.any { it.active })
         CastTargets.select(CastTargets.devices.value.first())
         until { CastTargets.devices.value.firstOrNull { it.id == "tv" }?.active == true }
+        assertEquals("已投到 tv", Remote.notice.value)
         CastTargets.select(CastTargets.devices.value.first { it.id == "spk" })
         until { Remote.notice.value == "音箱没有回应" }
         Plugins.get("_cast107")!!.close().join()

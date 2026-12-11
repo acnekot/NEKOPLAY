@@ -425,7 +425,7 @@ nk.registerFeature({
   },
   // 用户点了其中一台
   async onCast({ id }) {
-    return { ok: true };                       // { ok:false, message } 时本体提示 message
+    return { ok: true, toast: '已选用客厅电视' };  // toast 可选，成功时提示；{ ok:false, message } 时本体提示 message
   },
 });
 ```

@@ -66,12 +66,13 @@ object CastTargets {
         }
     }
 
-    /** 用户点了一台设备：交给报它的插件；插件返回 { ok:false, message } 时提示 */
+    /** 用户点了一台设备：交给报它的插件；插件返回 { ok:false, message } 或 { toast } 时提示 */
     fun select(d: CastDevice) {
         scope.launch {
             val r = runCatching { Plugins.get(d.pid)?.takeIf { Plugins.on(it.id) && it.start() && it.has("onCast") }?.call("onCast", JSONObject().put("id", d.id)) }
                 .getOrElse { JSONObject().put("ok", false).put("message", it.message) } as? JSONObject
             if (r != null && !r.optBoolean("ok", true)) Remote.notice.value = r.optString("message").ifEmpty { tr("投放失败") }
+            else r?.optString("toast")?.takeIf { it.isNotEmpty() }?.let { Remote.notice.value = it.take(200) }
             // 插件改了 active 之后再刷一次
             if (r?.optBoolean("refresh", true) != false) { job?.cancel(); refresh() }
         }
