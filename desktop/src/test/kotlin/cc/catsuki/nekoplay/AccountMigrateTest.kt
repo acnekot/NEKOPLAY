@@ -17,6 +17,8 @@ import kotlin.test.assertTrue
 /** 逐账号凭据迁移（#57）：本体弹窗逐个勾选，用接收设备公钥加密；插件只搬密文 */
 class AccountMigrateTest {
     private val ids = listOf("_a57_sync", "_a57_raw", "_a57_native")
+    /** native 插件存的缓存内容。带空格：密文是 base64，不会碰巧拼出它（以前用 "big"，随机密文偶尔含这三个字母） */
+    private val BIG = "big cache"
 
     @BeforeTest fun setUp() { TestEnv.init(); Plat.prefs("davmusic").edit().clear().apply(); DavMusic.load() }
     @AfterTest fun tearDown() {
@@ -49,7 +51,7 @@ class AccountMigrateTest {
     """.trimIndent())
     // 自己定格式：导出只给 token，导入时自己写回；验证失败时要求重新登录
     private val native = plugin("_a57_native", "storage", "source", """
-        nk.register({ search() { return []; }, stream() { return { url: '' }; }, setCookie(c) { nk.store.set('token', c); nk.store.set('cache', 'big'); return true; },
+        nk.register({ search() { return []; }, stream() { return { url: '' }; }, setCookie(c) { nk.store.set('token', c); nk.store.set('cache', 'big cache'); return true; },
           profile() { return { name: '小猫' }; },
           exportCredentials() { return { format: 'native-v1', token: nk.store.get('token') }; },
           importCredentials(p) { nk.store.set('token', p.token); return { ok: true }; },
@@ -100,11 +102,11 @@ class AccountMigrateTest {
         HostAsk.submit(q, JSONObject().put("plugin:_a57_native", true).put("plugin:_a57_raw", true))
         val out = e.await() as JSONObject
         assertTrue(out.getBoolean("ok"), out.toString())
-        assertFalse("SECRET" in out.toString()); assertFalse("big" in out.toString())
+        assertFalse("SECRET" in out.toString()); assertFalse(BIG in out.toString())
         val env = out.getJSONObject("envelope")
         assertEquals(AccountMigrate.KIND, env.getString("kind"))
         val plain = DeviceBox.open(env, Plat.prefs("device").getString("xkey", null)!!.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
-        assertFalse("big" in plain.decodeToString(), "native 账号只带插件自己导出的内容")
+        assertFalse(BIG in plain.decodeToString(), "native 账号只带插件自己导出的内容")
 
         // 换一台设备：登录状态清掉，再导入
         Plat.prefs("plugin__a57_raw").edit().clear().apply(); Plat.prefs("plugin__a57_native").edit().clear().apply()
