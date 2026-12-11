@@ -236,17 +236,15 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** 顶栏右边的搜索 + 头像：在搜索页时搜索图标收起（淡出），播放页打开时不显示头像。两端共用。 */
+/** 顶栏右边的搜索 + 头像：在搜索页或播放页打开时搜索图标收起（淡出），头像一直保留。两端共用。 */
 @Composable fun TopActions(box: Dp, icon: Dp, avatar: Dp) {
     val nav = LocalNav.current
-    val onSearch = nav.stack.lastOrNull() is Page.Search && !nav.player
-    AnimatedVisibility(!onSearch, enter = fadeIn(Motion.standard()) + expandHorizontally(Motion.standard()), exit = fadeOut(Motion.quick()) + shrinkHorizontally(Motion.quick())) {
+    val hideSearch = nav.player || nav.stack.lastOrNull() is Page.Search
+    AnimatedVisibility(!hideSearch, enter = fadeIn(Motion.standard()) + expandHorizontally(Motion.standard()), exit = fadeOut(Motion.quick()) + shrinkHorizontally(Motion.quick())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(box).press(.92f, true) { nav.player = false; nav.comments = null; if (nav.stack.lastOrNull() !is Page.Search) nav.push(Page.Search) }, contentAlignment = Alignment.Center) { NIcon(NIcons.search, icon) }
             Spacer(Modifier.width(6.dp))
         }
     }
-    AnimatedVisibility(!nav.player, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
-        Box(Modifier.size(box).press { nav.menu = !nav.menu }, contentAlignment = Alignment.Center) { Avatar(avatar, (avatar.value * .45f).toInt()) }
-    }
+    Box(Modifier.size(box).press { nav.menu = !nav.menu }, contentAlignment = Alignment.Center) { Avatar(avatar, (avatar.value * .45f).toInt()) }
 }
