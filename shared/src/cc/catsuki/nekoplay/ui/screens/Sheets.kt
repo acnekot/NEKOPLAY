@@ -358,9 +358,9 @@ fun qualitySheet(nav: Nav) {
                             runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f)) { OutlineBtn("查看详情", Btn.M) { Updater.dialog = null; runCatching { uri.openUri(info.page) } } }
-                            Box(Modifier.weight(1f)) { OutlineBtn("跳过此版本", Btn.M) { Updater.skip(info.title); nav.toast = "已跳过 ${info.title}" } }
-                            Box(Modifier.weight(1f)) { OutlineBtn("稍后再说", Btn.M) { Updater.dialog = null } }
+                            OutlineBtn("查看详情", Btn.M, modifier = Modifier.weight(1f)) { Updater.dialog = null; runCatching { uri.openUri(info.page) } }
+                            OutlineBtn("跳过此版本", Btn.M, modifier = Modifier.weight(1f)) { Updater.skip(info.title); nav.toast = "已跳过 ${info.title}" }
+                            OutlineBtn("稍后再说", Btn.M, modifier = Modifier.weight(1f)) { Updater.dialog = null }
                         }
                     }
                 }

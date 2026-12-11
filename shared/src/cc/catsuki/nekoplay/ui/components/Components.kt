@@ -244,10 +244,10 @@ private fun parseVector(spec: String): ImageVector {
 val ACTION_W = 124.dp
 val LocalCompactAction = compositionLocalOf { false }
 
-@Composable fun OutlineBtn(label: String, sz: Btn = Btn.L, color: Color = c.k, onClick: () -> Unit) {
+@Composable fun OutlineBtn(label: String, sz: Btn = Btn.L, color: Color = c.k, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sb = rememberSkinButton("btn.outline", "outline", defaultBg = Color.Transparent, defaultFg = color, defaultBorder = SkinStore.active()?.defaultBorder)
     val hasSkin = SkinStore.active() != null
-    Box(Modifier.then(if (LocalCompactAction.current) Modifier.width(ACTION_W) else Modifier).press(.96f, true, onClick = onClick).height(sz.h)
+    Box(modifier.then(if (LocalCompactAction.current) Modifier.width(ACTION_W) else Modifier).press(.96f, true, onClick = onClick).height(sz.h)
         .then(if (hasSkin) sb.modifier else Modifier.nbf(1.dp, color))
         .padding(horizontal = sz.pad), contentAlignment = Alignment.Center) { T(tr(label), sz.font, sb.fg) }
 }

@@ -57,7 +57,7 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
 /** 弹窗底部「取消 / 确认」一行：两个 M 档按钮各占一半 */
 @Composable fun DialogBtns(cancel: String, ok: String, danger: Boolean = false, onCancel: () -> Unit, onOk: () -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Sz.GAP)) {
-        if (cancel.isNotEmpty()) Box(Modifier.weight(1f)) { OutlineBtn(cancel, Btn.M, onClick = onCancel) }
+        if (cancel.isNotEmpty()) OutlineBtn(cancel, Btn.M, modifier = Modifier.weight(1f), onClick = onCancel)
         FillBtn(ok, Modifier.weight(1f), danger = danger, onClick = onOk)
     }
 
