@@ -32,9 +32,9 @@ on:
         default: true
   push:
     tags: ["v*"]
-    # main 有代码更新就自动打 nightly（只改文档、测试资料不打；nightly 不含 iOS）
+    # main 有代码更新就自动打 nightly（只改文档、测试不打；nightly 不含 iOS）
     branches: [main]
-    paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
+    paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "LICENSE", "desktop/src/test/**"]
 permissions:
   contents: write
 # 连续推送时只打最新的一次；正式版标签各自独立
@@ -244,10 +244,11 @@ jobs:
     if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.ios)
     uses: ./.github/workflows/ios.yml
 
-  # 推 v 开头的标签或手动勾选发布时：把所有已成功构建的平台产物放进同一个 GitHub Release（不因单个平台失败/取消而整包跳过）
+  # 推 v 开头的标签或手动勾选发布时：把所有已成功构建的平台产物放进同一个 GitHub Release（不因单个平台失败而整包跳过）
+  # 整次运行被取消（比如 main 又有新推送，nightly 改打新的）时不发布，免得发出缺平台的半成品
   # 推到 main 的自动 nightly 也走这里（预发布）
   release:
-    if: always() && (startsWith(github.ref, 'refs/tags/v') || inputs.release || needs.plan.outputs.nightly != '') && (needs.android.result == 'success' || needs.desktop.result == 'success' || needs.ios.result == 'success')
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.release || needs.plan.outputs.nightly != '') && (needs.android.result == 'success' || needs.desktop.result == 'success' || needs.ios.result == 'success') }}
     needs: [plan, android, ios, desktop]
     runs-on: ubuntu-latest
     steps:
