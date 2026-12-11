@@ -199,7 +199,12 @@ object PluginSessions {
     private val orphans = LinkedHashMap<Long, JSONArray>()
     internal fun keepOrphan(sid: Long, a: JSONArray) {
         if (a.length() == 0) return
-        synchronized(orphans) { orphans[sid] = a; while (orphans.size > 64) orphans.remove(orphans.keys.first()) }
+        // stop() 和 run() 的 finally 可能各交一批：接在后面，别让后一批盖掉前一批（比如 state:closed）
+        synchronized(orphans) {
+            val prev = orphans.remove(sid)
+            orphans[sid] = if (prev == null) a else prev.also { p -> for (i in 0 until a.length()) p.put(a.get(i)) }
+            while (orphans.size > 64) orphans.remove(orphans.keys.first())
+        }
     }
     fun takeOrphan(pid: String, sid: Long): String? = synchronized(orphans) { orphans.remove(sid) }?.toString()
 
