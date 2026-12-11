@@ -1,6 +1,7 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,7 +12,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
@@ -63,6 +69,41 @@ class PlayerSheetTest {
         } finally { s.close() }
     }
 
+    /**
+     * 页面跟着拖动平移时，手势量到的位移要等于手指走的距离：下拉手势挂在平移层外面，
+     * 平移层里面的控件用 [RootDrag] 换到根坐标。以前在平移层里按页面内坐标相减，页面每挪一下增量就被抵掉一截，
+     * 拖动时在两个位置间来回跳（手指走 240 页面只走 120）
+     */
+    @Test fun dragOnMovingPageStillFollowsFinger() {
+        var off by mutableFloatStateOf(0f)
+        val seen = mutableListOf<Float>()
+        fun move(dy: Float) { off = (off + dy).coerceAtLeast(0f); seen += off }
+        val s = ImageComposeScene(400, 800, Density(1f)) {
+            Box(Modifier.fillMaxSize().pullToClose(true, ::move) { }.graphicsLayer { translationY = off })
+        }
+        try {
+            s.pump(0, 16)
+            s.swipe(Offset(200f, 300f), Offset(0f, 20f), 12, 20)
+            assertEquals(240f, off, 1f, "页面位移要等于手指走的距离")
+            assertTrue(seen.zipWithNext().all { (a, b) -> b >= a }, "往下拖时页面只往下走，不能来回跳：$seen")
+        } finally { s.close() }
+
+        off = 0f; seen.clear()
+        val rd = RootDrag()
+        val s2 = ImageComposeScene(400, 800, Density(1f)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = off }.then(rd.modifier).pointerInput(Unit) {
+                detectVerticalDragGestures(onDragStart = { rd.reset() }) { ch, dy -> ch.consume(); move(rd.delta(ch.position, dy)) }
+            })
+        }
+        try {
+            s2.pump(0, 16)
+            s2.swipe(Offset(200f, 300f), Offset(0f, 20f), 12, 20)
+            // 检测器会扣掉触摸阈值、最后一下移动和抬起合在一起时不再回调，所以不要求正好 240；只按页面内坐标量时只有一半左右
+            assertTrue(off > 190f, "平移层里的控件按根坐标量，位移要跟上手指：$seen")
+            assertTrue(seen.zipWithNext().all { (a, b) -> b >= a }, "不能来回跳：$seen")
+        } finally { s2.close() }
+    }
+
     @Test fun sidewaysOrUpSwipeIsLeftAlone() {
         val r = Rec(); val s = scene(r)
         try {
@@ -104,31 +145,36 @@ class PlayerSheetTest {
         } finally { s.close() }
     }
 
-    /** 真的播放页：在封面上往下拖，整页跟着走；画出来给人看 */
-    @Test fun rendersDraggedPlayer() {
-        TestEnv.init()
-        val keep = Engine.state.value
-        val t = Track("1", "Lament Rain", "打打だいず / Ashrount", "A", 165_000, null)
-        Engine.state.value = PlayState(queue = listOf(t), index = 0, playing = true, format = "mp3", kbps = 192)
-        val nav = Nav().apply { player = true }
-        val s = ImageComposeScene(412, 860, Density(1f)) {
-            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
-                Box(Modifier.fillMaxSize().background(Light.page)) { PlayerOverlay() }
+    /**
+     * 真的播放页：在页面上、在顶栏上慢慢往下拖 180px（页面高度的 21%，过了 18% 的门槛），停一下再松手，
+     * 不靠甩的速度也要收起；页面只走一半时到不了门槛。拖动中的画面存下来给人看
+     */
+    @Test fun slowDragOnPageOrTopBarCloses() {
+        for ((name, y) in listOf("page" to 300f, "bar" to 24f)) {
+            TestEnv.init()
+            val keep = Engine.state.value
+            val t = Track("1", "Lament Rain", "打打だいず / Ashrount", "A", 165_000, null)
+            Engine.state.value = PlayState(queue = listOf(t), index = 0, playing = true, format = "mp3", kbps = 192)
+            val nav = Nav().apply { player = true }
+            val s = ImageComposeScene(412, 860, Density(1f)) {
+                CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                    Box(Modifier.fillMaxSize().background(Light.page)) { PlayerOverlay() }
+                }
             }
+            val out = File("build/player-sheet").apply { mkdirs() }
+            try {
+                s.pump(0, 400)
+                if (name == "page") File(out, "open.png").writeBytes(s.render(416_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                s.sendPointerEvent(PointerEventType.Press, Offset(206f, y), timeMillis = 420, type = PointerType.Touch)
+                s.pump(420, 440)
+                for (i in 1..12) { val tm = 440L + i * 60; s.sendPointerEvent(PointerEventType.Move, Offset(206f, y + i * 15f), timeMillis = tm, type = PointerType.Touch); s.pump(tm, tm + 44) }
+                s.pump(1200, 1400)
+                File(out, "dragging-$name.png").writeBytes(s.render(1_416_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                assertTrue(nav.player)
+                s.sendPointerEvent(PointerEventType.Release, Offset(206f, y + 180f), timeMillis = 1420, type = PointerType.Touch)
+                s.pump(1420, 1900)
+                assertFalse(nav.player, "$name：慢慢拖过门槛松手应当收起")
+            } finally { s.close(); Engine.state.value = keep }
         }
-        val out = File("build/player-sheet").apply { mkdirs() }
-        try {
-            s.pump(0, 400)
-            File(out, "open.png").writeBytes(s.render(416_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            s.sendPointerEvent(PointerEventType.Press, Offset(206f, 300f), timeMillis = 1084)
-            s.pump(1084, 1100)
-            for (i in 1..6) { s.sendPointerEvent(PointerEventType.Move, Offset(206f, 300f + i * 30f), timeMillis = 1100L + i * 16); s.pump(1100L + i * 16, 1100L + i * 16) }
-            s.pump(1200, 1300)
-            File(out, "dragging.png").writeBytes(s.render(1_316_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            assertTrue(nav.player)
-            s.sendPointerEvent(PointerEventType.Release, Offset(206f, 480f), timeMillis = 1320)
-            s.pump(1320, 1800)
-            assertFalse(nav.player, "拖过门槛松手应当收起")
-        } finally { s.close(); Engine.state.value = keep }
     }
 }

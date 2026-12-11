@@ -123,6 +123,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         var showTr by remember { mutableStateOf(true) }
         val p = c
         var rootH by remember { mutableFloatStateOf(1f) }
+        val barDrag = remember { RootDrag() }; val coverDrag = remember { RootDrag() }
         fun release(vy: Float) { scope.launch { if (PlayerSheet.shouldClose(drag.value, rootH, vy)) nav.player = false else drag.animateTo(0f, Motion.hero()) } }
         val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
@@ -135,32 +136,33 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 drawRect(Color.Black.copy(alpha = 0.20f * originProg.value))
             }
         }) {
-        Box(Modifier.fillMaxSize().then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
+        // 下拉收起的手势挂在平移层外面，手指坐标不跟着页面挪
+        Box(Modifier.fillMaxSize().pullToClose(sheet && !wideP && !nav.lyrics,
+            { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) })
+            .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
             val dv = drag.value
             translationY = dv
             if (dv > 0.5f && MotionEffects.pageScale && !sheet) {
                 val sc = 1f - 0.04f * (dv / rootH).coerceIn(0f, 1f)
                 scaleX = sc; scaleY = sc
             }
-        }.background(p.page).pointerInput(Unit) { detectTapGestures { } }
-            .pullToClose(sheet && !wideP && !nav.lyrics,
-                { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) })) {
+        }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!coverOn) BgLayer()
             // 矮屏时顶栏收起了，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short && !wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
-                if (!wideP) Row(Modifier.fillMaxWidth().height(if (Screen.short) 40.dp else 48.dp).pointerInput(Unit) {
+                if (!wideP) Row(Modifier.fillMaxWidth().height(if (Screen.short) 40.dp else 48.dp).then(barDrag.modifier).pointerInput(Unit) {
                     val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectVerticalDragGestures(
-                        onDragStart = { vt.resetTracking() },
+                        onDragStart = { vt.resetTracking(); barDrag.reset() },
                         onDragEnd = {
                             val vy = vt.calculateVelocity().y
                             release(vy)
                         },
                         onDragCancel = { scope.launch { drag.animateTo(0f, Motion.hero()) } },
                     ) { ch, dy ->
-                        ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position)
-                        scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
+                        ch.consume(); val d = barDrag.delta(ch.position, dy); vt.addPosition(ch.uptimeMillis, Offset(0f, barDrag.rootY(ch.position)))
+                        scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) }
                     }
                 }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).press { nav.player = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
@@ -203,20 +205,20 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         translationX = lerp((w - coverNow) / 2, 18 * dp, lt)
                         translationY = lerp(nowTop, 8 * dp, lt)
                         scaleX = cs / coverNow; scaleY = cs / coverNow
-                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true).pointerInput(nav.lyrics) {
+                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true).then(coverDrag.modifier).pointerInput(nav.lyrics) {
                         // 封面视图下往下拖封面或快速向下甩动 = 收起播放页；歌词模式不拦，留给歌词滚动
                         if (!nav.lyrics && !sheet) {
                             val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                             detectVerticalDragGestures(
-                                onDragStart = { vt.resetTracking() },
+                                onDragStart = { vt.resetTracking(); coverDrag.reset() },
                                 onDragEnd = {
                                     val vy = vt.calculateVelocity().y
                                     release(vy)
                                 },
                                 onDragCancel = { scope.launch { drag.animateTo(0f, Motion.hero()) } },
                             ) { ch, dy ->
-                                ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position)
-                                scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
+                                ch.consume(); val d = coverDrag.delta(ch.position, dy); vt.addPosition(ch.uptimeMillis, Offset(0f, coverDrag.rootY(ch.position)))
+                                scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) }
                             }
                         }
                     }.then(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics })) {
