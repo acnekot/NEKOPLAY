@@ -66,46 +66,6 @@ private fun defaultOverlayPos(w: Int, h: Int, ref: Point? = null): WindowPositio
     return WindowPosition((u.x + (u.width - w) / 2).dp, (u.y + u.height - h - 140).dp)
 }
 
-private fun colorToHex6(col: Color): String {
-    val r = (col.red * 255f + 0.5f).toInt().coerceIn(0, 255)
-    val g = (col.green * 255f + 0.5f).toInt().coerceIn(0, 255)
-    val b = (col.blue * 255f + 0.5f).toInt().coerceIn(0, 255)
-    return "#%02X%02X%02X".format(r, g, b)
-}
-
-/** 驱动 PluginOverlayRuntime 会话并订阅 7 种重算时机（刻意排除 hovered / locked） */
-@Composable
-private fun rememberOverlayTreeState(spec: PluginExtV4.OverlaySpec, widthDp: Int, heightDp: Int): OverlayTreeState {
-    val p = c
-    val st by Engine.state.collectAsState()
-    val pos by Engine.position.collectAsState()
-    val track = st.current
-    val lines by rememberLyricLines(track?.id)
-    val l = lines ?: emptyList()
-    val offset = track?.let { LyricOffset.of(it.id) } ?: 0L
-    // 第一句开始之前 index = -1（5.2），和渲染器一致
-    val curIdx = remember(l, pos, offset) { if (l.isEmpty() || pos + offset < l[0].t) -1 else Lrc.indexAt(l, pos + offset) }
-    val theme = remember(p.dark, p.p) { PluginOverlayRuntime.ThemeInfo(p.dark, colorToHex6(p.p)) }
-    val snap = PluginOverlayRuntime.Snapshot(widthDp, heightDp, st.playing, track, l, curIdx, pos + offset, theme)
-
-    val session = remember(spec.fullKey) { PluginOverlayRuntime.session(spec) }
-    LaunchedEffect(spec) { session.updateSpec(spec) }
-    DisposableEffect(spec.fullKey) { onDispose { PluginOverlayRuntime.release(spec.fullKey) } }
-
-    LaunchedEffect(spec.fullKey) { session.trigger("init", snap) }
-    LaunchedEffect(track?.id, l.size) { session.trigger("track", snap) }
-    LaunchedEffect(curIdx) { session.trigger("line", snap) }
-    // 只在本插件的设置值变了才重算：别的插件（或 layout 自己）写存储不触发
-    val settingsKey = remember(spec.pid, PluginExtV4.storeRev) { PluginExtV4.settingValues(spec.pid).toString() }
-    LaunchedEffect(settingsKey) { session.trigger("settings", snap) }
-    LaunchedEffect(st.playing) { session.trigger("play", snap) }
-    LaunchedEffect(theme) { session.trigger("theme", snap) }
-    LaunchedEffect(widthDp, heightDp) { session.triggerResize(snap) }
-
-    val state by session.state.collectAsState()
-    return state
-}
-
 /**
  * 桌面歌词统一窗口宿主（Plugin API v4 5.1）：
  * 本体经典样式与所有声明 surface: 'desklyric' 的插件样式共用同一个窗口、位置、尺寸、八向缩放与锁定穿透。
