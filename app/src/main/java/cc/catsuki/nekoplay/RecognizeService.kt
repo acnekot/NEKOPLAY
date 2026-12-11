@@ -41,6 +41,7 @@ class RecognizeService : Service() {
         private const val ACTION_CAPTURE = "capture"
         private const val ACTION_BUBBLE = "bubble"
         private const val ACTION_STOP = "stop"
+        private const val ACTION_DROP = "drop"
 
         /** 拿到录制确认后调用：启动前台服务、取得授权；[bubble] 顺带打开浮窗 */
         fun startCapture(ctx: Context, code: Int, data: Intent, bubble: Boolean) =
@@ -53,6 +54,9 @@ class RecognizeService : Service() {
 
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, RecognizeService::class.java)) }
 
+        /** 浮窗换成麦克风：识曲页没在用内录的话收回录制授权（录屏标记随之消失） */
+        fun dropProjection(ctx: Context) { if (CaptureHub.projection.value != null) ContextCompatStart(ctx, Intent(ctx, RecognizeService::class.java).setAction(ACTION_DROP)) }
+
         private fun ContextCompatStart(ctx: Context, i: Intent) {
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
@@ -63,8 +67,8 @@ class RecognizeService : Service() {
     private val onStop = object : MediaProjection.Callback() {
         override fun onStop() {
             CaptureHub.projection.value = null
-            // 用户从系统里停止了录制：浮窗离不开内录（安卓 10+），一起关
-            if (Build.VERSION.SDK_INT >= 29) { hideBubble(); stopSelf() }
+            // 用户从系统里停止了录制：浮窗开着就改用麦克风接着用，否则停掉服务
+            if (bubble != null) goForeground(projection = false) else stopSelf()
         }
     }
 
@@ -84,10 +88,15 @@ class RecognizeService : Service() {
                 if (intent.getBooleanExtra("bubble", false)) showBubble()
             }
             ACTION_BUBBLE -> {
-                goForeground(projection = CaptureHub.projection.value != null)
+                goForeground(projection = CaptureHub.projection.value != null, mic = intent.getBooleanExtra("on", false) || bubble != null)
                 if (intent.getBooleanExtra("on", false)) showBubble() else { hideBubble(); stopIfIdle() }
             }
             ACTION_STOP -> { hideBubble(); stopSelf() }
+            ACTION_DROP -> {
+                if (!CaptureHub.page) CaptureHub.projection.value?.let { it.unregisterCallback(onStop); it.stop(); CaptureHub.projection.value = null }
+                goForeground(projection = CaptureHub.projection.value != null)
+                stopIfIdle()
+            }
             else -> stopIfIdle()
         }
         return START_NOT_STICKY
@@ -98,7 +107,8 @@ class RecognizeService : Service() {
         if (bubble == null && (!CaptureHub.page || CaptureHub.projection.value == null)) stopSelf()
     }
 
-    private fun goForeground(projection: Boolean) {
+    /** [mic]：浮窗要用麦克风（安卓 11 起后台录音得是「麦克风」类型的前台服务） */
+    private fun goForeground(projection: Boolean, mic: Boolean = bubble != null) {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CH, tr("听歌识曲"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false); setSound(null, null) })
         val stop = PendingIntent.getService(this, 1, Intent(this, RecognizeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -108,15 +118,18 @@ class RecognizeService : Service() {
             .setOngoing(true).setShowWhen(false)
             .addAction(Notification.Action.Builder(null, tr("停止识曲"), stop).build())
         val n = b.build()
-        if (Build.VERSION.SDK_INT >= 29 && projection) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        else startForeground(ID, n)
+        var type = 0
+        if (Build.VERSION.SDK_INT >= 29 && projection) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        if (Build.VERSION.SDK_INT >= 30 && mic && CaptureHub.hasMic(this)) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        // 安卓 10+ 不带类型会按清单里声明的全部类型算，没有录制授权时直接抛异常，所以一定带上具体类型
+        if (Build.VERSION.SDK_INT >= 29 && type != 0) startForeground(ID, n, type) else startForeground(ID, n)
     }
 
     private fun showBubble() {
         if (bubble != null) return
         bubble = Bubble(this) { hideBubble(); stopIfIdle() }.also { it.show() }
         CaptureHub.bubble.value = true
-        goForeground(projection = CaptureHub.projection.value != null)
+        goForeground(projection = CaptureHub.projection.value != null, mic = true)
     }
 
     private fun hideBubble() {
@@ -157,7 +170,7 @@ private class Bubble(private val svc: Service, private val onClose: () -> Unit) 
             setContent {
                 NekoTheme {
                     RecognizeBubble(
-                        open = { if (Build.VERSION.SDK_INT >= 29 && CaptureHub.projection.value != null) CaptureHub.openPlayback(svc) else Plat.impl.mic!!.open() },
+                        open = { if (Build.VERSION.SDK_INT >= 29 && FloatSource.device && CaptureHub.projection.value != null) CaptureHub.openPlayback(svc) else Plat.impl.mic!!.open() },
                         toRight = !onRight.value,
                         onDrag = { dx, dy -> drag(dx, dy) },
                         onDragEnd = { settle() },

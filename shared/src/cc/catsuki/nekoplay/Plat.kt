@@ -1,6 +1,9 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontFamily
@@ -200,6 +203,15 @@ interface FloatRecognize {
     val showing: kotlinx.coroutines.flow.StateFlow<Boolean>
     /** 返回开关函数；打开时缺的权限（上层显示、录音、录制确认）依次去申请 */
     @Composable fun toggler(): (on: Boolean) -> Unit
+    /** [FloatSource] 改了之后调用：换成麦克风时收回系统录制授权（识曲页没在用的话） */
+    fun sourceChanged() {}
+}
+
+/** 浮窗识曲录哪里：false 麦克风，录扬声器外放的声音（默认）；true 本机声音，要系统的录制确认，状态栏会有录屏标记 */
+object FloatSource {
+    var device by mutableStateOf(Plat.prefs("ui").getBoolean("recogFloatDevice", false))
+        private set
+    fun use(v: Boolean) { device = v; Plat.prefs("ui").edit().putBoolean("recogFloatDevice", v).apply() }
 }
 
 interface DeskLyricHost {

@@ -111,7 +111,7 @@ class AndroidDeviceAudio(private val ctx: Context) : DeviceAudio {
     }
 }
 
-/** 浮窗识曲：依次要「显示在其他应用上层」、录音权限、安卓 10+ 的录制确认，都有了再开浮窗 */
+/** 浮窗识曲：依次要「显示在其他应用上层」、录音权限，选了「本机声音」时再要安卓 10+ 的录制确认，都有了再开浮窗 */
 class AndroidFloat(private val ctx: Context) : FloatRecognize {
     override val showing: StateFlow<Boolean> = CaptureHub.bubble
 
@@ -128,10 +128,12 @@ class AndroidFloat(private val ctx: Context) : FloatRecognize {
             when {
                 !Settings.canDrawOverlays(c) -> overlayL.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.packageName)))
                 !CaptureHub.hasMic(c) -> micL.launch(Manifest.permission.RECORD_AUDIO)
-                Build.VERSION.SDK_INT >= 29 && CaptureHub.projection.value == null -> projL.launch(CaptureHub.captureIntent(c))
+                FloatSource.device && Build.VERSION.SDK_INT >= 29 && CaptureHub.projection.value == null -> projL.launch(CaptureHub.captureIntent(c))
                 else -> RecognizeService.bubble(c, true)
             }
         }
         return { on -> if (on) step[0]() else RecognizeService.bubble(c, false) }
     }
+
+    override fun sourceChanged() { if (!FloatSource.device && CaptureHub.bubble.value) RecognizeService.dropProjection(ctx) }
 }
