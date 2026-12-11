@@ -166,7 +166,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         PlayerLayout.keys(false, "top").forEach { k -> Box(if (k == "tr") Modifier.graphicsLayer { alpha = ltState.value } else Modifier) { PBtn(k, x) } } }
                     else Spacer(Modifier.width(44.dp))
                 }
-                if (t == null) { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { T("NO TRACK", 12, p.s, mono = true, ls = .08f) }; return@Column }
+                if (t == null) { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StatusText("NO TRACK") }; return@Column }
                 // 宽窗口（PC / 平板横屏）：左边封面 + 信息 + 控制，右边歌词
                 if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }
                 if (coverOn) { Box(Modifier.weight(1f).fillMaxWidth()) { CoverPlayerBody(t, st, showTr, { ltState.value }) { showTr = !showTr } }; return@Column }
@@ -348,8 +348,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 if (!Look.flat) drawRect(p.k, Offset.Zero, Size(3.dp.toPx(), size.height))
             }.padding(start = 3.dp)) {
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T("QUEUE", 12, p.k, 700, mono = true, ls = .1f, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(40.dp).press { nav.side = 0 }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp) }
+                    NavLabel("QUEUE", p.k, Modifier.weight(1f))
+                    IconHit(NIcons.close) { nav.side = 0 }
                 }
                 Box(Modifier.weight(1f)) { QueueList(st) }
             }
@@ -362,9 +362,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 /** 顶栏标题：跟着封面 / 歌词切换的进度在「NOW PLAYING」和「LYRICS」之间交叉淡入，旧的往上、新的从下面上来（只在绘制层读进度） */
 @Composable internal fun TopTitle(base: String, lyrics: Boolean, lt: () -> Float) {
     val col = c.k.copy(alpha = .5f)
-    if (!lyrics) { T(base, 12, col, 700, mono = true, ls = .14f); return }
+    if (!lyrics) { NavLabel(base, col); return }
     Box(contentAlignment = Alignment.Center) {
-        T(base, 12, col, 700, mono = true, ls = .14f, modifier = Modifier.swapOut(lt))
-        T("LYRICS", 12, col, 700, mono = true, ls = .14f, modifier = Modifier.swapIn(lt))
+        NavLabel(base, col, Modifier.swapOut(lt))
+        NavLabel("LYRICS", col, Modifier.swapIn(lt))
     }
 }

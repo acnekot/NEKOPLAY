@@ -134,13 +134,7 @@ suspend fun updateAllQuiet(ups: List<PluginSubs.Item>): Pair<Int, List<String>> 
                     else T(tr("装好后可以在插件详情页随时收回某项权限。"), 12, p.s, lines = 2, modifier = Modifier.padding(top = 12.dp))
                 }
                 Spacer(Modifier.height(16.dp))
-                Row {
-                    Box(Modifier.weight(1f)) { OutlineBtn("取消", 44.dp) { close(r, null) } }
-                    Spacer(Modifier.width(10.dp))
-                    Box(Modifier.weight(1f).press(.96f) { close(r, on) }.height(44.dp).background(p.p), contentAlignment = Alignment.Center) {
-                        T(tr(if (info.update) "允许并更新" else "允许并安装"), 15, Color.White, 700)
-                    }
-                }
+                DialogBtns("取消", if (info.update) "允许并更新" else "允许并安装", onCancel = { close(r, null) }) { close(r, on) }
             }
         }
     }

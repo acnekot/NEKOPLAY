@@ -177,7 +177,7 @@ data class InputSpec(val title: String, val hint: String, val onDone: (String) -
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { done() }))
                 }
                 Spacer(Modifier.height(16.dp))
-                Row { Box(Modifier.weight(1f)) { OutlineBtn("取消", 44.dp) { nav.input = null } }; Spacer(Modifier.width(10.dp)); Box(Modifier.weight(1f).press(.96f) { done() }.height(44.dp).background(p.p), contentAlignment = Alignment.Center) { T(tr("确定"), 15, Color.White, 700) } }
+                DialogBtns("取消", "确定", onCancel = { nav.input = null }) { done() }
             }
         }
     }
@@ -237,7 +237,7 @@ fun openArtists(nav: Nav, t: Track) {
                         }
                     }
                 }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) { OutlineBtn("取消", 46.dp) { nav.sheet = null } }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) { OutlineBtn("取消") { nav.sheet = null } }
             }
         }
     }
@@ -262,29 +262,13 @@ fun qualitySheet(nav: Nav) {
 @Composable fun MultiChipRow(items: List<String>, on: (Int) -> Boolean, onToggle: (Int) -> Unit) {
     val p = c
     LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(items) { i, l ->
-            val o = on(i)
-            Box(Modifier.press { onToggle(i) }.background(if (o) p.k else Color.Transparent).nbf(1.dp, p.k).padding(horizontal = 14.dp, vertical = 6.dp)) { T(trKnown(l), 13, if (o) p.tagFg else p.k, 700) }
-        }
+        itemsIndexed(items) { i, l -> ChipBtn(l, on(i)) { onToggle(i) } }
     }
 }
 
 @Composable fun ChipRow(items: List<String>, sel: Int, onSel: (Int) -> Unit) {
-    val p = c
     LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(items) { i, l ->
-            val on = i == sel
-            val bg = androidx.compose.animation.animateColorAsState(if (on) p.k else Color.Transparent, Motion.standard(), label = "chb")
-            val selA = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "chs")
-            val skinShape = SkinStore.active()?.defaultShape?.toComposeShape()
-            Box(Modifier.press { if (!on) onSel(i) }
-                .then(if (skinShape != null) Modifier.clip(skinShape) else Modifier)
-                .drawBehind { drawRect(bg.value) }
-                .nbf(1.dp, p.k)
-                .padding(horizontal = 14.dp, vertical = 6.dp)) {
-                Box(Modifier.graphicsLayer { val sc = 1f + .05f * selA.value; scaleX = sc; scaleY = sc }) { T(trKnown(l), 13, if (on) p.tagFg else p.k, 700) }
-            }
-        }
+        itemsIndexed(items) { i, l -> ChipBtn(l, i == sel) { if (i != sel) onSel(i) } }
     }
 }
 
@@ -357,7 +341,7 @@ fun qualitySheet(nav: Nav) {
                             T(if (Updater.nightly) "BETA" else "UPDATE", 11, Color.White, 800, mono = true, ls = .06f)
                         }
                         Spacer(Modifier.width(10.dp)); T(tr("发现新版本"), 18, p.k, 800, modifier = Modifier.weight(1f))
-                        Box(Modifier.size(32.dp).press { Updater.dialog = null }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 16.dp, p.s) }
+                        IconHit(NIcons.close, color = p.s) { Updater.dialog = null }
                     }
                     Row(Modifier.padding(top = 10.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
                         T("v$APP_VERSION", 13, p.s, 600, mono = true); T("  →  ", 13, p.s, 700, mono = true); T(info.title, 14, p.p, 800, mono = true)
@@ -374,9 +358,9 @@ fun qualitySheet(nav: Nav) {
                             runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f)) { OutlineBtn("查看详情", 40.dp, 13) { Updater.dialog = null; runCatching { uri.openUri(info.page) } } }
-                            Box(Modifier.weight(1f)) { OutlineBtn("跳过此版本", 40.dp, 13) { Updater.skip(info.title); nav.toast = "已跳过 ${info.title}" } }
-                            Box(Modifier.weight(1f)) { OutlineBtn("稍后再说", 40.dp, 13) { Updater.dialog = null } }
+                            Box(Modifier.weight(1f)) { OutlineBtn("查看详情", Btn.M) { Updater.dialog = null; runCatching { uri.openUri(info.page) } } }
+                            Box(Modifier.weight(1f)) { OutlineBtn("跳过此版本", Btn.M) { Updater.skip(info.title); nav.toast = "已跳过 ${info.title}" } }
+                            Box(Modifier.weight(1f)) { OutlineBtn("稍后再说", Btn.M) { Updater.dialog = null } }
                         }
                     }
                 }

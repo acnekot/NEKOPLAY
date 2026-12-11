@@ -32,6 +32,9 @@ import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.TrackRow
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.nbf
+import cc.catsuki.nekoplay.pagePadding
+import cc.catsuki.nekoplay.fieldBox
+import cc.catsuki.nekoplay.StatusText
 
 /** 曲库 → WebDAV 音乐：没配置时先填地址；配好后逐级浏览文件夹 */
 @Composable fun DavMusicPage() {
@@ -47,7 +50,7 @@ import cc.catsuki.nekoplay.nbf
         list = null; err = null
         try { list = DavMusic.list(path) } catch (e: Exception) { err = e.message; list = emptyList() }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("WEBDAV"); Spacer(Modifier.height(4.dp))
@@ -65,7 +68,7 @@ import cc.catsuki.nekoplay.nbf
             var pw by remember { mutableStateOf(DavMusic.pass) }
             @Composable fun Field(label: String, v: String, hint: String, secret: Boolean = false, set: (String) -> Unit) {
                 Spacer(Modifier.height(14.dp)); T(label, 13, p.s); Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth().height(44.dp).nbf(1.dp, p.k).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
                     if (v.isEmpty()) T(hint, 13, p.s, mono = true)
                     BasicTextField(v, set, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = Fs.SUB.sp, fontFamily = Mono), cursorBrush = SolidColor(p.p),
                         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
@@ -91,7 +94,7 @@ import cc.catsuki.nekoplay.nbf
             }
             val l = list
             when {
-                l == null -> item { T("LOADING", 12, p.s, mono = true) }
+                l == null -> item { StatusText("LOADING") }
                 err != null -> item { T("打不开：$err", 13, p.s, lines = 3) }
                 l.isEmpty() -> item { T("这个文件夹里没有音乐", 13, p.s) }
                 else -> {

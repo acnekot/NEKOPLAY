@@ -75,7 +75,7 @@ import kotlin.math.roundToInt
 
     LazyColumn(
         Modifier.widthIn(max = 860.dp).fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 36.dp),
+        contentPadding = pagePadding(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -92,21 +92,21 @@ import kotlin.math.roundToInt
             SkinPickerRow()
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineBtn("导出 JSON", height = 36.dp, size = 12, pad = 10.dp) {
+                SmallBtn("导出 JSON") {
                     copy(SkinStore.exportCurrent(p), "皮肤 JSON")
                 }
-                OutlineBtn("导入 JSON", height = 36.dp, size = 12, pad = 10.dp) {
+                SmallBtn("导入 JSON") {
                     nav.input = InputSpec("导入皮肤 JSON", "粘贴 nekoplay-skin-v1 或 nekoplay-theme-v1 JSON") { raw ->
                         val sk = runCatching { SkinStore.importJson(raw) }.getOrElse { nav.toast = "皮肤 JSON 无效：${it.message}"; return@InputSpec }
                         editing = sk
                         nav.toast = "已导入并应用皮肤：${sk.name}"
                     }
                 }
-                if (saveSkinFile != null) OutlineBtn("导出文件", height = 36.dp, size = 12, pad = 10.dp) {
+                if (saveSkinFile != null) SmallBtn("导出文件") {
                     val fn = (editing.name.ifBlank { "nekoplay" }) + ".nekoskin.json"
                     saveSkinFile(fn, SkinStore.exportCurrent(p).encodeToByteArray())
                 }
-                if (pickSkinFile != null) OutlineBtn("导入文件", height = 36.dp, size = 12, pad = 10.dp) {
+                if (pickSkinFile != null) SmallBtn("导入文件") {
                     pickSkinFile()
                 }
             }
@@ -141,7 +141,7 @@ import kotlin.math.roundToInt
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     T(tr("名称"), 12, p.s, modifier = Modifier.width(36.dp))
-                    Box(Modifier.weight(1f).height(36.dp).nbf(1.dp, p.l2).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.weight(1f).fieldBox(), contentAlignment = Alignment.CenterStart) {
                         BasicTextField(editing.name, { editing = editing.copy(name = it) }, Modifier.fillMaxWidth(), singleLine = true,
                             textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Typo.family), cursorBrush = SolidColor(p.p))
                     }
@@ -310,7 +310,7 @@ import kotlin.math.roundToInt
                     editing = saved
                     nav.toast = "已保存并应用皮肤：${saved.name}"
                 }
-                OutlineBtn("复制 JSON", height = 48.dp, size = 13, pad = 14.dp) {
+                OutlineBtn("复制 JSON") {
                     copy(SkinStore.exportJson(editing), "皮肤 JSON")
                 }
             }

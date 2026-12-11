@@ -75,7 +75,7 @@ object HomeLayout {
     val p = c
     var dragId by remember { mutableStateOf<String?>(null) }
     var dragDy by remember { mutableFloatStateOf(0f) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("HOME LAYOUT"); Spacer(Modifier.height(4.dp))
@@ -119,7 +119,7 @@ object HomeLayout {
                     fun pickRight(a: String) { nav.sheet = SheetSpec("右边放什么", "左边：${HomeLayout.label(a)}", opts.filter { it.first != a }.map { (id, n) -> SheetItem(n) { HomeLayout.addPair(a, id) } }) }
                     nav.sheet = SheetSpec("左边放什么", "两块并排各占一半；只列出当前首页来源（${HomeSrc.options.firstOrNull { it.second == HomeSrc.current }?.first ?: ""}）有的模块", opts.map { (id, n) -> SheetItem(n) { pickRight(id) } })
                 }
-                Spacer(Modifier.width(10.dp)); OutlineBtn("恢复默认", pad = 14.dp) { HomeLayout.reset() }
+                Spacer(Modifier.width(10.dp)); OutlineBtn("恢复默认") { HomeLayout.reset() }
             }
         }
     }

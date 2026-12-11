@@ -96,13 +96,13 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
             ChipRow(LyricPref.STYLES, LyricPref.style) { LyricPref.applyPreset(it) }
             if (LyricPref.customName.isNotBlank()) T("当前导入样式：${LyricPref.customName}", 12, p.p, mono = true, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.press { copy(LyricPref.exportJson(), "歌词样式 JSON") }.nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 6.dp)) { T("导出样式 JSON", 12, p.k, 700) }
-                Box(Modifier.press {
+                SmallBtn("导出样式 JSON", hit = false) { copy(LyricPref.exportJson(), "歌词样式 JSON") }
+                SmallBtn("导入样式 JSON", hit = false) {
                     nav.input = InputSpec("导入歌词样式", "粘贴导出的歌词样式 JSON（支持 style / size / anchor / align / gap / scrollMs / staggerMs / activeScale / accentBar 等字段）") { raw ->
                         val name = runCatching { LyricPref.importJson(raw) }.getOrElse { nav.toast = "样式 JSON 格式有误：${it.message}"; return@InputSpec }
                         nav.toast = "已应用歌词样式：$name"
                     }
-                }.background(p.k).padding(horizontal = 12.dp, vertical = 6.dp)) { T("导入样式 JSON", 12, p.tagFg, 700) }
+                }
             }
         }
     }
@@ -263,7 +263,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
                 if (info.notes.isNotBlank()) T(info.notes, 12, p.s, lines = 8, lh = 1.4f, modifier = Modifier.padding(top = 8.dp))
                 Row(Modifier.padding(top = 10.dp)) {
                     info.url?.let { u -> PrimaryBar("下载", NIcons.download, Modifier.weight(1f)) { runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }; Spacer(Modifier.width(8.dp)) }
-                    OutlineBtn("查看页面", pad = 14.dp) { runCatching { uri.openUri(info.page) } }
+                    OutlineBtn("查看页面") { runCatching { uri.openUri(info.page) } }
                 }
                 if (Updater.nightly) T(tr("预发布包包含最新修复与试验功能，直接下载对应平台安装包即可"), 11, p.s, modifier = Modifier.padding(top = 6.dp))
             }

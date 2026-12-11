@@ -244,22 +244,16 @@ private fun parseVector(spec: String): ImageVector {
 val ACTION_W = 124.dp
 val LocalCompactAction = compositionLocalOf { false }
 
-@Composable fun OutlineBtn(label: String, height: Dp = 48.dp, size: Int = 15, pad: Dp = 18.dp, color: Color = c.k, onClick: () -> Unit) {
+@Composable fun OutlineBtn(label: String, sz: Btn = Btn.L, color: Color = c.k, onClick: () -> Unit) {
     val sb = rememberSkinButton("btn.outline", "outline", defaultBg = Color.Transparent, defaultFg = color, defaultBorder = SkinStore.active()?.defaultBorder)
     val hasSkin = SkinStore.active() != null
-    Box(Modifier.then(if (LocalCompactAction.current) Modifier.width(ACTION_W) else Modifier).press(.96f, true, onClick = onClick).height(height)
+    Box(Modifier.then(if (LocalCompactAction.current) Modifier.width(ACTION_W) else Modifier).press(.96f, true, onClick = onClick).height(sz.h)
         .then(if (hasSkin) sb.modifier else Modifier.nbf(1.dp, color))
-        .padding(horizontal = pad), contentAlignment = Alignment.Center) { T(tr(label), size, sb.fg) }
+        .padding(horizontal = sz.pad), contentAlignment = Alignment.Center) { T(tr(label), sz.font, sb.fg) }
 }
 
-/** 小号文字按钮：细黑框方块（不再用下划线），外面留出 44 的点击热区 */
-@Composable fun LinkBtn(text: String, size: Int = 13, color: Color = c.k, onClick: () -> Unit) {
-    val sb = rememberSkinButton("btn.link", "outline", defaultBg = Color.Transparent, defaultFg = color, defaultBorder = SkinStore.active()?.defaultBorder)
-    val hasSkin = SkinStore.active() != null
-    Box(Modifier.press(.96f, onClick = onClick).defaultMinSize(44.dp, 44.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.height(28.dp).then(if (hasSkin) sb.modifier else Modifier.nbf(1.dp, color)).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) { T(tr(text), 12, sb.fg, 700, ls = .04f) }
-    }
-}
+/** 小号文字按钮：就是 S 档的 SmallBtn（细框方块，外面留出 44 的点击热区）；size 只为兼容旧调用保留，字号固定 12（以前也是这样） */
+@Composable fun LinkBtn(text: String, @Suppress("UNUSED_PARAMETER") size: Int = Fs.META, color: Color = c.k, onClick: () -> Unit) = SmallBtn(text, color = color, onClick = onClick)
 
 @Composable fun NSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val curOn by rememberUpdatedState(on)

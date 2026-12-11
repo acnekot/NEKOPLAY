@@ -26,6 +26,7 @@ import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.trKnown
 import cc.catsuki.nekoplay.two
 import kotlinx.coroutines.launch
+import cc.catsuki.nekoplay.pagePadding
 
 @Composable fun LocalMusicPage() {
     val nav = LocalNav.current
@@ -35,7 +36,7 @@ import kotlinx.coroutines.launch
     val scope = rememberCoroutineScope()
     val (granted, ask) = Plat.impl.audioPermission()
     LaunchedEffect(granted) { if (granted && list.isEmpty() && !LocalMusic.scanning) LocalMusic.scan() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("LOCAL"); Spacer(Modifier.height(4.dp))
@@ -47,7 +48,7 @@ import kotlinx.coroutines.launch
                     if (!granted) PrimaryBar("允许读取音乐", NIcons.chevronRight, Modifier.weight(1f)) { ask() }
                     else {
                         if (list.isNotEmpty()) { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }; Spacer(Modifier.width(10.dp)) }
-                        OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描", pad = 14.dp) { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }; nav.toast = "找到 ${LocalMusic.list.value.size} 首" } }
+                        OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }; nav.toast = "找到 ${LocalMusic.list.value.size} 首" } }
                     }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()

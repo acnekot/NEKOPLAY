@@ -51,7 +51,7 @@ private val CURVE_PRESETS = listOf(
         previewJob = scope.launch { preview.animateTo(target, spF) }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 48.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(bottom = 48.dp)) {
         item {
             Column {
                 Tag("MOTION"); Spacer(Modifier.height(4.dp))
@@ -73,9 +73,9 @@ private val CURVE_PRESETS = listOf(
                     T("特色缓动曲线与列表瀑布入场已由该插件独立驱动（仍受全局动效开关与速度倍率控制）", 12, p.s, lines = 2)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (Plugins.get(mp.pluginId)?.has("render") == true) Box(Modifier.press { nav.push(Page.PluginPage(mp.pluginId)) }.background(p.p).padding(horizontal = 12.dp, vertical = 6.dp)) { T("插件设置", 11, Color.White, 700) }
-                        Box(Modifier.press { Plugins.set(mp.pluginId, false); playPreview() }.nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 6.dp)) { T("停用并切回默认", 11, p.k, 600) }
-                        Box(Modifier.press { playPreview() }.nbf(1.dp, p.l2).padding(horizontal = 12.dp, vertical = 6.dp)) { T("试播", 11, p.k, 600) }
+                        if (Plugins.get(mp.pluginId)?.has("render") == true) SmallBtn("插件设置", on = true, hit = false) { nav.push(Page.PluginPage(mp.pluginId)) }
+                        SmallBtn("停用并切回默认", hit = false) { Plugins.set(mp.pluginId, false); playPreview() }
+                        SmallBtn("试播", hit = false) { playPreview() }
                     }
                 }
             } else {
@@ -321,7 +321,7 @@ private val CURVE_PRESETS = listOf(
 
 /** 快捷键一览（桌面） */
 @Composable fun KeysPage() {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item { Column { Tag("KEYBOARD"); Spacer(Modifier.height(4.dp)); T("快捷键", Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp)); Rule() } }
         items(Keys.HELP.size) { i -> val (k, d) = Keys.HELP[i]
             Row(Modifier.fillMaxWidth().bottomLine().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

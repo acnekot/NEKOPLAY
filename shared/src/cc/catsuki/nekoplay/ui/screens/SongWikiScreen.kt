@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
     val wiki by produceState<SongWiki?>(null, t.id) {
         try { value = SourceApi.songWiki(t.id) ?: SongWiki(emptyList(), null) } catch (e: Exception) { err = e.message ?: "未知错误" }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("MUSIC WIKI")
@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
         val w = wiki
         when {
             err != null -> item { T(tr("加载失败：") + err, 13, p.bad, lines = 4, modifier = Modifier.padding(vertical = 28.dp)) }
-            w == null -> item { T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp)) }
+            w == null -> item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
             w.entries.isEmpty() -> item { T(tr("这首歌还没有百科信息"), 13, p.s, modifier = Modifier.padding(vertical = 28.dp)) }
             // key 带序号：插件给了同名的两项（比如两个「标签」）也不会让列表崩掉
             else -> itemsIndexed(w.entries, key = { i, e -> rowKey(i, e.title) }) { _, e ->
@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
             item {
                 val uri = androidx.compose.ui.platform.LocalUriHandler.current
                 Box(Modifier.padding(top = 18.dp)) {
-                    OutlineBtn(tr("在网页中查看完整百科"), pad = 14.dp) { runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }
+                    OutlineBtn(tr("在网页中查看完整百科")) { runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }
                 }
             }
         }

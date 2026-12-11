@@ -52,7 +52,7 @@ internal fun LazyListScope.discoverSection(nav: Nav, avail: List<PluginSubs.Item
         }
         Spacer(Modifier.width(12.dp))
         if (installing == i.id) T(tr("安装中…"), 12, p.s)
-        else OutlineBtn("安装", height = 38.dp, size = 13, pad = 14.dp) {
+        else OutlineBtn("安装", Btn.M) {
             if (installing != null) return@OutlineBtn
             confirmPluginNotice(nav) { installFromSub(nav, i) { b -> installing = if (b) i.id else null } }
         }
@@ -104,7 +104,7 @@ internal fun LazyListScope.subsSection(nav: Nav) {
                     }
                 }
             }
-            if (picker != null) Box(Modifier.padding(top = 10.dp)) { OutlineBtn(if (busy) "导入中…" else "从文件导入…", height = 44.dp, size = 14, pad = 16.dp) { if (!busy) confirmPluginNotice(nav) { picker() } } }
+            if (picker != null) Box(Modifier.padding(top = 10.dp)) { OutlineBtn(if (busy) "导入中…" else "从文件导入…", Btn.M) { if (!busy) confirmPluginNotice(nav) { picker() } } }
         }
     }
 }
@@ -112,11 +112,11 @@ internal fun LazyListScope.subsSection(nav: Nav) {
 @Composable private fun InputLine(value: String, onChange: (String) -> Unit, hint: String, action: String, onGo: () -> Unit) {
     val p = c
     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(44.dp).nbf(1.dp, p.k).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.weight(1f).fieldBox(), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) T(hint, 13, p.s, mono = true)
             BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Mono), cursorBrush = SolidColor(p.p))
         }
         Spacer(Modifier.width(8.dp))
-        OutlineBtn(action, height = 44.dp, size = 14, pad = 14.dp, onClick = onGo)
+        OutlineBtn(action, Btn.M, onClick = onGo)
     }
 }
