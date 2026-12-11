@@ -162,6 +162,7 @@ class BgDraft {
 /**
  * 设置里的滑条：手指要按住约 0.3 秒才开始拖（防止滑动页面时误触），鼠标按下立刻生效；
  * 激活时轻震一下、线变粗、方块放大，进度用 150ms 匀速追上手指（和播放进度条一样的拖尾）。
+ * 没按住就横着划时，滑条上方提示「长按后再拖动」；上下划（滚动页面）不提示。
  */
 @Composable fun NSlider(
     value: Float,
@@ -175,6 +176,9 @@ class BgDraft {
     val f = ((value - range.start) / span).coerceIn(0f, 1f)
     var active by remember { mutableStateOf(false) }
     var hold by remember { mutableStateOf(false) }        // 正在按住等待激活
+    var tip by remember { mutableIntStateOf(0) }          // 没长按就横划的次数，变了就亮一下提示
+    var tipOn by remember { mutableStateOf(false) }
+    LaunchedEffect(tip) { if (tip > 0) { tipOn = true; kotlinx.coroutines.delay(1800); tipOn = false } }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val lin = androidx.compose.animation.core.LinearEasing
     val fill = androidx.compose.animation.core.animateFloatAsState(f, androidx.compose.animation.core.tween(if (stableDrag && active) 0 else 150, easing = lin), label = "f")
@@ -195,7 +199,8 @@ class BgDraft {
                         val e = awaitPointerEvent()
                         val ch = e.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
                         if (!ch.pressed) return@withTimeoutOrNull false
-                        if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) return@withTimeoutOrNull false
+                        val d = ch.position - down.position
+                        if (d.getDistance() > viewConfiguration.touchSlop) { if (kotlin.math.abs(d.x) > kotlin.math.abs(d.y) * 1.5f) tip++; return@withTimeoutOrNull false }
                     }
                     @Suppress("UNREACHABLE_CODE") false
                 }
@@ -228,7 +233,14 @@ class BgDraft {
         drawRect(p.l3, Offset(0f, y - h / 2), Size(size.width, h))
         drawRect(p.p, Offset(0f, y - h / 2), Size(size.width * fv, h))
         drawRect(p.p, Offset((size.width * fv - t / 2).coerceIn(0f, (size.width - t).coerceAtLeast(0f)), y - t / 2), Size(t, t))
-    })
+    }) {
+        androidx.compose.animation.AnimatedVisibility(tipOn, Modifier.align(Alignment.TopCenter).offset(y = (-20).dp),
+            enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+            Box(Modifier.background(Color.Black.copy(alpha = .55f), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                T(tr("长按后再拖动"), 11, Color.White.copy(alpha = .9f))
+            }
+        }
+    }
 }
 
 @Composable fun BgEditorPage() {

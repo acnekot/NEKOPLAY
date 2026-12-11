@@ -121,7 +121,6 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         val showSmallTitle by remember { derivedStateOf { ltState.value > .75f } }
         LaunchedEffect(t?.id) { t?.let { runCatching { LyricCache.get(it.id) } } }
         var showTr by remember { mutableStateOf(true) }
-        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         val p = c
         var rootH by remember { mutableFloatStateOf(1f) }
         fun release(vy: Float) { scope.launch { if (PlayerSheet.shouldClose(drag.value, rootH, vy)) nav.player = false else drag.animateTo(0f, Motion.hero()) } }
@@ -144,7 +143,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 scaleX = sc; scaleY = sc
             }
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }
-            .holdToDrag(sheet && !wideP && !nav.lyrics, { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+            .pullToClose(sheet && !wideP && !nav.lyrics,
                 { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) })) {
             if (!coverOn) BgLayer()
             // 矮屏时顶栏收起了，播放页自己躲开状态栏
@@ -255,7 +254,6 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     }
                 }
             }
-            if (sheet) PlayerSheetHint(Modifier.align(Alignment.TopCenter).then(if (Screen.short) Modifier.statusBarsPadding() else Modifier).padding(top = 54.dp))
         }
         }
     SkinLayersOverlay("player", 0f..399f)

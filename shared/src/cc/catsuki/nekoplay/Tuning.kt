@@ -162,7 +162,7 @@ private val CURVE_PRESETS = listOf(
                     Spacer(Modifier.height(8.dp))
                     SwitchRow("悬停底色高亮", "鼠标滑过侧边栏导航或歌单项时显示柔和底色", MotionEffects.hoverTint) { MotionEffects.hoverTint = it; MotionEffects.save() }
                     SwitchRow("播放页 / 切页微缩放", "展开或收起播放页时叠加空间缩放过渡", MotionEffects.pageScale) { MotionEffects.pageScale = it; MotionEffects.save() }
-                    SwitchRow("播放页跟手下滑", "手机上点播放条淡入打开；按住顶栏往下拖，或长按页面再往下拖，播放页跟着手指走，松手收起或弹回", MotionEffects.playerSlide) {
+                    SwitchRow("播放页跟手下滑", "手机上点播放条淡入打开；在播放页上往下拖，页面跟着手指走，松手收起或弹回", MotionEffects.playerSlide) {
                         MotionEffects.playerSlide = it; MotionEffects.save() }
                 }
             }
