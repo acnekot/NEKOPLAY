@@ -118,7 +118,7 @@ internal fun playbackArtist(artist: String, badge: String?) = if (badge == null)
                     contentAlignment = Alignment.Center) { NIcon(nextSb.iconSpec ?: NIcons.next, nextSb.iconSizeDp?.dp ?: 18.dp, nextSb.fg) }
                 Spacer(Modifier.width(14.dp))
                 val moreSb = rememberSkinButton("btn.more", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
-                Box(Modifier.size(36.dp).press { if (t != null) trackActions(nav, t) }.then(moreSb.modifier), contentAlignment = Alignment.Center) { NIcon(moreSb.iconSpec ?: NIcons.more,
+                Box(Modifier.size(36.dp).press { if (t != null) playerMore(nav, t) }.then(moreSb.modifier), contentAlignment = Alignment.Center) { NIcon(moreSb.iconSpec ?: NIcons.more,
                     moreSb.iconSizeDp?.dp ?: 18.dp, moreSb.fg) }
                 ScrubRateTag(1)
             }

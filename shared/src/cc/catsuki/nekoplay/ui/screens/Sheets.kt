@@ -34,50 +34,55 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 // ======================= 操作菜单（底部弹出） =======================
-data class SheetItem(val label: String, val danger: Boolean = false, val run: () -> Unit)
-data class SheetSpec(val title: String, val sub: String?, val items: List<SheetItem>)
+data class SheetItem(val label: String, val danger: Boolean = false, val icon: String? = null, val chip: SheetChip? = null, val run: () -> Unit)
+/** head 不为空时用播放页「更多」那种分区面板：封面头部 + 大按钮 + 带图标的列表（见 PlayerMore.kt） */
+data class SheetSpec(val title: String, val sub: String?, val items: List<SheetItem>, val head: SheetHead? = null)
 
 /**
  * 曲目长按 / 播放页「更多」的菜单。每个内置项都有固定 id（PluginBridge.TRACK_MENU_IDS），
  * 插件可以隐藏内置项（menu.hide），也可以用 before / after 把自己的动作插到指定位置（见 docs/plugin-api.md）
  */
 fun trackActions(nav: Nav, t: Track, fromPl: String? = null) {
+    nav.sheet = SheetSpec(t.title, t.artist, withPluginMenu(nav, t, trackItems(nav, t, fromPl)))
+}
+
+/** 曲目菜单的内置项（带固定 id），长按菜单和播放页「更多」共用 */
+fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<String, SheetItem>> {
     val liked = t.id in Store.likedIds.value
     val items = mutableListOf<Pair<String, SheetItem>>()
     fun add(id: String, item: SheetItem) { items += id to item }
-    add("next", SheetItem("下一首播放") { Ctl.enqueueNext(t); nav.toast = "已加入「下一首播放」" })
-    add("queue", SheetItem("加入播放队列") { Ctl.enqueue(t); nav.toast = "已加入播放队列" })
+    add("next", SheetItem("下一首播放", icon = NIcons.nextFill) { Ctl.enqueueNext(t); nav.toast = "已加入「下一首播放」" })
+    add("queue", SheetItem("加入播放队列", icon = NIcons.queue) { Ctl.enqueue(t); nav.toast = "已加入播放队列" })
     // 本地 / WebDAV 的歌：没有在线来源的那几项
     if (t.local) {
-        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」") { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已加入「本机喜欢」" })
-        add("addToPlaylist", SheetItem("添加到歌单…") { addToPlaylist(nav, t) })
-        if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true) { LocalLib.remove(fromPl, t.id); nav.toast = "已从歌单删除" })
-        if (Features.on("card")) add("card", SheetItem("歌词卡片") { nav.player = false; nav.push(Page.LyricCard(t)) })
-        if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移") { offsetSheet(nav, t) })
-        add("effects", SheetItem("效果器 / 均衡器") { nav.player = false; nav.push(Page.Effects) })
-        if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)") { nav.player = false; nav.push(Page.Vst) })
-        nav.sheet = SheetSpec(t.title, t.artist, withPluginMenu(nav, t, items))
-        return
+        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已加入「本机喜欢」" })
+        add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
+        if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { LocalLib.remove(fromPl, t.id); nav.toast = "已从歌单删除" })
+        if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) })
+        if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移", icon = NIcons.shift) { offsetSheet(nav, t) })
+        add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart) { nav.player = false; nav.push(Page.Effects) })
+        if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)", icon = NIcons.code) { nav.player = false; nav.push(Page.Vst) })
+        return items
     }
-    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」") { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已加入「我喜欢」" })
-    t.artists.forEach { (id, name) -> add("artist", SheetItem("歌手：$name") { nav.player = false; nav.push(Page.Artist(id, name)) }) }
-    if (t.albumId.isNotEmpty() && t.albumId != "0") add("album", SheetItem("专辑：${t.album}") { nav.player = false; nav.push(Page.Album(t.albumId, t.album, t.cover)) })
-    add("addToPlaylist", SheetItem("添加到歌单…") { addToPlaylist(nav, t) })
-    if (fromPl != null) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true) {
+    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已加入「我喜欢」" })
+    t.artists.forEach { (id, name) -> add("artist", SheetItem("歌手：$name", icon = NIcons.user) { nav.player = false; nav.push(Page.Artist(id, name)) }) }
+    if (t.albumId.isNotEmpty() && t.albumId != "0") add("album", SheetItem("专辑：${t.album}", icon = NIcons.disc) { nav.player = false; nav.push(Page.Album(t.albumId, t.album, t.cover)) })
+    add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
+    if (fromPl != null) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) {
         if (fromPl.startsWith("lpl:")) { LocalLib.remove(fromPl, t.id); nav.toast = "已从歌单删除"; return@SheetItem }
         Store.run { try { SourceApi.playlistTracks(fromPl, "del", listOf(t.id)); nav.toast = "已从歌单删除"; Store.refreshPlaylists(fromPl) } catch (e: Exception) { nav.toast = "删除失败：${e.message}" } }
     })
-    if (Downloads.has(t.id)) add("deleteDownload", SheetItem("删除下载", danger = true) { Downloads.delete(t.id); nav.toast = "已删除下载" })
-    else if (Features.on("dl")) add("download", SheetItem("下载…") { downloadSheet(nav, listOf(t)) })
-    add("comments", SheetItem("查看评论") { nav.comments = t })
-    if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科") { nav.player = false; nav.push(Page.SongWiki(t)) })
-    if (Features.on("card")) add("card", SheetItem("歌词卡片") { nav.player = false; nav.push(Page.LyricCard(t)) })
-    if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.of(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }) { offsetSheet(nav, t) })
-    add("effects", SheetItem("效果器 / 均衡器") { nav.player = false; nav.push(Page.Effects) })
-    if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)") { nav.player = false; nav.push(Page.Vst) })
-    add("similar", SheetItem("相似歌曲") { nav.player = false; nav.push(Page.Detail("simi", t.id, "相似：${t.title}", t.cover)) })
-    add("playlists", SheetItem("包含这首歌的歌单") { nav.player = false; nav.push(Page.Playlists("simi", t.id, "相关歌单")) })
-    nav.sheet = SheetSpec(t.title, t.artist, withPluginMenu(nav, t, items))
+    if (Downloads.has(t.id)) add("deleteDownload", SheetItem("删除下载", danger = true, icon = NIcons.trash) { Downloads.delete(t.id); nav.toast = "已删除下载" })
+    else if (Features.on("dl")) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
+    add("comments", SheetItem("查看评论", icon = NIcons.comment) { nav.comments = t })
+    if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科", icon = NIcons.doc) { nav.player = false; nav.push(Page.SongWiki(t)) })
+    if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) })
+    if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.of(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }, icon = NIcons.shift) { offsetSheet(nav, t) })
+    add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart) { nav.player = false; nav.push(Page.Effects) })
+    if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)", icon = NIcons.code) { nav.player = false; nav.push(Page.Vst) })
+    add("similar", SheetItem("相似歌曲", icon = NIcons.radio) { nav.player = false; nav.push(Page.Detail("simi", t.id, "相似：${t.title}", t.cover)) })
+    add("playlists", SheetItem("包含这首歌的歌单", icon = NIcons.library) { nav.player = false; nav.push(Page.Playlists("simi", t.id, "相关歌单")) })
+    return items
 }
 
 /** 选择要加入的歌单：账号里自己创建的（同一个来源才能加）和本地歌单，或新建一个 */
@@ -210,34 +215,30 @@ fun openArtists(nav: Nav, t: Track) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(Modifier.width(380.dp).heightIn(max = 620.dp).background(p.sheet).nb(1.dp, p.k).topLine().pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-                Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp)) {
+                if (s.head != null) SheetHeadView(s.head, {}, {})
+                else Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp)) {
                     T(trKnown(s.title), 16, w = 800, lines = 2); if (s.sub != null) T(trKnown(s.sub), 12, p.s, lines = 2)
                 }
-                s.items.forEach { it ->
-                    Box(Modifier.fillMaxWidth().height(42.dp).press { nav.sheet = null; it.run() }.padding(horizontal = 18.dp).topLine(p.l1, 1.dp), contentAlignment = Alignment.CenterStart) {
-                        T(trKnown(it.label), 14, if (it.danger) p.bad else p.k)
-                    }
-                }
+                s.items.forEach { it -> SheetRow(it, if (s.head != null) 44.dp else 42.dp, 14, s.head != null) { nav.sheet = null; it.run() } }
             }
         }
     }
     else AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         val s = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            // 最多占半屏（用轻量 layout 限制高度，去掉 BoxWithConstraints）
-            Column(Modifier.fillMaxWidth().layout { m, cs -> val p = m.measure(cs.copy(maxHeight = (cs.maxHeight / 2).coerceAtLeast(1))); layout(p.width, p.height) { p.place(0, 0) } }
+            // 普通菜单最多占半屏；分区面板默认 62%，在头部往上拖展开到 92%（用轻量 layout 限制高度）
+            val drag = remember(s) { if (s.head != null) SheetDrag { nav.sheet = null } else null }
+            val frac = rememberSheetFrac(drag)
+            Column(Modifier.fillMaxWidth().layout { m, cs -> val p = m.measure(cs.copy(maxHeight = (cs.maxHeight * frac.value).toInt().coerceAtLeast(1))); layout(p.width, p.height) { p.place(0, 0) } }
                 .background(p.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(bottom = 8.dp)) {
-                Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp)) {
+                if (s.head != null && drag != null) SheetHeadView(s.head, drag::drag, drag::end)
+                else Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp)) {
                     T(trKnown(s.title), 17, w = 800); if (s.sub != null) T(trKnown(s.sub), 13, p.s)
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    s.items.forEach { it ->
-                        Box(Modifier.fillMaxWidth().height(52.dp).press { nav.sheet = null; it.run() }.padding(horizontal = 18.dp).topLine(p.l1, 1.dp), contentAlignment = Alignment.CenterStart) {
-                            T(trKnown(it.label), 16, if (it.danger) p.bad else p.k)
-                        }
-                    }
+                    s.items.forEach { it -> SheetRow(it, 52.dp, 16, s.head != null) { nav.sheet = null; it.run() } }
                 }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) { OutlineBtn("取消") { nav.sheet = null } }
+                Box(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE, vertical = 8.dp)) { OutlineBtn("取消", Btn.M, modifier = Modifier.fillMaxWidth()) { nav.sheet = null } }
             }
         }
     }

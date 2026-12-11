@@ -129,7 +129,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                 if (prog != null) T(if (prog!! < 0) "…" else "${(prog!! * 100f).toInt()}", 12, p.p, 700, mono = true) else NIcon(NIcons.download, 22.dp, if (has) p.p else p.k)
             }
         }
-        "more" -> IconBtn("btn.more", NIcons.more) { trackActions(nav, t) }
+        "more" -> IconBtn("btn.more", NIcons.more) { playerMore(nav, t) }
         "comment" -> IconBtn("btn.comment", NIcons.comment) { nav.comments = if (nav.comments != null) null else t }  // 再点一次关掉
         "queue" -> IconBtn("btn.queue", NIcons.queue) { nav.queue = true }
         "card" -> IconBtn("btn.card", NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) }
