@@ -1,6 +1,14 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,8 +21,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * 歌单内搜索：按歌名 / 歌手 / 专辑过滤当前列表。
@@ -43,13 +55,29 @@ internal object TrackFilter {
     }.lowercase()
 }
 
-/** 详情页按钮行里的放大镜：开 / 关歌单内搜索 */
-@Composable fun FilterToggleBtn(on: Boolean, onClick: () -> Unit) {
-    val p = c
-    Box(Modifier.size(48.dp).press(.96f, true, onClick = onClick).nbf(1.dp, if (on) p.p else p.k), contentAlignment = Alignment.Center) {
-        NIcon(if (on) NIcons.close else NIcons.search, if (on) 16.dp else 20.dp, if (on) p.p else p.k)
+/**
+ * 歌单内搜索的悬浮按钮：和定位按钮同一套样式，放在右下角。
+ * 列表滑动时淡出，停下来一会儿再出现，不挡着正在翻的歌。打开搜索后变成关闭键。
+ */
+@Composable fun BoxScope.FilterFab(ls: LazyListState, on: Boolean, bottom: Dp = 16.dp, end: Dp = 16.dp, onClick: () -> Unit) {
+    var idle by remember { mutableStateOf(true) }
+    LaunchedEffect(ls) {
+        snapshotFlow { ls.isScrollInProgress }.distinctUntilChanged().collectLatest { moving ->
+            if (moving) idle = false else { delay(FILTER_FAB_REAPPEAR_MS); idle = true }
+        }
+    }
+    AnimatedVisibility(idle, Modifier.align(Alignment.BottomEnd).padding(end = end, bottom = bottom),
+        enter = fadeIn(Motion.quick()) + scaleIn(Motion.quick(), if (MotionEffects.pageScale) .8f else 1f),
+        exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), if (MotionEffects.pageScale) .8f else 1f)) {
+        Box(Modifier.size(44.dp).press(.92f, true, onClick = onClick).background(c.sheet).border(if (Look.flat) 0.dp else 1.dp, if (on) c.p else c.k),
+            contentAlignment = Alignment.Center) {
+            NIcon(if (on) NIcons.close else NIcons.search, if (on) 16.dp else 20.dp, if (on) c.p else c.k)
+        }
     }
 }
+
+/** 滑动停下后多久把搜索按钮放回来 */
+const val FILTER_FAB_REAPPEAR_MS = 350L
 
 /** 歌单内搜索输入行：方框、无圆角，右边显示命中数；打开时自动聚焦 */
 @Composable fun TrackFilterBar(q: String, hits: Int, total: Int, onChange: (String) -> Unit) {

@@ -232,7 +232,8 @@ import java.util.Calendar
     val hitIdx = remember(list, fq, filtering) { if (filtering) TrackFilter.indices(list, fq) else null }
     val dls = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    // 底部留出右下角两个悬浮按钮（搜索 + 定位）的高度，翻到底时最后一行不被压住
+    LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = LOCATE_CLEARANCE + FAB_STEP)) {
         item {
             Column {
                 if (p.kind == "daily") { DailyTabs(nav, 0); Spacer(Modifier.height(18.dp)) }
@@ -267,10 +268,6 @@ import java.util.Calendar
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
                     Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(list, 0, shuffle = true) }
-                    if (list.isNotEmpty() || filterOn) {
-                        Spacer(Modifier.width(10.dp))
-                        FilterToggleBtn(filterOn) { filterOn = !filterOn; if (!filterOn) fq = "" }
-                    }
                     if (!isRecent && list.isNotEmpty() && Features.on("dl")) {
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.size(48.dp).press(.96f, true) {
@@ -348,9 +345,24 @@ import java.util.Calendar
             found
         }
     }
-    LocateBtn(dls, targetIdx)
+    // 搜索按钮在右下角，定位按钮叠在它上面一格
+    val fabScope = rememberCoroutineScope()
+    if (list.isNotEmpty() || filterOn) {
+        FilterFab(dls, filterOn) {
+            if (filterOn) { filterOn = false; fq = "" }
+            else fabScope.launch {
+                // 搜索框在列表顶部的按钮行下面：先回到顶部再展开，展开后输入框自动聚焦
+                if (dls.firstVisibleItemIndex > 0) dls.scrollToItem(0)
+                filterOn = true
+            }
+        }
+    }
+    LocateBtn(dls, targetIdx, bottom = if (list.isNotEmpty() || filterOn) 16.dp + FAB_STEP else 16.dp)
     }
 }
+
+/** 右下角悬浮按钮上下叠放时一格的高度：按钮 44 + 间距 10 */
+private val FAB_STEP = 54.dp
 
 @Composable private fun RecentDayHeader(grp: RecentDayGroup, collapsed: Boolean, onToggle: () -> Unit, onPlayDay: () -> Unit) {
     val label = remember(grp.day) { Store.dayLabel(grp.day) }

@@ -5,6 +5,7 @@ import cc.catsuki.nekoplay.Hash
 import cc.catsuki.nekoplay.Updater
 import cc.catsuki.nekoplay.PluginSubs
 import java.security.MessageDigest
+import org.json.JSONObject
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,6 +32,25 @@ class VersionTest {
         // 带时区偏移：+08:00 比 UTC 早 8 小时
         assertEquals(Updater.epoch("2026-11-21T06:53:20Z"), Updater.epoch("2026-11-21T14:53:20+08:00"))
         assertEquals(0L, Updater.epoch("不是时间"))
+    }
+
+    @Test fun newestPrereleaseIgnoresGithubListOrder() {
+        // GitHub 实际返回的顺序：.9 排在 .13 前面
+        fun rel(tag: String, pub: String, pre: Boolean = true, draft: Boolean = false) =
+            JSONObject().put("tag_name", tag).put("published_at", pub).put("prerelease", pre).put("draft", draft)
+        val list = listOf(
+            rel("v0.8.1-nightly.20261211.9", "2026-12-11T09:06:21Z"),
+            rel("v0.8.1-nightly.20261211.8", "2026-12-11T07:43:52Z"),
+            rel("v0.8.1-nightly.20261211.13", "2026-12-11T10:07:43Z"),
+            rel("v0.8.1-nightly.20261211.10", "2026-12-11T09:23:47Z"),
+            rel("v0.8.1-nightly.20261211.14", "2026-12-11T11:00:00Z", draft = true),
+            rel("v0.8.1", "2026-12-12T00:00:00Z", pre = false),
+        )
+        assertEquals("v0.8.1-nightly.20261211.13", Updater.newestPrerelease(list)?.optString("tag_name"))
+        // 发布时间相同就按标签数字比，.10 大于 .9
+        val tie = listOf(rel("v0.8.1-nightly.20261211.9", "2026-12-11T09:00:00Z"), rel("v0.8.1-nightly.20261211.10", "2026-12-11T09:00:00Z"))
+        assertEquals("v0.8.1-nightly.20261211.10", Updater.newestPrerelease(tie)?.optString("tag_name"))
+        assertEquals(null, Updater.newestPrerelease(listOf(rel("v1.0.0", "2026-12-11T09:00:00Z", pre = false))))
     }
 
     @Test fun md5MatchesJdk() {
