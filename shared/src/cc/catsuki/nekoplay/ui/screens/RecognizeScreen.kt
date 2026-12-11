@@ -136,6 +136,14 @@ import androidx.compose.ui.unit.dp
                 }
                 SwitchRow("打开就开始听", "进入听歌识曲时直接开始，不用再点按钮", autoStart) { autoStart = it; prefs.edit().putBoolean("recogAutoStart", it).apply() }
                 if (floatToggle != null) SwitchRow("浮窗识曲", "在别的应用上层放一个小方块，点一下识别正在放的歌；长按关闭", floatOn) { floatToggle(it) }
+                // 浮窗录音来源：默认麦克风（录外放的声音）；本机声音要系统的录制确认，作为选项保留
+                if (floatToggle != null && dev != null) Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
+                    T(tr("浮窗录音来源"), 13, c.s, modifier = Modifier.padding(bottom = 8.dp))
+                    ChipRow(listOf(tr("麦克风"), tr("本机声音")), if (FloatSource.device) 1 else 0) { i ->
+                        FloatSource.use(i == 1); float.sourceChanged(); if (i == 1 && floatOn) floatToggle(true)
+                    }
+                    T(tr(if (FloatSource.device) "录别的应用放出来的声音，不用外放；需要系统的录制确认" else "用麦克风听扬声器放出来的声音，不需要录屏授权"), 12, c.s, lines = 2, modifier = Modifier.padding(top = 6.dp))
+                }
             }
         }
         // 识曲记录（#44）

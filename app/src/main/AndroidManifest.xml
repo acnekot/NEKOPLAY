@@ -11,6 +11,7 @@
     <!-- 浮窗识曲（#42）和桌面歌词（#53）：在别的应用上层放识曲小方块、显示歌词；内录要系统的录制确认，由前台服务持有 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <application
@@ -41,6 +42,6 @@
         <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
         </service>
-        <service android:name=".RecognizeService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".RecognizeService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
     </application>
 </manifest>
