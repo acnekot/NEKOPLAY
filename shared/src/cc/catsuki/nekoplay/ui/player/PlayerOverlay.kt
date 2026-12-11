@@ -96,21 +96,23 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val scope = rememberCoroutineScope()
     val copy = rememberCopy()
     var wasOpen by remember { mutableStateOf(nav.player) }
-    val originExp = MotionEffects.originExpand
-    val geomExp = MotionEffects.geomContainer
+    // 手机上默认像抽屉一样开合（PlayerSheet），这时不用动效插件的播放页展开 / 收起
+    val sheet = PlayerSheet.on
+    val originExp = !sheet && MotionEffects.originExpand
+    val geomExp = !sheet && MotionEffects.geomContainer
     val customExp = originExp || geomExp
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
     LaunchedEffect(nav.player, customExp) {
         if (wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
-        if (wasOpen && !nav.player && drag.value < 24f) Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
+        if (wasOpen && !nav.player && drag.value < 24f && !sheet) Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
         wasOpen = nav.player
         if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
         else originProg.snapTo(if (nav.player) 1f else 0f)
     }
     val showOriginPlayer by remember { derivedStateOf { customExp && (nav.player || originProg.value > 0.002f) } }
     AnimatedVisibility(if (customExp) showOriginPlayer else nav.player,
-        enter = if (customExp) fadeIn(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f) else slideInVertically(sp) { it },
-        exit = if (customExp) fadeOut(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f) else slideOutVertically(sp) { it }) { CoverTheme {
+        enter = if (sheet) PlayerSheet.enter else if (customExp) fadeIn(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f) else slideInVertically(sp) { it },
+        exit = if (sheet) PlayerSheet.exit else if (customExp) fadeOut(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f) else slideOutVertically(sp) { it }) { CoverTheme {
         LaunchedEffect(Unit) { drag.snapTo(0f) }
         val st by Now.state.collectAsState()
         val t = st.current
@@ -119,13 +121,15 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         val showSmallTitle by remember { derivedStateOf { ltState.value > .75f } }
         LaunchedEffect(t?.id) { t?.let { runCatching { LyricCache.get(it.id) } } }
         var showTr by remember { mutableStateOf(true) }
+        val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         val p = c
         var rootH by remember { mutableFloatStateOf(1f) }
+        fun release(vy: Float) { scope.launch { if (PlayerSheet.shouldClose(drag.value, rootH, vy)) nav.player = false else drag.animateTo(0f, Motion.hero()) } }
         val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
         Box(Modifier.fillMaxSize().onSizeChanged { rootH = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
             val dv = drag.value
-            if (dv > 0.5f) {
+            if (dv > 0.5f && !sheet) {
                 val remain = (1f - dv / (rootH * 0.7f)).coerceIn(0f, 1f)
                 drawRect(Color.Black.copy(alpha = 0.22f * remain))
             } else if (customExp && originProg.value < 0.999f) {
@@ -135,11 +139,13 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         Box(Modifier.fillMaxSize().then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
             val dv = drag.value
             translationY = dv
-            if (dv > 0.5f && MotionEffects.pageScale) {
+            if (dv > 0.5f && MotionEffects.pageScale && !sheet) {
                 val sc = 1f - 0.04f * (dv / rootH).coerceIn(0f, 1f)
                 scaleX = sc; scaleY = sc
             }
-        }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
+        }.background(p.page).pointerInput(Unit) { detectTapGestures { } }
+            .holdToDrag(sheet && !wideP && !nav.lyrics, { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+                { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) })) {
             if (!coverOn) BgLayer()
             // 矮屏时顶栏收起了，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short && !wideP) Modifier.statusBarsPadding() else Modifier)) {
@@ -150,11 +156,11 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         onDragStart = { vt.resetTracking() },
                         onDragEnd = {
                             val vy = vt.calculateVelocity().y
-                            scope.launch { if (drag.value > rootH * .18f || vy > 950f) nav.player = false else drag.animateTo(0f, Motion.hero()) }
+                            release(vy)
                         },
                         onDragCancel = { scope.launch { drag.animateTo(0f, Motion.hero()) } },
                     ) { ch, dy ->
-                        vt.addPosition(ch.uptimeMillis, ch.position)
+                        ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position)
                         scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
                     }
                 }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -200,13 +206,13 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         scaleX = cs / coverNow; scaleY = cs / coverNow
                     }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true).pointerInput(nav.lyrics) {
                         // 封面视图下往下拖封面或快速向下甩动 = 收起播放页；歌词模式不拦，留给歌词滚动
-                        if (!nav.lyrics) {
+                        if (!nav.lyrics && !sheet) {
                             val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                             detectVerticalDragGestures(
                                 onDragStart = { vt.resetTracking() },
                                 onDragEnd = {
                                     val vy = vt.calculateVelocity().y
-                                    scope.launch { if (drag.value > rootH * .18f || vy > 950f) nav.player = false else drag.animateTo(0f, Motion.hero()) }
+                                    release(vy)
                                 },
                                 onDragCancel = { scope.launch { drag.animateTo(0f, Motion.hero()) } },
                             ) { ch, dy ->
@@ -249,6 +255,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     }
                 }
             }
+            if (sheet) PlayerSheetHint(Modifier.align(Alignment.TopCenter).then(if (Screen.short) Modifier.statusBarsPadding() else Modifier).padding(top = 54.dp))
         }
         }
     SkinLayersOverlay("player", 0f..399f)
