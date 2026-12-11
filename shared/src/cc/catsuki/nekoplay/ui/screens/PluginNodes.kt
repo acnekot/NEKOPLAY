@@ -126,13 +126,13 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Label(node)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).height(44.dp).nbf(1.dp, p.k).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.weight(1f).fieldBox(), contentAlignment = Alignment.CenterStart) {
                         if (text.isEmpty()) T(node.optString("hint"), 13, p.s, mono = true)
                         BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true,
                             textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Mono), cursorBrush = SolidColor(p.p))
                     }
                     Spacer(Modifier.width(8.dp))
-                    OutlineBtn(node.optString("submit", "确定"), height = 44.dp, size = 14, pad = 14.dp) { act?.let { dispatch(it, withValue(payload, text)) } }
+                    OutlineBtn(node.optString("submit", "确定"), Btn.M) { act?.let { dispatch(it, withValue(payload, text)) } }
                 }
             }
         }

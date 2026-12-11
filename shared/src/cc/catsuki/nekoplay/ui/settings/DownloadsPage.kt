@@ -41,6 +41,9 @@ import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.trKnown
 import cc.catsuki.nekoplay.trackActions
 import cc.catsuki.nekoplay.two
+import cc.catsuki.nekoplay.pagePadding
+import cc.catsuki.nekoplay.IconHit
+import cc.catsuki.nekoplay.Sz
 
 /** 下载前选音质：选过的会记住，下次默认勾上 */
 fun downloadSheet(nav: Nav, list: List<Track>) {
@@ -66,7 +69,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
     val p = c
     val list = items.map { it.track }
     val total = items.sumOf { it.bytes }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("DOWNLOADS"); Spacer(Modifier.height(4.dp))
@@ -76,7 +79,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
                 Spacer(Modifier.height(14.dp))
                 if (list.isNotEmpty()) ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(list, 0, shuffle = true) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (items.isEmpty() && jobs.isEmpty() && failed.isEmpty()) T(tr("还没有下载的歌：长按歌曲选「下载」，或在歌单页点下载按钮"), 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
@@ -95,7 +98,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T("${t.artist} · ${SourceApi.LEVEL_LABELS[q.coerceIn(0, 4)]}", 12, p.s) }
                         T(if (pr < 0) "等待中" else "${(pr * 100f + 0.5f).toInt()}%", 12, if (pr < 0) p.s else p.p, 700, mono = true)
-                        Box(Modifier.size(40.dp).press { Downloads.cancel(t.id) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp, p.s) }
+                        IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Downloads.cancel(t.id) }
                     }
                     Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).background(p.l2)) {
                         Box(Modifier.fillMaxWidth(pr.coerceIn(0f, 1f)).fillMaxHeight().background(p.p))

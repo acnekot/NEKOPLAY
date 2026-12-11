@@ -36,6 +36,9 @@ import cc.catsuki.nekoplay.nbf
 import cc.catsuki.nekoplay.tr
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import cc.catsuki.nekoplay.pagePadding
+import cc.catsuki.nekoplay.fieldBox
+import cc.catsuki.nekoplay.Btn
 
 @Composable fun BackupPage() {
     val nav = LocalNav.current
@@ -45,14 +48,14 @@ import org.json.JSONObject
     @Composable fun Field(label: String, v: String, hint: String, secret: Boolean = false, set: (String) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             T(tr(label), 13, p.s); Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(44.dp).nbf(1.dp, p.k).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
                 if (v.isEmpty()) T(tr(hint), 13, p.s, mono = true)
                 BasicTextField(v, { set(it); Backup.save() }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Mono),
                     cursorBrush = SolidColor(p.p), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         if (Features.on("webdav")) item {
             Column {
                 Tag("BACKUP"); Spacer(Modifier.height(4.dp))
@@ -66,7 +69,7 @@ import org.json.JSONObject
                             T("${tr("已绑定到插件配对的服务器")} · ${Plugins.get(Backup.boundBy)?.name ?: Backup.boundBy}", 13, w = 700, lines = 2)
                             T(PluginNet.hostOf(Backup.url), 12, p.s, mono = true)
                         }
-                        OutlineBtn("解除绑定", 36.dp, 13, 12.dp) { Backup.unbind(); nav.toast = "已解除绑定，恢复原来的 WebDAV 设置" }
+                        OutlineBtn("解除绑定", Btn.M) { Backup.unbind(); nav.toast = "已解除绑定，恢复原来的 WebDAV 设置" }
                     }
                 } else {
                     Field("地址（文件夹）", Backup.url, "https://example.com/dav/NEKOPLAY/") { Backup.url = it }
@@ -82,7 +85,7 @@ import org.json.JSONObject
                         scope.launch { runCatching { Backup.upload() }.onSuccess { nav.toast = if (Backup.cryptPass.isNotBlank()) "已加密备份" else "已备份" }.onFailure { nav.toast = "备份失败：${it.message}" }; busy = false }
                     }
                     Spacer(Modifier.width(10.dp))
-                    OutlineBtn("从网盘恢复", pad = 14.dp) {
+                    OutlineBtn("从网盘恢复") {
                         if (busy) return@OutlineBtn; busy = true
                         scope.launch {
                             runCatching { Backup.restore() }.onSuccess {
@@ -141,7 +144,7 @@ import org.json.JSONObject
         SwitchRow("包含账号登录", "已安装音源插件与网盘的登录凭证将写入备份，建议下方设置加密口令并妥善保管", login) { login = it }
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             T("导出加密口令（可选，AES-256）", 13, p.s); Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(44.dp).nbf(1.dp, p.k).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
                 if (pwd.isEmpty()) T("留空则导出明文 JSON", 13, p.s, mono = true)
                 BasicTextField(pwd, { pwd = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Mono),
                     cursorBrush = SolidColor(p.p), visualTransformation = PasswordVisualTransformation())
@@ -157,17 +160,17 @@ import org.json.JSONObject
                 }
                 Spacer(Modifier.width(10.dp))
             }
-            if (picker != null) OutlineBtn("从文件导入", pad = 14.dp) { picker() }
+            if (picker != null) OutlineBtn("从文件导入") { picker() }
         }
         Spacer(Modifier.height(10.dp))
         ActionRow {
-            OutlineBtn("复制配置", pad = 14.dp) {
+            OutlineBtn("复制配置") {
                 val payload = Backup.seal(Backup.dump(login), pwd)
                 clip.setText(androidx.compose.ui.text.AnnotatedString(payload.toString()))
                 nav.toast = if (pwd.isNotBlank()) "已复制加密配置到剪贴板" else "已复制到剪贴板"
             }
             Spacer(Modifier.width(10.dp))
-            OutlineBtn("从剪贴板导入", pad = 14.dp) { clip.getText()?.text?.let { importText(it) } ?: run { nav.toast = "剪贴板是空的" } }
+            OutlineBtn("从剪贴板导入") { clip.getText()?.text?.let { importText(it) } ?: run { nav.toast = "剪贴板是空的" } }
         }
     }
 }

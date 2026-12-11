@@ -255,7 +255,7 @@ class BgDraft {
         ((sz.width.toFloat() / sz.height.coerceAtLeast(1)) * 20f).toInt() / 20f
     } }
     val has = dr.src != null
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("BACKGROUND"); Spacer(Modifier.height(4.dp))
@@ -280,10 +280,10 @@ class BgDraft {
                 }
                 Spacer(Modifier.height(18.dp))
                 ActionRow {
-                    OutlineBtn(if (has) "换一张" else "选择图片", pad = 14.dp) { pick() }
-                    if (has) { Spacer(Modifier.width(10.dp)); OutlineBtn("移除", pad = 14.dp, color = p.bad) { dr.src = null; dr.shown = null } }
+                    OutlineBtn(if (has) "换一张" else "选择图片") { pick() }
+                    if (has) { Spacer(Modifier.width(10.dp)); OutlineBtn("移除", color = p.bad) { dr.src = null; dr.shown = null } }
                     Spacer(Modifier.weight(1f))
-                    if (dr.changed) { OutlineBtn("还原", pad = 14.dp) { d = BgDraft() }; Spacer(Modifier.width(10.dp)) }
+                    if (dr.changed) { OutlineBtn("还原") { d = BgDraft() }; Spacer(Modifier.width(10.dp)) }
                     Box(Modifier.press(.96f, true) {
                         if (!dr.changed) return@press
                         scope.launch { runCatching { Bg.apply(dr) }.onSuccess { d = BgDraft(); nav.toast = "背景已应用" }.onFailure { nav.toast = "应用失败：${it.message}" } }
@@ -299,7 +299,7 @@ class BgDraft {
                 SliderRow("水平位置", "%+.0f%%".format(dr.ox * 100), dr.ox, -1f..1f) { dr.ox = it }
                 SliderRow("垂直位置", "%+.0f%%".format(dr.oy * 100), dr.oy, -1f..1f) { dr.oy = it }
                 Spacer(Modifier.height(10.dp))
-                ActionRow { Spacer(Modifier.weight(1f)); OutlineBtn("重置位置和大小", pad = 14.dp) { dr.scale = 1f; dr.ox = 0f; dr.oy = 0f } }
+                ActionRow { Spacer(Modifier.weight(1f)); OutlineBtn("重置位置和大小") { dr.scale = 1f; dr.ox = 0f; dr.oy = 0f } }
             }
         }
     }

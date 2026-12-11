@@ -99,6 +99,9 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
     return CoverSlots(title + listOf("comment").filter { it in bottom }, "mode" in bottom, "queue" in bottom, bottom.filter { it != "mode" && it != "queue" && it != "comment" })
 }
 
+/** 封面沉浸布局里封面相对居中位置往上提的最大距离 */
+internal val COVER_LIFT = 24.dp
+
 @Composable fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val p = c
@@ -108,9 +111,11 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val side = maxWidth
+            // 居中时封面看着偏低，往上提一点：最多 24dp，且不超过上方留白，矮屏没留白时不动
+            val lift = ((maxHeight - side) / 2).coerceIn(0.dp, COVER_LIFT)
             // 封面：铺满宽度，上下渐隐进背景色；点一下切歌词
             // 封面状态下封面在最上层，点得到；歌词状态下歌词在上面
-            Box(Modifier.align(Alignment.Center).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
+            Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
                 val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
             }
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
@@ -129,7 +134,7 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
             }
         }
         // 歌名 + 歌手，右边喜欢 / 评论
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 T(t.title, 21, p.k, 800, modifier = Modifier.basicMarquee().press(onLong = { copy(t.title, "歌名") }) {})
                 Row(Modifier.padding(top = 4.dp).press { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +144,7 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
             }
             sl.info.forEach { PBtn(it, x) }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
             Spacer(Modifier.height(18.dp))
             var scrub by remember { mutableStateOf<Float?>(null) }
             CompositionLocalProvider(LocalPal provides p.copy(p = Color.White.copy(alpha = .9f), l3 = Color.White.copy(alpha = .2f))) { ScrubBar(t.durationMs) { scrub = it } }
@@ -182,7 +187,7 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
 @Composable internal fun Controls(t: Track, st: PlayState, row: (@Composable RowScope.() -> Unit)? = null) {
     val nav = LocalNav.current
     var scrub by remember { mutableStateOf<Float?>(null) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
         ScrubBar(t.durationMs) { scrub = it }
         Spacer(Modifier.height(2.dp)); TimeRow(t.durationMs, scrub)
         Spacer(Modifier.height(10.dp))

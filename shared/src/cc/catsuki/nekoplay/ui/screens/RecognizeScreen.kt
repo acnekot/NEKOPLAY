@@ -83,7 +83,7 @@ import androidx.compose.ui.unit.dp
     }
     val groups = remember(history) { historyGroups(history) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("LISTEN"); Spacer(Modifier.height(4.dp))

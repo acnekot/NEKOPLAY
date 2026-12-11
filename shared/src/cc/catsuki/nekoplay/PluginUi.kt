@@ -49,7 +49,7 @@ internal fun kindIcon(kind: String): String = when (kind.lowercase()) { "motion"
     val avail = remember(PluginSubs.subs, list) { PluginSubs.subs.values.flatMap { it.items }.distinctBy { it.id }.filter { i -> list.none { it.id == i.id } } }
     val ups = PluginSubs.updates
     var updating by remember { mutableStateOf(false) }
-    LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = pagePadding(bottom = 32.dp)) {
         item {
             Column {
                 Tag("PLUGINS"); Spacer(Modifier.height(4.dp))
@@ -60,7 +60,7 @@ internal fun kindIcon(kind: String): String = when (kind.lowercase()) { "motion"
                         T(trKnown("${ups.size} 个插件有新版本"), 15, p.p, 700)
                         T(ups.joinToString("、") { it.name }, 12, p.s, lines = 2)
                     }
-                    OutlineBtn(if (updating) "更新中…" else "全部更新", height = 40.dp, size = 13, pad = 14.dp) {
+                    OutlineBtn(if (updating) "更新中…" else "全部更新", Btn.M) {
                         if (!updating) { updating = true; scope.launch {
                             val (n, ask) = updateAllQuiet(ups)
                             nav.toast = "已更新 $n 个" + if (ask.isEmpty()) "" else "；${ask.joinToString("、")} 需要新权限，请到详情页逐个更新"
@@ -89,7 +89,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.installedSection(nav:
         Column(Modifier.padding(vertical = 28.dp)) {
             T(tr("还没有安装插件"), 16, w = 700)
             T(tr("没有音源插件时只能播放本地音乐和 WebDAV 里的歌。到「发现」里一键安装。"), 13, c.s, lines = 3, lh = 1.5f, modifier = Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(14.dp)); OutlineBtn("去发现", height = 42.dp, size = 14, pad = 16.dp) { pluginTab = 1 }
+            Spacer(Modifier.height(14.dp)); OutlineBtn("去发现", Btn.M) { pluginTab = 1 }
         }
     }
     listOf("source", "feature", "page", "motion", "meter").forEach { k ->

@@ -19,13 +19,14 @@ import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.press
 import cc.catsuki.nekoplay.rememberCopy
+import cc.catsuki.nekoplay.pagePadding
 
 @Composable fun DebugPage() {
     val p = c
     val reqs by Debug.reqs.collectAsState()
     val copy = rememberCopy()
     val fmt = remember { java.text.SimpleDateFormat("HH:mm:ss") }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("DEBUG"); Spacer(Modifier.height(4.dp))

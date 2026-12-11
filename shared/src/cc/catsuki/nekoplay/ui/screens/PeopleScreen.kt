@@ -42,7 +42,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
     val a = info
     val hot = a?.hot ?: emptyList()
     val p = c
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("ARTIST"); Spacer(Modifier.height(12.dp))
@@ -63,7 +63,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
                     PrimaryBar("播放热门歌曲", NIcons.play, Modifier.weight(1f)) { Ctl.playList(hot, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(hot, 0, shuffle = true) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(hot, 0, shuffle = true) }
                     if (SourceApi.loggedIn && a != null) {
                         Spacer(Modifier.width(10.dp))
                         FollowBtn(a.followed, "关注", "已关注") { on -> SourceApi.followArtist(pg.id, on) }
@@ -102,7 +102,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
             }
         }
         item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("HOT SONGS", 12.dp) { T("${two(hot.size)} 首", 13, p.s, mono = true) } } }
-        if (a == null && err == null) item { T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp)) }
+        if (a == null && err == null) item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
         itemsIndexed(hot, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(hot, i) } }
     }
 }
@@ -116,7 +116,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
     val list = data?.second ?: emptyList()
     val al = data?.first
     val p = c
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("ALBUM"); Spacer(Modifier.height(12.dp))
@@ -135,7 +135,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(list, 0, shuffle = true) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
                     if (SourceApi.loggedIn) {
                         val subbed by produceState<Boolean?>(null, pg.id) { value = runCatching { SourceApi.subAlbums().any { it.id == pg.id } }.getOrDefault(false) }
                         Spacer(Modifier.width(10.dp)); FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subAlbum(pg.id, on); Store.refreshPlaylists() }
@@ -143,7 +143,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (err != null) T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
-                else if (data == null) T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
+                else if (data == null) StatusText("LOADING", Modifier.padding(vertical = 24.dp))
             }
         }
         itemsIndexed(list, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) } }
@@ -224,7 +224,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
         items(made, key = { "m" + it.id }) { pl -> Box(Modifier.padding(horizontal = 18.dp)) { ProfileRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } } }
         if (faved.isNotEmpty()) item { Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 4.dp)) { TagRow("COLLECTED", 12.dp) { T("${two(faved.size)} 个", 13, p.s, mono = true) } } }
         items(faved, key = { "f" + it.id }) { pl -> Box(Modifier.padding(horizontal = 18.dp)) { ProfileRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } } }
-        if (pls == null) item { T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(18.dp)) }
+        if (pls == null) item { StatusText("LOADING", Modifier.padding(18.dp)) }
     }
 }
 

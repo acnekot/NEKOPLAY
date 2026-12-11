@@ -72,7 +72,7 @@ import java.util.Calendar
     val likedLists = homePl.mapNotNull { s -> allPls[s.id]?.firstOrNull { it.liked }?.let { s to it } }
     val showRec = HomeSrc.has("recPlaylists")
     val recPl by produceState<List<Playlist>>(emptyList(), showRec) { if (showRec) runCatching { value = SourceApi.recPlaylists() } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         // 首页模块：按「首页布局」里的顺序和开关排列；只有网易云有的模块在别的来源下不显示
         HomeLayout.visible.forEachIndexed { mi, m ->
             // 并排组合：两块各占一半
@@ -131,7 +131,7 @@ import java.util.Calendar
                             Spacer(Modifier.width(14.dp))
                             Box(Modifier.border(1.dp, Color.Gray.copy(alpha = .5f))) { SquareBtn(NIcons.play) { if (mix.isNotEmpty()) Ctl.playList(mix, 0) } }
                         }
-                        if (mix.isEmpty()) T("LOADING", 12, c.s, mono = true, ls = .06f, modifier = Modifier.padding(vertical = 22.dp))
+                        if (mix.isEmpty()) StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     }
                 }
                 itemsIndexed(mix, key = { _, t -> "d" + t.id }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, null, onLong = { trackActions(nav, t) }) { Ctl.playList(mix, i) } }
@@ -242,7 +242,7 @@ import java.util.Calendar
         T(name + "排行榜", 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
         val l = lists
         when {
-            l == null -> T("LOADING", 12, c.s, mono = true, ls = .06f)
+            l == null -> StatusText("LOADING")
             l.isEmpty() -> T("加载失败" + (err?.let { "：$it" } ?: ""), 13, c.s, lines = 3)
             else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(l, key = { it.id }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单") { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }

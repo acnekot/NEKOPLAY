@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
         if (q.isEmpty()) found else found.filter { it.name.lowercase().contains(q) || it.format.lowercase().contains(q) }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 12.dp, 18.dp, 120.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(bottom = 120.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("VST 插件", Fs.PAGE, w = 800)
@@ -175,7 +175,7 @@ import kotlinx.coroutines.withContext
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(40.dp).nbf(1.dp, p.k).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
                 if (filter.isEmpty()) T("搜索已安装的 VST3 / VST2 插件（如 MiniMeters）", 13, p.s)
                 BasicTextField(filter, { filter = it }, Modifier.fillMaxWidth(), singleLine = true,
                     textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Typo.family), cursorBrush = SolidColor(p.p))

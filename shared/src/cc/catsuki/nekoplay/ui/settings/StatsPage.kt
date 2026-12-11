@@ -25,6 +25,7 @@ import cc.catsuki.nekoplay.TrackRow
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.two
+import cc.catsuki.nekoplay.pagePadding
 
 @Composable fun StatsPage() {
     val nav = LocalNav.current
@@ -40,7 +41,7 @@ import cc.catsuki.nekoplay.two
         songs.values.flatMap { s -> s.t.artist.split(" / ").map { it.trim() to s.sec } }.filter { it.first.isNotEmpty() }
             .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedByDescending { it.value }.take(8)
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("STATS"); Spacer(Modifier.height(4.dp))
