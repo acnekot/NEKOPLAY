@@ -54,7 +54,7 @@ object MotionEasings {
     }
 }
 
-/** 64 位双精度三次贝塞尔缓动（牛顿迭代 + 二分兜底，精度 1e-7）：消除极端控制点末帧跳变顿挫 */
+/** 64 位双精度三次贝塞尔缓动（牛顿迭代 + 二分夹逼，t 精度 1e-12）：消除极端控制点末帧跳变顿挫 */
 data class SmoothBezierEasing(val x1: Float, val y1: Float, val x2: Float, val y2: Float) : Easing {
     private val ax = x1.toDouble().coerceIn(0.0, 1.0); private val ay = y1.toDouble()
     private val bx = x2.toDouble().coerceIn(0.0, 1.0); private val by = y2.toDouble()
@@ -65,18 +65,29 @@ data class SmoothBezierEasing(val x1: Float, val y1: Float, val x2: Float, val y
     private fun sampleDerivX(t: Double) = (3.0 * axC * t + 2.0 * bxC) * t + cx
     override fun transform(fraction: Float): Float {
         if (fraction <= 0f) return 0f; if (fraction >= 1f) return 1f
-        val x = fraction.toDouble(); var t = x
-        for (i in 0 until 8) {
-            val err = sampleX(t) - x; if (kotlin.math.abs(err) < 1e-7) return sampleY(t).toFloat()
-            val d = sampleDerivX(t); if (kotlin.math.abs(d) < 1e-7) break
-            t = (t - err / d).coerceIn(0.0, 1.0)
+        return sampleY(solveT(fraction.toDouble())).toFloat()
+    }
+
+    /**
+     * 解 x(t) = x。x 控制点夹在 0..1，x(t) 单调不减，所以始终用 [lo, hi] 夹住根：牛顿步落在区间里就用，否则二分。
+     * 收手看 t 而不看 x 残差：x1=x2=0 这类曲线在起点（或终点）附近 x 几乎不动，x 残差 1e-7 对应的 t 能偏 1e-4，
+     * y 就跟着偏 2e-4（12-11 Windows 单测抽到的反例）。y'(t) 有界，t 准到 1e-12 时 y 误差远小于 Float 精度。
+     */
+    private fun solveT(x: Double): Double {
+        var lo = 0.0; var hi = 1.0; var t = x
+        repeat(100) {
+            val err = sampleX(t) - x
+            if (err == 0.0) return t
+            if (err < 0.0) lo = t else hi = t
+            if (hi - lo < 1e-12) return 0.5 * (lo + hi)
+            val d = sampleDerivX(t)
+            val next = if (d > 0.0) t - err / d else Double.NaN
+            if (next > lo && next < hi) {
+                if (kotlin.math.abs(next - t) < 1e-13) return next
+                t = next
+            } else t = 0.5 * (lo + hi)
         }
-        var lo = 0.0; var hi = 1.0; t = x
-        repeat(24) {
-            val cur = sampleX(t); if (kotlin.math.abs(cur - x) < 1e-7) return sampleY(t).toFloat()
-            if (cur < x) lo = t else hi = t; t = 0.5 * (lo + hi)
-        }
-        return sampleY(t).toFloat()
+        return t
     }
 }
 

@@ -43,7 +43,25 @@ class RenderMathPropertyTest {
         }
     }
 
-    @Test fun bezierEasingLandsExactlyOnTheEnds() = runBlocking<Unit> {
+    /**
+     * 12-11 Windows CI 抽到的反例（种子 5389892929047543927）：x1=x2=0 时 x(t)=t³，起点附近 x 几乎不动，
+     * 旧实现按 x 残差 < 1e-7 收手，t 能偏 7e-5，y 跟着差 2e-4。顺带覆盖终点附近同样平的镜像曲线。
+     */
+    @Test fun bezierEasingStaysPreciseWhereXIsFlat() {
+        val cases = listOf(
+            SmoothBezierEasing(0f, 1.5f, 0f, 0.001f) to 1e-5f,
+            SmoothBezierEasing(0f, 1.5f, 0f, 0.001f) to 1e-4f,
+            SmoothBezierEasing(0f, -0.5f, 0f, 1.5f) to 1e-5f,
+            SmoothBezierEasing(1f, 1.5f, 1f, -0.5f) to 1f - 1e-5f,
+            SmoothBezierEasing(1f, -0.5f, 1f, 1.5f) to 0.99999f,
+        )
+        cases.forEach { (e, f) ->
+            val got = e.transform(f).toDouble(); val want = reference(e, f)
+            assertTrue(abs(got - want) < 1e-6, "$e 在 $f 处算出 $got，应为 $want")
+        }
+    }
+
+    @Test fun bezierEasingLandsExactlyOnTheEnds()= runBlocking<Unit> {
         checkAll(2000, curves) { e ->
             assertEquals(0f, e.transform(0f)); assertEquals(1f, e.transform(1f))
             // 最后一帧之前一点点：离终点的距离不能大于曲线在终点附近的变化量（不然末帧会「跳」到 1）
