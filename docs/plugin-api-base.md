@@ -54,6 +54,7 @@ const lite = nk.player.snapshot({ queue: false });
 | `fm` | 是否私人 FM |
 | `position` / `duration` | 进度、时长（毫秒） |
 | `queueSize` / `queue` | 队列长度；`queue: false` 时不带 `queue` |
+| `queueSource` | 当前队列从哪来，私人 FM 或不知道时是 `null`。`kind`：`playlist`（另有 `listKind`）/ `daily` / `album` / `artist` / `search` / `style` / `local` / `dav` / `dl` / `stats` / `history` / `plugin`（另有 `route`）/ `home` / `other`；还有 `id`、`name`、`label`（界面上显示的「歌单：xxx」）、`cover` |
 
 ### 变更事件：`onPlayerChange`
 

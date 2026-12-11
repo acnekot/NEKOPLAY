@@ -87,7 +87,7 @@ import java.util.Calendar
                     Column(Modifier.padding(top = if (mi > 0) 32.dp else 0.dp)) {
                         Tag("CONTINUE LISTENING"); Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0) }) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
+                            Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
                                 T(cur?.title ?: tr("还没有曲目"), Fs.PAGE, w = 800, lines = 3, lh = 1.1f)
@@ -100,10 +100,10 @@ import java.util.Calendar
                         Spacer(Modifier.height(16.dp))
                         Row(Modifier.fillMaxWidth()) { // 首页这条播放按钮在宽屏也保持整条
                             PrimaryBar(if (st.playing) "暂停" else if (st.current != null) "继续播放" else "播放", if (st.playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) {
-                                if (st.current != null) Ctl.toggle() else if (daily.isNotEmpty()) Ctl.playList(daily, 0)
+                                if (st.current != null) Ctl.toggle() else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY)
                             }
                             Spacer(Modifier.width(8.dp))
-                            OutlineBtn("打开队列") { if (st.current == null && daily.isNotEmpty()) Ctl.playList(daily, 0); nav.queue = true }
+                            OutlineBtn("打开队列") { if (st.current == null && daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY); nav.queue = true }
                         }
                     }
                 }

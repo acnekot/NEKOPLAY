@@ -84,6 +84,7 @@ object PlayerSnapshot {
             .put("index", st.index).put("mode", modeName(st.mode)).put("fm", st.fm)
             .put("position", Engine.position.value).put("duration", t?.durationMs ?: 0L)
             .put("track", t?.let { PluginBridge.trackJson(it) } ?: JSONObject.NULL).put("queueSize", st.queue.size)
+            .put("queueSource", QueueHistory.current.value?.takeIf { !st.fm }?.pluginJson() ?: JSONObject.NULL)
             .apply { if (queue) put("queue", PluginBridge.tracksJson(st.queue)).put("items", JSONArray(items)) }
     }
 }

@@ -240,7 +240,13 @@ object Ctl {
     fun enqueue(t: Track) = route({ Engine.enqueue(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "end") }
     fun enqueueNext(t: Track) = route({ Engine.enqueueNext(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "current") }
     fun clearUpcoming() = route({ Engine.clearUpcoming() }) { op("clearUpcoming") }
-    fun playList(list: List<Track>, start: Int, shuffle: Boolean = false) = route({ Engine.playList(list, start, shuffle) }) {
+    /** 整队替换；src 不给时按当前页面猜来源，记进「历史播放」（#106，远程控制时不记） */
+    fun playList(list: List<Track>, start: Int, shuffle: Boolean = false, src: QueueSrc? = null) = route({
+        val prev = Engine.state.value.index
+        Engine.playList(list, start, shuffle)
+        val st = Engine.state.value
+        QueueHistory.record(src ?: QueueSrc.fromPage(QueueHistory.nav?.stack?.lastOrNull()), st.queue, st.index, prev)
+    }) {
         if (list.isEmpty()) return@route null
         val l = (if (shuffle) list.shuffled() else list).take(Remote.MAX_QUEUE)
         op("replace").put("tracks", JSONArray(l.map { enc(it) })).put("index", if (shuffle) 0 else start.coerceIn(0, l.lastIndex))
