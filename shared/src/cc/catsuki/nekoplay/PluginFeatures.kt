@@ -27,6 +27,8 @@ object PluginFeatures {
         "events.lifecycle", "device.identity", "ui.qr", "accounts.migrate", "player.remote",
         // 插件接口整理
         "errors.code", "async.cancel", "meta.i18n", "features.levels",
+        // 播放设备面板（#107）
+        "player.cast",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */
@@ -60,7 +62,10 @@ object PluginFeatures {
      * 插件用 nk.host.has('名字@2') / nk.host.level('名字') 探测，或在头注释 @requires 名字@2 里要求。
      * 没写的是 1；只增不减。改了这里记得重新生成 docs/plugin-features.json（UPDATE_FEATURES=1）。
      */
-    val LEVELS: Map<String, Int> = emptyMap()
+    val LEVELS: Map<String, Int> = mapOf(
+        // 2：远端会话可以声明 ops 里的 volume，快照带 volume，设备面板能调那台设备的音量（#107）
+        "player.remote" to 2,
+    )
     /** 测试用：临时换一套等级 */
     @kotlin.concurrent.Volatile internal var levelsOverride: Map<String, Int>? = null
     fun levels(): Map<String, Int> = levelsOverride ?: LEVELS

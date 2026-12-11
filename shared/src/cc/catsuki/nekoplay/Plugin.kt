@@ -195,7 +195,7 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
      * 后台可能正好在把网络结果交回脚本（evaluate 中途），不拿锁就销毁会让原生层崩溃。
      */
     fun close(): kotlinx.coroutines.Job {
-        if (!isolated) { PluginSessions.closeAll(id, this); HostAsk.dropAll(id); Remote.dropPlugin(id) }
+        if (!isolated) { PluginSessions.closeAll(id, this); HostAsk.dropAll(id); Remote.dropPlugin(id); CastTargets.dropPlugin(id) }
         scope.coroutineContext.cancelChildren(); synchronized(timers) { timers.clear() }; synchronized(jobs) { jobs.clear(); limits.clear() }
         return closer.launch {
             lock.withLock {

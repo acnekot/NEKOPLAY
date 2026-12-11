@@ -25,6 +25,7 @@
 | `storage.secure` | `await nk.secureStorage.get / set / remove / keys` | `storage` |
 | `events.lifecycle` | `nk.on('onLifecycle', fn)` 或导出 `onLifecycle(e)` | 不需要 |
 | `player.remote` | `await nk.player.session.registerProvider / update / unregister / target`，导出 `onRemoteCommand(cmd)` | `player.remote`（新，中风险） |
+| `player.cast` | 导出 `castDevices()`、`onCast({ id })`，在「播放设备」面板列出投放设备 | 不需要 |
 | `accounts.migrate` | `await nk.accounts.list / recipient / exportEncrypted / importEncrypted` | `accounts.migrate`（新，高风险） |
 | `bus` | `await nk.bus.send(插件id, topic, data)`、`nk.bus.peers()`，接收方导出 `onPluginMessage` | 不需要 |
 
@@ -406,7 +407,33 @@ nk.registerFeature({
 | iOS | 锁屏 / 控制中心、耳机按键控制远端 | iOS 只给持有播放音频会话的 App 显示锁屏信息：本机从没出过声时锁屏可能不出现，需要先在本机放过歌；App 被挂起后插件也停止同步 |
 | macOS、Linux | App 内的播放条、播放页、桌面歌词、快捷键 | 没有接系统媒体控件 |
 
+- **音量**（`player.remote@2`，#107）：`ops` 里写了 `volume` 的会话，「播放设备」面板会显示音量条，拖完发 `{ op:'volume', volume: 0~1 }`；快照里带 `volume`（0~1）时面板显示那台设备当前的音量。`volume` 要明确写进 `ops` 才算支持，省略 `ops` 时不包括它。
 - 以上都依赖同步插件保持运行；`@background true` 只代表 App 启动时就加载插件，App 在后台被系统挂起或结束时插件也会停。
+
+---
+
+## 投放设备：`player.cast`（#107）
+
+让「播放设备」面板列出插件找到的投放设备（DLNA 音箱、电视……），本体不认任何具体协议。不需要额外权限，导出两个函数即可：
+
+```js
+nk.registerFeature({
+  // 用户打开「播放设备」面板时调用，可以在这里搜一遍；最多等 8 秒，超时或出错沿用上次的列表
+  async castDevices() {
+    return [{ id: 'uuid:xxx', name: '客厅电视', sub: 'DLNA', active: false }];   // 也可以返回 { devices: [...] }
+  },
+  // 用户点了其中一台
+  async onCast({ id }) {
+    return { ok: true };                       // { ok:false, message } 时本体提示 message
+  },
+});
+```
+
+- 每个插件最多列 16 台，`id`、`name` 都不能为空，`name` 最多 40 字、`sub` 最多 60 字。`active: true` 的设备标成「正在投放」。
+- `onCast` 返回后本体会再调一次 `castDevices()` 刷新列表（返回里带 `refresh: false` 可以跳过）。
+- 投放是另起一路：不改变面板上方「正在哪台设备上播放 / 控制」，怎么停止投放（比如再点一次弹出选项）由插件决定。
+- 插件停用或删除时，它报的设备从面板上撤掉。
+- 用 `nk.host.has('player.cast')` 判断本体支不支持；老本体上可以继续用设置页、曲目菜单这类入口。
 
 ---
 

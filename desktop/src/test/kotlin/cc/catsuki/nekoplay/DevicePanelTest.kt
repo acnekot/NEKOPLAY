@@ -1,0 +1,135 @@
+package cc.catsuki.nekoplay
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.jetbrains.skia.EncodedImageFormat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** 播放设备面板（#107）：投放设备由插件报、点选转给插件；远端音量要声明才有；三种状态都能渲染 */
+class DevicePanelTest {
+    @BeforeTest fun setUp() { TestEnv.init(); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList() }
+    @AfterTest fun tearDown() {
+        Plugins.delete("_cast107"); Plugins.delete("_r107"); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList()
+    }
+
+    private val castPlugin = """
+        // @id _cast107
+        // @name cast107
+        // @type feature
+        // @version 1.0.0
+        // @api 4
+        // @permissions storage
+        nk.registerFeature({
+          async castDevices() {
+            const on = nk.store.get('on');
+            return [{ id: 'tv', name: '客厅电视', sub: 'DLNA', active: on === 'tv' }, { id: 'spk', name: '小米音箱', active: on === 'spk' },
+                    { id: '', name: '没有 id' }, { id: 'x', name: '' }];
+          },
+          async onCast(e) {
+            if (e.id === 'spk') return { ok: false, message: '音箱没有回应' };
+            nk.store.set('on', e.id); return { ok: true };
+          },
+        });
+    """.trimIndent()
+
+    private suspend fun until(cond: () -> Boolean) = withTimeout(5000) { while (!cond()) delay(10) }
+
+    @Test fun parseDropsBadEntries() {
+        val a = JSONArray().put(JSONObject().put("id", "a").put("name", "甲")).put(JSONObject().put("id", "a").put("name", "重复"))
+            .put(JSONObject().put("name", "没 id")).put(JSONObject().put("id", "b").put("name", "  "))
+        assertEquals(listOf("甲"), CastTargets.parse("p", a).map { it.name })
+        assertEquals(listOf("甲"), CastTargets.parse("p", JSONObject().put("devices", a)).map { it.name })
+        assertTrue(CastTargets.parse("p", "nope").isEmpty())
+        val many = JSONArray().apply { repeat(40) { put(JSONObject().put("id", "d$it").put("name", "D$it")) } }
+        assertEquals(CastTargets.MAX_PER_PLUGIN, CastTargets.parse("p", many).size)
+    }
+
+    @Test fun castDevicesComeFromPluginsAndSelectGoesBack() = runBlocking<Unit> {
+        Plugins.importAll(castPlugin)
+        assertTrue(CastTargets.available)
+        CastTargets.refresh()
+        until { !CastTargets.searching.value && CastTargets.devices.value.isNotEmpty() }
+        assertEquals(listOf("客厅电视", "小米音箱"), CastTargets.devices.value.map { it.name })
+        assertFalse(CastTargets.devices.value.any { it.active })
+        CastTargets.select(CastTargets.devices.value.first())
+        until { CastTargets.devices.value.firstOrNull { it.id == "tv" }?.active == true }
+        CastTargets.select(CastTargets.devices.value.first { it.id == "spk" })
+        until { Remote.notice.value == "音箱没有回应" }
+        Plugins.get("_cast107")!!.close().join()
+        assertTrue(CastTargets.devices.value.isEmpty(), "插件关掉后它报的设备撤掉")
+    }
+
+    private val remotePlugin = """
+        // @id _r107
+        // @name r107
+        // @type feature
+        // @version 1.0.0
+        // @api 4
+        // @permissions player.remote
+        nk.registerFeature({
+          async reg(o) { return await nk.player.session.registerProvider(o); },
+          onRemoteCommand(c) { nk.store.set('last', c); return { ok: true }; },
+        });
+    """.trimIndent()
+
+    @Test fun remoteVolumeNeedsDeclaredOp() = runBlocking<Unit> {
+        val s = Plugins.importAll(remotePlugin)
+        s.call("reg", JSONObject().put("name", "默认"))
+        s.call("reg", JSONObject().put("name", "能调音量").put("ops", JSONArray().put("play").put("volume"))
+            .put("snapshot", JSONObject().put("volume", .3)))
+        val (plain, vol) = Remote.sessions.value
+        assertFalse("volume" in plain.ops, "省略 ops 时不算支持音量")
+        assertFalse(DeviceVolume.supported(plain))
+        assertTrue(DeviceVolume.supported(vol)); assertEquals(.3f, DeviceVolume.value(vol), .001f)
+        DeviceVolume.set(vol, .8f, done = true)
+        until { s.storeRaw("last")?.contains("volume") == true }
+        assertEquals(.8, JSONObject(s.storeRaw("last")!!).getDouble("volume"), .001)
+        assertEquals(.8f, Remote.sessions.value.first { it.key == vol.key }.volume, .001f, "先在本机记下新音量")
+        assertTrue(DeviceVolume.supported(null), "本机总能调")
+    }
+
+    /** 有设备 / 没设备 / 远端已断开，各渲染一张；设了 SHOT_DIR 时存图 */
+    @Test fun renders() = runBlocking<Unit> {
+        fun shot(name: String) {
+            val nav = Nav().apply { devices = true }
+            val scene = ImageComposeScene(412 * 2, 860 * 2, Density(2f)) {
+                CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                    Box(Modifier.fillMaxSize().background(Dark.page)) { DevicePanel(false) }
+                }
+            }
+            try {
+                var img = scene.render(0)
+                repeat(30) { img = scene.render((it + 1) * 50_000_000L) }
+                System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() }.resolve("devices-$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            } finally { scene.close() }
+        }
+        shot("none")
+        val s = Plugins.importAll(remotePlugin)
+        s.call("reg", JSONObject().put("name", "客厅电脑").put("ops", JSONArray().put("play").put("volume")).put("snapshot", JSONObject().put("volume", .6)))
+        val cast = Plugins.importAll(castPlugin)
+        cast.call("onCast", JSONObject().put("id", "tv"))
+        CastTargets.refresh()
+        until { !CastTargets.searching.value && CastTargets.devices.value.size == 2 }
+        shot("list")
+        val sid = Remote.sessions.value.single().sid
+        Remote.select(Remote.sessions.value.single().key)
+        Remote.update(s, sid, JSONObject().put("connected", false).put("error", "网络断了"))
+        shot("offline")
+    }
+}

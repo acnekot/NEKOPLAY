@@ -190,6 +190,16 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
             runCatching { com.google.zxing.qrcode.QRCodeReader().decode(bmp, h).text }.getOrNull()
         }
     }.getOrNull()
+    override val systemPanels: Set<String> get() = setOf("bluetooth", "wifi")
+    override fun openSystemPanel(kind: String) {
+        val action = when (kind) {
+            "bluetooth" -> android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
+            "wifi" -> android.provider.Settings.ACTION_WIFI_SETTINGS
+            else -> return
+        }
+        runCatching { ctx.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .recoverCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
     override fun deviceName(): String = runCatching { android.provider.Settings.Global.getString(ctx.contentResolver, "device_name") }.getOrNull()
         ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 

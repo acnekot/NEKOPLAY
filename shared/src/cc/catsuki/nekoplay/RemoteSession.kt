@@ -29,11 +29,16 @@ object Remote {
     const val MAX_PER_PLUGIN = 8
     const val MAX_QUEUE = 2000
     val OPS = listOf("play", "pause", "toggle", "next", "prev", "seek", "playItem", "add", "remove", "move", "clearUpcoming", "replace", "mode")
+    /** 要在 ops 里写明才算支持的操作（省略 ops 时不包括）：volume = 调那台设备的音量（#107） */
+    val OPT_OPS = listOf("volume")
+    private fun opsOf(a: JSONArray) = (0 until a.length()).map { a.optString(it) }.filter { it in OPS || it in OPT_OPS }.toSet()
 
     class Session(
         val key: String, val pid: String, val sid: String, val name: String, val platform: String,
         val connected: Boolean, val ops: Set<String>, val error: String, val actions: List<Pair<String, String>>,
         val state: PlayState, val items: List<String>, val position: Long, val posAt: Long, val duration: Long,
+        /** 那台设备的音量 0~1；-1 = 不知道 */
+        val volume: Float = -1f,
     ) {
         fun posNow(now: Long = System.currentTimeMillis()): Long {
             val p = if (state.playing && connected) position + (now - posAt) else position
@@ -41,8 +46,8 @@ object Remote {
         }
         internal fun with(connected: Boolean = this.connected, error: String = this.error, ops: Set<String> = this.ops, name: String = this.name,
                           actions: List<Pair<String, String>> = this.actions, state: PlayState = this.state, items: List<String> = this.items,
-                          position: Long = this.position, posAt: Long = this.posAt, duration: Long = this.duration) =
-            Session(key, pid, sid, name, platform, connected, ops, error, actions, state, items, position, posAt, duration)
+                          position: Long = this.position, posAt: Long = this.posAt, duration: Long = this.duration, volume: Float = this.volume) =
+            Session(key, pid, sid, name, platform, connected, ops, error, actions, state, items, position, posAt, duration, volume)
     }
 
     val sessions = MutableStateFlow<List<Session>>(emptyList())
@@ -72,7 +77,7 @@ object Remote {
         if (sessions.value.count { it.pid == s.id } >= MAX_PER_PLUGIN) throw SourceError("远端会话最多 $MAX_PER_PLUGIN 个", ErrCode.LIMIT)
         val name = o.optString("name").trim().take(40).ifEmpty { throw SourceError("缺少设备名 name", ErrCode.INVALID) }
         val sid = "r" + (++seq).toString(36)
-        val ops = o.optJSONArray("ops")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in OPS }.toSet() } ?: OPS.toSet()
+        val ops = o.optJSONArray("ops")?.let(::opsOf) ?: OPS.toSet()
         val empty = Session("${s.id}/$sid", s.id, sid, name, o.optString("platform").take(16), o.optBoolean("connected", true), ops, "", emptyList(),
             PlayState(), emptyList(), 0L, System.currentTimeMillis(), 0L)
         sessions.value = sessions.value + merge(s, empty, o)
@@ -102,7 +107,7 @@ object Remote {
         if (o.has("name")) n = n.with(name = o.optString("name").trim().take(40).ifEmpty { cur.name })
         if (o.has("connected")) n = n.with(connected = o.optBoolean("connected"))
         if (o.has("error")) n = n.with(error = o.optString("error").take(200))
-        if (o.has("ops")) n = n.with(ops = o.optJSONArray("ops")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in OPS }.toSet() } ?: cur.ops)
+        if (o.has("ops")) n = n.with(ops = o.optJSONArray("ops")?.let(::opsOf) ?: cur.ops)
         o.optJSONArray("actions")?.let { a ->
             n = n.with(actions = (0 until minOf(a.length(), 6)).mapNotNull { a.optJSONObject(it) }
                 .mapNotNull { x -> x.optString("id").takeIf { it.isNotEmpty() }?.let { it to x.optString("label").take(24).ifEmpty { it } } })
@@ -130,7 +135,8 @@ object Remote {
         val st = PlayState(queue = q, index = index.coerceIn(-1, q.lastIndex), playing = playing, loading = o.optBoolean("loading", false),
             mode = PlayerSnapshot.modeOf(o.optString("mode")) ?: cur.state.mode, want = playing)
         val dur = o.optLong("duration", st.current?.durationMs ?: 0L)
-        return cur.with(state = st, items = items, position = o.optLong("position", cur.posNow()), posAt = System.currentTimeMillis(), duration = dur)
+        val vol = o.optDouble("volume", Double.NaN).takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0f, 1f) ?: cur.volume
+        return cur.with(state = st, items = items, position = o.optLong("position", cur.posNow()), posAt = System.currentTimeMillis(), duration = dur, volume = vol)
     }
 
     /** 远端曲目只用来显示：带引用的尽量换成本机能认的曲目（歌词、喜欢能用），否则只留显示信息 */
@@ -162,6 +168,10 @@ object Remote {
         val op = c.optString("op")
         if (!a.connected && op != "action") { notice.value = tr("设备已断开，这次操作没有发出") + "：${a.name}"; return }
         if (op != "action" && op !in a.ops) { notice.value = tr("这台设备不支持这个操作") + "：${a.name}"; return }
+        if (op == "volume") synchronized(this) {
+            sessions.value = sessions.value.map { if (it.key == a.key) it.with(volume = c.optDouble("volume").toFloat()) else it }
+            refresh()
+        }
         if (op == "seek") synchronized(this) {
             // 先在本机把进度挪过去，不用等对方回快照
             sessions.value = sessions.value.map { if (it.key == a.key) it.with(position = c.optLong("position"), posAt = System.currentTimeMillis()) else it }

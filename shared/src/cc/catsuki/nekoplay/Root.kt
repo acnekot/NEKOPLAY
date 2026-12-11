@@ -100,6 +100,8 @@ class Nav {
     var player by mutableStateOf(false)
     var lyrics by mutableStateOf(false)
     var queue by mutableStateOf(false)
+    /** 播放设备面板（#107） */
+    var devices by mutableStateOf(false)
     var toast by mutableStateOf<String?>(null)
     var menu by mutableStateOf(false)
     var sheet by mutableStateOf<SheetSpec?>(null)
@@ -113,6 +115,7 @@ class Nav {
     fun back(): Boolean = when {
         input != null -> { input = null; true }
         sheet != null -> { sheet = null; true }
+        devices -> { devices = false; true }
         comments != null -> { comments = null; true }
         menu -> { menu = false; true }
         queue -> { queue = false; true }
@@ -178,7 +181,8 @@ object Boot {
     val remoteNote by Remote.notice.collectAsState()
     LaunchedEffect(remoteNote) { remoteNote?.let { nav.toast = it; Remote.notice.value = null } }
     LaunchedEffect(nav.toast) { if (nav.toast != null) { delay(2200); nav.toast = null } }
-    Plat.impl.BackHandler(Updater.dialog != null || nav.input != null || nav.sheet != null || nav.comments != null || nav.menu || nav.queue || nav.player || nav.stack.isNotEmpty() || nav.tab == 1) {
+    Plat.impl.BackHandler(Updater.dialog != null || nav.input != null || nav.sheet != null || nav.devices || nav.comments != null ||
+        nav.menu || nav.queue || nav.player || nav.stack.isNotEmpty() || nav.tab == 1) {
         if (Updater.dialog != null) Updater.dialog = null else nav.back()
     }
 
@@ -272,6 +276,7 @@ object Boot {
             if (!wide) QueueSheet()
             if (!wide) CommentSheet() // PC 宽屏：评论放在右栏
             ActionSheet(wide)
+            DevicePanel(wide)
             InputDialog()
             PluginConsentDialog()
             HostAskDialog()

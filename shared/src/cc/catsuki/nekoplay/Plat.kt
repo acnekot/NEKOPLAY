@@ -136,6 +136,9 @@ interface PlatImpl {
     fun metered(): Boolean = false
     /** 设备名（给插件的 device.identity 用）：电脑名、手机型号等 */
     fun deviceName(): String = name
+    /** 能直接跳过去的系统设置页（#107 设备面板）："bluetooth"、"wifi" */
+    val systemPanels: Set<String> get() = emptySet()
+    fun openSystemPanel(kind: String) {}
     /** 扫描本地音乐 */
     fun scanLocal(): List<LocalSong>
     /** 读取音乐的权限：(已允许, 去申请) */

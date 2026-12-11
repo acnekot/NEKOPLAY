@@ -1,50 +1,179 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.animation.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
 /** 播放设备图标（显示器 + 音箱） */
 const val DEVICE_ICON = "s|M3 5h12v9H3zM7 18h4M9 14v4M18 6h3v12h-3zM19.5 15h.01"
+/** 投放设备（电视 + 信号） */
+private const val CAST_ICON = "s|M3 6h18v11H3zM8 21h8M5 3.5c4.5-1.5 9.5-1.5 14 0"
+private const val BT_ICON = "s|M7 7l10 10-5 4V3l5 4L7 17"
+private const val VOL_ICON = "s|M4 9h4l5-4v14l-5-4H4zM16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.7 3 2.7 8 0 11"
 
 /**
- * 播放设备选择（#57 player.devicePicker）：本机 + 插件发布的远端会话；每个会话下面列出插件给的操作（如「在此设备播放」）。
+ * 打开「播放设备」面板（#107）：当前设备 + 音量 + 选择设备（本机、远端会话、插件报的投放设备、安卓蓝牙）。
  * 选远端后，播放条、播放页、系统媒体控件、快捷键都改为显示和控制那台设备；随时可以切回本机。
  */
 fun deviceSheet(nav: Nav) {
-    val list = Remote.sessions.value
-    val cur = Remote.active.value
-    val sub = cur?.let { tr("正在控制") + "：${it.name}" + if (!it.connected) " · " + tr("已断开") else "" } ?: (tr("正在本机播放") + "：${DeviceIdentity.name}")
-    nav.sheet = SheetSpec(tr("播放设备"), sub, buildList {
-        add(SheetItem((if (cur == null) "✓  " else "    ") + tr("这台设备") + "（${DeviceIdentity.name}）") { Remote.select(null) })
-        list.forEach { s ->
-            val state = if (s.connected) tr("已连接") else tr("已断开")
-            val err = s.error.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""
-            add(SheetItem((if (cur?.key == s.key) "✓  " else "    ") + "${s.name} · $state$err", danger = !s.connected) { Remote.select(s.key) })
-            s.actions.forEach { (id, label) -> add(SheetItem("        $label") { Remote.send(s, JSONObject().put("op", "action").put("id", id)) }) }
-        }
-    })
+    nav.sheet = null
+    nav.devices = true
 }
 
-/** 播放条 / 播放页上的设备按钮：没有远端会话时不显示；正在控制远端时高亮并显示设备名 */
+/** 设备面板的音量：本机调播放器音量，远端发 volume 命令（那台设备声明支持才有） */
+object DeviceVolume {
+    fun supported(a: Remote.Session?): Boolean = a == null || ("volume" in a.ops && a.connected)
+    fun value(a: Remote.Session?): Float = if (a == null) Vol.v else a.volume.takeIf { it >= 0f } ?: .5f
+    fun set(a: Remote.Session?, v: Float, done: Boolean) {
+        val x = v.coerceIn(0f, 1f)
+        if (a == null) Vol.set(x, save = done)
+        else if (done) Remote.send(a, JSONObject().put("op", "volume").put("volume", x.toDouble()))
+    }
+}
+
+/** 手机从底部滑上来，宽屏在中间弹出 */
+@Composable fun DevicePanel(wide: Boolean) {
+    val nav = LocalNav.current
+    val p = c
+    LaunchedEffect(nav.devices) { if (nav.devices) CastTargets.refresh() }
+    AnimatedVisibility(nav.devices, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
+        Box(Modifier.fillMaxSize().background(Color(0x80000000)).pointerInput(Unit) { detectTapGestures { nav.devices = false } })
+    }
+    AnimatedVisibility(nav.devices, Modifier.fillMaxSize(),
+        enter = if (wide) fadeIn(Motion.standard()) + scaleIn(Motion.standard(), .96f) else slideInVertically(sp) { it },
+        exit = if (wide) fadeOut(Motion.quick()) else slideOutVertically(sp) { it }) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter) {
+            Column((if (wide) Modifier.widthIn(max = 420.dp).fillMaxWidth() else Modifier.fillMaxWidth()).heightIn(max = maxHeight * .85f)
+                .background(p.sheet).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }
+                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState())) {
+                DeviceContent()
+                Spacer(Modifier.height(12.dp))
+                if (!wide) Spacer(Modifier.navigationBarsPadding())
+            }
+        }
+    }
+}
+
+@Composable fun DeviceContent() {
+    val nav = LocalNav.current
+    val p = c
+    val list by Remote.sessions.collectAsState()
+    val cur by Remote.active.collectAsState()
+    val casts by CastTargets.devices.collectAsState()
+    val searching by CastTargets.searching.collectAsState()
+    val panels = Plat.impl.systemPanels
+    Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        NavLabel("NOW PLAYING ON", modifier = Modifier.weight(1f))
+        IconHit(NIcons.close, Sz.ICON_CLOSE) { nav.devices = false }
+    }
+    // 当前设备
+    val a = cur
+    val col = when { a == null -> p.k; a.connected -> p.p; else -> p.bad }
+    Row(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(Sz.HIT).background(p.l2), contentAlignment = Alignment.Center) { NIcon(DEVICE_ICON, 22.dp, col) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            T(a?.name ?: DeviceIdentity.name, Fs.TITLE, p.k, 700)
+            T(when { a == null -> tr("正在本机播放"); a.connected -> tr("正在控制"); else -> tr("已断开") + a.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() },
+                Fs.SUB, if (a != null && !a.connected) p.bad else p.s)
+        }
+    }
+    if (DeviceVolume.supported(a)) VolumeRow(a)
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
+    Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = Sz.PAGE, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(tr("选择设备"), Fs.SUB, p.s, 700)
+        if (searching) { Spacer(Modifier.width(8.dp)); Spinner(12.dp) }
+    }
+    DeviceRow(DEVICE_ICON, tr("这台设备"), DeviceIdentity.name, on = a == null) { Remote.select(null) }
+    list.forEach { s ->
+        val sub = (if (s.connected) tr("已连接") else tr("已断开")) + s.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
+        DeviceRow(DEVICE_ICON, s.name, sub, on = a?.key == s.key, bad = !s.connected) { Remote.select(s.key) }
+        if (s.actions.isNotEmpty()) Row(Modifier.padding(start = Sz.PAGE + Sz.HIT + 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            s.actions.forEach { (id, label) -> SmallBtn(label) { Remote.send(s, JSONObject().put("op", "action").put("id", id)) } }
+        }
+    }
+    // 投放是另起一路，和上面「在哪台设备上控制」可以同时成立：正在投放的标蓝写「正在投放」，不打勾
+    casts.forEach { d ->
+        val sub = listOfNotNull(tr("正在投放").takeIf { d.active }, d.sub.ifEmpty { null }).joinToString(" · ")
+        DeviceRow(CAST_ICON, d.name, sub, on = d.active, chevron = true) { CastTargets.select(d) }
+    }
+    if ("bluetooth" in panels) DeviceRow(BT_ICON, tr("连接蓝牙设备"), null, chevron = true) { Plat.impl.openSystemPanel("bluetooth") }
+    if (list.isEmpty() && casts.isEmpty() && !searching) {
+        Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(tr("未发现设备？请把设备和本机连到同一个 Wi-Fi"), Fs.SUB, p.s, lines = 2, modifier = Modifier.weight(1f))
+            if ("wifi" in panels) SmallBtn("去设置") { Plat.impl.openSystemPanel("wifi") }
+        }
+    }
+}
+
+/** 一行设备：图标 + 名字 / 说明 + 右边的勾或 › */
+@Composable private fun DeviceRow(icon: String, title: String, sub: String?, on: Boolean = false, bad: Boolean = false, chevron: Boolean = false, onClick: () -> Unit) {
+    val p = c
+    val fg = when { bad -> p.bad; on -> p.p; else -> p.k }
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).press(onClick = onClick).padding(horizontal = Sz.PAGE), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(Sz.HIT), contentAlignment = Alignment.Center) { NIcon(icon, 20.dp, fg) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            T(title, Fs.BODY, fg, if (on) 700 else 400)
+            if (!sub.isNullOrEmpty()) T(sub, Fs.META, when { bad -> p.bad; on && chevron -> p.p; else -> p.s })
+        }
+        if (chevron) NIcon(NIcons.chevronRight, 16.dp, if (on) p.p else p.s)
+        else if (on) T("✓", Fs.BODY, p.p, 700)
+    }
+}
+
+/** 音量：拖动时本机马上生效，远端松手才发出去 */
+@Composable private fun VolumeRow(a: Remote.Session?) {
+    val p = c
+    var v by remember(a?.key) { mutableFloatStateOf(DeviceVolume.value(a)) }
+    LaunchedEffect(a?.key, a?.volume) { v = DeviceVolume.value(a) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(Sz.HIT), contentAlignment = Alignment.Center) { NIcon(VOL_ICON, 18.dp, p.s) }
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f)) { NSlider(v, 0f..1f, onDone = { DeviceVolume.set(a, v, true) }, stableDrag = true) { v = it; DeviceVolume.set(a, it, false) } }
+        Spacer(Modifier.width(12.dp))
+        T("${(v * 100).toInt()}", Fs.META, p.s, mono = true, modifier = Modifier.width(28.dp))
+    }
+}
+
+/** 搜索中的小转圈；关掉动画时是一段静止的弧 */
+@Composable private fun Spinner(size: Dp) {
+    val p = c
+    val turn = if (AnimStyle.off) null else rememberInfiniteTransition(label = "spin")
+        .animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "r")
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = turn?.value ?: 0f }) {
+        drawArc(p.s, 0f, 270f, false, style = Stroke(1.5.dp.toPx()))
+    }
+}
+
+/** 播放条 / 播放页上的设备按钮：没有远端会话、也没有投放插件时不显示；正在控制远端时高亮并显示设备名 */
 @Composable fun DeviceBtn(size: Dp = 44.dp, label: Boolean = false) {
     val nav = LocalNav.current
     val list by Remote.sessions.collectAsState()
     val cur by Remote.active.collectAsState()
-    if (list.isEmpty() && cur == null) return
+    if (list.isEmpty() && cur == null && !CastTargets.available) return
     val col = when { cur == null -> c.k; cur!!.connected -> c.p; else -> c.bad }
     Row(Modifier.height(size).press(haptic = true) { deviceSheet(nav) }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(size * .5f), contentAlignment = Alignment.Center) { NIcon(DEVICE_ICON, size * .5f, col) }
