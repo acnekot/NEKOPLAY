@@ -34,7 +34,10 @@ fun playerMore(nav: Nav, t: Track) {
     base.addAll(playerExtras(nav, t))
     // 歌手行加「关注」（trackItems 按 t.artists 的顺序每位歌手一项）
     var ai = 0
-    base.replaceAll { (id, it) -> id to (if (id == "artist") t.artists.getOrNull(ai++)?.let { (aid, an) -> it.copy(chip = followChip(nav, t, aid, an)) } ?: it else it) }
+    for (i in base.indices) {
+        val (id, it) = base[i]
+        if (id == "artist") t.artists.getOrNull(ai++)?.let { (aid, an) -> base[i] = id to it.copy(chip = followChip(nav, t, aid, an)) }
+    }
     val byId = base.groupBy { it.first }
     val ordered = PLAYER_MORE_ORDER.flatMap { byId[it].orEmpty() } +
         base.filter { it.first !in PLAYER_MORE_ORDER && it.first !in PLAYER_MORE_BIG }
