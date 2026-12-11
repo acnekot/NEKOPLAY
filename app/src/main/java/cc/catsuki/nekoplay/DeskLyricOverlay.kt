@@ -174,6 +174,8 @@ private class DeskLyricWindow(private val ctx: Context) {
         // 竖屏时系统默认把悬浮窗挡在刘海/状态栏下面；放开后歌词能拖到屏幕最上沿
         if (Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         else if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        // 按整块屏幕定位：默认会躲开系统栏，别的应用全屏收起状态栏时原点跟着上移，歌词就往上跳一截
+        if (Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0
     }
 
     fun show(): Boolean {
@@ -185,6 +187,12 @@ private class DeskLyricWindow(private val ctx: Context) {
         }
         owner.start()
         applyLock(DeskLyric.locked)
+        // 旧版存的位置是从状态栏下沿算的，改成从屏幕顶上算后补上状态栏高度（只换算一次）
+        val pf = ctx.getSharedPreferences("desk_lyric_window", Context.MODE_PRIVATE)
+        if (!pf.getBoolean("screenY", false)) {
+            if (DeskLyric.y >= 0) { base = DeskLyric.y + statusBarH(); DeskLyric.y = base; DeskLyric.save() }
+            pf.edit().putBoolean("screenY", true).apply()
+        }
         if (DeskLyric.y < 0) base = defaultY()
         lp.y = base
         if (runCatching { wm.addView(v, lp) }.isFailure) { owner.stop(); return false }
@@ -207,6 +215,8 @@ private class DeskLyricWindow(private val ctx: Context) {
     /** 整块屏幕的高度（含状态栏和导航栏）；displayMetrics 在有的机型上不算状态栏 */
     private fun screenH() = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.height() else ctx.resources.displayMetrics.heightPixels
     private fun defaultY() = (screenH() * .62f).toInt()
+    @android.annotation.SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun statusBarH() = ctx.resources.getIdentifier("status_bar_height", "dimen", "android").takeIf { it > 0 }?.let { ctx.resources.getDimensionPixelSize(it) } ?: 0
     private fun clamp(y: Int): Int {
         val h = view?.getChildAt(0)?.measuredHeight ?: 0
         return y.coerceIn(0, (screenH() - h).coerceAtLeast(0))
@@ -258,7 +268,7 @@ private class DeskLyricWindow(private val ctx: Context) {
 
     companion object {
         const val FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
     }
 }
 
