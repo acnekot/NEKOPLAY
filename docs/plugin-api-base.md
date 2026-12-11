@@ -49,7 +49,7 @@ const lite = nk.player.snapshot({ queue: false });
 | `playing` / `loading` | 正在出声 / 正在缓冲 |
 | `ready` | 当前这首已经打开、不在缓冲（接力时用来确认「准备好了」） |
 | `index` / `track` | 当前索引和曲目（曲目对象见插件接口文档） |
-| `mode` | `loop_all` / `loop_one` / `shuffle` |
+| `mode` | `loop_all` / `loop_one` / `shuffle` / `heartbeat`（心动模式） |
 | `fm` | 是否私人 FM |
 | `position` / `duration` | 进度、时长（毫秒） |
 | `queueSize` / `queue` | 队列长度；`queue: false` 时不带 `queue` |
@@ -104,7 +104,7 @@ const r = await nk.player.execute({ op: 'remove', item: 'q1f', expect: { queueRe
 
 ### 播放模式：`player.mode`
 
-`nk.player.setMode('loop_all' | 'loop_one' | 'shuffle')`，需要 `player.control`。
+`nk.player.setMode('loop_all' | 'loop_one' | 'shuffle' | 'heartbeat')`，需要 `player.control`。当前这首开不了心动模式（音源不支持或找不到「我喜欢」）时 `heartbeat` 不生效。
 
 ---
 

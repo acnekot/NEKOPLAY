@@ -155,9 +155,14 @@ object SourceApi {
     suspend fun setDailyStyle(group: String, tags: List<String>) { need("dailyStyleSongs", "风格日推").call("setDailyStyle", group, JSONArray(tags)) }
     private fun styleGroup(o: JSONObject) = StyleGroup(o.optString("id"), o.optString("name"), arr(o.opt("tags")).map { it.optString("id") to it.optString("name") }.filter { it.first.isNotEmpty() })
     /** 心动模式：从歌单（一般是「我喜欢」）里以 [seed] 为起点挑歌，夹着相似推荐 */
-    suspend fun heartbeat(seed: String, playlist: String): List<Track> {
+    suspend fun heartbeat(seed: String, playlist: String): List<Track> = heartbeatWithRec(seed, playlist).first
+    /** 同上，另外给出哪些是推荐进来的（不在歌单里，插件在曲目上标 rec: true） */
+    suspend fun heartbeatWithRec(seed: String, playlist: String): Pair<List<Track>, Set<String>> {
         val s = Plugins.ofOrNull(seed)?.takeIf { it.start() && it.has("heartbeat") } ?: throw SourceError("当前音源不支持心动模式", ErrCode.UNSUPPORTED)
-        return tracks(s.id, s.call("heartbeat", Plugins.raw(seed), Plugins.raw(playlist)))
+        val v = s.call("heartbeat", Plugins.raw(seed), Plugins.raw(playlist))
+        val l = tracks(s.id, v)
+        val rec = arr(v).mapIndexedNotNull { i, o -> if (o.optBoolean("rec")) l.getOrNull(i)?.id else null }.toSet()
+        return l to rec
     }
     suspend fun simiSongs(id: String): List<Track> = tracks(Plugins.pidOf(id), Plugins.callFor(id, "simiSongs", Plugins.raw(id)))
     suspend fun simiArtists(id: String): List<Artist> = arr(Plugins.callFor(id, "simiArtists", Plugins.raw(id))).map { Plugins.artistOf(Plugins.pidOf(id), it) }

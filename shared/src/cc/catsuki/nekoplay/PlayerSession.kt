@@ -136,7 +136,7 @@ object PlayerCommands {
                 Engine.prepare(list, i, c.optLong("position").coerceAtLeast(0L), mode)
                 if (c.optBoolean("play", true)) Engine.toggle()
             }
-            "mode" -> Engine.setMode(PlayerSnapshot.modeOf(c.optString("mode")) ?: return fail("invalid", "播放模式只能是 loop_all / loop_one / shuffle"))
+            "mode" -> Engine.setMode(PlayerSnapshot.modeOf(c.optString("mode")) ?: return fail("invalid", "播放模式只能是 loop_all / loop_one / shuffle / heartbeat"))
             else -> return fail("invalid", "不支持的命令：$op")
         }
         return JSONObject().put("ok", true)

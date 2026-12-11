@@ -150,9 +150,15 @@ object NIcons {
     const val clockSmall = "s|M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7v5l3 2"
     const val prev = "s|M6 5v14M19 5l-10 7 10 7z"
     const val next = "s|M18 5v14M5 5l10 7-10 7z"
-    const val modeSeq = "r|M8 6h8a4.5 4.5 0 0 1 0 9H5M8.5 11.5L5 15l3.5 3.5"
-    const val modeShuffle = "s|M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"
+    // 沉浸式播放页用的实心版
+    const val prevFill = "f|M5 5h2.6v14H5zM19.5 5v14L8.6 12z"
+    const val nextFill = "f|M16.4 5H19v14h-2.6zM4.5 5v14l10.9-7z"
+    const val pauseFill = "f|M6.5 4.5h3.8v15H6.5zM13.7 4.5h3.8v15h-3.8z"
+    // 播放模式四个图标一套画法：方头线条、同样的箭头和留边
+    const val modeSeq = "s|M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"
     const val modeOne = "s|M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3M11.5 10l1-.5V15"
+    const val modeShuffle = "s|M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M17 4l3 3-3 3M17 14l3 3-3 3"
+    const val modeHeart = "s|M12 19.5l-7-6.8A4.4 4.4 0 0 1 12 6.8a4.4 4.4 0 0 1 7 5.9zM7.5 12.5h2.2l1.4-2.4 1.9 4.4 1.3-2H16.5"
     const val home = "s|M4 11l8-7 8 7v9h-5v-6H9v6H4z"
     const val library = "s|M5 4v16M10 4v16M15 5l4 15"
     const val queue = "s|M4 6h16M4 12h16M4 18h16"

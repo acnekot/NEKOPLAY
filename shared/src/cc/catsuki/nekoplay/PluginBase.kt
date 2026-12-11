@@ -28,7 +28,8 @@ object PluginBase {
                     "refOf" -> { need(s, "player.read", "player.control"); TrackRefs.refOf(PluginBridge.trackFrom(s, obj(a)))?.toString() ?: "null" }
                     "setMode" -> {
                         need(s, "player.control")
-                        val m = PlayerSnapshot.modeOf(a?.let { org.json.JSONArray("[$it]").optString(0) }.orEmpty()) ?: throw SourceError("播放模式只能是 loop_all / loop_one / shuffle", ErrCode.INVALID)
+                        val m = PlayerSnapshot.modeOf(a?.let { org.json.JSONArray("[$it]").optString(0) }.orEmpty()) 
+                            ?: throw SourceError("播放模式只能是 loop_all / loop_one / shuffle / heartbeat", ErrCode.INVALID)
                         main.launch { Engine.setMode(m) }; null
                     }
                     else -> throw SourceError("不支持的播放操作：$op", ErrCode.UNSUPPORTED)

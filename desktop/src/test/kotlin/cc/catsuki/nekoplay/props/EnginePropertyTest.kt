@@ -128,7 +128,7 @@ class EnginePropertyTest {
                         Op.Ended -> { fake.listener?.onEnded(); expectPos = 0 }
                         Op.Next -> { Engine.next(); expectPos = 0 }
                         Op.Prev -> { Engine.prev(); expectPos = 0 }
-                        Op.CycleMode -> Engine.cycleMode()
+                        Op.CycleMode -> Engine.setMode(cc.catsuki.nekoplay.nextMode(s.mode, false))
                         is Op.PlayAt -> if (op.i in s.queue.indices) { Engine.playAt(op.i); expectPos = 0 }
                         is Op.RemoveAt -> Engine.removeAt(op.i)
                         is Op.Enqueue -> Engine.enqueue(if (op.k < 5) track("q${op.k}") else track("n${fresh++}"))

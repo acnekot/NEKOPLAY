@@ -225,7 +225,7 @@ object Ctl {
     fun seek(ms: Long) = route({ Engine.seek(ms) }) { op("seek").put("position", ms.coerceAtLeast(0)) }
     fun playAt(i: Int) = route({ Engine.playAt(i) }) { a -> a.items.getOrNull(i)?.let { op("playItem").put("item", it) } }
     fun setMode(m: Mode) = route({ Engine.setMode(m) }) { op("mode").put("mode", PlayerSnapshot.modeName(m)) }
-    fun cycleMode() = setMode(Mode.entries[(Now.state.value.mode.ordinal + 1) % 3])
+    fun cycleMode() = setMode(nextMode(Now.state.value.mode, cur() == null && Heartbeat.available(Now.state.value.current)))
     fun removeAt(i: Int) = route({ Engine.removeAt(i) }) { a -> a.items.getOrNull(i)?.let { op("remove").put("item", it) } }
     fun enqueue(t: Track) = route({ Engine.enqueue(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "end") }
     fun enqueueNext(t: Track) = route({ Engine.enqueueNext(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "current") }

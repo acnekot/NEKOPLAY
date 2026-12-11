@@ -68,12 +68,24 @@ import androidx.compose.runtime.withFrameMillis
                     LinkBtn("清空待播", 14) { Ctl.clearUpcoming() }
                     Box(Modifier.size(44.dp).press { nav.queue = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 14.dp) }
                 }
+                // 心动模式开关（当前这首开得了时才有）
+                val hbOn = st.mode == Mode.HEARTBEAT
+                if (hbOn || (!Now.remote && Heartbeat.available(st.current))) {
+                    Row(Modifier.padding(start = 18.dp, bottom = 10.dp).press { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
+                        .background(if (hbOn) p.p else Color.Transparent).nbf(1.dp, if (hbOn) p.p else p.k).padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        NIcon(NIcons.modeHeart, 16.dp, if (hbOn) Color.White else p.k); Spacer(Modifier.width(6.dp))
+                        T(tr("心动模式"), 13, if (hbOn) Color.White else p.k, 700)
+                    }
+                }
+                val rec by Heartbeat.recommended.collectAsState()
                 Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 6.dp, bottom = 12.dp)) {
                     itemsIndexed(st.queue, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "queue" }) { i, t ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { TrackRow(t, i == st.index, st.format.uppercase().takeIf { i == st.index && it.isNotEmpty() }) { Ctl.playAt(i) } }
+                            val tag = st.format.uppercase().takeIf { i == st.index && it.isNotEmpty() } ?: (if (hbOn && t.id in rec) tr("荐") else null)
+                            Box(Modifier.weight(1f)) { TrackRow(t, i == st.index, tag) { Ctl.playAt(i) } }
                             Box(Modifier.size(44.dp).press { Ctl.removeAt(i) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp, p.s) }
                         }
                     }

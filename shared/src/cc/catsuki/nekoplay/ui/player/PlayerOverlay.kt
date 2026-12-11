@@ -110,7 +110,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val showOriginPlayer by remember { derivedStateOf { customExp && (nav.player || originProg.value > 0.002f) } }
     AnimatedVisibility(if (customExp) showOriginPlayer else nav.player,
         enter = if (customExp) fadeIn(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f) else slideInVertically(sp) { it },
-        exit = if (customExp) fadeOut(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f) else slideOutVertically(sp) { it }) {
+        exit = if (customExp) fadeOut(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f) else slideOutVertically(sp) { it }) { CoverTheme {
         LaunchedEffect(Unit) { drag.snapTo(0f) }
         val st by Now.state.collectAsState()
         val t = st.current
@@ -122,7 +122,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         var showTr by remember { mutableStateOf(true) }
         val p = c
         var rootH by remember { mutableFloatStateOf(1f) }
-        val wideP = Screen.wide
+        val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
         Box(Modifier.fillMaxSize().onSizeChanged { rootH = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
             val dv = drag.value
@@ -141,7 +141,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 scaleX = sc; scaleY = sc
             }
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
-            BgLayer()
+            if (!coverOn) BgLayer()
             // 矮屏时顶栏收起了，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short && !wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
@@ -158,10 +158,10 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         vt.addPosition(ch.uptimeMillis, ch.position)
                         scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) }
                     }
-                }.drawBehind { if (!Look.flat) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).press { nav.player = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
                     // 矮屏不显示 NOW PLAYING / LYRICS 标题，省出高度给封面
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (!Screen.short) T(if (isLyricsTitle && !wideP) "LYRICS" else if (st.fm) "PERSONAL FM" else "NOW PLAYING", 12, p.k.copy(alpha = .5f), 700, mono = true, ls = .14f) }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (coverOn) T(coverTitle(st), 15, p.k.copy(alpha = .85f), 700) else if (!Screen.short) T(if (isLyricsTitle && !wideP) "LYRICS" else if (st.fm) "PERSONAL FM" else "NOW PLAYING", 12, p.k.copy(alpha = .5f), 700, mono = true, ls = .14f) }
                     // 顶栏右侧槽位（默认放「译」，只在歌词页显示）
                     if (t != null) { val x = BtnCtx(t, st, showTr) { showTr = !showTr }
                         PlayerLayout.keys(false, "top").forEach { k -> Box(if (k == "tr") Modifier.graphicsLayer { alpha = ltState.value } else Modifier) { PBtn(k, x) } } }
@@ -170,6 +170,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 if (t == null) { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { T("NO TRACK", 12, p.s, mono = true, ls = .08f) }; return@Column }
                 // 宽窗口（PC / 平板横屏）：左边封面 + 信息 + 控制，右边歌词
                 if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }
+                if (coverOn) { Box(Modifier.weight(1f).fillMaxWidth()) { CoverPlayerBody(t, st, showTr, { ltState.value }) { showTr = !showTr } }; return@Column }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     val d = LocalDensity.current
                     val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f); val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -252,47 +253,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }
         }
     SkinLayersOverlay("player", 0f..399f)
-    }
-}
-
-@Composable internal fun Controls(t: Track, st: PlayState, row: (@Composable RowScope.() -> Unit)? = null) {
-    val nav = LocalNav.current
-    var scrub by remember { mutableStateOf<Float?>(null) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).navigationBarsPadding()) {
-        ScrubBar(t.durationMs) { scrub = it }
-        Spacer(Modifier.height(2.dp)); TimeRow(t.durationMs, scrub)
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (st.fm) SquareBtn(NIcons.trash) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else SquareBtn(NIcons.prev, scrubDir = -1) { Ctl.prev() }
-            Spacer(Modifier.width(10.dp))
-            Row(Modifier.weight(1f).fillMaxHeight().press(.98f, true) { Ctl.toggle() }.background(c.p).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                val lbl = when {
-                    ScrubController.dir > 0 -> "快进 >> %.1f×".format(ScrubController.rate)
-                    ScrubController.dir < 0 -> "快退 << %.1f×".format(ScrubController.rate)
-                    st.loading && st.want && !st.playing -> tr("加载中")
-                    st.playing -> tr("暂停")
-                    else -> tr("播放")
-                }
-                T(lbl, 15, Color.White, 700, modifier = Modifier.weight(1f))
-                if (st.loading && st.want && !st.playing) LoadingDots() else NIcon(if (st.playing) NIcons.pause else NIcons.play, 20.dp, Color.White)
-            }
-            Spacer(Modifier.width(10.dp))
-            SquareBtn(NIcons.next, scrubDir = 1) { Ctl.next() }
-        }
-        if (row != null) { Spacer(Modifier.height(10.dp)); Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, content = row) }
-    }
-}
-
-/** 缓冲超过 0.4 秒才显示加载点（仅在 graphicsLayer 读动画值，0 重组） */
-@Composable private fun LoadingDots() {
-    var show by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(400); show = true }
-    if (!show) NIcon(NIcons.play, 22.dp, Color.White)
-    else {
-        val a = androidx.compose.animation.core.rememberInfiniteTransition(label = "ld").animateFloat(.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(500), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(3) { Box(Modifier.size(5.dp).graphicsLayer { val v = a.value; alpha = if (it == 1) 1.3f - v else v }.background(Color.White)) } }
-    }
+    } }
 }
 
 @Composable internal fun WidePlayerBody(t: Track, st: PlayState, showTr: Boolean, toggleTr: () -> Unit) {

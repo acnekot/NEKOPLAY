@@ -92,9 +92,9 @@ internal fun playbackArtist(artist: String, badge: String?) = if (badge == null)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScrubRateTag(-1)
                 val modeSb = rememberSkinButton("btn.mode", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
-                Box(Modifier.size(36.dp).press { Ctl.cycleMode(); nav.toast = listOf("列表循环", "单曲循环", "随机播放")[Now.state.value.mode.ordinal] }.then(modeSb.modifier),
+                Box(Modifier.size(36.dp).press { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }.then(modeSb.modifier),
                     contentAlignment = Alignment.Center) {
-                    NIcon(modeSb.iconSpec ?: when (st.mode) { Mode.LOOP_ALL -> NIcons.modeSeq; Mode.LOOP_ONE -> NIcons.modeOne; Mode.SHUFFLE -> NIcons.modeShuffle },
+                    NIcon(modeSb.iconSpec ?: st.mode.icon(),
                         modeSb.iconSizeDp?.dp ?: 18.dp, modeSb.fg)
                 }
                 Spacer(Modifier.width(14.dp))

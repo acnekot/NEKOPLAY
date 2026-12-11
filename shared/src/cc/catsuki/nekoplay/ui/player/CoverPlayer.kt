@@ -1,0 +1,184 @@
+package cc.catsuki.nekoplay
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+// ======================= 封面沉浸式播放页（手机竖屏） =======================
+// 封面铺满宽度、上下渐隐进封面主色；歌名歌手靠左，喜欢 / 评论在右；进度条下面一行时间和音质；
+// 主控制一行（模式、上一首、播放、下一首、列表），其余按钮排在最下面一行。
+
+/** 封面主色压暗成背景 */
+internal fun coverBg(argb: Int): Color { val (h, s) = Monet.hueSat(argb); return Monet.hsl(h, (s * .85f).coerceIn(.06f, .7f), .2f) }
+
+/** 背景是封面主色时用的配色：文字一律浅色 */
+internal fun coverPal(bg: Color) = Dark.copy(
+    k = Color.White, p = Color(0xFFFF4E6B), s = Color.White.copy(alpha = .6f), s2 = Color.White.copy(alpha = .75f),
+    l1 = Color.White.copy(alpha = .1f), l2 = Color.White.copy(alpha = .18f), l3 = Color.White.copy(alpha = .26f),
+    bar = bg, tagBg = Color.White, tagFg = bg, hl = Color.White.copy(alpha = .12f), ph = Color.White.copy(alpha = .08f), page = bg, sheet = bg,
+)
+
+/** 播放页套一层封面主色配色（只在开了封面沉浸、并且是手机竖屏布局时） */
+@Composable fun CoverTheme(content: @Composable () -> Unit) {
+    if (!PlayerLayout.cover || Screen.wide) { content(); return }
+    val url by remember { Now.state.map { it.current?.cover }.distinctUntilChanged() }.collectAsState(Now.state.value.current?.cover)
+    var seed by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(url) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
+    val bg by animateColorAsState(seed?.let { coverBg(it) } ?: Color(0xFF1C2030), tween(700), label = "coverBg")
+    CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
+}
+
+/** 顶栏标题：心动模式显示「我喜欢的音乐 · 心动推荐」 */
+@Composable fun coverTitle(st: PlayState): String {
+    val pls by Store.playlists.collectAsState()
+    return when {
+        st.mode == Mode.HEARTBEAT -> Heartbeat.likedFor(st.current).let { id -> pls.firstOrNull { it.id == id }?.name?.let { "$it · " }.orEmpty() } + tr("心动推荐")
+        st.fm -> tr("私人 FM")
+        else -> tr("正在播放")
+    }
+}
+
+/** 封面沉浸布局里各槽位的按钮怎么摆 */
+internal data class CoverSlots(val info: List<String>, val mode: Boolean, val queue: Boolean, val extra: List<String>)
+internal fun coverSlots(title: List<String>, left: List<String>, right: List<String>): CoverSlots {
+    val bottom = left + right
+    return CoverSlots(title + listOf("comment").filter { it in bottom }, "mode" in bottom, "queue" in bottom, bottom.filter { it != "mode" && it != "queue" && it != "comment" })
+}
+
+@Composable fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, toggleTr: () -> Unit) {
+    val nav = LocalNav.current
+    val p = c
+    val copy = rememberCopy()
+    val x = BtnCtx(t, st, showTr, toggleTr)
+    val sl = coverSlots(PlayerLayout.keys(false, "title"), PlayerLayout.keys(false, "left"), PlayerLayout.keys(false, "right"))
+    Column(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            val side = maxWidth
+            // 封面：铺满宽度，上下渐隐进背景色；点一下切歌词
+            Box(Modifier.align(Alignment.Center).requiredSize(side).graphicsLayer { alpha = 1f - lt() }
+                .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0f to p.page, .14f to p.page.copy(alpha = 0f), .6f to p.page.copy(alpha = 0f), 1f to p.page))
+                }) {
+                Cover(t.cover, side, t.title, border = false, decodeSize = side)
+            }
+            // 歌词一直挂着，封面状态下透明且不接收点击
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((lt() - .5f) / .5f).coerceIn(0f, 1f) }
+                .then(if (nav.lyrics) Modifier else Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+                })) {
+                Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false }
+            }
+        }
+        // 歌名 + 歌手，右边喜欢 / 评论
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                T(t.title, 21, p.k, 800, modifier = Modifier.basicMarquee().press(onLong = { copy(t.title, "歌名") }) {})
+                Row(Modifier.padding(top = 4.dp).press { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
+                    T(playbackArtist(t.artist, st.playbackBadge), 15, p.s, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 14.dp, p.s)
+                }
+            }
+            sl.info.forEach { PBtn(it, x) }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).navigationBarsPadding()) {
+            Spacer(Modifier.height(18.dp))
+            var scrub by remember { mutableStateOf<Float?>(null) }
+            CompositionLocalProvider(LocalPal provides p.copy(p = Color.White.copy(alpha = .9f), l3 = Color.White.copy(alpha = .2f))) { ScrubBar(t.durationMs) { scrub = it } }
+            CoverTimeRow(t.durationMs, scrub, st)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (sl.mode) PBtn("mode", x) else Spacer(Modifier.width(44.dp))
+                if (st.fm) CtlIcon(NIcons.trash, 26) { Ctl.fmTrash(); nav.toast = tr("不再推荐这首") } else CtlIcon(NIcons.prevFill, 30) { Ctl.prev() }
+                Box(Modifier.size(72.dp).press(.92f, true) { Ctl.toggle() }, contentAlignment = Alignment.Center) {
+                    if (st.loading && st.want && !st.playing) LoadingDots() else NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 44.dp, p.k)
+                }
+                CtlIcon(NIcons.nextFill, 30) { Ctl.next() }
+                if (sl.queue) PBtn("queue", x) else Spacer(Modifier.width(44.dp))
+            }
+            if (sl.extra.isNotEmpty()) Row(Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                CompositionLocalProvider(LocalPal provides p.copy(k = Color.White.copy(alpha = .7f))) { sl.extra.forEach { PBtn(it, x) } }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable private fun CtlIcon(icon: String, size: Int, onClick: () -> Unit) =
+    Box(Modifier.size(56.dp).press(.88f, true, onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, size.dp, c.k) }
+
+/** 进度条下面：左边当前时间，中间音质（点了换音质），右边总时长 */
+@Composable private fun CoverTimeRow(durMs: Long, scrub: Float?, st: PlayState) {
+    val nav = LocalNav.current
+    val p = c
+    val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+    val q = if (st.format.isEmpty()) SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, 4)].substringBefore(' ')
+        else st.format.uppercase() + if (st.kbps > 0) " · ${st.kbps}k" else ""
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        T(fmt(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L), 12, p.s, mono = true, modifier = Modifier.weight(1f))
+        T(trKnown(q), 12, p.s, 700, modifier = Modifier.press { qualitySheet(nav) }.padding(horizontal = 10.dp, vertical = 4.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { T(fmt(durMs), 12, p.s, mono = true) }
+    }
+}
+
+@Composable internal fun Controls(t: Track, st: PlayState, row: (@Composable RowScope.() -> Unit)? = null) {
+    val nav = LocalNav.current
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).navigationBarsPadding()) {
+        ScrubBar(t.durationMs) { scrub = it }
+        Spacer(Modifier.height(2.dp)); TimeRow(t.durationMs, scrub)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (st.fm) SquareBtn(NIcons.trash) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else SquareBtn(NIcons.prev, scrubDir = -1) { Ctl.prev() }
+            Spacer(Modifier.width(10.dp))
+            Row(Modifier.weight(1f).fillMaxHeight().press(.98f, true) { Ctl.toggle() }.background(c.p).padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                val lbl = when {
+                    ScrubController.dir > 0 -> "快进 >> %.1f×".format(ScrubController.rate)
+                    ScrubController.dir < 0 -> "快退 << %.1f×".format(ScrubController.rate)
+                    st.loading && st.want && !st.playing -> tr("加载中")
+                    st.playing -> tr("暂停")
+                    else -> tr("播放")
+                }
+                T(lbl, 15, Color.White, 700, modifier = Modifier.weight(1f))
+                if (st.loading && st.want && !st.playing) LoadingDots() else NIcon(if (st.playing) NIcons.pause else NIcons.play, 20.dp, Color.White)
+            }
+            Spacer(Modifier.width(10.dp))
+            SquareBtn(NIcons.next, scrubDir = 1) { Ctl.next() }
+        }
+        if (row != null) { Spacer(Modifier.height(10.dp)); Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, content = row) }
+    }
+}
+
+/** 缓冲超过 0.4 秒才显示加载点（仅在 graphicsLayer 读动画值，0 重组） */
+@Composable internal fun LoadingDots() {
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(400); show = true }
+    if (!show) NIcon(NIcons.play, 22.dp, Color.White)
+    else {
+        val a = androidx.compose.animation.core.rememberInfiniteTransition(label = "ld")
+            .animateFloat(.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(500), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(3) { Box(Modifier.size(5.dp).graphicsLayer { val v = a.value; alpha = if (it == 1) 1.3f - v else v }.background(Color.White)) }
+        }
+    }
+}
+

@@ -230,6 +230,7 @@ import java.util.Calendar
     LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
         item {
             Column {
+                if (p.kind == "daily") { DailyTabs(nav, 0); Spacer(Modifier.height(18.dp)) }
                 Tag(when (p.kind) { "daily" -> "DAILY MIX"; "pl" -> "PLAYLIST"; "recent" -> "RECENT HISTORY"; "simi" -> "SIMILAR"; "newsong" -> "NEW SONGS"; "hist" -> "DAILY MIX"; "cloud" -> "CLOUD"; "radio" -> "PODCAST"; else -> "COLLECTION" })
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.height(112.dp)) {
@@ -263,12 +264,6 @@ import java.util.Calendar
                         Box(Modifier.size(48.dp).press(.96f, true) {
                             downloadSheet(nav, list)
                         }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.download, 20.dp) }
-                    }
-                    if (p.kind == "liked" && list.isNotEmpty() && Plugins.ofOrNull(p.id)?.has("heartbeat") == true) {
-                        Spacer(Modifier.width(10.dp))
-                        Box(Modifier.size(48.dp).press(.96f, true) { startHeartbeat(nav, p.id, list, st.current) }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) {
-                            NIcon(NIcons.heart, 20.dp, c.p)
-                        }
                     }
                     // 别人的歌单：所在音源已登录且支持收藏能力时显示收藏按钮
                     val plSrc = if (p.kind == "pl") Plugins.get(Plugins.pidOf(p.id)) else null

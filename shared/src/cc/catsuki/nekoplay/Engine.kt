@@ -13,17 +13,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class Mode { LOOP_ALL, LOOP_ONE, SHUFFLE }
+enum class Mode { LOOP_ALL, LOOP_ONE, SHUFFLE, HEARTBEAT } // HEARTBEAT：心动模式，见 Heartbeat
 
 data class PlayState(
     val queue: List<Track> = emptyList(),
-    val index: Int = -1,
-    val playing: Boolean = false,
-    val loading: Boolean = false,
+    val index: Int = -1, val playing: Boolean = false, val loading: Boolean = false,
     val mode: Mode = Mode.LOOP_ALL,
-    val format: String = "",
-    val kbps: Int = 0,
-    val cached: Boolean = false,
+    val format: String = "", val kbps: Int = 0, val cached: Boolean = false,
     val playbackBadge: String? = null,
     val fm: Boolean = false, // 私人 FM：播到最后自动再要几首
     val want: Boolean = false, // 加载完要不要自动播放（加载中点暂停会改成 false）
@@ -197,9 +193,9 @@ object Engine {
     fun playList(list: List<Track>, start: Int, shuffle: Boolean = false) {
         if (list.isEmpty()) return
         errStreak = 0
-        EngineHistory.clear()
+        EngineHistory.clear(); Heartbeat.stop(restore = false)
         val q = if (shuffle) list.shuffled() else list
-        state.value = state.value.copy(fm = false, queue = q, index = if (shuffle) 0 else start, mode = if (shuffle) Mode.SHUFFLE else state.value.mode.let { if (it == Mode.SHUFFLE) Mode.LOOP_ALL else it })
+        state.value = state.value.copy(fm = false, queue = q, index = if (shuffle) 0 else start, mode = if (shuffle) Mode.SHUFFLE else state.value.mode.let { if (it == Mode.SHUFFLE || it == Mode.HEARTBEAT) Mode.LOOP_ALL else it })
         load(state.value.index, true)
     }
 
@@ -306,15 +302,15 @@ object Engine {
     /** 接力用（#55）：换好队列、进度和模式但不出声，打开后 [ready] 变成 true */
     fun prepare(list: List<Track>, start: Int, startMs: Long, mode: Mode? = null) {
         if (list.isEmpty()) return
-        errStreak = 0; EngineHistory.clear(); dropNext(); error.value = null
-        state.value = state.value.copy(fm = false, queue = list, index = start.coerceIn(0, list.lastIndex), mode = mode ?: state.value.mode)
+        errStreak = 0; EngineHistory.clear(); dropNext(); error.value = null; Heartbeat.stop(restore = false)
+        state.value = state.value.copy(fm = false, queue = list, index = start.coerceIn(0, list.lastIndex), mode = (mode ?: state.value.mode).takeIf { it != Mode.HEARTBEAT } ?: Mode.LOOP_ALL)
         load(state.value.index, false, startMs)
     }
 
     // ---------- 私人 FM ----------
     fun startFm(onError: (String) -> Unit = {}) = EngineFm.start(
         scope,
-        setState = { l -> EngineHistory.clear(); state.value = state.value.copy(queue = l, index = 0, fm = true, mode = Mode.LOOP_ALL) },
+        setState = { l -> EngineHistory.clear(); Heartbeat.stop(restore = false); state.value = state.value.copy(queue = l, index = 0, fm = true, mode = Mode.LOOP_ALL) },
         onReady = { load(0, true) },
         onError = onError,
     )
@@ -354,13 +350,15 @@ object Engine {
         else { seek(0); audio.play() }
     }
 
-    fun cycleMode() = setMode(Mode.entries[(state.value.mode.ordinal + 1) % 3])
     fun setMode(m: Mode) {
-        if (m == state.value.mode) return
-        dropNext()
-        if (m != Mode.SHUFFLE) EngineHistory.clear()
+        val was = state.value.mode; if (m == was) return
+        if (m == Mode.HEARTBEAT && (state.value.fm || !Heartbeat.available(state.value.current))) return
+        dropNext(); if (m != Mode.SHUFFLE) EngineHistory.clear()
         state.value = state.value.copy(mode = m)
+        if (m == Mode.HEARTBEAT) Heartbeat.start() else if (was == Mode.HEARTBEAT) Heartbeat.stop(restore = true)
     }
+    /** 换掉队列但不打断正在放的歌（心动模式用）：[index] 必须指向当前这首 */
+    internal fun replaceQueue(q: List<Track>, index: Int) { if (q.getOrNull(index)?.id == state.value.current?.id) { dropNext(); state.value = state.value.copy(queue = q, index = index) } }
 
     fun removeAt(i: Int) { dropNext();
         val s = state.value

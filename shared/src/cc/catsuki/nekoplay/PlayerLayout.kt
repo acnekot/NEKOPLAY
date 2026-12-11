@@ -36,6 +36,10 @@ object PlayerLayout {
     private val PHONE_DEF = mapOf("top" to listOf("device", "tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
     private val PC_DEF = mapOf("info" to emptyList(), "side" to listOf("device", "tr", "like", "dl", "mode", "sleep", "comment", "queue", "more"), "bottom" to emptyList())
 
+    /** 手机竖屏的播放页样式：false 经典，true 封面沉浸 */
+    var cover by mutableStateOf(false)
+        private set
+    fun useCover(v: Boolean) { cover = v; Plat.prefs("ui").edit().putBoolean("player_cover", v).apply() }
     var phone by mutableStateOf(PHONE_DEF)
     var pc by mutableStateOf(PC_DEF)
 
@@ -74,6 +78,7 @@ object PlayerLayout {
             d.mapValues { (_, v) -> v.filter { it in old || it == "like" || it == "tr" } }
         }
         pc = dec(k.getString("lay_pc2", null)) ?: PC_DEF
+        cover = k.getBoolean("player_cover", false)
         // 0.x 存下的布局里没有设备按钮：放到顶栏 / 竖栏最前面（没有远端会话时不显示）
         if (!k.getBoolean("lay_dev", false)) {
             if (slotOf(false, "device") == "hide") phone = phone + ("top" to listOf("device") + phone["top"].orEmpty())
@@ -106,12 +111,12 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
         }
         "tr" -> TextBtn("译", x.showTr) { x.toggleTr() }
         "desk" -> { val toggle = rememberDeskToggle(nav); TextBtn("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
-        "mode" -> Box(Modifier.size(44.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = listOf("列表循环", "单曲循环", "随机播放")[Now.state.value.mode.ordinal] }, contentAlignment = Alignment.Center) {
+        "mode" -> Box(Modifier.size(44.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }, contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedContent(x.st.mode, transitionSpec = {
                 (androidx.compose.animation.scaleIn(Motion.quick(), initialScale = 0.8f) + androidx.compose.animation.fadeIn(Motion.quick())) togetherWith
                     (androidx.compose.animation.scaleOut(Motion.quick(), targetScale = 0.8f) + androidx.compose.animation.fadeOut(Motion.quick()))
             }, label = "modeIcon") { m ->
-                NIcon(when (m) { Mode.LOOP_ALL -> NIcons.modeSeq; Mode.LOOP_ONE -> NIcons.modeOne; Mode.SHUFFLE -> NIcons.modeShuffle }, 22.dp)
+                NIcon(m.icon(), 22.dp)
             }
         }
         "sleep" -> SleepBtn()
@@ -168,6 +173,8 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
     LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp)) {
         item {
             ChipRow(listOf(if (Plat.isDesktop) "手机 / 侧拉" else "竖屏", if (Plat.isDesktop) "PC 宽屏" else "横屏 / 平板"), if (isPc) 1 else 0) { isPc = it == 1 }
+            if (!isPc) { Spacer(Modifier.height(14.dp)); Tag(tr("播放页样式")); Spacer(Modifier.height(8.dp))
+                ChipRow(listOf(tr("经典"), tr("封面沉浸")), if (PlayerLayout.cover) 1 else 0) { PlayerLayout.useCover(it == 1) } }
             Spacer(Modifier.height(14.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { if (isPc) PcPreview() else PhonePreview() }
             Spacer(Modifier.height(6.dp))
