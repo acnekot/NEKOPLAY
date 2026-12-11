@@ -191,6 +191,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         }
     }.getOrNull()
     override val systemPanels: Set<String> get() = setOf("bluetooth", "wifi")
+    override val notifyButtons: Boolean get() = true
     override fun openSystemPanel(kind: String) {
         val action = when (kind) {
             "bluetooth" -> android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
