@@ -96,7 +96,7 @@ val LocalLyricsActive = compositionLocalOf { true }
  */
 private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.12f, 1f)
 
-@Composable private fun LyricsFlow(l: List<LyricLine>, cur: Int, showTr: Boolean, offset: Long, onBlank: (() -> Unit)?, extraPx: Int) {
+@Composable internal fun LyricsFlow(l: List<LyricLine>, cur: Int, showTr: Boolean, offset: Long, onBlank: (() -> Unit)?, extraPx: Int) {
     val copy = rememberCopy()
     val tops = remember(l) { FloatArray(l.size) { -1f } }
     var measuredCount by remember(l) { mutableIntStateOf(0) }
@@ -224,15 +224,13 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
             onDragStopped = { v -> scope.launch { manual.animateDecay(v, androidx.compose.animation.core.exponentialDecay(.6f)) }; scheduleBack() })) {
         key(l) {
         Column(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, extraPx) }
-            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 22.dp, end = 30.dp, top = 8.dp)
+            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 22.dp, end = LYRIC_END_PAD.dp, top = 8.dp)
             .then(if (barOn) Modifier.drawBehind {
                 val a = barA.value; if (a <= .01f || l.isEmpty()) return@drawBehind
                 // 某一句（可以是两句之间）当前在屏幕上的中线：跟着每行自己的滚动和手动拖动
                 fun mid(i: Int) = tops[i] + offs[i].value + manual.value + rowH[i] / 2f
                 val f = barIdx.value.coerceIn(0f, l.lastIndex.toFloat()); val i0 = f.toInt(); val i1 = (i0 + 1).coerceAtMost(l.lastIndex)
-                val y = mid(i0) + (mid(i1) - mid(i0)) * (f - i0)
-                // 两行的歌词条也跟着拉长；单行比字略高一点
-                val h = maxOf((LyricPref.size * 1.35f).dp.toPx(), (rowH[i0] + (rowH[i1] - rowH[i0]) * (f - i0)) * .9f)
+                val y = mid(i0) + (mid(i1) - mid(i0)) * (f - i0); val h = (LyricPref.size * 1.15f).dp.toPx()
                 drawRect(accent.copy(alpha = a), Offset(0f, y - h / 2f), Size(3.dp.toPx(), h))
             } else Modifier)) {
             val sMax = LyricPref.activeScale.coerceIn(1f, 1.35f)
@@ -385,3 +383,6 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
 
 // ======================= 评论 =======================
 /** 评论列表保持原样；写评论 / 回复用底部的聊天式输入栏（跟着键盘上移，点评论内容就是回复那条） */
+
+/** 歌词列右边留白：放大的当前句已经按放大后的宽度换行，这里只留一点边 */
+internal const val LYRIC_END_PAD = 16

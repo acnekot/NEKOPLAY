@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -178,7 +179,7 @@ import kotlinx.coroutines.launch
             onDragStopped = { v -> scope.launch { manual.animateDecay(v, exponentialDecay(.6f)) }; scheduleBack() })) {
         key(l) {
         Column(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, extraPx) }
-            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 24.dp, end = 28.dp, top = 16.dp)) {
+            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 24.dp, end = LYRIC_END_PAD.dp, top = 16.dp)) {
             l.forEachIndexed { i, line ->
                 val distBand = kotlin.math.abs(i - cur).coerceAtMost(5)
                 AmllLineItem(
@@ -266,7 +267,10 @@ import kotlinx.coroutines.launch
         .then(if (blurDp > 0.1.dp) Modifier.blur(blurDp) else Modifier)
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
+        // 按当前句放大后的宽度换行，放大时右边不会被切
+        val sMax = LyricPref.activeScale.coerceIn(1f, 1.12f)
         Box(Modifier
+            .layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
             .graphicsLayer {
                 val sc = scaleAnim.value
                 scaleX = sc; scaleY = sc

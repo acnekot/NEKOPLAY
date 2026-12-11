@@ -38,4 +38,28 @@ class LyricTopAnchorTest {
             assertTrue(firstInk >= (h * .09f).toInt(), "当前句上沿 $firstInk 落进了顶部渐隐 ${(h * .09f).toInt()}")
         } finally { scene.close(); LyricPref.style = keepStyle; LyricPref.anchor = keepAnchor }
     }
+    /** 长歌词铺到靠近右边，当前句放大后也不出界（两种歌词流都看） */
+    @Test fun longLineUsesWidthWithoutClipping() {
+        TestEnv.init()
+        val keepStyle = LyricPref.style; val keepAnchor = LyricPref.anchor
+        try {
+            for (style in listOf(0, 3)) {
+                LyricPref.style = style; LyricPref.anchor = 2
+                val l = (0 until 6).map { LyricLine(it * 4000L, "abcdefghij".repeat(14), null) }
+                val w = 400; val h = 600
+                val scene = ImageComposeScene(w, h, Density(1f)) {
+                    CompositionLocalProvider(LocalPal provides Dark) { Box(Modifier.fillMaxSize().background(Dark.page)) { if (style == 3) AmllLyricsFlow(l, 0, false, 0L) else LyricsFlow(l, 0, false, 0L, null, 0) } }
+                }
+                try {
+                    var img = scene.render(0)
+                    repeat(20) { Thread.sleep(15); img = scene.render((it + 1) * 50_000_000L) }
+                    val px = img.toComposeImageBitmap().toPixelMap()
+                    val bg = px[w - 1, 2]
+                    fun ink(x: Int) = (0 until h).any { y -> val p = px[x, y]; abs(p.red - bg.red) + abs(p.green - bg.green) + abs(p.blue - bg.blue) > .3f }
+                    val right = (w - 1 downTo 0).firstOrNull { ink(it) } ?: -1
+                    assertTrue(right in (w - 32) until (w - 4), "样式 $style：最右边的字在 $right，应当靠近右边又不贴边")
+                } finally { scene.close() }
+            }
+        } finally { LyricPref.style = keepStyle; LyricPref.anchor = keepAnchor }
+    }
 }
