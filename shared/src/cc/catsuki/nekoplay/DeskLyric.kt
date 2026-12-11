@@ -199,7 +199,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
  * 悬浮歌词：当前句（唱过的部分染成主色）+ 下面一行（翻译或下一句）。
  * 字带深色描边，放在任何壁纸上都看得清；换句时新句从下面淡入。没锁时鼠标移上去出现半透明底板和控制条。
  */
-@Composable fun DeskLyricView(hover: Boolean, unlockReady: Boolean = false, unlockProgress: Float = 0f, compact: Boolean = false, onClose: () -> Unit) {
+@Composable fun DeskLyricView(hover: Boolean, unlockReady: Boolean = false, unlockProgress: Float = 0f, compact: Boolean = false, onMainLines: (Int) -> Unit = {}, onClose: () -> Unit) {
     val p = c
     val st by Now.state.collectAsState()
     val t = st.current
@@ -229,6 +229,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
     val main = remember(DeskLyric.size, DeskLyric.bold, Typo.family, tAlign) {
         TextStyle(fontSize = DeskLyric.size.sp, fontWeight = FontWeight(if (DeskLyric.bold) 800 else 500), fontFamily = Typo.family, textAlign = tAlign)
     }
+    // 手机屏窄，长句折成两行，第二行还放不下才省略
+    val mainMax = if (compact) 2 else 1
     val mainStrokePx = DeskLyric.size * .28f
     // Alpha layers are bounded by layout, but glyph ink can extend beyond its advance width.
     val inkInset = with(LocalDensity.current) {
@@ -243,7 +245,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             if (bgA > 0.005f) drawRect(p.page.copy(alpha = bgA))
             if (pv > 0f && !Look.flat) drawRect(p.k.copy(alpha = pv), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
         }) {
-        Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 18.dp, vertical = 6.dp), horizontalAlignment = hAlign, verticalArrangement = Arrangement.Center) {
+        // 手机上控制条放在歌词下面：歌词能一直拖到屏幕最上沿，点开控制条也不会把歌词往下挤
+        val bar: @Composable ColumnScope.() -> Unit = {
             // 控制条：正常悬停显示完整工具栏；锁定后悬停 3 秒显示解锁与回正，悬停计时期间显示柔和倒计时条
             Row(Modifier.height(30.dp).align(Alignment.CenterHorizontally).graphicsLayer { alpha = if (showUnlockHint) .9f else panel.value }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 @Composable fun I(icon: String, on: Boolean = false, act: () -> Unit) = Box(Modifier.size(30.dp).press(.92f) { act() }.background(if (on) p.p else Color.Transparent).nbf(1.dp, p.k), contentAlignment = Alignment.Center) { NIcon(icon, 15.dp, if (on) Color.White else p.k) }
@@ -263,7 +266,12 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                     }
                 }
             }
-            Spacer(Modifier.height(2.dp))
+        }
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = if (compact) 8.dp else 18.dp, vertical = if (compact) 2.dp else 6.dp),
+            horizontalAlignment = hAlign, verticalArrangement = if (compact) Arrangement.Top else Arrangement.Center,
+        ) {
+            if (!compact) { bar(); Spacer(Modifier.height(2.dp)) }
             // 换句：新句从下面淡入
             val contentAlign = when (DeskLyric.align) { 1 -> Alignment.CenterStart; 2 -> Alignment.CenterEnd; else -> Alignment.Center }
             androidx.compose.animation.AnimatedContent(text, Modifier.graphicsLayer { alpha = DeskLyric.textAlpha }, transitionSpec = {
@@ -272,9 +280,9 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             }, contentAlignment = contentAlign, label = "dl") { tx ->
                 var lay by remember { mutableStateOf<TextLayoutResult?>(null) }
                 Box(Modifier.padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
-                    if (DeskLyric.stroke) BasicText(tx, style = main.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(mainStrokePx, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(tx, style = main.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, onTextLayout = { lay = it })
-                    BasicText(tx, style = main.copy(color = accent), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.drawWithContent {
+                    if (DeskLyric.stroke) BasicText(tx, style = main.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(mainStrokePx, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = mainMax, overflow = TextOverflow.Ellipsis)
+                    BasicText(tx, style = main.copy(color = Color.White), maxLines = mainMax, overflow = TextOverflow.Ellipsis, onTextLayout = { lay = it; if (tx == text) onMainLines(it.lineCount) })
+                    BasicText(tx, style = main.copy(color = accent), maxLines = mainMax, overflow = TextOverflow.Ellipsis, modifier = Modifier.drawWithContent {
                         val f = when {
                             tx != text || !DeskLyric.karaoke -> 1f
                             cur == null -> 0f
@@ -297,9 +305,20 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                             return@drawWithContent
                         }
                         val lr = lay ?: return@drawWithContent
-                        val left = lr.getLineLeft(0); val w = lr.getLineRight(0) - left
-                        // Only the moving edge should cut the highlight; keep the first glyph's overhang.
-                        clipRect(left = -inkInset.roundToPx().toFloat(), right = left + w * f) { this@drawWithContent.drawContent() }
+                        // 两行时按字数比例先染满第一行再染第二行；只裁正在走的那条边，首字的出血保留
+                        val n = lr.lineCount
+                        val total = (0 until n).sumOf { (lr.getLineRight(it) - lr.getLineLeft(it)).toDouble() }.toFloat()
+                        var rest = total * f
+                        val bleed = inkInset.roundToPx().toFloat()
+                        for (k in 0 until n) {
+                            if (rest <= 0f) break
+                            val left = lr.getLineLeft(k); val w = lr.getLineRight(k) - left
+                            val top = if (k == 0) -bleed else lr.getLineTop(k)
+                            val bottom = if (k == n - 1) size.height + bleed else lr.getLineBottom(k)
+                            val right = if (rest >= w) size.width + bleed else left + rest
+                            clipRect(left = if (k == 0) -bleed else left - bleed, top = top, right = right, bottom = bottom) { this@drawWithContent.drawContent() }
+                            rest -= w
+                        }
                     })
                 }
             }
@@ -315,6 +334,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                     BasicText(subText, style = st2.copy(color = Color.White.copy(alpha = .9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            if (compact) { Spacer(Modifier.height(4.dp)); bar() }
         }
     }
 }

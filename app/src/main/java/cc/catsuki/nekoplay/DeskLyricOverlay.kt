@@ -161,7 +161,12 @@ private class DeskLyricWindow(private val ctx: Context) {
     private val lp = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, FLAGS, PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.START; x = 0; y = DeskLyric.y }
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START; x = 0; y = DeskLyric.y
+        // 竖屏时系统默认把悬浮窗挡在刘海/状态栏下面；放开后歌词能拖到屏幕最上沿
+        if (Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        else if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
 
     fun show(): Boolean {
         // 别在 ComposeView.apply 里调叫 Content() 的函数：会解析成 ComposeView.Content()，自己调自己直到栈溢出
@@ -189,10 +194,12 @@ private class DeskLyricWindow(private val ctx: Context) {
         owner.stop()
     }
 
-    private fun defaultY() = (ctx.resources.displayMetrics.heightPixels * .62f).toInt()
+    /** 整块屏幕的高度（含状态栏和导航栏）；displayMetrics 在有的机型上不算状态栏 */
+    private fun screenH() = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.height() else ctx.resources.displayMetrics.heightPixels
+    private fun defaultY() = (screenH() * .62f).toInt()
     private fun clamp(y: Int): Int {
         val h = view?.height ?: 0
-        return y.coerceIn(0, (ctx.resources.displayMetrics.heightPixels - h).coerceAtLeast(0))
+        return y.coerceIn(0, (screenH() - h).coerceAtLeast(0))
     }
     private fun moveTo(y: Int) { lp.y = clamp(y); update() }
     private fun update() { view?.let { runCatching { wm.updateViewLayout(it, lp) } } }
@@ -206,16 +213,17 @@ private class DeskLyricWindow(private val ctx: Context) {
     @Composable private fun LyricBar() {
         var hover by remember { mutableStateOf(false) }
         var touch by remember { mutableIntStateOf(0) }
+        var lines by remember { mutableIntStateOf(1) }
         LaunchedEffect(hover, touch) { if (hover) { delay(4000); hover = false } }
         val h = with(LocalDensity.current) {
-            val main = (DeskLyric.size * 1.45f).sp.toDp()
+            val main = (DeskLyric.size * 1.45f).sp.toDp() * lines.coerceIn(1, 2)
             val sub = if (DeskLyric.lineMode != 0) 2.dp + (DeskLyric.size * .52f * 1.45f).sp.toDp() else 0.dp
             56.dp + main + sub
         }
         Box(Modifier.fillMaxWidth().height(h)
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); touch++ } }
             .pointerInput(Unit) { detectTapGestures { hover = !hover } }) {
-            DeskLyricView(hover = hover, compact = true) { DeskLyric.on = false; DeskLyric.save() }
+            DeskLyricView(hover = hover, compact = true, onMainLines = { lines = it }) { DeskLyric.on = false; DeskLyric.save() }
         }
     }
 
