@@ -296,7 +296,7 @@ import kotlinx.coroutines.launch
                     BasicText(line.text, style = st, maxLines = 6)
                 }
                 if (showTr && line.tr != null) {
-                    T(line.tr, (LyricPref.size * .56f).coerceIn(12f, 18f), p.s, 600, lines = 4, lh = 1.45f, modifier = Modifier.padding(top = 6.dp))
+                    T(line.tr, LyricPref.trSp((LyricPref.size * .56f).coerceIn(12f, 18f)), p.s, 600, lines = 4, lh = 1.45f, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }

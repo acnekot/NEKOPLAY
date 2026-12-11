@@ -278,6 +278,11 @@ object LyricPref {
     var idleBackMs by mutableIntStateOf(3000)
     var accentBar by mutableStateOf(false)
     var customName by mutableStateOf("")
+    /** 译文字号（#111）：0 = 跟原来一样按歌词字号自动算，其余是固定字号，只改译文 */
+    var trSize by mutableIntStateOf(0)
+    const val TR_MIN = 10; const val TR_MAX = 32
+    /** 译文实际用的字号：没单独设时用各歌词样式原来的 [auto] */
+    fun trSp(auto: Float): Float = if (trSize > 0) trSize.toFloat() else auto
 
     private val k get() = Plat.prefs("ui")
     fun applyPreset(idx: Int) {
@@ -298,7 +303,7 @@ object LyricPref {
             .putInt("lyricAlign", align).putInt("lyricGap", gap).putInt("lyricScrollMs", scrollMs)
             .putInt("lyricStaggerMs", staggerMs).putFloat("lyricScale", activeScale)
             .putInt("lyricIdleMs", idleBackMs).putBoolean("lyricBar", accentBar)
-            .putString("lyricCustomName", customName).apply()
+            .putString("lyricCustomName", customName).putInt("lyricTrSize", trSize).apply()
     }
     fun load() {
         style = k.getInt("lyricStyle", 0).coerceIn(0, STYLES.lastIndex)
@@ -312,6 +317,7 @@ object LyricPref {
         idleBackMs = k.getInt("lyricIdleMs", if (style == 1) 1000 else 3000).coerceIn(500, 8000)
         accentBar = k.getBoolean("lyricBar", style == 1)
         customName = k.getString("lyricCustomName", "") ?: ""
+        trSize = k.getInt("lyricTrSize", 0).let { if (it <= 0) 0 else it.coerceIn(TR_MIN, TR_MAX) }
     }
     fun exportJson(): String = org.json.JSONObject()
         .put("format", "nekoplay-lyric-style-v1")
@@ -319,7 +325,7 @@ object LyricPref {
         .put("style", style).put("size", size).put("anchor", anchor).put("align", align)
         .put("gap", gap).put("scrollMs", scrollMs).put("staggerMs", staggerMs)
         .put("activeScale", activeScale.toDouble()).put("idleBackMs", idleBackMs)
-        .put("accentBar", accentBar).put("karaoke", UiPref.karaoke).put("blur", UiPref.lyricBlur)
+        .put("accentBar", accentBar).put("trSize", trSize).put("karaoke", UiPref.karaoke).put("blur", UiPref.lyricBlur)
         .toString(2)
     fun importJson(raw: String): String {
         val o = org.json.JSONObject(raw.trim())
@@ -333,6 +339,7 @@ object LyricPref {
         if (o.has("activeScale")) activeScale = o.optDouble("activeScale", activeScale.toDouble()).toFloat().coerceIn(1f, 1.35f)
         if (o.has("idleBackMs")) idleBackMs = o.optInt("idleBackMs", idleBackMs).coerceIn(500, 8000)
         if (o.has("accentBar")) accentBar = o.optBoolean("accentBar", accentBar)
+        if (o.has("trSize")) trSize = o.optInt("trSize", trSize).let { if (it <= 0) 0 else it.coerceIn(TR_MIN, TR_MAX) }
         if (o.has("karaoke") || o.has("blur")) {
             if (o.has("karaoke")) UiPref.karaoke = o.optBoolean("karaoke", UiPref.karaoke)
             if (o.has("blur")) UiPref.lyricBlur = o.optBoolean("blur", UiPref.lyricBlur)

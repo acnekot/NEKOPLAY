@@ -312,7 +312,7 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
                     InterludeDots(isCur, line.t, nextTime, offset)
                 } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
                     if (UiPref.karaoke && isCur && line.words != null && !browsing) KaraokeLine(line, offset) else T(line.text, LyricPref.size.toFloat(), p.k, 800, lines = 6, lh = 1.25f)
-                    if (showTr && line.tr != null) T(line.tr, Fs.SUB, p.s, lines = 4, lh = 1.45f, modifier = Modifier.padding(top = 4.dp))
+                    if (showTr && line.tr != null) T(line.tr, LyricPref.trSp(Fs.SUB.toFloat()), p.s, lines = 4, lh = 1.45f, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
