@@ -115,7 +115,6 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         val st by Now.state.collectAsState()
         val t = st.current
         val ltState = animateFloatAsState(if (nav.lyrics) 1f else 0f, spF, label = "ly")
-        val isLyricsTitle by remember { derivedStateOf { ltState.value > .5f } }
         val showBigTitle by remember { derivedStateOf { ltState.value < .45f } }
         val showSmallTitle by remember { derivedStateOf { ltState.value > .75f } }
         LaunchedEffect(t?.id) { t?.let { runCatching { LyricCache.get(it.id) } } }
@@ -161,7 +160,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).press { nav.player = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
                     // 矮屏不显示 NOW PLAYING / LYRICS 标题，省出高度给封面
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (coverOn) T(coverTitle(st), 15, p.k.copy(alpha = .85f), 700) else if (!Screen.short) T(if (isLyricsTitle && !wideP) "LYRICS" else if (st.fm) "PERSONAL FM" else "NOW PLAYING", 12, p.k.copy(alpha = .5f), 700, mono = true, ls = .14f) }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (coverOn) T(coverTitle(st), 15, p.k.copy(alpha = .85f), 700) else if (!Screen.short) TopTitle(if (st.fm) "PERSONAL FM" else "NOW PLAYING", !wideP) { ltState.value } }
                     // 顶栏右侧槽位（默认放「译」，只在歌词页显示）
                     if (t != null) { val x = BtnCtx(t, st, showTr) { showTr = !showTr }
                         PlayerLayout.keys(false, "top").forEach { k -> Box(if (k == "tr") Modifier.graphicsLayer { alpha = ltState.value } else Modifier) { PBtn(k, x) } } }
@@ -357,5 +356,15 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }
     }
     SkinLayersOverlay("player", 0f..399f)
+    }
+}
+
+/** 顶栏标题：跟着封面 / 歌词切换的进度在「NOW PLAYING」和「LYRICS」之间交叉淡入，旧的往上、新的从下面上来（只在绘制层读进度） */
+@Composable internal fun TopTitle(base: String, lyrics: Boolean, lt: () -> Float) {
+    val col = c.k.copy(alpha = .5f)
+    if (!lyrics) { T(base, 12, col, 700, mono = true, ls = .14f); return }
+    Box(contentAlignment = Alignment.Center) {
+        T(base, 12, col, 700, mono = true, ls = .14f, modifier = Modifier.graphicsLayer { val v = lt(); alpha = (1f - v / .6f).coerceIn(0f, 1f); translationY = -6.dp.toPx() * v })
+        T("LYRICS", 12, col, 700, mono = true, ls = .14f, modifier = Modifier.graphicsLayer { val v = lt(); alpha = ((v - .4f) / .6f).coerceIn(0f, 1f); translationY = 6.dp.toPx() * (1f - v) })
     }
 }

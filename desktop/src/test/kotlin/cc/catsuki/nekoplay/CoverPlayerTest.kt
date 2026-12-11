@@ -67,4 +67,17 @@ class CoverPlayerTest {
             System.getenv("COVER_SHOT")?.let { java.io.File(it).writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         } finally { scene.close() }
     }
+
+    /** 顶栏标题跟着进度交叉淡入：两头各只显示一个，中间两个都半透明 */
+    @Test fun topTitleCrossfades() {
+        TestEnv.init()
+        fun shot(v: Float): ByteArray {
+            val scene = ImageComposeScene(240, 40, Density(1f)) {
+                CompositionLocalProvider(LocalPal provides Dark) { Box(Modifier.fillMaxSize().background(Dark.page)) { TopTitle("NOW PLAYING", true) { v } } }
+            }
+            try { scene.render(0); return scene.render(50_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes } finally { scene.close() }
+        }
+        val a = shot(0f); val m = shot(.5f); val b = shot(1f)
+        assertTrue(!a.contentEquals(b) && !a.contentEquals(m) && !m.contentEquals(b), "三个进度应当画得不一样")
+    }
 }
