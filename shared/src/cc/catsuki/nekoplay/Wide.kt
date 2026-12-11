@@ -383,7 +383,7 @@ import kotlinx.coroutines.launch
             T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f)); LinkBtn("清空待播") { Ctl.clearUpcoming() }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, bottom = 12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, bottom = LOCATE_CLEARANCE)) {
             itemsIndexed(st.queue, key = { i, x -> rowKey(i, x.id) }, contentType = { _, _ -> "track" }) { i, x ->
                 TrackRow(x, i == st.index, null) { Ctl.playAt(i) }
             }
