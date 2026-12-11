@@ -89,7 +89,8 @@
     {"name": "source.resolvePlayback", "platforms": ["desktop","android","ios"], "note": "有系统密钥库"},
     {"name": "auth.slot.web", "platforms": ["android","ios"], "note": "有系统密钥库，且有隔离的 WebView（安卓要 MULTI_PROFILE）"},
     {"name": "lan.serve", "platforms": ["desktop"], "note": "桌面端"},
-    {"name": "lan.discover", "platforms": ["desktop"], "note": "桌面端"}
+    {"name": "lan.discover", "platforms": ["desktop"], "note": "桌面端"},
+    {"name": "lan.serveOnline", "platforms": ["desktop"], "note": "桌面端"}
   ],
   "levels": {"player.remote": 2},
   "snapshots": {

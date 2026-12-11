@@ -23,6 +23,7 @@ import kotlin.concurrent.thread
 
 /**
  * 桌面端的局域网投放服务（#46）：给选中的歌开一个带随机令牌的 HTTP 地址，音箱、电视来拉取播放。
+ * - 在线歌（#114）由本机代取音源地址再转出去，接收端只看得到这个局域网地址
  * - 只有开出去的令牌能拉到文件，地址收回后立刻 404，正在传的连接也断开
  * - 只回应本机和局域网地址来的连接；只认 GET / HEAD，支持单段 Range（拖进度、断点续传）
  * - 第一次投放时才开端口，全部收回后关掉；[IDLE_MS] 没人来拉的地址自动收回
@@ -33,7 +34,7 @@ internal object LanServer : LanHost {
     const val MAX_CONN = 16
     private const val MAX_HEAD = 8 * 1024
 
-    private class Entry(val token: String, val owner: String, val file: File, val name: String, val mime: String, @Volatile var lastHit: Long) {
+    private class Entry(val token: String, val owner: String, val file: File?, val name: String, val mime: String, @Volatile var lastHit: Long, val remote: LanRelay.Remote? = null) {
         val socks: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     }
     private val entries = ConcurrentHashMap<String, Entry>()
@@ -68,17 +69,27 @@ internal object LanServer : LanHost {
         runCatching { server?.close() }; server = null
     }
 
-    override fun serve(owner: String, file: File, name: String, mime: String, peer: String?): LanHost.Served {
+    override fun serve(owner: String, file: File, name: String, mime: String, peer: String?): LanHost.Served =
+        open(owner, peer) { token -> Entry(token, owner, file, name, mime, now()) }.let { (url, _) -> LanHost.Served(url, file.length()) }
+
+    /** 在线歌（#114）：先试拉一下音源地址拿到大小、确认能取，再开局域网地址；之后每次请求由本机代取 */
+    override fun serveRemote(owner: String, upstream: String, name: String, mime: String, peer: String?, refresh: (() -> String)?): LanHost.Served {
+        val r = LanRelay.probe(upstream, refresh)
+        return open(owner, peer) { token -> Entry(token, owner, null, name, mime, now(), r) }.let { (url, _) -> LanHost.Served(url, r.size) }
+    }
+
+    private fun open(owner: String, peer: String?, make: (String) -> Entry): Pair<String, Entry> {
         sweep()
         entries.values.filter { it.owner == owner }.sortedBy { it.lastHit }.let { mine ->
             mine.take((mine.size - MAX_PER_OWNER + 1).coerceAtLeast(0)).forEach { drop(it) }
         }
         val token = ByteArray(16).also { rnd.nextBytes(it) }.joinToString("") { "%02x".format(it) }
-        entries[token] = Entry(token, owner, file, name, mime, now())
+        val e = make(token)
+        entries[token] = e
         val p = ensureServer()
         val ip = localAddressFor(peer)
         val host = if (ip is Inet4Address) ip.hostAddress else "[" + ip.hostAddress.substringBefore('%') + "]"
-        return LanHost.Served("http://$host:$p/$token/" + URLEncoder.encode(name, "UTF-8").replace("+", "%20"), file.length())
+        return "http://$host:$p/$token/" + URLEncoder.encode(e.name, "UTF-8").replace("+", "%20") to e
     }
 
     override fun stop(owner: String, url: String?): Int {
@@ -156,9 +167,14 @@ internal object LanServer : LanHost {
         if (method != "GET" && method != "HEAD") return status(405, "Method Not Allowed", "Allow: GET, HEAD\r\n")
         val token = path.trimStart('/').substringBefore('/').substringBefore('?')
         val e = entries[token] ?: return status(404, "Not Found")
-        if (!e.file.isFile) return status(404, "Not Found")
         e.lastHit = now()
-        val size = e.file.length()
+        e.remote?.let { r ->
+            e.socks += s
+            try { return LanRelay.respond(r, method == "HEAD", hs["range"], keep, e.mime, out, { entries[token] === e }, ::status) }
+            finally { e.socks -= s; e.lastHit = now() }
+        }
+        val file = e.file?.takeIf { it.isFile } ?: return status(404, "Not Found")
+        val size = file.length()
         val range = when (val r = parseRange(hs["range"], size)) {
             RangeResult.Bad -> return status(416, "Range Not Satisfiable", "Content-Range: bytes */$size\r\n")
             is RangeResult.Part -> r.from..r.to
@@ -169,16 +185,14 @@ internal object LanServer : LanHost {
         sb.append(if (range != null) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
         sb.append("Content-Type: ${e.mime}\r\nContent-Length: $len\r\nAccept-Ranges: bytes\r\n")
         if (range != null) sb.append("Content-Range: bytes ${range.first}-${range.last}/$size\r\n")
-        // DLNA 设备要这两个头才肯拖进度（ORG_OP=01：支持按字节跳转）
-        sb.append("transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000\r\n")
-        sb.append("Cache-Control: no-store\r\n")
+        sb.append(DLNA_HEADERS)
         if (!keep) sb.append("Connection: close\r\n")
         sb.append("\r\n")
         out.write(sb.toString().toByteArray())
         if (method == "HEAD") { out.flush(); return keep }
         e.socks += s
         try {
-            RandomAccessFile(e.file, "r").use { f ->
+            RandomAccessFile(file, "r").use { f ->
                 f.seek(from)
                 val b = ByteArray(64 * 1024); var left = len
                 while (left > 0) {
@@ -192,6 +206,10 @@ internal object LanServer : LanHost {
         e.lastHit = now()
         return keep
     }
+
+    /** DLNA 设备要这两个头才肯拖进度（ORG_OP=01：支持按字节跳转） */
+    const val DLNA_HEADERS = "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;" +
+        "DLNA.ORG_FLAGS=01700000000000000000000000000000\r\nCache-Control: no-store\r\n"
 
     sealed class RangeResult {
         object Whole : RangeResult()

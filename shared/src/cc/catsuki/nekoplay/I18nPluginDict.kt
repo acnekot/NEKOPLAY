@@ -40,7 +40,9 @@ internal object I18nPluginDict {
         "本机与局域网" to "Local Network",
         "访问本机或局域网里的设备（自建服务器、本地模型、路由器等）" to "Access this device or devices on your local network (self-hosted servers, local models, routers, etc.)",
         "向局域网提供歌曲" to "Share Songs on Local Network",
-        "把本地或已下载的歌临时放到局域网地址上，让音箱、电视等设备来拉取播放（投放用）" to "Temporarily share local or downloaded songs at a local network address so speakers, TVs and other devices can play them (for casting)",
+        "把本地、已下载或在线的歌临时放到局域网地址上，让音箱、电视等设备来拉取播放（投放用；在线歌由本机代取，不把音源登录信息给设备）" to
+            "Temporarily share local, downloaded or online songs at a local network address so speakers, TVs and other devices can play them " +
+            "(for casting; online songs are fetched by this device and source sign-in details are never sent to the device)",
         // 安装确认与来源
         "官方插件仓库" to "Official plugin repository", "订阅" to "Subscription", "网址" to "URL", "本地文件" to "Local file",
         "备份恢复" to "Restored from backup", "未记录（旧版本安装）" to "Unknown (installed by an older version)",
@@ -238,7 +240,7 @@ internal object I18nPluginDict {
         "本机与局域网" to "ローカルネットワーク",
         "访问本机或局域网里的设备（自建服务器、本地模型、路由器等）" to "この端末やローカルネットワーク上の機器にアクセス（自前のサーバー、ローカルモデル、ルーターなど）",
         "向局域网提供歌曲" to "ローカルネットワークに曲を公開",
-        "把本地或已下载的歌临时放到局域网地址上，让音箱、电视等设备来拉取播放（投放用）" to "ローカルの曲やダウンロード済みの曲を一時的にローカルネットワーク上のアドレスで公開し、スピーカーやテレビなどで再生できるようにします（キャスト用）",
+        "把本地、已下载或在线的歌临时放到局域网地址上，让音箱、电视等设备来拉取播放（投放用；在线歌由本机代取，不把音源登录信息给设备）" to "ローカル・ダウンロード済み・オンラインの曲を一時的にローカルネットワーク上のアドレスで公開し、スピーカーやテレビなどで再生できるようにします（キャスト用。オンラインの曲はこの端末が取得し、音源のログイン情報は機器に渡しません）",
         // 安装确认与来源
         "官方插件仓库" to "公式プラグインリポジトリ", "订阅" to "購読", "网址" to "URL", "本地文件" to "ローカルファイル",
         "备份恢复" to "バックアップから復元", "未记录（旧版本安装）" to "不明（旧バージョンでインストール）",

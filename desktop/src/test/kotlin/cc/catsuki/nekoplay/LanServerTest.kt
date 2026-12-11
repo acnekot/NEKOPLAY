@@ -116,7 +116,7 @@ class LanServerTest {
             val t = localTrack("a.mp3")
             assertTrue(runCatching { no.call("serve", PluginBridge.trackJson(t)) }.exceptionOrNull()?.message.orEmpty().contains("lan.serve"))
             val online = Track("@x:1", "在线", "a", "b", 1, null)
-            assertTrue(runCatching { s.call("serve", PluginBridge.trackJson(online)) }.exceptionOrNull()?.message.orEmpty().contains("本地歌或已下载"))
+            assertTrue(runCatching { s.call("serve", PluginBridge.trackJson(online)) }.exceptionOrNull()?.message.orEmpty().contains("音源插件"))
             val txt = localTrack("note.txt")
             assertTrue(runCatching { s.call("serve", PluginBridge.trackJson(txt)) }.exceptionOrNull()?.message.orEmpty().contains(".txt"))
             assertEquals(JSONArray("[true,true]").toString(), (s.call("has") as JSONArray).toString())

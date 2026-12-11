@@ -44,6 +44,8 @@ object PluginFeatures {
         Cond("auth.slot.web", listOf("android", "ios"), "有系统密钥库，且有隔离的 WebView（安卓要 MULTI_PROFILE）") { vault && Plat.impl.hasIsolatedWebView },
         Cond("lan.serve", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
         Cond("lan.discover", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
+        // #114：nk.lan.serve 也能投没下载的在线歌（本机代取音频）
+        Cond("lan.serveOnline", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
     )
 
     /** 历史版本本体的能力，插件仓用来检查「老本体上能退回或提示更新」 */

@@ -32,7 +32,7 @@ object PluginPerms {
         Perm("backup.snapshot", "配置快照", "在你确认后把选中的设置、插件、歌单等生成快照交给插件（不含账号），或用插件带来的快照恢复", Risk.MID),
         Perm("accounts.migrate", "迁移账号", "在你逐个确认后，把选中账号的登录状态加密交给指定的另一台设备，或导入别的设备交过来的；插件看不到内容", Risk.HIGH),
         Perm("credentials.sync", "同步登录数据", "在你确认后把选中账号的登录状态加密导出，或把别的设备导出的导入本机；插件看不到内容", Risk.HIGH),
-        Perm("lan.serve", "向局域网提供歌曲", "把本地或已下载的歌临时放到局域网地址上，让音箱、电视等设备来拉取播放（投放用）", Risk.HIGH),
+        Perm("lan.serve", "向局域网提供歌曲", "把本地、已下载或在线的歌临时放到局域网地址上，让音箱、电视等设备来拉取播放（投放用；在线歌由本机代取，不把音源登录信息给设备）", Risk.HIGH),
     )
     private val BY_ID = ALL.associateBy { it.id }
     private val ALIAS = mapOf("net" to "network", "http" to "network", "local-network" to "lan", "lyrics" to "lyric")
