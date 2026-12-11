@@ -22,6 +22,19 @@ object LocalMusic {
     }
     fun byId(id: String) = list.value.firstOrNull { it.id == id }
 
+    /** 扫描时没读到时长的歌，播放时由解码器补上并存下来（#94） */
+    fun fillDuration(id: String, ms: Long) {
+        val cur = list.value
+        if (ms <= 0 || cur.none { it.id == id && it.durationMs <= 0 }) return
+        val next = cur.map { if (it.id == id && it.durationMs <= 0) it.copy(durationMs = ms) else it }
+        list.value = next
+        save(next)
+    }
+    private fun save(tracks: List<Track>) {
+        val a = JSONArray(); tracks.forEach { a.put(it.toJson()) }
+        kv.edit().putString("list", a.toString()).apply()
+    }
+
     suspend fun scan() {
         scanning = true
         try {
@@ -31,8 +44,7 @@ object LocalMusic {
                 Track("local:" + Integer.toHexString(s.path.hashCode()), s.title, s.artist, s.album, s.durationMs, null, emptyList(), "", uri)
             }.sortedBy { it.title.lowercase() }
             list.value = tracks
-            val a = JSONArray(); tracks.forEach { a.put(it.toJson()) }
-            kv.edit().putString("list", a.toString()).apply()
+            save(tracks)
         } finally { scanning = false }
     }
 }

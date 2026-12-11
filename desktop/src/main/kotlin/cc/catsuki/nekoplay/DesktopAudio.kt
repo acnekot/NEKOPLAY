@@ -66,6 +66,10 @@ internal class MpvAudio : Audio {
     @Volatile private var resetState = false
     @Volatile private var pos = 0L
     @Volatile private var bufPos = 0L
+    /** 总时长只认「正在放的这首」：loadfile 是异步的，刚切歌时 mpv 可能还报上一首的 duration */
+    @Volatile private var curSrc: String? = null
+    @Volatile private var nextSrc: String? = null
+    @Volatile private var dur = 0L
 
     init {
         Thread {
@@ -77,7 +81,7 @@ internal class MpvAudio : Audio {
                 val paused = str("pause") == "yes"
                 val eof = str("eof-reached") == "yes"
                 val pp = str("playlist-pos")?.toIntOrNull() ?: 0
-                if (pp > 0) { cmd("playlist-remove", "0"); java.awt.EventQueue.invokeLater { listener?.onAdvanced() } }
+                if (pp > 0) { cmd("playlist-remove", "0"); curSrc = nextSrc; nextSrc = null; dur = 0; java.awt.EventQueue.invokeLater { listener?.onAdvanced() } }
                 val buf = str("paused-for-cache") == "yes"
                 if (!failed && System.currentTimeMillis() - openedAt > 4000 && str("idle-active") == "yes" && str("path").isNullOrEmpty()) {
                     failed = true; opened = false; playing = false
@@ -87,6 +91,7 @@ internal class MpvAudio : Audio {
                 }
                 pos = (num("time-pos") * 1000).toLong()
                 bufPos = (num("demuxer-cache-time") * 1000).toLong()
+                if (dur <= 0 && curSrc != null && str("path") == curSrc) dur = (num("duration") * 1000).toLong().coerceAtLeast(0)
                 playing = !paused && !eof
                 java.awt.EventQueue.invokeLater {
                     if (playing != lastPlaying) { lastPlaying = playing; listener?.onPlaying(playing) }
@@ -119,7 +124,7 @@ internal class MpvAudio : Audio {
 
     override fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, startMs, autoplay, onlyOnline = true)
     override fun clearOnline() {
-        opened = false; playing = false
+        opened = false; playing = false; curSrc = null; nextSrc = null; dur = 0
         cmd("stop")
         listener?.onPlaying(false)
     }
@@ -135,7 +140,9 @@ internal class MpvAudio : Audio {
             check(ll.mpv_set_property_string(hh, "options/log-file", log) >= 0) { "无法切换播放日志" }
             onlineOnly = onlyOnline
         }
+        val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
         ended = false; opened = true; failed = false; playing = false; resetState = true; pos = startMs; openedAt = System.currentTimeMillis()
+        curSrc = src; nextSrc = null; dur = 0
         synchronized(rateLock) {
             if (lastSpeed != 1f || lastPitchLinked == true) {
                 runCatching {
@@ -147,7 +154,6 @@ internal class MpvAudio : Audio {
         }
         applyStreamHeaders(url)
         lib.mpv_set_property_string(h, "pause", if (autoplay) "no" else "yes")
-        val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
         val opts = "start=${startMs / 1000.0}" + if (onlyOnline) ",cache-on-disk=no" else ""
         if (newLoadfile) cmd("loadfile", src, "replace", "-1", opts)
         else cmd("loadfile", src, "replace", opts)
@@ -158,9 +164,10 @@ internal class MpvAudio : Audio {
         // 请求头用 loadfile 的单文件选项带上：改全局选项会让正在放的这首在拖动 / 断线重连时用错 Referer
         val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
         val opts = mpvFileOptions(MediaHeaders.forUrl(url))
+        nextSrc = src
         if (newLoadfile) cmd("loadfile", src, "append", "-1", opts) else cmd("loadfile", src, "append", opts)
     }
-    override fun clearNext() { if (lib == null || h == null) return; val n = str("playlist-count")?.toIntOrNull() ?: 0; for (i in n - 1 downTo 1) cmd("playlist-remove", i.toString()) }
+    override fun clearNext() { nextSrc = null; if (lib == null || h == null) return; val n = str("playlist-count")?.toIntOrNull() ?: 0; for (i in n - 1 downTo 1) cmd("playlist-remove", i.toString()) }
     override fun play() { h?.let { lib!!.mpv_set_property_string(it, "pause", "no") } }
     override fun pause() { playing = false; h?.let { lib!!.mpv_set_property_string(it, "pause", "yes") } }
     override fun seek(ms: Long) { cmd("seek", (ms / 1000.0).toString(), "absolute"); pos = ms; ended = false }
@@ -168,6 +175,7 @@ internal class MpvAudio : Audio {
     override val idle get() = !opened
     override val position get() = pos
     override val buffered get() = bufPos
+    override val duration get() = dur
     override fun isCached(key: String) = false
     override fun cacheBytes() = 0L
     override fun clearCache() {}

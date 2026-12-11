@@ -75,6 +75,8 @@ interface Audio {
     val position: Long
     /** 已经缓冲（下载）到的位置 */
     val buffered: Long
+    /** 解码器读到的当前这首总时长（毫秒，0 = 未知）；曲目信息里没有时长时用它补（#94） */
+    val duration: Long get() = 0L
     /** 某个缓存键是否已经完整缓存 */
     fun isCached(key: String): Boolean
     fun cacheBytes(): Long
