@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
@@ -199,7 +200,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
  * 悬浮歌词：当前句（唱过的部分染成主色）+ 下面一行（翻译或下一句）。
  * 字带深色描边，放在任何壁纸上都看得清；换句时新句从下面淡入。没锁时鼠标移上去出现半透明底板和控制条。
  */
-@Composable fun DeskLyricView(hover: Boolean, unlockReady: Boolean = false, unlockProgress: Float = 0f, compact: Boolean = false, onMainLines: (Int) -> Unit = {}, onClose: () -> Unit) {
+@Composable fun DeskLyricView(hover: Boolean, unlockReady: Boolean = false, unlockProgress: Float = 0f, compact: Boolean = false, onMainLines: (Int) -> Unit = {},
+                            onHitRect: (Rect?) -> Unit = {}, onClose: () -> Unit) {
     val p = c
     val st by Now.state.collectAsState()
     val t = st.current
@@ -222,6 +224,9 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
     val showUnlockHint = DeskLyric.locked && !unlockReady && unlockProgress > 0.1f
     val panel = androidx.compose.animation.core.animateFloatAsState(if (showBar || showUnlock) 1f else 0f, Motion.standard(), label = "pn")
     val panelVisible by remember { derivedStateOf { panel.value > 0.01f } }
+    // 手机悬浮窗只让歌词本身接收点击：报告歌词所占的区域，控制条出现时报 null（整条）
+    val hit = remember { DeskHit() }; val hitCb by rememberUpdatedState(onHitRect)
+    LaunchedEffect(panelVisible || showUnlockHint, hit.main, hit.sub, sub.isNotEmpty()) { hitCb(hit.rect(panelVisible || showUnlockHint, sub.isNotEmpty())) }
     val ink = Color(0xFF0E1015)
     val accent = DeskLyric.COLORS.getOrNull(DeskLyric.colorIdx) ?: p.p
     val tAlign = when (DeskLyric.align) { 1 -> TextAlign.Start; 2 -> TextAlign.End; else -> TextAlign.Center }
@@ -274,9 +279,10 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             if (!compact) { bar(); Spacer(Modifier.height(2.dp)) }
             // 换句：新句从下面淡入
             val contentAlign = when (DeskLyric.align) { 1 -> Alignment.CenterStart; 2 -> Alignment.CenterEnd; else -> Alignment.Center }
-            androidx.compose.animation.AnimatedContent(text, Modifier.graphicsLayer { alpha = DeskLyric.textAlpha }, transitionSpec = {
-                (androidx.compose.animation.fadeIn(Motion.standard()) + androidx.compose.animation.slideInVertically(Motion.standard()) { it / 4 }) togetherWith
-                    androidx.compose.animation.fadeOut(Motion.quick())
+            androidx.compose.animation.AnimatedContent(text, Modifier.graphicsLayer { alpha = DeskLyric.textAlpha }.hitTrack(compact) { hit.main = it }, transitionSpec = {
+                // 手机上不做尺寸动画：悬浮窗跟着歌词大小变，换句时只变两次
+                ((androidx.compose.animation.fadeIn(Motion.standard()) + androidx.compose.animation.slideInVertically(Motion.standard()) { it / 4 }) togetherWith
+                    androidx.compose.animation.fadeOut(Motion.quick())).using(if (compact) null else androidx.compose.animation.SizeTransform())
             }, contentAlignment = contentAlign, label = "dl") { tx ->
                 var lay by remember { mutableStateOf<TextLayoutResult?>(null) }
                 Box(Modifier.padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
@@ -328,7 +334,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                 }
                 val showSub = sub.isNotEmpty()
                 val subText = if (showSub) sub else " "
-                Box(Modifier.padding(top = 2.dp).graphicsLayer { alpha = if (showSub) DeskLyric.textAlpha else 0f }
+                Box(Modifier.padding(top = 2.dp).hitTrack(compact) { hit.sub = it }.graphicsLayer { alpha = if (showSub) DeskLyric.textAlpha else 0f }
                     .padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
                     if (DeskLyric.stroke && showSub) BasicText(subText, style = st2.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(DeskLyric.size * .16f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicText(subText, style = st2.copy(color = Color.White.copy(alpha = .9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
