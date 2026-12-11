@@ -129,8 +129,9 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
         if (SearchSource.labels.size > 1) LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(SearchSource.options) { _, (l, key) ->
                 val on = key == SearchSource.key
-                Box(Modifier.press { if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), if (SEARCH_KINDS[type] !in (Plugins.get(key)?.searchTypes ?: emptySet())) 0 else type) } }
-                    .then(if (on) Modifier.background(p.p) else Modifier).nbf(1.dp, if (on) p.p else p.l2).padding(horizontal = 12.dp, vertical = 5.dp)) { T(l, 12, if (on) Color.White else p.s, 700) }
+                SmallBtn(l, on = on, color = p.s, hit = false) {
+                    if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), if (SEARCH_KINDS[type] !in (Plugins.get(key)?.searchTypes ?: emptySet())) 0 else type) }
+                }
             }
         }
         LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,7 +140,7 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
             items(SEARCH_TYPES.indices.filter { SEARCH_KINDS[it] in kinds }) { i ->
                 val l = SEARCH_TYPES[i]
                 val on = i == type
-                Box(Modifier.press { if (!on) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i } }.background(if (on) p.k else Color.Transparent).nbf(1.dp, p.k).padding(horizontal = 14.dp, vertical = 6.dp)) { T(tr(l), 13, if (on) p.tagFg else p.k, 700) }
+                ChipBtn(tr(l), on) { if (!on) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i } }
             }
         }
         val ls = rememberLazyListState()
@@ -158,7 +159,7 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
                 items(history, key = { "h$it" }) { h ->
                     Row(Modifier.fillMaxWidth().height(48.dp).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).fillMaxHeight().press { go(h) }, verticalAlignment = Alignment.CenterVertically) { NIcon(NIcons.clockSmall, 14.dp, p.s); Spacer(Modifier.width(10.dp)); T(h, 16) }
-                        Box(Modifier.size(44.dp).press { saveHistory(history - h) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp) }
+                        IconHit(NIcons.close, Sz.ICON_ROW) { saveHistory(history - h) }
                     }
                 }
                 if (hot.isNotEmpty()) {
@@ -179,14 +180,14 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
                     if (r.playlists.isNotEmpty()) item { Box(Modifier.padding(top = 18.dp)) { TagRow("ONLINE", 12.dp) } }
                 }
                 if (busy && (r == null || r.empty)) item { T("SEARCHING", 12, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 18.dp)) }
-                if (r != null && r.empty) item { T("NO RESULTS", 12, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 18.dp)) }
+                if (r != null && r.empty) item { StatusText("NO RESULTS", Modifier.padding(vertical = 24.dp)) }
                 if (r != null) {
                     itemsIndexed(r.tracks, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(r.tracks, i) } }
                     items(r.albums, key = { "a" + it.id }, contentType = { "row" }) { al -> ListRow({ Cover(al.pic, 56.dp, al.name) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · ")) { nav.push(Page.Album(al.id, al.name, al.pic)) } }
                     items(r.artists, key = { "r" + it.id }, contentType = { "row" }) { ar -> ListRow({ Cover(ar.pic, 56.dp, ar.name) }, ar.name, "${two(ar.songs)} 首 · ${two(ar.albums)} 张专辑") { nav.push(Page.Artist(ar.id, ar.name)) } }
                     items(r.playlists, key = { "p" + it.id }, contentType = { "row" }) { pl -> ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } }
                     items(r.users, key = { "u" + it.uid }, contentType = { "row" }) { u -> ListRow({ Cover(u.avatar, 56.dp, u.name) }, u.name, u.signature.ifBlank { "${Plugins.sourceName(u.uid) ?: "在线"}用户" }) { nav.push(Page.User(u.uid, u.name)) } }
-                    if (busy && !r.empty) item { T("LOADING", 12, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 18.dp)) }
+                    if (busy && !r.empty) item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
                 }
             }
         }

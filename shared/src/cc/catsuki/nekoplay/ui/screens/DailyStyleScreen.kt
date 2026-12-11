@@ -40,7 +40,7 @@ const val STYLE_MAX_TAGS = 5
     LaunchedEffect(songs, picked) { if (songs != null && picked == null && err == null) open = true }
     val list = songs.orEmpty()
     val pickedNames = picked?.let { pk -> groups?.firstOrNull { it.id == pk.group }?.tags?.filter { it.first in pk.tags }?.map { it.second } }.orEmpty()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 DailyTabs(nav, 1)
@@ -66,7 +66,7 @@ const val STYLE_MAX_TAGS = 5
                 Spacer(Modifier.height(12.dp)); Rule()
                 when {
                     err != null && list.isEmpty() -> T(tr("加载失败：") + err, 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
-                    songs == null -> T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
+                    songs == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     list.isEmpty() -> T(if (picked == null) tr("还没选风格") else "NO TRACKS", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
                 }
             }
@@ -87,42 +87,30 @@ const val STYLE_MAX_TAGS = 5
     var sel by remember(picked) { mutableStateOf(picked?.tags.orEmpty()) }
     val g = groups[gi.coerceIn(0, groups.lastIndex)]
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).nbf(1.dp, p.k).padding(14.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            groups.forEachIndexed { i, x ->
-                val on = i == gi
-                Column(Modifier.press { gi = i }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    T(x.name, 15, if (on) p.k else p.s, if (on) 800 else 500)
-                    Box(Modifier.padding(top = 3.dp).width(18.dp).height(2.dp).background(if (on) p.p else Color.Transparent))
-                }
-            }
+        // 组切换和页顶「默认推荐 / 风格推荐」一个样式：框里一排 chip，选中的墨色底
+        Row(Modifier.nbf(1.dp, p.k)) {
+            groups.forEachIndexed { i, x -> ChipBtn(x.name, i == gi, border = false) { gi = i } }
         }
         Spacer(Modifier.height(14.dp))
         g.tags.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (id, name) ->
                     val on = selGroup == g.id && id in sel
-                    Box(Modifier.weight(1f).height(36.dp).press {
+                    ChipBtn(name, on, Modifier.weight(1f)) {
                         when {
                             selGroup != g.id -> { selGroup = g.id; sel = listOf(id) }
                             on -> sel = sel - id
                             sel.size >= STYLE_MAX_TAGS -> nav.toast = tr("最多选 5 个标签")
                             else -> sel = sel + id
                         }
-                    }.background(if (on) p.p.copy(alpha = .16f) else Color.Transparent).nbf(1.dp, if (on) p.p else p.s.copy(alpha = .4f)),
-                        contentAlignment = Alignment.Center) { T(name, 13, if (on) p.p else p.k, if (on) 700 else 500, lines = 1) }
+                    }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row {
-            Box(Modifier.weight(1f).height(42.dp).press { onCancel() }.nbf(1.dp, p.k), contentAlignment = Alignment.Center) { T(tr("取消"), 14, w = 700) }
-            Spacer(Modifier.width(12.dp))
-            val ok = selGroup != null && sel.isNotEmpty()
-            Box(Modifier.weight(1f).height(42.dp).press { if (ok) onOk(selGroup!!, sel) else nav.toast = tr("至少选 1 个标签") }.background(p.p), contentAlignment = Alignment.Center) {
-                T(tr("确认"), 14, Color.White, 700)
-            }
-        }
+        val ok = selGroup != null && sel.isNotEmpty()
+        DialogBtns("取消", "确认", onCancel = onCancel) { if (ok) onOk(selGroup!!, sel) else nav.toast = tr("至少选 1 个标签") }
     }
 }
 
@@ -133,12 +121,10 @@ const val STYLE_MAX_TAGS = 5
     Row(Modifier.nbf(1.dp, p.k)) {
         listOf("默认推荐", "风格推荐").forEachIndexed { i, l ->
             val on = i == sel
-            Box(Modifier.press {
-                if (on) return@press
+            ChipBtn(l, on, border = false) {
+                if (on) return@ChipBtn
                 val to = if (i == 0) Page.Detail("daily", "daily", "每日推荐", Store.daily.value.firstOrNull()?.cover) else Page.DailyStyle
                 if (nav.stack.isNotEmpty()) nav.stack[nav.stack.lastIndex] = to else nav.push(to)
-            }.background(if (on) p.k else Color.Transparent).padding(horizontal = 16.dp, vertical = 7.dp)) {
-                T(trKnown(l), 13, if (on) p.tagFg else p.k, 700)
             }
         }
     }
@@ -148,11 +134,4 @@ const val STYLE_MAX_TAGS = 5
 fun dailyHistoryOn() = SourceApi.loggedIn && HomeSrc.has("historyDates")
 
 /** 每日推荐页封面右侧底部的「历史日推」入口：小方块按钮，底边和封面底边对齐 */
-@Composable fun DailyHistoryBtn(nav: Nav) {
-    val p = c
-    Row(Modifier.press(.96f) { nav.push(Page.History) }.height(30.dp).nbf(1.dp, p.k).padding(start = 10.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        T(tr("历史日推"), 12, p.k, 700, ls = .04f)
-        Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 12.dp, p.k)
-    }
-}
+@Composable fun DailyHistoryBtn(nav: Nav) = SmallBtn("历史日推", trailing = NIcons.chevronRight, hit = false) { nav.push(Page.History) }

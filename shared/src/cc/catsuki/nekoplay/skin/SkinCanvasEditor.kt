@@ -173,7 +173,7 @@ private val PLAYER_CANVAS_NODES = listOf(
         TagRow("LAYERS · 图层面板 (${editing.layers.size})")
         T(tr("支持背景层(0~99)、内容层(100~299)、前景层(300~399)；系统弹窗固定在 500+ 不会被遮挡"), 11, p.s, lines = 2, lh = 1.4f)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineBtn("＋ 边框相框", height = 34.dp, size = 12, pad = 10.dp) {
+            SmallBtn("＋ 边框相框") {
                 val next = SkinLayer(
                     id = "rect_" + System.currentTimeMillis(),
                     page = "global", type = "rect",
@@ -184,7 +184,7 @@ private val PLAYER_CANVAS_NODES = listOf(
                 )
                 onUpdate(editing.copy(layers = editing.layers + next))
             }
-            OutlineBtn("＋ 动态角标", height = 34.dp, size = 12, pad = 10.dp) {
+            SmallBtn("＋ 动态角标") {
                 val next = SkinLayer(
                     id = "txt_" + System.currentTimeMillis(),
                     page = "player", type = "text",
@@ -195,7 +195,7 @@ private val PLAYER_CANVAS_NODES = listOf(
                 )
                 onUpdate(editing.copy(layers = editing.layers + next))
             }
-            OutlineBtn("＋ 图片贴纸", height = 34.dp, size = 12, pad = 10.dp) { pickSticker() }
+            SmallBtn("＋ 图片贴纸") { pickSticker() }
         }
 
         if (sorted.isEmpty()) {

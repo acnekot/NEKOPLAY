@@ -60,15 +60,7 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                     r.error?.let { T(it, 12, p.bad, lines = 3, modifier = Modifier.padding(top = 10.dp)) }
                 }
                 Spacer(Modifier.height(16.dp))
-                Row {
-                    if (r.cancel.isNotEmpty()) {
-                        Box(Modifier.weight(1f)) { OutlineBtn(r.cancel, 44.dp) { HostAsk.cancel(r) } }
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    Box(Modifier.weight(1f).press(.96f) { submit() }.height(44.dp).background(if (r.danger) p.bad else p.p), contentAlignment = Alignment.Center) {
-                        T(if (r.busy) "…" else trKnown(r.ok), 15, Color.White, 700)
-                    }
-                }
+                DialogBtns(r.cancel, if (r.busy) "…" else r.ok, danger = r.danger, onCancel = { HostAsk.cancel(r) }) { submit() }
             }
         }
     }
@@ -101,7 +93,7 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                 }
             }
             AskText(f, texts, submit)
-            Box(Modifier.padding(top = 8.dp).press(.96f) { pick() }.nb(1.dp, p.k).padding(horizontal = 12.dp, vertical = 8.dp)) { T(tr("从图片识别二维码"), 13, w = 700) }
+            Box(Modifier.padding(top = 4.dp)) { SmallBtn("从图片识别二维码") { pick() } }
             if (msg.isNotEmpty()) T(msg, 12, p.bad, modifier = Modifier.padding(top = 4.dp))
         }
         "choice" -> Column(Modifier.padding(top = 6.dp)) {

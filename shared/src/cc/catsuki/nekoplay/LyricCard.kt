@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
         2 -> Triple(p.p, Color.White, Color.White.copy(alpha = .75f))
         else -> Triple(Color(0xFFF4F2EC), Color(0xFF111111), Color(0xFF5A5F66))
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("LYRIC CARD"); Spacer(Modifier.height(4.dp))
@@ -84,11 +84,11 @@ import kotlinx.coroutines.withContext
                             nav.toast = if (path != null) "已保存：$path" else "保存失败"
                         }
                     }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn(if (withTr) "隐藏翻译" else "显示翻译", pad = 14.dp) { withTr = !withTr }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn(if (withTr) "隐藏翻译" else "显示翻译") { withTr = !withTr }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
-                if (lines == null) T("LOADING", 12, p.s, mono = true, modifier = Modifier.padding(vertical = 20.dp))
-                else if (all.isEmpty()) T("NO LYRICS", 12, p.s, mono = true, modifier = Modifier.padding(vertical = 20.dp))
+                if (lines == null) StatusText("LOADING", Modifier.padding(vertical = 24.dp))
+                else if (all.isEmpty()) StatusText("NO LYRICS", Modifier.padding(vertical = 24.dp))
             }
         }
         itemsIndexed(all, key = { i, _ -> "l$i" }) { i, l ->

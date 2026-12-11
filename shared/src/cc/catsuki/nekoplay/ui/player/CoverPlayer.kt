@@ -134,7 +134,7 @@ internal val COVER_LIFT = 24.dp
             }
         }
         // 歌名 + 歌手，右边喜欢 / 评论
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 T(t.title, 21, p.k, 800, modifier = Modifier.basicMarquee().press(onLong = { copy(t.title, "歌名") }) {})
                 Row(Modifier.padding(top = 4.dp).press { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
@@ -144,7 +144,7 @@ internal val COVER_LIFT = 24.dp
             }
             sl.info.forEach { PBtn(it, x) }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
             Spacer(Modifier.height(18.dp))
             var scrub by remember { mutableStateOf<Float?>(null) }
             CompositionLocalProvider(LocalPal provides p.copy(p = Color.White.copy(alpha = .9f), l3 = Color.White.copy(alpha = .2f))) { ScrubBar(t.durationMs) { scrub = it } }
@@ -187,7 +187,7 @@ internal val COVER_LIFT = 24.dp
 @Composable internal fun Controls(t: Track, st: PlayState, row: (@Composable RowScope.() -> Unit)? = null) {
     val nav = LocalNav.current
     var scrub by remember { mutableStateOf<Float?>(null) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
         ScrubBar(t.durationMs) { scrub = it }
         Spacer(Modifier.height(2.dp)); TimeRow(t.durationMs, scrub)
         Spacer(Modifier.height(10.dp))

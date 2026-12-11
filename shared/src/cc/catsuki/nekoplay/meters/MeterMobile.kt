@@ -153,7 +153,7 @@ private val STRIP_GAP = 26.dp
     // 歌名、歌手、音质三行大约 112dp；剩下的空当里让仪表带上下居中，不再死贴在控制组上面
     val d = androidx.compose.ui.platform.LocalDensity.current
     val bottom = with(d) { (ctrlH + ((belowCover - 112.dp.toPx()) / 2).coerceAtLeast(0f)).toDp() }
-    Box(modifier.padding(bottom = bottom).fillMaxWidth().height(playerMeterStripH()).padding(horizontal = 22.dp).graphicsLayer { alpha = (1 - lyricsT() / .45f).coerceIn(0f, 1f) },
+    Box(modifier.padding(bottom = bottom).fillMaxWidth().height(playerMeterStripH()).padding(horizontal = Sz.PAGE).graphicsLayer { alpha = (1 - lyricsT() / .45f).coerceIn(0f, 1f) },
         contentAlignment = Alignment.BottomCenter) {
         MeterStrip(preset, specs, Modifier.fillMaxWidth()) { nav.player = false; nav.push(Page.Meters) }
     }

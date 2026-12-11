@@ -37,15 +37,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
         try { value = when (pg.kind) { "simi" -> SourceApi.simiPlaylists(pg.arg); else -> loadPlaylists(pg.kind, pg.arg) } } catch (e: Exception) { err = e.message; value = emptyList() }
     }
     val p = c
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) { T(pg.title, Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f)); T("${two(list?.size ?: 0)} 个", 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
                 Spacer(Modifier.height(10.dp)); Rule()
                 when { err != null -> T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
-                    list == null -> T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
-                    list!!.isEmpty() -> T("EMPTY", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp)) }
+                    list == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
+                    list!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
         }
         items(list ?: emptyList(), key = { it.id }) { pl ->
@@ -80,7 +80,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
     val ls = rememberLazyListState()
     val end = ls.nearEnd()
     LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
-    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
@@ -120,7 +120,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
     val ls = rememberLazyListState()
     val end = ls.nearEnd()
     LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
-    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("NEW ALBUMS"); Spacer(Modifier.height(4.dp))
@@ -145,15 +145,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
     val dates by produceState<List<String>?>(null) { try { value = SourceApi.historyDates() } catch (e: Exception) { err = e.message; value = emptyList() } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("HISTORY"); Spacer(Modifier.height(4.dp))
                 T("历史日推", Fs.HERO, w = 800, lh = 1.3f); T("仅保留当前音源支持的最近几天每日推荐", 13, p.s)
                 Spacer(Modifier.height(12.dp)); Rule()
                 when { err != null -> T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
-                    dates == null -> T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
-                    dates!!.isEmpty() -> T("EMPTY", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp)) }
+                    dates == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
+                    dates!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
         }
         items(dates ?: emptyList(), key = { "d$it" }) { d ->
@@ -180,15 +180,15 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val albums by produceState<List<Album>?>(null, pg) { if (pg.kind == "album") try { value = SourceApi.subAlbums() } catch (e: Exception) { err = e.message; value = emptyList() } }
     val artists by produceState<List<Artist>?>(null, pg) { if (pg.kind != "album") try { value = SourceApi.subArtists() } catch (e: Exception) { err = e.message; value = emptyList() } }
     val n = if (pg.kind == "album") albums?.size else artists?.size
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag(if (pg.kind == "album") "ALBUMS" else "ARTISTS"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) { T(if (pg.kind == "album") "收藏的专辑" else "关注的歌手", Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f)); T("${two(n ?: 0)} 个", 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
                 Spacer(Modifier.height(10.dp)); Rule()
                 when { err != null -> T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
-                    n == null -> T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
-                    n == 0 -> T("EMPTY", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp)) }
+                    n == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
+                    n == 0 -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
         }
         items(albums ?: emptyList(), key = { "a" + it.id }) { al ->
@@ -217,7 +217,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         value = null
         try { value = SourceApi.playRecord(pg.uid, sel == 0) } catch (e: Exception) { err = e.message; value = emptyList() } }
     val list = data?.map { it.first } ?: emptyList()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("RANKING"); Spacer(Modifier.height(4.dp))
@@ -227,8 +227,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 ActionRow { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) } }
                 Spacer(Modifier.height(12.dp)); Rule()
                 when { err != null -> T("加载失败：$err（对方可能隐藏了排行）", 13, p.bad, lines = 3, modifier = Modifier.padding(vertical = 24.dp))
-                    data == null -> T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
-                    data!!.isEmpty() -> T("EMPTY", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp)) }
+                    data == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
+                    data!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
         }
         itemsIndexed(data ?: emptyList(), key = { i, x -> rowKey(i, x.first.id) }) { i, (t, n) ->
@@ -261,14 +261,14 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val list by produceState<List<Mv>?>(null, sel) {
         value = null
         try { value = if (sel == 0) SourceApi.recMvs() else SourceApi.topMvs() } catch (e: Exception) { err = e.message; value = emptyList() } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Column {
                 Tag("MUSIC VIDEO"); Spacer(Modifier.height(4.dp)); T(tr("MV 精选"), Fs.HERO, w = 800, lh = 1.3f)
                 Spacer(Modifier.height(12.dp)); ChipRow(listOf("推荐", "排行榜"), sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
                 when { err != null -> T(trKnown("加载失败：$err"), 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(top = 20.dp))
-                    list == null -> T("LOADING", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(top = 20.dp)) }
+                    list == null -> StatusText("LOADING", Modifier.padding(top = 20.dp)) }
             }
         }
         items(list ?: emptyList(), key = { "m" + it.id }, contentType = { "mv" }) { mv -> MvCard(mv) { nav.push(Page.Mv(mv.id, mv.name, mv.artist)) } }
@@ -330,7 +330,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val ls = rememberLazyListState()
     val end = ls.nearEnd()
     LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
-    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("PODCAST"); Spacer(Modifier.height(4.dp)); T("播客电台", Fs.HERO, w = 800, lh = 1.3f); T("热门电台", 13, p.s)

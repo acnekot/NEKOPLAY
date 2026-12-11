@@ -116,7 +116,7 @@ private val recCache = HashMap<String, List<Playlist>>()
                 val l by produceState(src?.let { HomeSrc.pluginCharts[it.id] }, src?.id) { if (value == null && src != null) runCatching { value = Plugins.toplists(src.id).also { HomeSrc.pluginCharts[src.id] = it } } }
                 Tag("CHARTS" + (src?.let { " · " + it.name.uppercase() } ?: "")); Spacer(Modifier.height(6.dp))
                 val list = l
-                if (list == null) T("LOADING", 11, p.s, mono = true)
+                if (list == null) StatusText("LOADING")
                 else list.take(5).forEach { pl ->
                     Row(Modifier.fillMaxWidth().press { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Cover(pl.cover, 32.dp, pl.name); Spacer(Modifier.width(8.dp)); T(pl.name, 13, w = 700, modifier = Modifier.weight(1f))
@@ -128,7 +128,7 @@ private val recCache = HashMap<String, List<Playlist>>()
                 val l by produceState(src?.let { HomeSrc.albums[it.id] }, src?.id) { if (value == null && src != null) runCatching { value = Plugins.newAlbums(src.id).also { HomeSrc.albums[src.id] = it } } }
                 Tag("NEW ALBUMS" + (src?.let { " · " + it.name.uppercase() } ?: "")); Spacer(Modifier.height(6.dp))
                 val list = l
-                if (list == null) T("LOADING", 11, p.s, mono = true)
+                if (list == null) StatusText("LOADING")
                 else list.take(4).forEach { a ->
                     Row(Modifier.fillMaxWidth().press { nav.push(Page.Album(a.id, a.name, a.pic)) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Cover(a.pic, 32.dp, a.name); Spacer(Modifier.width(8.dp)); Column(Modifier.weight(1f)) { T(a.name, 13, w = 700); T(a.artist, 11, p.s) }

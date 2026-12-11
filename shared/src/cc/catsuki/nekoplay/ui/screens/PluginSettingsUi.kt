@@ -94,11 +94,11 @@ private fun defaultKey(list: List<PluginExtV4.SettingSpec>, key: String): String
             val v = PluginExtV4.settingValue(spec) as String
             var draft by remember(v) { mutableStateOf(v) }
             SetLine(spec.title, spec.desc) {
-                Box(Modifier.fillMaxWidth().height(40.dp).nbf(1.dp, p.l2).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
                     BasicTextField(draft, { nv ->
                         draft = nv.take(spec.maxLength)
                         PluginExtV4.writeStore(pid, spec.key, draft); changed(draft)
-                    }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = 14.sp), cursorBrush = SolidColor(p.p))
+                    }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = 13.sp), cursorBrush = SolidColor(p.p))
                 }
             }
         }
@@ -109,8 +109,7 @@ private fun defaultKey(list: List<PluginExtV4.SettingSpec>, key: String): String
             Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).bottomLine().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { T(tr(spec.title), 16); if (spec.desc.isNotEmpty()) T(tr(spec.desc), 13, p.s, lh = 1.4f, lines = 3) }
                 Spacer(Modifier.width(12.dp))
-                Box(Modifier.press { dispatchPluginExtAction(pid, act, nav) }.then(if (on) Modifier.background(p.k) else Modifier.nbf(1.dp, p.k))
-                    .padding(horizontal = 14.dp, vertical = 7.dp)) { T(tr(label), 13, if (on) p.tagFg else p.k, 700) }
+                ChipBtn(tr(label), on) { dispatchPluginExtAction(pid, act, nav) }
             }
         }
     }

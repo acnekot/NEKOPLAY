@@ -191,7 +191,7 @@ object FolderPick { var req by mutableStateOf<Pair<String?, (String?) -> Unit>?>
                         T("双击进入文件夹，打开想要的那一个后点下面的按钮", 12, p.s, lines = 3, lh = 1.4f)
                         Spacer(Modifier.weight(1f))
                         Row {
-                            OutlineBtn("取消", pad = 14.dp) { onDismiss() }
+                            OutlineBtn("取消") { onDismiss() }
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.weight(1f).height(48.dp).press(.96f) { useDir() }.background(p.p), contentAlignment = Alignment.Center) { T("选这个文件夹", 15, Color.White, 700) }
                         }
@@ -207,7 +207,7 @@ object FolderPick { var req by mutableStateOf<Pair<String?, (String?) -> Unit>?>
                         if (s != null && s.isFile) { T(s.name, 14, w = 700, lines = 2); T("%.1f MB".format(s.length() / 1048576.0), 12, p.s, mono = true) }
                         Spacer(Modifier.weight(1f))
                         Row {
-                            OutlineBtn("取消", pad = 14.dp) { onDismiss() }
+                            OutlineBtn("取消") { onDismiss() }
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.weight(1f).height(48.dp).press(.96f) { if (s != null && s.isFile) open(s) }.background(if (s != null && s.isFile) p.p else p.l3), contentAlignment = Alignment.Center) {
                                 T("使用这张", 15, Color.White, 700)

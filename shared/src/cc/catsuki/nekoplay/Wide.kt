@@ -350,13 +350,9 @@ import kotlinx.coroutines.launch
                 CommentsBody(targetTrack) { nav.comments = null }
             } else if (nav.side != 0) Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(1 to "LYRICS", 2 to "QUEUE").forEach { (k, l) ->
-                        Box(Modifier.padding(end = 8.dp).press { nav.side = k }.background(if (nav.side == k) p.k else Color.Transparent).nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 5.dp)) {
-                            T(l, 12, if (nav.side == k) p.tagFg else p.k, 700, mono = true)
-                        }
-                    }
+                    listOf(1 to "LYRICS", 2 to "QUEUE").forEach { (k, l) -> ChipBtn(l, nav.side == k, Modifier.padding(end = 8.dp)) { nav.side = k } }
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(40.dp).press { nav.side = 0 }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp) }
+                    IconHit(NIcons.close) { nav.side = 0 }
                 }
                 AnimatedContent(nav.side, Modifier.weight(1f).fillMaxWidth(), transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1

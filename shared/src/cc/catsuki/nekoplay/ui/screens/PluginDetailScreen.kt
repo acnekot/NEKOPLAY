@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
         confirmPluginNotice(nav) { installFromSub(nav, i) { busy = it } }
     }
 
-    LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 32.dp)) {
+    LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = pagePadding(bottom = 32.dp)) {
         item {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +180,7 @@ import kotlinx.coroutines.launch
                     pairs.forEach { o ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             T(o, 12, p.s, mono = true, lines = 2, modifier = Modifier.weight(1f))
-                            OutlineBtn("解除", 32.dp, 12, 12.dp) { PluginSessions.unpair(id, o); permRev++; nav.toast = "已解除配对" }
+                            SmallBtn("解除") { PluginSessions.unpair(id, o); permRev++; nav.toast = "已解除配对" }
                         }
                     }
                 }

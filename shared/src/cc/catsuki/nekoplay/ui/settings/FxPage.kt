@@ -26,11 +26,12 @@ import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.tr
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import cc.catsuki.nekoplay.pagePadding
 
 @Composable fun FxPage() {
     val p = c
     val fx = FxStore.fx
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("EFFECTS"); Spacer(Modifier.height(4.dp))

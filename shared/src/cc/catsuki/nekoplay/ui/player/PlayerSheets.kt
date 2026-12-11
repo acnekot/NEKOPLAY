@@ -68,11 +68,11 @@ import androidx.compose.runtime.withFrameMillis
                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { TagRow("QUEUE · ${st.queue.size}", 8.dp) }
                     if (hbOn || (!Now.remote && Heartbeat.available(st.current))) {
-                        HeartbeatBtn(hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
+                        SmallBtn("心动模式", icon = NIcons.modeHeart, on = hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
                         Spacer(Modifier.width(6.dp))
                     }
-                    LinkBtn("清空待播", 14) { Ctl.clearUpcoming() }
-                    Box(Modifier.size(44.dp).press { nav.queue = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 14.dp) }
+                    LinkBtn("清空待播") { Ctl.clearUpcoming() }
+                    IconHit(NIcons.close) { nav.queue = false }
                 }
                 val rec by Heartbeat.recommended.collectAsState()
                 Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
@@ -83,7 +83,7 @@ import androidx.compose.runtime.withFrameMillis
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val tag = st.format.uppercase().takeIf { i == st.index && it.isNotEmpty() } ?: (if (hbOn && t.id in rec) tr("荐") else null)
                             Box(Modifier.weight(1f)) { TrackRow(t, i == st.index, tag) { Ctl.playAt(i) } }
-                            Box(Modifier.size(44.dp).press { Ctl.removeAt(i) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp, p.s) }
+                            IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Ctl.removeAt(i) }
                         }
                     }
                 }
@@ -96,19 +96,6 @@ import androidx.compose.runtime.withFrameMillis
     }
 }
 
-
-/** 待播弹层标题行里的心动模式开关：和 LinkBtn 同高的小方块，外面留 44 的点击热区 */
-@Composable private fun HeartbeatBtn(on: Boolean, onClick: () -> Unit) {
-    val p = c
-    val fg = if (on) Color.White else p.k
-    Box(Modifier.press(.96f, onClick = onClick).defaultMinSize(44.dp, 44.dp), contentAlignment = Alignment.Center) {
-        Row(Modifier.height(28.dp).background(if (on) p.p else Color.Transparent).nbf(1.dp, if (on) p.p else p.k).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            NIcon(NIcons.modeHeart, 14.dp, fg); Spacer(Modifier.width(5.dp))
-            T(tr("心动模式"), 12, fg, 700, ls = .04f, lines = 1)
-        }
-    }
-}
 
 /** 间奏三点进度：只在当前句才订阅进度，不连累整份歌词 */
 
@@ -173,11 +160,11 @@ import androidx.compose.runtime.withFrameMillis
     Column(Modifier.fillMaxSize().background(p.sheet).statusBarsPadding().drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TagRow("COMMENTS" + if (total > 0) " · $total" else "", 8.dp) }
-            Box(Modifier.size(44.dp).press { fm.clearFocus(); onClose() }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 14.dp) }
+            IconHit(NIcons.close) { fm.clearFocus(); onClose() }
         }
         Row(Modifier.padding(horizontal = 18.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(true to "热门", false to "最新").forEach { (k, l) ->
-                Box(Modifier.press { hot = k }.background(if (hot == k) p.k else Color.Transparent).nbf(1.dp, p.k).padding(horizontal = 14.dp, vertical = 6.dp)) { T(l, 13, if (hot == k) p.tagFg else p.k, 700) }
+                ChipBtn(l, hot == k) { hot = k }
             }
             Spacer(Modifier.weight(1f)); T(t.title, 13, p.s, modifier = Modifier.align(Alignment.CenterVertically).widthIn(max = 180.dp))
         }
@@ -199,7 +186,7 @@ import androidx.compose.runtime.withFrameMillis
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(3.dp).height(30.dp).background(p.p)); Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) { T("回复 @${r.user}", 12, p.p, 700); T(r.content, 12, p.s) }
-                    Box(Modifier.size(40.dp).press { replyTo = null }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp) }
+                    IconHit(NIcons.close, Sz.ICON_ROW) { replyTo = null }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
@@ -284,7 +271,7 @@ val LikeRed = Color(0xFFE5484D)
     Column(Modifier.padding(top = 6.dp)) {
         if (open) Column(Modifier.fillMaxWidth().drawBehind { drawRect(p.l2, size = Size(2.dp.toPx(), size.height)) }.padding(start = 10.dp)) {
             list.forEach { r -> CommentRow(r, songId, nested = true, parentUser = x.user, onReply = { onReplyOf(r) }, onUser = { onUserOf(r) }, onUserOf = onUserOf) }
-            if (busy) T("LOADING", 11, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 8.dp))
+            if (busy) StatusText("LOADING", Modifier.padding(vertical = 8.dp))
             else if (cursor != -1L) T("加载更多回复", 12, p.s, 600, modifier = Modifier.press { more() }.padding(vertical = 8.dp))
         }
         T(if (open) "收起回复" else "${x.replies} 条回复 ›", 12, p.p, 600, modifier = Modifier.press {

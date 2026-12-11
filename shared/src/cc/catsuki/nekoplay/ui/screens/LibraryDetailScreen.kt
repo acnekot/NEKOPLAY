@@ -266,7 +266,7 @@ import java.util.Calendar
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放", pad = 14.dp) { Ctl.playList(list, 0, shuffle = true) }
+                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
                     if (list.isNotEmpty() || filterOn) {
                         Spacer(Modifier.width(10.dp))
                         FilterToggleBtn(filterOn) { filterOn = !filterOn; if (!filterOn) fq = "" }

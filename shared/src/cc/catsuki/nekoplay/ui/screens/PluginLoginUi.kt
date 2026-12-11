@@ -114,7 +114,7 @@ import org.json.JSONObject
         if (available.size > 1 || (m == null && available.isNotEmpty())) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             available.forEach { md ->
                 val on = md.optString("id") == m?.optString("id")
-                Box(Modifier.press { if (!on) mode = md }.background(if (on) p.k else androidx.compose.ui.graphics.Color.Transparent).nbf(1.dp, p.k).padding(horizontal = 14.dp, vertical = 6.dp)) { T(md.optString("name"), 13, if (on) p.tagFg else p.k, 700) }
+                ChipBtn(md.optString("name"), on) { if (!on) mode = md }
             }
         }
         if (s == null) { T(tr("登录不可用"), 13, p.s); return@Column }
@@ -133,13 +133,12 @@ import org.json.JSONObject
             if (mobile) img?.let { im ->
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val app = qrInfo?.optString("saveApp")?.ifEmpty { null }
-                    if (app != null) Box(Modifier.press {
-                        runCatching { Plat.impl.savePicture(im, "登录二维码") }.onFailure { nav.toast = "保存失败：${it.message}"; return@press }
+                    if (app != null) SmallBtn("存图并打开${qrInfo?.optString("saveAppName")}", on = true, hit = false) {
+                        runCatching { Plat.impl.savePicture(im, "登录二维码") }.onFailure { nav.toast = "保存失败：${it.message}"; return@SmallBtn }
                         status = "二维码已存到相册：在${qrInfo?.optString("saveAppName")}扫一扫里点「相册」选它，确认后回到这里"
                         runCatching { uri.openUri(app) }.onFailure { nav.toast = "没能打开${qrInfo?.optString("saveAppName")}" }
-                    }.background(p.k).padding(horizontal = 14.dp, vertical = 8.dp)) { T("存图并打开${qrInfo?.optString("saveAppName")}", 13, p.tagFg, 700) }
-                    Box(Modifier.press { nav.toast = runCatching { "已保存到" + Plat.impl.savePicture(im, "登录二维码") }.getOrElse { "保存失败：${it.message}" } }
-                        .nbf(1.dp, p.k).padding(horizontal = 14.dp, vertical = 8.dp)) { T("保存二维码", 13, p.k, 700) }
+                    }
+                    SmallBtn("保存二维码", hit = false) { nav.toast = runCatching { "已保存到" + Plat.impl.savePicture(im, "登录二维码") }.getOrElse { "保存失败：${it.message}" } }
                 }
             }
         }
@@ -151,11 +150,11 @@ import org.json.JSONObject
                 extUrl?.let { u ->
                     T("当前系统未提供内嵌浏览器，可先在系统浏览器登录，再复制 Cookie 粘贴到下方", 13, p.s, lines = 3, lh = 1.5f)
                     Spacer(Modifier.height(10.dp))
-                    OutlineBtn("在浏览器打开登录页", pad = 14.dp) { runCatching { uri.openUri(u) }.onFailure { nav.toast = "无法打开浏览器" } }
+                    OutlineBtn("在浏览器打开登录页") { runCatching { uri.openUri(u) }.onFailure { nav.toast = "无法打开浏览器" } }
                 }
             }
             Spacer(Modifier.height(if (cookieTab) 8.dp else 28.dp)); TagRow("COOKIE"); Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(44.dp).nbf(1.dp, p.k).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
                 if (ck.isEmpty()) T("粘贴 Cookie", 13, p.s, mono = true)
                 BasicTextField(ck, { ck = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = Fs.SUB.sp, fontFamily = Mono), cursorBrush = SolidColor(p.p))
             }
@@ -180,7 +179,7 @@ private suspend fun JsSource.loginCall(fn: String, ctx: JSONObject?, vararg args
         if (ctx != null) opts.put("mode", mode)
         value = runCatching { s.loginCall("loginWeb", ctx, opts) as? JSONObject }.getOrElse { JSONObject() }
     }
-    val c0 = cfg ?: run { Box(modifier) { T("LOADING", 12, p.s, mono = true) }; return }
+    val c0 = cfg ?: run { Box(modifier) { StatusText("LOADING") }; return }
     if (c0.optString("url").isBlank()) { Box(modifier) { T(tr("网页登录不可用"), 13, p.s) }; return }
     var url by remember(c0) { mutableStateOf(c0.optString("url")) }
     var lastUrl by remember(c0) { mutableStateOf(c0.optString("url")) }
