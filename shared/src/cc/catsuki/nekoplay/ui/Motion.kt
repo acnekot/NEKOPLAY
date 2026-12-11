@@ -46,6 +46,8 @@ object MotionEffects {
     var userHoverTint by mutableStateOf(true)
     var userPressScale by mutableFloatStateOf(0.985f)
     var userPageScale by mutableStateOf(true)
+    /** 手机上播放页像抽屉一样开合：淡入打开、整页跟手下拉收起（开着时不用动效插件的播放页开合） */
+    var playerSlide by mutableStateOf(true)
 
     var hoverShiftDp: Float
         get() = AnimStyle.pluginProfile?.hoverShiftDp ?: userHoverShiftDp
@@ -82,12 +84,14 @@ object MotionEffects {
         userHoverTint = k.getBoolean("me_hoverTint", true)
         userPressScale = k.getFloat("me_pressScale", 0.985f).coerceIn(0.92f, 1.0f)
         userPageScale = k.getBoolean("me_pageScale", true)
+        playerSlide = k.getBoolean("me_playerSlide", true)
     }
     fun save() {
         k.edit().putFloat("me_hoverShift", userHoverShiftDp).putBoolean("me_hoverTint", userHoverTint)
-            .putFloat("me_pressScale", userPressScale).putBoolean("me_pageScale", userPageScale).apply()
+            .putFloat("me_pressScale", userPressScale).putBoolean("me_pageScale", userPageScale)
+            .putBoolean("me_playerSlide", playerSlide).apply()
     }
-    fun reset() { userHoverShiftDp = 3f; userHoverTint = true; userPressScale = 0.985f; userPageScale = true; save() }
+    fun reset() { userHoverShiftDp = 3f; userHoverTint = true; userPressScale = 0.985f; userPageScale = true; playerSlide = true; save() }
 }
 
 /** 内置动效形式（纯基础原语）：0 弹簧 / 1 缓动 / 2 线性 / 3 关闭 / 4 自定义曲线；特色动效（如 osu!lazer）已独立为 @type motion 插件 */

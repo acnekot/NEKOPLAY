@@ -139,6 +139,8 @@ interface PlatImpl {
     /** 能直接跳过去的系统设置页（#107 设备面板）："bluetooth"、"wifi" */
     val systemPanels: Set<String> get() = emptySet()
     fun openSystemPanel(kind: String) {}
+    /** 播放通知能不能加自定义按钮（#113，安卓） */
+    val notifyButtons: Boolean get() = false
     /** 扫描本地音乐 */
     fun scanLocal(): List<LocalSong>
     /** 读取音乐的权限：(已允许, 去申请) */

@@ -21,6 +21,8 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         Plat.impl = AndroidPlat(this)
         Boot.init()
+        // 插件的桌面歌词样式（surface: 'desklyric'）开关、锁定都落到悬浮歌词这一个窗口（#112）
+        PluginExtV4.deskSurface = DeskLyric.pluginSurface
         // 要在设置读完之后：开关、位置、锁定都从设置里来
         AndroidDeskLyric.start(this)
     }
@@ -60,7 +62,15 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         session = MediaSession.Builder(this, AndroidPlat.exoAudio.player)
             .setSessionActivity(MainActivity.openPlayerPendingIntent(this, 100))
+            .setCallback(NotifyButtonsCallback(this))
+            .setMediaButtonPreferences(NotifyButtonsCallback.buttons())
             .build()
+        // 自定义通知按钮（#113）：选的按钮、收藏状态、桌面歌词开关、播放模式变了就刷新
+        scope.launch {
+            kotlinx.coroutines.flow.combine(NotifyButtons.chosen, Store.likedIds, Now.state.map { it.current?.id to it.mode },
+                androidx.compose.runtime.snapshotFlow { DeskLyric.on }) { _, _, _, _ -> NotifyButtonsCallback.buttons() }
+                .distinctUntilChanged().collect { session?.setMediaButtonPreferences(it) }
+        }
         // 控制远端会话（#57）时通知栏 / 锁屏换成那台设备，切回本机再换回来
         scope.launch {
             Remote.active.map { it != null }.distinctUntilChanged().collect { remote ->

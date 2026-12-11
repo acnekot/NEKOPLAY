@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -259,10 +260,25 @@ private class DeskLyricWindow(private val ctx: Context) {
             val sub = if (DeskLyric.lineMode != 0) 2.dp + (DeskLyric.size * .52f * 1.45f).sp.toDp() else 0.dp
             56.dp + main + sub
         }
+        // 选了插件的桌面歌词样式（比如类 QQ 音乐样式）：按插件的 layout(ctx) 画，高度用插件声明的默认高度（#112）
+        val spec = DeskLyric.activePluginOverlay()
+        if (spec != null) { PluginBar(spec, hover, { hover = !hover }) { touch++ }; return }
         Box(Modifier.fillMaxWidth().height(h)
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); touch++ } }
             .pointerInput(Unit) { detectTapGestures { hover = !hover } }) {
             DeskLyricView(hover = hover, compact = true, onMainLines = { lines = it }, onHitRect = { hit.value = it }) { DeskLyric.on = false; DeskLyric.save() }
+        }
+    }
+
+    /** 插件样式：整条都能点（点一下出 / 收控制按钮），插件画不出来时退回经典样式，插件恢复后不自动切回 */
+    @Composable private fun PluginBar(spec: PluginExtV4.OverlaySpec, hover: Boolean, onTap: () -> Unit, onTouch: () -> Unit) {
+        LaunchedEffect(spec.fullKey) { hit.value = null }
+        BoxWithConstraints(Modifier.fillMaxWidth().height(spec.defaultHeight.coerceIn(80, 260).dp)
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); onTouch() } }
+            .pointerInput(Unit) { detectTapGestures { onTap() } }) {
+            val state = rememberOverlayTreeState(spec, maxWidth.value.toInt(), maxHeight.value.toInt())
+            LaunchedEffect(state.fallback) { if (state.fallback && DeskLyric.styleKey == spec.fullKey) { DeskLyric.styleKey = ""; DeskLyric.save() } }
+            state.tree?.let { t -> PluginOverlayTreeContent(spec, t, hover, DeskLyric.locked) { act -> dispatchPluginExtAction(spec.pid, act, null, spec.id) } }
         }
     }
 
