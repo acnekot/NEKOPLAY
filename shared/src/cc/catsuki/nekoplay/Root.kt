@@ -314,10 +314,10 @@ object Boot {
     }
 }
 
-@Composable fun TopBar() {
+@Composable fun TopBar() = CoverBarTint { bg ->
     val nav = LocalNav.current
     val p = c
-    Row(Modifier.fillMaxWidth().background(barBg()).statusBarsPadding().height(56.dp).drawBehind {
+    Row(Modifier.fillMaxWidth().background(bg).statusBarsPadding().height(56.dp).drawBehind {
         if (!Look.flat) drawRect(p.k, Offset(0f, size.height - 3.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
     }.padding(start = 18.dp, end = 6.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         T("NEKOPLAY", Fs.PAGE, w = 900, ls = .02f, modifier = Modifier.press { nav.player = false; nav.stack.clear(); nav.tab = 0 })

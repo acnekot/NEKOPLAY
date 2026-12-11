@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -42,7 +43,23 @@ internal fun coverPal(bg: Color) = Dark.copy(
     var seed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(url) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
     val bg by animateColorAsState(seed?.let { coverBg(it) } ?: Color(0xFF1C2030), tween(700), label = "coverBg")
+    SideEffect { CoverTint.bg = bg }
     CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
+}
+
+/** 封面主色：封面沉浸开着时由 CoverTheme 写入，主界面顶栏跟着过渡过去 */
+object CoverTint { var bg by mutableStateOf<Color?>(null) }
+
+/** 主界面顶栏：播放页是封面沉浸时，背景和文字颜色跟着播放页开合渐变到封面主色 */
+@Composable fun CoverBarTint(content: @Composable (bg: Color) -> Unit) {
+    val nav = LocalNav.current
+    val tint = CoverTint.bg
+    val f by androidx.compose.animation.core.animateFloatAsState(
+        if (nav.player && PlayerLayout.cover && !Screen.wide && tint != null) 1f else 0f, tween(380), label = "barTint")
+    val base = c; val bar = barBg()
+    if (f <= 0f || tint == null) { content(bar); return }
+    val k = androidx.compose.ui.graphics.lerp(base.k, Color.White, f)
+    CompositionLocalProvider(LocalPal provides base.copy(k = k)) { content(androidx.compose.ui.graphics.lerp(bar, tint, f)) }
 }
 
 /** 顶栏标题：心动模式显示「我喜欢的音乐 · 心动推荐」 */
@@ -92,7 +109,8 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val side = maxWidth
             // 封面：铺满宽度，上下渐隐进背景色；点一下切歌词
-            Box(Modifier.align(Alignment.Center).requiredSize(side).graphicsLayer {
+            // 封面状态下封面在最上层，点得到；歌词状态下歌词在上面
+            Box(Modifier.align(Alignment.Center).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
                 val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
             }
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }

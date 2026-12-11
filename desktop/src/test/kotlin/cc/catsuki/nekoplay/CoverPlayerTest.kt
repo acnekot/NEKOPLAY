@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
@@ -97,5 +99,47 @@ class CoverPlayerTest {
         }
         val a = shot(0f); val m = shot(.5f); val b = shot(1f)
         assertTrue(!a.contentEquals(b) && !a.contentEquals(m) && !m.contentEquals(b), "三个进度应当画得不一样")
+    }
+    /** 封面状态下点封面要能切到歌词（歌词层不能挡住封面的点击），再点空白回到封面 */
+    @Test fun tapCoverOpensLyrics() {
+        TestEnv.init()
+        val t = Track("1", "Make Me Feel", "nuphory / Chikaya", "A", 161_000, null)
+        val st = PlayState(queue = listOf(t), index = 0, playing = false, format = "mp3", kbps = 192)
+        val pal = coverPal(coverBg(0xFF2F4A1E.toInt()))
+        val nav = Nav()
+        val scene = ImageComposeScene(412, 860, Density(1f)) {
+            CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
+                Box(Modifier.fillMaxSize().background(pal.page)) { CoverPlayerBody(t, st, false, { if (nav.lyrics) 1f else 0f }) {} }
+            }
+        }
+        try {
+            scene.render(0)
+            fun tap(x: Float, y: Float, at: Long) {
+                scene.sendPointerEvent(PointerEventType.Press, Offset(x, y), timeMillis = at)
+                scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), timeMillis = at + 60)
+                scene.render((at + 100) * 1_000_000L)
+            }
+            tap(206f, 260f, 100)
+            assertTrue(nav.lyrics, "点封面应当切到歌词")
+        } finally { scene.close() }
+    }
+
+    /** 播放页是封面沉浸时，主界面顶栏跟着变成封面主色；关掉播放页又回到原色 */
+    @Test fun topBarTakesCoverTint() {
+        TestEnv.init()
+        val keep = PlayerLayout.cover
+        PlayerLayout.useCover(true); CoverTint.bg = Color(0xFF2F4A1E)
+        val nav = Nav().apply { player = true }
+        var seen: Color? = null
+        val scene = ImageComposeScene(400, 80, Density(1f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) { CoverBarTint { seen = it } }
+        }
+        try {
+            scene.render(0); repeat(12) { scene.render((it + 1) * 50_000_000L) }
+            assertEquals(Color(0xFF2F4A1E), seen, "播放页开着时顶栏是封面主色")
+            nav.player = false
+            repeat(12) { scene.render((it + 13) * 50_000_000L) }
+            assertTrue(seen != Color(0xFF2F4A1E), "关掉播放页回到原色")
+        } finally { scene.close(); PlayerLayout.useCover(keep); CoverTint.bg = null }
     }
 }
