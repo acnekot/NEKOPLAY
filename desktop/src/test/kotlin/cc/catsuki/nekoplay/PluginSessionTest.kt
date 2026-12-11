@@ -190,6 +190,15 @@ class PluginSessionTest {
         assertFailsWith<SourceError> { s.call("open", wsUrl()) }.also { assertTrue("lan" in it.message!!) }
     }
 
+    @Test fun lateOrphanBatchesAreAppendedNotOverwritten() {
+        // stop() 交了 state:closed，run() 的 finally 随后又交一条 close：两条都要留给脚本
+        PluginSessions.keepOrphan(-7, JSONArray().put(JSONObject().put("type", "state").put("state", "closed")))
+        PluginSessions.keepOrphan(-7, JSONArray().put(JSONObject().put("type", "close")))
+        val got = JSONArray(PluginSessions.takeOrphan("x", -7)!!)
+        assertEquals(listOf("state", "close"), (0 until got.length()).map { got.getJSONObject(it).getString("type") })
+        assertEquals(null, PluginSessions.takeOrphan("x", -7))
+    }
+
     @Test fun originsAreNormalized() {
         assertEquals("wss://example.com:443", PluginSessions.originOf("https://Example.com/a"))
         assertEquals("wss://example.com:443", PluginSessions.originOf("wss://example.com"))
