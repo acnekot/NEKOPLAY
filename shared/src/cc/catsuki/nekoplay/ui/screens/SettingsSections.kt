@@ -115,6 +115,20 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
             }
         }
     }
+    item {
+        SetLine("歌词翻译字号", "只改译文，原文大小不变；拖到最左边是默认大小") {
+            T("今も頭上を回って輝く", LyricPref.size.toFloat(), p.k, 800)
+            T("至今仍在头顶旋转闪耀", LyricPref.trSp(Fs.SUB.toFloat()), p.s, modifier = Modifier.padding(top = 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    val v = if (LyricPref.trSize > 0) LyricPref.trSize.toFloat() else LyricPref.TR_MIN - 1f
+                    NSlider(v, (LyricPref.TR_MIN - 1f)..LyricPref.TR_MAX.toFloat(), onDone = { LyricPref.save() }) {
+                        LyricPref.trSize = it.toInt().let { v -> if (v < LyricPref.TR_MIN) 0 else v } }
+                }
+                Spacer(Modifier.width(10.dp)); T(if (LyricPref.trSize > 0) "${LyricPref.trSize}" else "默认", 14, p.p, 700, mono = true)
+            }
+        }
+    }
     item { SetLine("当前句位置", "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中") { ChipRow(LyricPref.ANCHORS, LyricPref.anchor) { LyricPref.changeAnchor(it) } } }
     item { SetLine("歌词对齐", "左对齐或居中排版") { ChipRow(LyricPref.ALIGNS, LyricPref.align) { LyricPref.changeAlign(it) } } }
     item { SwitchRow("当前句指示条", "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）", LyricPref.accentBar) { LyricPref.accentBar = it; LyricPref.save() } }
