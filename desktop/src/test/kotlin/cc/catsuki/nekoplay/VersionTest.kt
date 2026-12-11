@@ -53,6 +53,20 @@ class VersionTest {
         assertEquals(null, Updater.newestPrerelease(listOf(rel("v1.0.0", "2026-12-11T09:00:00Z", pre = false))))
     }
 
+    @Test fun nightlySkipsReleasesWithoutThisPlatformsPackage() {
+        TestEnv.init()
+        fun rel(tag: String, pub: String, vararg files: String) = JSONObject().put("tag_name", tag).put("published_at", pub).put("prerelease", true)
+            .put("assets", org.json.JSONArray(files.map { JSONObject().put("name", it).put("browser_download_url", "https://example.invalid/$it") }))
+        val os = System.getProperty("os.name").orEmpty().lowercase()
+        val mine = when { "win" in os -> "NEKOPLAY-1.msi"; "mac" in os -> "NEKOPLAY-1.dmg"; else -> "nekoplay_1_amd64.deb" }
+        val older = rel("v0.8.1-nightly.20261211.4", "2026-12-11T08:00:00Z", mine, "NEKOPLAY-ios-unsigned.ipa")
+        val newer = rel("v0.8.1-nightly.20261211.5", "2026-12-11T09:00:00Z", "NEKOPLAY-android-arm64.apk")
+        assertEquals("v0.8.1-nightly.20261211.4", Updater.nightlyFor(listOf(newer, older))?.optString("tag_name"))
+        // 都没有本平台的包时仍然给最新的那个（让人去网页看）
+        val bare = rel("v0.8.1-nightly.20261211.3", "2026-12-11T07:00:00Z")
+        assertEquals("v0.8.1-nightly.20261211.5", Updater.nightlyFor(listOf(bare, newer))?.optString("tag_name"))
+    }
+
     @Test fun md5MatchesJdk() {
         val r = Random(42)
         repeat(50) {

@@ -97,7 +97,7 @@ object Updater {
     private suspend fun checkNightly(): Info {
         val arr = JSONArray(api("releases?per_page=100"))
         val list = (0 until arr.length()).map { arr.getJSONObject(it) }
-        val o = newestPrerelease(list) ?: throw SourceError("还没有发布过预发布版", ErrCode.NOT_FOUND)
+        val o = nightlyFor(list) ?: throw SourceError("还没有发布过预发布版", ErrCode.NOT_FOUND)
         val tag = o.optString("tag_name").removePrefix("v")
         val baseVer = tag.substringBefore('-')
         val pubTime = epoch(o.optString("published_at").ifEmpty { o.optString("created_at") })
@@ -111,6 +111,12 @@ object Updater {
         }
         return Info(found, "v$tag", o.optString("body").take(1500), pickAsset(o), o.optString("html_url"))
     }
+
+    /**
+     * 本平台该升到的预发布版：取带本平台安装包的最新一个。自动 nightly 不打 iOS、某个平台打包失败时，
+     * 最新那个里没有本平台的包，这时退回上一个有包的；一个都没有才用最新的（只能去网页看）。
+     */
+    internal fun nightlyFor(list: List<JSONObject>): JSONObject? = newestPrerelease(list.filter { pickAsset(it) != null }) ?: newestPrerelease(list)
 
     /**
      * 最新的预发布版。GitHub 的 releases 列表不按发布时间排：同一天的 nightly 里 .13 会排在 .9 后面，

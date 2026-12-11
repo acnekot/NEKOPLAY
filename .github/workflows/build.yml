@@ -32,7 +32,7 @@ on:
         default: true
   push:
     tags: ["v*"]
-    # main 有代码更新就自动打 nightly（只改文档、测试资料不打）
+    # main 有代码更新就自动打 nightly（只改文档、测试资料不打；nightly 不含 iOS）
     branches: [main]
     paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "LICENSE"]
 permissions:
@@ -239,8 +239,9 @@ jobs:
           path: out/*
           if-no-files-found: ignore
 
+  # iOS 打包慢（macOS 机器常要排队），推到 main 的自动 nightly 不打；推 v 标签的正式版和手动勾选时才打
   ios:
-    if: github.event_name != 'workflow_dispatch' || inputs.ios
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.ios)
     uses: ./.github/workflows/ios.yml
 
   # 推 v 开头的标签或手动勾选发布时：把所有已成功构建的平台产物放进同一个 GitHub Release（不因单个平台失败/取消而整包跳过）
