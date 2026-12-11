@@ -8,6 +8,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 
+/** 悬浮窗在歌词区域外面多留的边（dp）：描边和字形会稍微超出排版框，留边也让手指好点中 */
+const val DESK_HIT_PAD_DP = 8
+
 /** 手机悬浮歌词的点击区域：主歌词和副歌词（翻译 / 下一句）各自的位置，合起来就是悬浮窗该占的地方 */
 internal class DeskHit {
     var main by mutableStateOf<Rect?>(null)

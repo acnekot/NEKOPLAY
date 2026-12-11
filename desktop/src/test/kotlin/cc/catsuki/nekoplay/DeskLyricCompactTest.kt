@@ -75,7 +75,9 @@ class DeskLyricCompactTest {
         assertTrue(r != null, "没报区域（调用 $hitCalls 次）")
         assertTrue(r.width < 200f && r.height < 120f, "区域太大：$r")
         val rows = inkRows(img)
-        assertTrue(rows.first() >= r.top - 1 && rows.last() <= r.bottom + 1, "字跑出区域：$r 字在 ${rows.first()}..${rows.last()}")
+        // 窗口在区域外多留 DESK_HIT_PAD_DP（测试密度 1，1dp = 1px），描边超出排版框的部分要落在这圈里
+        val pad = DESK_HIT_PAD_DP.toFloat()
+        assertTrue(rows.first() >= r.top - pad && rows.last() <= r.bottom + pad, "字跑出窗口：$r（外留 $pad）字在 ${rows.first()}..${rows.last()}")
         render("短句", true)
         assertEquals(null, lastHit, "控制条显示时应当整条可点")
         // 两块合并

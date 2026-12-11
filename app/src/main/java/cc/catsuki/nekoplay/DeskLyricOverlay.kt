@@ -228,7 +228,7 @@ private class DeskLyricWindow(private val ctx: Context) {
         val v = view ?: return
         val c = v.getChildAt(0) ?: return
         val r = hit.value
-        val pad = (8 * ctx.resources.displayMetrics.density).toInt()
+        val pad = (DESK_HIT_PAD_DP * ctx.resources.displayMetrics.density).toInt()
         v.full = r == null || v.fullW <= 0 || c.measuredHeight <= 0
         if (v.full || r == null) {
             lp.width = WindowManager.LayoutParams.MATCH_PARENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT; lp.x = 0; lp.y = base
