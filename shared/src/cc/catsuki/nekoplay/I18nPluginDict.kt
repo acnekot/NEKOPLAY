@@ -3,6 +3,9 @@ package cc.catsuki.nekoplay
 /** 插件页面、插件权限和画面插件（插件接口 v4）的词条；I18nDict 的 en / ja 会合并进来 */
 internal object I18nPluginDict {
     val en: Map<String, String> = mapOf(
+        // 播放列表：历史播放、队列来源（#106）
+        "当前播放" to "Now Playing", "历史播放" to "History", "全部歌曲" to "All songs",
+        "存为本地歌单" to "Save as Local Playlist", "已存为本地歌单" to "Saved as local playlist", "首页" to "Home",
         // 风格日推、心动模式（音源插件提供）
         "风格日推" to "Style Mix", "一次只能选同一组里的标签" to "Pick tags from one group at a time",
         "选几个喜欢的风格，每天按这些风格推荐一份歌" to "Pick a few styles you like for a daily mix in those styles",
@@ -194,6 +197,9 @@ internal object I18nPluginDict {
     )
 
     val ja: Map<String, String> = mapOf(
+        // 播放列表：历史播放、队列来源（#106）
+        "当前播放" to "再生中", "历史播放" to "履歴", "全部歌曲" to "すべての曲",
+        "存为本地歌单" to "ローカルプレイリストに保存", "已存为本地歌单" to "ローカルプレイリストに保存しました", "首页" to "ホーム",
         // 风格日推、心动模式（音源插件提供）
         "风格日推" to "スタイル別おすすめ", "一次只能选同一组里的标签" to "タグは同じグループから選んでください",
         "选几个喜欢的风格，每天按这些风格推荐一份歌" to "好きなスタイルを選ぶと、毎日そのスタイルでおすすめします",

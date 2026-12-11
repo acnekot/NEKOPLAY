@@ -48,6 +48,7 @@ class AppGraph(
         localMusic.load()
         stats.load()
         backup.load()
+        QueueHistory.startSync()
     }
 
     companion object {

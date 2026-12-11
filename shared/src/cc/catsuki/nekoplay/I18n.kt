@@ -107,6 +107,8 @@ object I18n {
     private val rxReplies = Regex("""^(\d+)\s*条回复\s*›$""")
     private val rxHoverUnlock = Regex("""^保持悬停\s*(\d+)s\s*解锁$""")
     private val rxCopied = Regex("""^已复制(.+)$""")
+    /** 「歌单：xxx」「歌手：xxx」：只翻前缀，后面是歌单名、歌手名，原样留着 */
+    private val rxSrcLabel = Regex("""^(歌单|专辑|歌手|搜索)：(.+)$""")
     private val rxQuality = Regex("""^音质：(.+)$""")
     private val rxCellQuality = Regex("""^流量音质：(.+)$""")
     private val rxLangSet = Regex("""^已切换语言：(.+)$""")
@@ -202,6 +204,11 @@ object I18n {
         rxQuality.matchEntire(s)?.let { m ->
             val q = tKnown(m.groupValues[1])
             return when (lang) { EN -> "Quality: $q"; JA -> "音質: $q"; else -> "音質：$q" }
+        }
+        rxSrcLabel.matchEntire(s)?.let { m ->
+            val (k, name) = m.destructured
+            val w = mapOf("歌单" to ("Playlist" to "プレイリスト"), "专辑" to ("Album" to "アルバム"), "歌手" to ("Artist" to "アーティスト"), "搜索" to ("Search" to "検索"))[k]!!
+            return when (lang) { EN -> "${w.first}: $name"; JA -> "${w.second}: $name"; else -> "${I18nDict.toTraditional(k)}：$name" }
         }
         rxCellQuality.matchEntire(s)?.let { m ->
             val q = tKnown(m.groupValues[1])

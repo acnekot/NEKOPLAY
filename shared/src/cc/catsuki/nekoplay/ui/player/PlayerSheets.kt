@@ -51,52 +51,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.withFrameMillis
 
 // ======================= 迷你播放条 =======================
-@Composable fun QueueSheet() {
-    val nav = LocalNav.current
-    val p = c
-    AnimatedVisibility(nav.queue, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
-        Box(Modifier.fillMaxSize().background(Color(0x80000000)).pointerInput(Unit) { detectTapGestures { nav.queue = false } })
-    }
-    AnimatedVisibility(nav.queue, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            val st by Now.state.collectAsState()
-            val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
-            Column(Modifier.fillMaxWidth().fillMaxHeight(.75f).background(p.sheet).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }
-                .pointerInput(Unit) { detectTapGestures { } }) {
-                // 心动模式开关（当前这首开得了时才有）：和「清空待播」并排放在标题行，不再单独占一行
-                val hbOn = st.mode == Mode.HEARTBEAT
-                Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { TagRow("QUEUE · ${st.queue.size}", 8.dp) }
-                    if (hbOn || (!Now.remote && Heartbeat.available(st.current))) {
-                        SmallBtn("心动模式", icon = NIcons.modeHeart, on = hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    LinkBtn("清空待播") { Ctl.clearUpcoming() }
-                    IconHit(NIcons.close) { nav.queue = false }
-                }
-                val rec by Heartbeat.recommended.collectAsState()
-                Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                // 底部多留出定位按钮的高度，翻到最后一首时它不会压住时长和删除键
-                LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 6.dp, bottom = LOCATE_CLEARANCE)) {
-                    itemsIndexed(st.queue, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "queue" }) { i, t ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val tag = st.format.uppercase().takeIf { i == st.index && it.isNotEmpty() } ?: (if (hbOn && t.id in rec) tr("荐") else null)
-                            Box(Modifier.weight(1f)) { TrackRow(t, i == st.index, tag) { Ctl.playAt(i) } }
-                            IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Ctl.removeAt(i) }
-                        }
-                    }
-                }
-                // 定位按钮对齐行尾的删除键那一列，不盖住时长
-                LocateBtn(ls, st.index, end = 6.dp)
-                }
-                Spacer(Modifier.navigationBarsPadding())
-            }
-        }
-    }
-}
-
-
 /** 间奏三点进度：只在当前句才订阅进度，不连累整份歌词 */
 
 @Composable fun CommentSheet() {

@@ -146,6 +146,7 @@ object Boot {
 /** chrome：桌面版的自绘标题栏（放在最上面，能用 LocalNav）；手机传 null */
 @Composable fun Root(chrome: (@Composable () -> Unit)? = null) {
     val nav = remember { Nav() }
+    QueueHistory.nav = nav
     LaunchedEffect(Unit) { Downloads.onMessage = { nav.toast = it } }
     PluginUiBus(nav)
     // 启动自动检查更新：首页渲染稳定后静默请求，有新版本弹出带动效的更新提示框

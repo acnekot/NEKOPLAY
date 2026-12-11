@@ -44,7 +44,7 @@ private val recCache = HashMap<String, List<Playlist>>()
                 T(cur?.title ?: "还没有曲目", 15, w = 800, lines = 2, lh = 1.2f); T(cur?.artist ?: "", 12, p.s)
                 Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
                 PrimaryBar(if (st.playing) "暂停" else "播放", if (st.playing) NIcons.pause else NIcons.play, Modifier.fillMaxWidth()) {
-                    if (st.current != null) Ctl.toggle() else if (daily.isNotEmpty()) Ctl.playList(daily, 0) else if (rec.isNotEmpty()) Ctl.playList(rec, 0)
+                    if (st.current != null) Ctl.toggle() else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) else if (rec.isNotEmpty()) Ctl.playList(rec, 0)
                 }
             }
             "daily" -> {
@@ -56,7 +56,7 @@ private val recCache = HashMap<String, List<Playlist>>()
                     T(if (daily.isEmpty()) "LOADING" else "${daily.size} 首", 11, p.s, mono = true)
                 }
                 Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
-                PrimaryBar("播放", NIcons.play, Modifier.fillMaxWidth()) { if (daily.isNotEmpty()) Ctl.playList(daily, 0) }
+                PrimaryBar("播放", NIcons.play, Modifier.fillMaxWidth()) { if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }
             }
             "fm" -> {
                 Tag("PERSONAL FM"); Spacer(Modifier.height(10.dp))
