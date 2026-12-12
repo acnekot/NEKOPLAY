@@ -10,6 +10,7 @@ import cc.catsuki.nekoplay.MediaPurpose
 import cc.catsuki.nekoplay.Plat
 import cc.catsuki.nekoplay.SourcePlayback
 import cc.catsuki.nekoplay.Track
+import cc.catsuki.nekoplay.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,8 +18,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.File
 
 /** 歌曲分析结果：内存里一份（界面跟着刷新），磁盘上一份（每首只分析一次） */
@@ -95,26 +94,35 @@ object MixAnalysis {
         return st.url to EngineCache.key(t.id, st.level)
     }
 
+    /** 大端定长头 + 四段波形；不用 DataOutputStream，iOS 上也能编译 */
     internal fun write(f: File, a: TrackAnalysis) {
         f.parentFile?.mkdirs()
+        val n = a.amp.size
+        val b = ByteArray(HEAD + 4 * n)
+        var p = 0
+        fun i32(v: Int) { for (k in 3 downTo 0) b[p++] = (v ushr (8 * k)).toByte() }
+        fun i64(v: Long) { for (k in 7 downTo 0) b[p++] = (v ushr (8 * k)).toByte() }
+        i32(VERSION); i64(a.durationMs); i32(a.bpm.toRawBits()); i64(a.downbeatMs); i32(a.key)
+        i64(a.soundStartMs); i64(a.soundEndMs); i32(a.blockMs.toRawBits()); i32(n)
+        for (arr in arrayOf(a.amp, a.lo, a.mid, a.hi)) { arr.copyInto(b, p, 0, n); p += n }
         val tmp = File(f.path + ".tmp")
-        DataOutputStream(tmp.outputStream().buffered()).use { o ->
-            o.writeInt(VERSION); o.writeLong(a.durationMs); o.writeFloat(a.bpm); o.writeLong(a.downbeatMs); o.writeInt(a.key)
-            o.writeLong(a.soundStartMs); o.writeLong(a.soundEndMs); o.writeFloat(a.blockMs); o.writeInt(a.amp.size)
-            o.write(a.amp); o.write(a.lo); o.write(a.mid); o.write(a.hi)
-        }
+        tmp.writeBytes(b)
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
     }
 
     internal fun read(f: File): TrackAnalysis? {
         if (!f.exists()) return null
-        DataInputStream(f.inputStream().buffered()).use { i ->
-            if (i.readInt() != VERSION) return null
-            val dur = i.readLong(); val bpm = i.readFloat(); val db = i.readLong(); val key = i.readInt()
-            val s0 = i.readLong(); val s1 = i.readLong(); val bm = i.readFloat(); val n = i.readInt()
-            if (n !in 0..200_000) return null
-            fun arr() = ByteArray(n).also { i.readFully(it) }
-            return TrackAnalysis(dur, bpm, db, key, s0, s1, bm, arr(), arr(), arr(), arr())
-        }
+        val b = f.readBytes()
+        if (b.size < HEAD) return null
+        var p = 0
+        fun i32(): Int { var v = 0; repeat(4) { v = (v shl 8) or (b[p++].toInt() and 0xff) }; return v }
+        fun i64(): Long { var v = 0L; repeat(8) { v = (v shl 8) or (b[p++].toLong() and 0xff) }; return v }
+        if (i32() != VERSION) return null
+        val dur = i64(); val bpm = Float.fromBits(i32()); val db = i64(); val key = i32()
+        val s0 = i64(); val s1 = i64(); val bm = Float.fromBits(i32()); val n = i32()
+        if (n !in 0..200_000 || b.size < HEAD + 4 * n) return null
+        fun arr() = b.copyOfRange(p, p + n).also { p += n }
+        return TrackAnalysis(dur, bpm, db, key, s0, s1, bm, arr(), arr(), arr(), arr())
     }
+    private const val HEAD = 4 + 8 + 4 + 8 + 4 + 8 + 8 + 4 + 4
 }

@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay
 
+import cc.catsuki.nekoplay.mix.MixAnalysis
 import cc.catsuki.nekoplay.mix.MixDsp
 import kotlin.math.PI
 import kotlin.math.abs
@@ -71,5 +72,19 @@ class MixDspTest {
         val a = MixDsp.analyze(FloatArray(sr * 10))
         assertEquals(0f, a.bpm)
         assertEquals(-1, MixDsp.analyze(FloatArray(100)).key)
+    }
+    /** 存盘再读回来，字段和波形都一样；版本不对或文件截断时返回 null */
+    @Test fun saveAndLoad() {
+        val a = MixDsp.analyze(song(124.0, 20, listOf(48, 60, 64, 67)))
+        val f = kotlin.io.path.createTempFile("mix", ".bin").toFile()
+        try {
+            MixAnalysis.write(f, a)
+            val b = MixAnalysis.read(f)!!
+            assertEquals(listOf(a.durationMs, a.downbeatMs, a.soundStartMs, a.soundEndMs), listOf(b.durationMs, b.downbeatMs, b.soundStartMs, b.soundEndMs))
+            assertEquals(a.bpm, b.bpm); assertEquals(a.key, b.key); assertEquals(a.blockMs, b.blockMs)
+            assertTrue(a.amp.contentEquals(b.amp) && a.lo.contentEquals(b.lo) && a.mid.contentEquals(b.mid) && a.hi.contentEquals(b.hi))
+            f.writeBytes(f.readBytes().copyOf(f.length().toInt() - 1))
+            assertEquals(null, MixAnalysis.read(f))
+        } finally { f.delete() }
     }
 }

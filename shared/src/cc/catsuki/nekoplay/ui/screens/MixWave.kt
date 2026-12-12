@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay.ui.screens
 
+import cc.catsuki.nekoplay.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable

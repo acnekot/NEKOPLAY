@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay.mix
 
+import cc.catsuki.nekoplay.*
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -38,7 +39,7 @@ class TrackAnalysis(
     /** 把 t 吸附到最近的拍子上（没测出节拍就原样返回） */
     fun snapBeat(t: Long): Long {
         if (bpm <= 0) return t
-        val n = Math.round((t - downbeatMs) / beatMs)
+        val n = roundL((t - downbeatMs) / beatMs)
         return (downbeatMs + n * beatMs).toLong()
     }
     /** t 之后（含）的第一个小节线 */
@@ -56,6 +57,10 @@ class TrackAnalysis(
 }
 
 /** 纯计算：节拍、调性、波形。输入单声道 PCM（[SR] Hz） */
+/** 和 Math.round 一样的四舍五入（iOS 没有 java.lang.Math） */
+internal fun roundL(x: Double): Long = kotlin.math.floor(x + 0.5).toLong()
+internal fun roundL(x: Float): Long = roundL(x.toDouble())
+
 object MixDsp {
     const val SR = 11025
     private const val HOP = 256
@@ -204,7 +209,7 @@ object MixDsp {
         val onGrid = gridMean(env, pick.second, fps * 60 / pick.first.coerceAtLeast(1f))
         // 太弱就当没有节拍（纯人声、古典）
         if (pick.first <= 0f || onGrid < mean * 2.2f) return 0f to 0f
-        return Math.round(pick.first * 10) / 10f to pick.second
+        return roundL(pick.first * 10) / 10f to pick.second
     }
 
     private fun gridMean(env: FloatArray, start: Float, period: Float): Float {
@@ -248,7 +253,7 @@ object MixDsp {
         val hann = FloatArray(KEY_WIN) { (0.5 - 0.5 * cos(2 * PI * it / (KEY_WIN - 1))).toFloat() }
         val binHz = SR.toFloat() / KEY_WIN
         val k0 = (55 / binHz).toInt().coerceAtLeast(1); val k1 = (2000 / binHz).toInt()
-        val pc = IntArray(k1 + 1) { k -> if (k < k0) -1 else ((Math.round(12 * ln(k * binHz / 261.6256) / ln(2.0)) % 12 + 12) % 12).toInt() }
+        val pc = IntArray(k1 + 1) { k -> if (k < k0) -1 else ((roundL(12 * ln(k * binHz / 261.6256) / ln(2.0)) % 12 + 12) % 12).toInt() }
         var o = 0
         while (o + KEY_WIN <= n) {
             for (i in 0 until KEY_WIN) { re[i] = pcm[o + i] * hann[i]; im[i] = 0f }
