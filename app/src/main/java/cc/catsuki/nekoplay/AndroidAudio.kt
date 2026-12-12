@@ -23,26 +23,20 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import java.io.File
 
-/** ExoPlayer + 1GB 播放缓存；player 给通知栏 / 锁屏用（上一首下一首走 Engine 的队列） */
-class ExoAudio(private val c: Context) : Audio {
-    override var listener: Audio.Listener? = null
-    // 固定一个音频会话，效果器都挂在这个会话上
-    private val sessionId = (c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).generateAudioSessionId()
-    private var dyn: android.media.audiofx.DynamicsProcessing? = null
-    private var eqOld: android.media.audiofx.Equalizer? = null
-    private var bassFx: android.media.audiofx.BassBoost? = null
-    private var virtFx: android.media.audiofx.Virtualizer? = null
-    private var loudFx: android.media.audiofx.LoudnessEnhancer? = null
-    val exo: ExoPlayer
-    val player: Player
-    /** 仪表采样（TeeAudioProcessor 抄一份 PCM） */
+/** 两台播放器共用的东西：1GB 播放缓存、网络数据源、仪表采样，以及「哪台是主播放器」 */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class ExoShared(c: Context) {
+    /** 仪表采样（只收主播放器的 PCM） */
     val tap = AndroidTap()
-    private val cache = SimpleCache(File(c.cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(1024L * 1024 * 1024), StandaloneDatabaseProvider(c))
-    private val upstream: DataSource.Factory
-    private val hlsFactory: HlsMediaSource.Factory
-    private val onlineFactory: DefaultMediaSourceFactory
+    val cache = SimpleCache(File(c.cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(1024L * 1024 * 1024), StandaloneDatabaseProvider(c))
+    val upstream: DataSource.Factory
+    val hlsFactory: HlsMediaSource.Factory
+    val onlineFactory: DefaultMediaSourceFactory
+    /** 读写播放缓存的数据源（播放和混音分析共用，key 一致） */
+    val cached: CacheDataSource.Factory
+    /** 主播放器：通知栏 / 锁屏 / 状态栏歌词跟着它 */
+    val lead = kotlinx.coroutines.flow.MutableStateFlow<ExoAudio?>(null)
     init {
-        val lc = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 25_000, 1_500, 4_000).setTargetBufferBytes(4 * 1024 * 1024).build()
         val http = DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0").setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
         // 地址里带账号密码（WebDAV 音乐 https://用户:密码@主机/…）：去掉并改成 Basic 认证头；
         // 音源插件声明的 CDN 请求头（MediaHeaders：Referer / Origin / UA）在这里附加，防 403
@@ -56,16 +50,53 @@ class ExoAudio(private val c: Context) : Audio {
         }
         hlsFactory = HlsMediaSource.Factory(upstream)
         onlineFactory = DefaultMediaSourceFactory(upstream)
-        val ds = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        // 音频处理链里插一个 TeeAudioProcessor 给仪表用；其余（变速、静音跳过）保持默认
+        cached = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+}
+
+/**
+ * 一台 ExoPlayer；player 给通知栏 / 锁屏用（上一首下一首走 Engine 的队列）。
+ * 混音过渡时有两台：[lead] 那台拿音频焦点、通知栏和仪表采样，另一台只出声。
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean) : cc.catsuki.nekoplay.mix.MixDeck {
+    override var listener: Audio.Listener? = null
+    // 固定一个音频会话，效果器都挂在这个会话上
+    private val sessionId = (c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).generateAudioSessionId()
+    private var dyn: android.media.audiofx.DynamicsProcessing? = null
+    private var eqOld: android.media.audiofx.Equalizer? = null
+    private var bassFx: android.media.audiofx.BassBoost? = null
+    private var virtFx: android.media.audiofx.Virtualizer? = null
+    private var loudFx: android.media.audiofx.LoudnessEnhancer? = null
+    val exo: ExoPlayer
+    val player: Player
+    private val cache get() = sh.cache
+    private val hlsFactory get() = sh.hlsFactory
+    private val onlineFactory get() = sh.onlineFactory
+    /** 过渡用的低音 / 滤波 */
+    private val mixFx = MixProcessor()
+    @Volatile private var leading = lead
+    private val attrs = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+    /** 只有主播放器的声音进仪表；换主时把这台的格式补告诉 tap */
+    private val tapGate = object : androidx.media3.exoplayer.audio.TeeAudioProcessor.AudioBufferSink {
+        @Volatile var fmt = Triple(48000, 2, C.ENCODING_PCM_16BIT)
+        override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
+            fmt = Triple(sampleRateHz, channelCount, encoding)
+            if (leading) sh.tap.flush(sampleRateHz, channelCount, encoding)
+        }
+        override fun handleBuffer(buffer: java.nio.ByteBuffer) { if (leading) sh.tap.handleBuffer(buffer) }
+    }
+    init {
+        val lc = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 25_000, 1_500, 4_000).setTargetBufferBytes(4 * 1024 * 1024).build()
+        // 音频处理链：混音过渡的低音 / 滤波 → TeeAudioProcessor 给仪表；其余（变速、静音跳过）保持默认
         val rf = object : androidx.media3.exoplayer.DefaultRenderersFactory(c) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf(androidx.media3.exoplayer.audio.TeeAudioProcessor(tap)))
+                    .setAudioProcessors(arrayOf(mixFx, androidx.media3.exoplayer.audio.TeeAudioProcessor(tapGate)))
                     .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }
-        exo = ExoPlayer.Builder(c, rf).setLoadControl(lc).setMediaSourceFactory(DefaultMediaSourceFactory(ds))
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+        exo = ExoPlayer.Builder(c, rf).setLoadControl(lc).setMediaSourceFactory(DefaultMediaSourceFactory(sh.cached))
+            .setAudioAttributes(attrs, lead)
             .setHandleAudioBecomingNoisy(true).setLooper(Looper.getMainLooper()).build()
         exo.setAudioSessionId(sessionId)
         exo.addListener(object : Player.Listener {
@@ -148,6 +179,17 @@ class ExoAudio(private val c: Context) : Audio {
     override fun cacheBytes() = cache.cacheSpace
     override fun clearCache() { cache.keys.toList().forEach { cache.removeResource(it) } }
     override var volume: Float get() = exo.volume; set(v) { exo.volume = v }
+
+    // ---------- 混音过渡（MixDeck）----------
+    override fun setMixFx(lowDb: Float, hpHz: Float, lpHz: Float) { mixFx.lowDb = lowDb; mixFx.hpHz = hpHz; mixFx.lpHz = lpHz }
+    override fun livePosition(): Long = exo.currentPosition
+    /** 换主：先让旧的主播放器放掉音频焦点，再让新的拿（同一个 App 里两台都要焦点会互相把对方暂停） */
+    override fun setLead(lead: Boolean) {
+        if (lead == leading && (!lead || sh.lead.value === this)) return
+        leading = lead
+        exo.setAudioAttributes(attrs, lead)
+        if (lead) { tapGate.fmt.let { (r, ch, e) -> sh.tap.flush(r, ch, e) }; sh.lead.value = this }
+    }
 
     /** 通知栏歌词：把当前 MediaItem 的「歌手」那行换成歌词（null = 恢复原样）。同一个地址只改元数据，不会重新加载 */
     fun setLyric(line: String?) {

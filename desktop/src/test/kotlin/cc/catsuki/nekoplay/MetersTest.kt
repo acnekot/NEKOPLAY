@@ -93,7 +93,7 @@ class MetersTest {
     @Test fun desktopNativeTapReadsWhatTheEngineOutputs() {
         TestEnv.init()
         var pipe: String? = null
-        val host = DesktopVstHost { pipe = it }
+        val host = DesktopVstHost { p, _ -> pipe = p }
         val tap = host.tap
         if (tap.acquire() != null) return
         try {

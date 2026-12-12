@@ -143,6 +143,10 @@ import kotlinx.coroutines.withContext
         }
         item { val ms = listOf(0, 150, 300, 800); SetLine("淡入淡出", "暂停、继续和切歌时音量渐变") { ChipRow(listOf("关", "短", "中", "长"), ms.indexOf(Engine.fadeMs).coerceAtLeast(0)) { Engine.setFade(ms[it]) } } }
         item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
+        if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {
+            val m = cc.catsuki.nekoplay.mix.MixPlanner
+            NavRow("混音过渡", "像 DJ 一样接歌：对齐节拍、交换低音；可以逐对编辑", if (m.on) m.style.preset.label else "关") { nav.push(Page.Mix()) }
+        }
        }
        "storage" -> {
         if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }) { dirSheet(nav) } }

@@ -13,7 +13,8 @@ import java.io.File
  * 桌面端 VST2 / VST3 实时宿主桥接：通过 JNA 加载原生 libnekoplay_vst，
  * 并将 libmpv 的音频输出热切换到 PCM 管道 → VST 插件链 → miniaudio 声卡输出。
  */
-class DesktopVstHost(private val setMpvPipe: (String?) -> Unit) : VstHost {
+/** setMpvPipe(主管道, 第二路管道)：第二路给混音过渡的另一台 mpv；老版本原生库没有第二路时为 null */
+class DesktopVstHost(private val setMpvPipe: (String?, String?) -> Unit) : VstHost {
     @Suppress("FunctionName")
     private interface NvLib : Library {
         fun nv_init(): Int
@@ -22,6 +23,7 @@ class DesktopVstHost(private val setMpvPipe: (String?) -> Unit) : VstHost {
         fun nv_stop_engine()
         fun nv_engine_running(): Int
         fun nv_read_tap(out: FloatArray, maxFrames: Int, cursor: LongArray): Int
+        fun nv_aux_pipe(): Pointer?
         fun nv_sample_rate(): Int
         fun nv_scan_dirs(dirsJson: String?): Pointer?
         fun nv_add_plugin(path: String): Int
@@ -103,6 +105,7 @@ class DesktopVstHost(private val setMpvPipe: (String?) -> Unit) : VstHost {
         return s
     }
 
+    private fun auxPipe(): String? = runCatching { readStr(lib?.nv_aux_pipe()) }.getOrNull()?.ifEmpty { null }
     private fun lastErr(): String = readStr(lib?.nv_last_error()).ifEmpty { "操作失败" }
 
     // ---------- 仪表用的分析 tap：复用同一条 PCM 管线（mpv → 管道 → 原生引擎 → 声卡），引擎顺手记下刚播出的声音 ----------
@@ -114,7 +117,7 @@ class DesktopVstHost(private val setMpvPipe: (String?) -> Unit) : VstHost {
             if (tapUsers == 0 && l.nv_engine_running() == 0) {
                 val pipe = readStr(l.nv_start_engine(48000, 2))
                 if (pipe.isEmpty()) return lastErr()
-                setMpvPipe(pipe)
+                setMpvPipe(pipe, auxPipe())
             }
             tapUsers++
             return null
@@ -123,7 +126,7 @@ class DesktopVstHost(private val setMpvPipe: (String?) -> Unit) : VstHost {
             if (tapUsers == 0) return
             tapUsers--
             val l = lib ?: return
-            if (tapUsers == 0 && !_enabled) { setMpvPipe(null); l.nv_stop_engine() }
+            if (tapUsers == 0 && !_enabled) { setMpvPipe(null, null); l.nv_stop_engine() }
         }
         // 老版本原生库没有 nv_read_tap：当作没有数据
         override fun read(out: FloatArray, maxFrames: Int, cursor: LongArray): Int =
@@ -161,11 +164,11 @@ class DesktopVstHost(private val setMpvPipe: (String?) -> Unit) : VstHost {
         if (on) {
             val pipe = readStr(l.nv_start_engine(48000, 2))
             if (pipe.isEmpty()) return lastErr()
-            setMpvPipe(pipe)
+            setMpvPipe(pipe, auxPipe())
             _enabled = true
         } else {
             // 仪表还在用 PCM 管线时只关掉 VST，不停引擎
-            if (tapUsers == 0) { setMpvPipe(null); l.nv_stop_engine() }
+            if (tapUsers == 0) { setMpvPipe(null, null); l.nv_stop_engine() }
             _enabled = false
         }
         prefs.edit().putBoolean("enabled", _enabled).apply()
@@ -266,7 +269,7 @@ class DesktopVstHost(private val setMpvPipe: (String?) -> Unit) : VstHost {
     }
 
     fun shutdown() {
-        if (enabled) setMpvPipe(null)
+        if (enabled) setMpvPipe(null, null)
         runCatching { lib?.nv_shutdown() }
     }
 }

@@ -21,7 +21,7 @@ object LyricNotify {
     private var last = ""
     private var lastTrack: String? = null
 
-    fun start(ctx: Context, audio: ExoAudio) {
+    fun start(ctx: Context, audio: () -> ExoAudio) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CH, "状态栏歌词", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false); setSound(null, null) })
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
@@ -29,14 +29,14 @@ object LyricNotify {
                 delay(300)
                 val st = Now.state.value; val t = st.current
                 if (!Features.on("notify") || !DeskLyric.notify || t == null || !st.playing) {
-                    if (last.isNotEmpty()) { nm.cancel(ID); audio.setLyric(null); last = "" }
+                    if (last.isNotEmpty()) { nm.cancel(ID); audio().setLyric(null); last = "" }
                     continue
                 }
                 val lines = LyricCache.peek(t.id) ?: runCatching { LyricCache.get(t.id) }.getOrNull() ?: continue
                 val line = DeskLyric.lineAt(lines, Now.position.value + LyricOffset.of(t.id))?.first ?: ""
                 if (line == last && t.id == lastTrack) continue
                 last = line; lastTrack = t.id
-                audio.setLyric(line.ifEmpty { null })
+                audio().setLyric(line.ifEmpty { null })
                 if (line.isEmpty()) { nm.cancel(ID); continue }
                 val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else @Suppress("DEPRECATION") Notification.Builder(ctx))
                     .setSmallIcon(R.mipmap.ic_launcher_mono).setTicker(line).setContentTitle(line).setContentText("${t.title} - ${t.artist}")

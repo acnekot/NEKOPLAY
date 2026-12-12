@@ -23,7 +23,7 @@ data class SheetAction(val id: String, val label: String, val icon: String, val 
 data class SheetChip(val label: String, val run: () -> Unit)
 
 /** 播放页「更多」里排在最前面的内置项，其余项按长按菜单的顺序跟在后面 */
-internal val PLAYER_MORE_ORDER = listOf("artist", "album", "similar", "quality", "effects", "style", "sleep", "playSettings")
+internal val PLAYER_MORE_ORDER = listOf("artist", "album", "similar", "quality", "effects", "style", "mix", "sleep", "playSettings")
 /** 放进头部大按钮、不再在列表里重复的项 */
 internal val PLAYER_MORE_BIG = setOf("addToPlaylist", "download", "deleteDownload")
 
@@ -60,6 +60,8 @@ private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = bu
         add("quality" to SheetItem("音质：$q", icon = NIcons.cloud) { qualitySheet(nav) })
     }
     add("style" to SheetItem("播放器样式", icon = NIcons.phone) { nav.player = false; nav.push(Page.BtnLayout) })
+    val hasNext = Engine.state.value.let { it.index + 1 < it.queue.size }
+    if (cc.catsuki.nekoplay.mix.MixPlanner.supported && hasNext) add("mix" to SheetItem("混音过渡", icon = NIcons.disc) { nav.player = false; nav.push(Page.Mix()) })
     add("sleep" to SheetItem("定时关闭" + if (Sleep.active) " · ${Sleep.left()}" else "", icon = NIcons.moon) { sleepSheet(nav) })
     add("playSettings" to SheetItem("播放设置", icon = NIcons.gear) { nav.player = false; nav.push(Page.SetSub("play")) })
 }

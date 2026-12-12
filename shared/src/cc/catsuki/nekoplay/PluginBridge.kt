@@ -39,7 +39,7 @@ object PluginBridge {
     }
     /** 曲目菜单内置项的 id（插件用 after / before 定位，用 menu.hide 隐藏）；只增不减 */
     val TRACK_MENU_IDS = listOf("next", "queue", "like", "artist", "album", "addToPlaylist", "removeFromPlaylist", "download", "deleteDownload",
-        "comments", "wiki", "card", "offset", "effects", "vst", "similar", "playlists", "quality", "style", "sleep", "playSettings")
+        "comments", "wiki", "card", "offset", "effects", "vst", "similar", "playlists", "quality", "style", "mix", "sleep", "playSettings")
     /** 歌的来源：插件 id，本地 / WebDAV 的歌是 "local" */
     fun sourceOf(t: Track) = if (t.local) "local" else if (Plugins.isPlugin(t.id)) Plugins.pidOf(t.id) else ""
 

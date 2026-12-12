@@ -87,6 +87,7 @@ sealed interface Page {
     data class LyricCard(val t: Track) : Page
     data class SongWiki(val t: Track) : Page
     data object Meters : Page
+    data class Mix(val index: Int = -1) : Page
     data object CoverFlow : Page
     data object SkinStudio : Page
     data class PluginPage(val id: String, val route: String = "") : Page

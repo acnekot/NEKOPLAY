@@ -60,7 +60,7 @@ class PlaybackService : MediaSessionService() {
     private var remotePlayer: RemoteSessionPlayer? = null
     override fun onCreate() {
         super.onCreate()
-        session = MediaSession.Builder(this, AndroidPlat.exoAudio.player)
+        session = MediaSession.Builder(this, AndroidPlat.lead.player)
             .setSessionActivity(MainActivity.openPlayerPendingIntent(this, 100))
             .setCallback(NotifyButtonsCallback(this))
             .setMediaButtonPreferences(NotifyButtonsCallback.buttons())
@@ -73,11 +73,13 @@ class PlaybackService : MediaSessionService() {
         }
         // 控制远端会话（#57）时通知栏 / 锁屏换成那台设备，切回本机再换回来
         scope.launch {
-            Remote.active.map { it != null }.distinctUntilChanged().collect { remote ->
-                val s = session ?: return@collect
-                if (remote) s.player = (remotePlayer ?: RemoteSessionPlayer().also { remotePlayer = it })
-                else { s.player = AndroidPlat.exoAudio.player; remotePlayer?.release(); remotePlayer = null }
-            }
+            // 混音过渡换了主播放器时也跟着换（#mix）
+            kotlinx.coroutines.flow.combine(Remote.active.map { it != null }, AndroidPlat.shared.lead) { remote, lead -> remote to lead }
+                .distinctUntilChanged().collect { (remote, _) ->
+                    val s = session ?: return@collect
+                    if (remote) s.player = (remotePlayer ?: RemoteSessionPlayer().also { remotePlayer = it })
+                    else { if (s.player !== AndroidPlat.lead.player) s.player = AndroidPlat.lead.player; remotePlayer?.release(); remotePlayer = null }
+                }
         }
     }
     override fun onGetSession(info: MediaSession.ControllerInfo) = session

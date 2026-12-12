@@ -38,7 +38,12 @@ private const val MOBILE_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWeb
 
 class AndroidPlat(private val ctx: Context) : PlatImpl {
     companion object {
+        lateinit var shared: ExoShared
+        /** 第一台播放器；混音过渡时两台轮流当主播放器，通知栏 / 状态栏歌词用 [lead] */
         lateinit var exoAudio: ExoAudio
+        lateinit var exoAux: ExoAudio
+        lateinit var mixAudio: cc.catsuki.nekoplay.mix.MixAudio
+        val lead: ExoAudio get() = shared.lead.value ?: exoAudio
         /** 系统 FrameMetrics → 性能统计 */
         private val perfThread by lazy { HandlerThread("perf").apply { start() } }
         /** 只在性能浮窗 / 设置页性能区打开时挂监听：平时每帧不再多一次跨线程回调 */
@@ -59,7 +64,10 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         }
     }
 
-    init { exoAudio = ExoAudio(ctx); LyricNotify.start(ctx, exoAudio); WidgetSync.start(ctx); attachTiltSensor(ctx); watchNetwork() }
+    init {
+        shared = ExoShared(ctx); exoAudio = ExoAudio(ctx, shared, true); exoAux = ExoAudio(ctx, shared, false)
+        mixAudio = cc.catsuki.nekoplay.mix.MixAudio(arrayOf(exoAudio, exoAux))
+        LyricNotify.start(ctx) { lead }; WidgetSync.start(ctx); attachTiltSensor(ctx); watchNetwork() }
 
     /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络 */
     private fun watchNetwork() = runCatching {
@@ -164,8 +172,9 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     )
     override val mono = FontFamily(Font(R.font.mono_400, FontWeight.W400), Font(R.font.mono_500, FontWeight.W500), Font(R.font.mono_600, FontWeight.W600), Font(R.font.mono_700, FontWeight.W700))
     override val liveBlur = Build.VERSION.SDK_INT >= 31
-    override val audio: Audio get() = exoAudio
-    override val tap: AudioTap get() = exoAudio.tap
+    override val audio: Audio get() = mixAudio
+    override val tap: AudioTap get() = shared.tap
+    override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = AndroidDecode.decode(ctx, shared.cached, url, cacheKey, sr, maxMs)
     override val mic: Mic by lazy { AndroidMic(ctx) }
     /** #42 内录：安卓 10+ 才有 AudioPlaybackCapture */
     override val deviceAudio: DeviceAudio? by lazy { if (android.os.Build.VERSION.SDK_INT >= 29) AndroidDeviceAudio(ctx) else null }

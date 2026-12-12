@@ -20,6 +20,8 @@ NV_API int nv_engine_running();
 // Copies frames written after *cursor (at most maxFrames, newest ones if more), updates *cursor, returns frame count.
 // Non-consuming: any number of readers, never blocks the audio thread.
 NV_API int nv_read_tap(float* out, int maxFrames, long long* cursor);
+// Second PCM input pipe (mixed with the first) for crossfades; null when the engine is not running.
+NV_API const char* nv_aux_pipe();
 NV_API int nv_sample_rate();
 
 // Plugin scanning: dirsJson is a JSON array of extra directories (or nullptr).

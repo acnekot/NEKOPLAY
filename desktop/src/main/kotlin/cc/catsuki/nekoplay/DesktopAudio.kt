@@ -7,7 +7,7 @@ import com.sun.jna.ptr.DoubleByReference
 import java.io.File
 
 /** libmpv 的最小 JNA 绑定 */
-private interface Mpv : Library {
+internal interface Mpv : Library {
     fun mpv_create(): Pointer?
     fun mpv_initialize(h: Pointer): Int
     fun mpv_set_option_string(h: Pointer, name: String, v: String): Int
@@ -16,6 +16,21 @@ private interface Mpv : Library {
     fun mpv_get_property_string(h: Pointer, name: String): Pointer?
     fun mpv_get_property(h: Pointer, name: String, format: Int, out: DoubleByReference): Int
     fun mpv_free(p: Pointer)
+    fun mpv_wait_event(h: Pointer, timeout: Double): Pointer?
+    fun mpv_terminate_destroy(h: Pointer)
+}
+
+/** libmpv 只加载一次：主播放器、混音用的第二台播放器、分析解码都用它 */
+internal object MpvLib {
+    val errors = ArrayList<String>()
+    val lib: Mpv? by lazy {
+        val bundled = System.getProperty("compose.application.resources.dir")?.let { File(it) }
+            ?.listFiles { f -> f.name.startsWith("libmpv") && (f.name.endsWith(".dll") || f.name.endsWith(".dylib") || f.name.contains(".so")) }
+            ?.sortedBy { it.name.length }?.map { it.absolutePath } ?: emptyList()
+        (bundled + listOf("mpv", "libmpv-2", "mpv-2", "libmpv", "mpv.2")).firstNotNullOfOrNull { n ->
+            runCatching { Native.load(n, Mpv::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8")) }.onFailure { e -> if (errors.size < 3 && (n.contains('/') || n.contains('\\'))) errors += "${File(n).name}: ${e.message?.lineSequence()?.firstOrNull()}" }.getOrNull()
+        }
+    }
 }
 
 /**
@@ -23,9 +38,9 @@ private interface Mpv : Library {
  * Windows 需要把 libmpv-2.dll 放在程序目录；macOS / Linux 装 mpv 即可。
  * 加载失败时界面照常可用，只是播放会提示错误。
  */
-internal class MpvAudio : Audio {
+internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
     override var listener: Audio.Listener? = null
-    private val logFile = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY/mpv.log" else ".nekoplay/mpv.log").apply { parentFile?.mkdirs() }
+    private val logFile = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY/mpv$tag.log" else ".nekoplay/mpv$tag.log").apply { parentFile?.mkdirs() }
     private fun lastLogError(): String? = runCatching {
         logFile.readLines().takeLast(200).lastOrNull { l -> Regex("\\]\\[[ef]\\]|error|failed|Failed|Cannot|cannot", RegexOption.IGNORE_CASE).containsMatchIn(l) }
             ?.substringAfter("] ")?.trim()?.take(160)
@@ -39,15 +54,8 @@ internal class MpvAudio : Audio {
     }
     @Volatile private var failed = false
     @Volatile private var onlineOnly = false
-    private val loadErrors = ArrayList<String>()
-    private val lib: Mpv? = run {
-        val bundled = System.getProperty("compose.application.resources.dir")?.let { File(it) }
-            ?.listFiles { f -> f.name.startsWith("libmpv") && (f.name.endsWith(".dll") || f.name.endsWith(".dylib") || f.name.contains(".so")) }
-            ?.sortedBy { it.name.length }?.map { it.absolutePath } ?: emptyList()
-        (bundled + listOf("mpv", "libmpv-2", "mpv-2", "libmpv", "mpv.2")).firstNotNullOfOrNull { n ->
-            runCatching { Native.load(n, Mpv::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8")) }.onFailure { e -> if (loadErrors.size < 3 && (n.contains('/') || n.contains('\\'))) loadErrors += "${File(n).name}: ${e.message?.lineSequence()?.firstOrNull()}" }.getOrNull()
-        }
-    }
+    private val loadErrors get() = MpvLib.errors
+    private val lib: Mpv? = MpvLib.lib
     private val h: Pointer? = lib?.mpv_create()?.also { h ->
         lib.mpv_set_option_string(h, "vid", "no")
         lib.mpv_set_option_string(h, "keep-open", "yes")
@@ -143,6 +151,8 @@ internal class MpvAudio : Audio {
         val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
         ended = false; opened = true; failed = false; playing = false; resetState = true; pos = startMs; openedAt = System.currentTimeMillis()
         curSrc = src; nextSrc = null; dur = 0
+        mixLast.fill(Float.NaN)
+        if (wantStage() != mixStage) { mixStage = !mixStage; rebuildAf() }
         synchronized(rateLock) {
             if (lastSpeed != 1f || lastPitchLinked == true) {
                 runCatching {
@@ -205,7 +215,7 @@ internal class MpvAudio : Audio {
     }
 
     override fun applyFx(fx: Fx) {
-        val hh = h ?: return
+        if (h == null) return
         val f = ArrayList<String>()
         if (fx.on) {
             Fx.FREQS.forEachIndexed { i, hz -> if (fx.bands[i] != 0f) f += "equalizer=f=$hz:t=o:w=1:g=${fx.bands[i]}" }
@@ -215,11 +225,52 @@ internal class MpvAudio : Audio {
             val boost = (fx.bands.maxOrNull() ?: 0f).coerceAtLeast(0f) + fx.bass * 6f
             if (boost > 0f && fx.loud <= 0f) f += "volume=-${"%.1f".format(java.util.Locale.US, (boost * 0.5f).coerceAtMost(6f))}dB"
         }
-        lib!!.mpv_set_property_string(hh, "af", if (f.isEmpty()) "" else "lavfi=[${f.joinToString(",")}]")
+        fxAf = if (f.isEmpty()) "" else "lavfi=[${f.joinToString(",")}]"
+        rebuildAf()
     }
 
-    fun setPcmPipe(pipe: String?) {
+    // ---------- 混音过渡（MixDeck）----------
+    private var fxAf = ""
+    /** 低音 / 高通 / 低通三个滤波器一直挂着（中性时不改声音），过渡时用 af-command 实时改参数，不重建滤镜链 */
+    private var mixStage = false
+    private val mixLast = FloatArray(3) { Float.NaN }
+    /** 滤波器的 m（干湿比）参数要 FFmpeg 4.4+；更老的系统 mpv 只做音量交叉 */
+    private val ffmpegOk: Boolean by lazy {
+        val v = runCatching { str("ffmpeg-version") }.getOrNull().orEmpty()
+        if (v.startsWith("N-")) return@lazy true
+        val m = Regex("(\\d+)\\.(\\d+)").find(v) ?: return@lazy false
+        val (a, b) = m.destructured
+        a.toInt() > 4 || (a.toInt() == 4 && b.toInt() >= 4)
+    }
+    private fun wantStage() = h != null && cc.catsuki.nekoplay.mix.MixPlanner.on && ffmpegOk
+    private fun rebuildAf() {
         val hh = h ?: return
+        val stage = "@mix:lavfi=[bass@lo=g=0:f=180:t=s:w=0.7,highpass@hp=f=30:m=0,lowpass@lp=f=18000:m=0]"
+        val af = listOf(fxAf, if (mixStage) stage else "").filter { it.isNotEmpty() }.joinToString(",")
+        lib!!.mpv_set_property_string(hh, "af", af)
+        mixLast.fill(Float.NaN)
+    }
+    override fun setMixFx(lowDb: Float, hpHz: Float, lpHz: Float) {
+        if (!mixStage || h == null) return
+        fun send(i: Int, v: Float, vararg cmds: Pair<String, String>) {
+            if (mixLast[i] == v) return
+            val target = when (i) { 0 -> "bass@lo"; 1 -> "highpass@hp"; else -> "lowpass@lp" }
+            var ok = true
+            for ((k, x) in cmds) ok = ok && (lib!!.mpv_command(h, arrayOf("af-command", "mix", k, x, target, null)) >= 0)
+            mixLast[i] = if (ok) v else Float.NaN
+        }
+        fun f(x: Float) = "%.1f".format(java.util.Locale.US, x)
+        send(0, lowDb, "g" to f(lowDb))
+        send(1, hpHz, *(if (hpHz > 0f) arrayOf("f" to f(hpHz), "m" to "1") else arrayOf("m" to "0")))
+        send(2, lpHz, *(if (lpHz > 0f) arrayOf("f" to f(lpHz), "m" to "1") else arrayOf("m" to "0")))
+    }
+    override fun livePosition(): Long = if (lib != null && h != null && opened) (num("time-pos") * 1000).toLong() else pos
+    /** 原生引擎开着却没有第二路管道（老版本库）：这台出声会比主管道早一秒多，不能拿来做过渡 */
+    @Volatile override var mixable = true; private set
+
+    fun setPcmPipe(pipe: String?, required: Boolean = false) {
+        val hh = h ?: return
+        mixable = pipe != null || !required
         if (pipe != null) {
             lib!!.mpv_set_property_string(hh, "ao-pcm-waveheader", "no")
             lib.mpv_set_property_string(hh, "ao-pcm-append", "no")

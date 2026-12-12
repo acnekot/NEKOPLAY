@@ -50,11 +50,14 @@ class DesktopPlat : PlatImpl {
         return "$os $ver ($arch) / JVM $jvm".trim()
     }
     private val mpvAudio = MpvAudio()
-    override val audio: Audio = mpvAudio
-    private val vstHost by lazy { DesktopVstHost { pipe -> mpvAudio.setPcmPipe(pipe) } }
+    /** 混音过渡用的第二台：平时闲着，过渡时放下一首；原生引擎开着时走第二路管道一起混音 */
+    private val mpvAux = MpvAudio("-b")
+    override val audio: Audio = cc.catsuki.nekoplay.mix.MixAudio(arrayOf<cc.catsuki.nekoplay.mix.MixDeck>(mpvAudio, mpvAux))
+    private val vstHost by lazy { DesktopVstHost { pipe, aux -> mpvAudio.setPcmPipe(pipe); mpvAux.setPcmPipe(aux, required = pipe != null) } }
     override val vst: VstHost get() = vstHost
     override val tap: AudioTap get() = vstHost.tap
     override val mic: Mic get() = DesktopMic
+    override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = MpvDecode.decode(url, sr, maxMs)
     override val lan: LanHost get() = LanServer
 
     override fun decodeImage(path: String, maxSide: Int): ImageBitmap? {

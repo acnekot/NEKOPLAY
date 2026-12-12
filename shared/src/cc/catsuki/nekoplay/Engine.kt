@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import cc.catsuki.nekoplay.mix.MixPlanner as Mix
 
 enum class Mode { LOOP_ALL, LOOP_ONE, SHUFFLE, HEARTBEAT } // HEARTBEAT：心动模式，见 Heartbeat
 
@@ -75,9 +76,9 @@ object Engine {
     /** 快播完时（剩 12 秒）把下一首排到播放器里（internal 只为让属性测试直接触发） */
     internal fun maybeQueueNext() {
         val s = state.value
-        if (!gapless || queuedIndex >= 0 || queuing || !audio.isPlaying || s.queue.size < 2 || s.mode == Mode.LOOP_ONE || Sleep.holdNext) return
+        if ((!gapless && !Mix.active) || queuedIndex >= 0 || queuing || !audio.isPlaying || s.queue.size < 2 || s.mode == Mode.LOOP_ONE || Sleep.holdNext) return
         val cur = s.current ?: return
-        if (cur.durationMs <= 0 || cur.durationMs - audio.position > 12_000) return
+        if (cur.durationMs <= 0 || cur.durationMs - audio.position > Mix.leadMs(cur, audio.duration)) return
         if (s.fm && s.index + 1 >= s.queue.size) return
         val ni = if (s.mode == Mode.SHUFFLE && !s.fm) EngineHistory.pickNextShuffle(s.queue.size, s.index) else (s.index + 1) % s.queue.size
         val nt = s.queue[ni]
@@ -133,7 +134,7 @@ object Engine {
         prefs = Plat.prefs("ui")
         quality = prefs!!.getInt("q2", 3)
         qualityCell = prefs!!.getInt("qCell", -1)
-        fade.load(prefs)
+        fade.load(prefs); Mix.load()
         gapless = prefs!!.getBoolean("gapless", true)
         scope.launch {
             SourceSessions.changes.collect {

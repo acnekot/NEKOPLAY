@@ -183,6 +183,8 @@ interface PlatImpl {
     val vst: VstHost? get() = null
     /** 正在播放的声音的实时采样（给频谱 / 电平这类仪表用）；平台不支持时为 null */
     val tap: AudioTap? get() = null
+    /** 混音过渡：把一首歌解码成单声道 float（[sr] Hz，最多 maxMs 毫秒），url 为空读播放缓存；不支持或失败返回 null（阻塞，放后台线程调） */
+    fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = null
     /** 麦克风（听歌识曲用）；平台不支持时为 null */
     val mic: Mic? get() = null
     /** 本机正在播放的声音（#42 内录识曲）；平台不支持时为 null */

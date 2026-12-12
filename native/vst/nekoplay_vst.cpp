@@ -36,6 +36,8 @@ std::vector<std::unique_ptr<VstPluginInstance>> gChain;
 std::atomic<int> gNextSlotId{1};
 
 RingBuffer gRing(131072); // ~1.3s stereo float32 buffer capacity
+// Second input for crossfades between songs: a second mpv writes here and the callback mixes both.
+RingBuffer gRingAux(131072);
 std::atomic<bool> gEngineRunning{false};
 int gSampleRate = 48000;
 int gChannels = 2;
@@ -43,6 +45,8 @@ std::string gPipePath;
 ma_device gDevice{};
 bool gDeviceInit = false;
 std::thread gPipeThread;
+std::string gPipePathAux;
+std::thread gPipeThreadAux;
 
 // Analysis tap history (power of two frames, interleaved stereo). Written only by the audio thread.
 constexpr long long TAP_FRAMES = 65536;
@@ -62,6 +66,7 @@ constexpr int MAX_BLOCK = 4096;
 float gInInterleaved[MAX_BLOCK * 2];
 float gLeft[MAX_BLOCK];
 float gRight[MAX_BLOCK];
+float gAuxInterleaved[MAX_BLOCK * 2];
 
 void audioCallback(ma_device* /*dev*/, void* pOutput, const void* /*pInput*/, ma_uint32 frameCount) {
     auto* out = static_cast<float*>(pOutput);
@@ -75,6 +80,8 @@ void audioCallback(ma_device* /*dev*/, void* pOutput, const void* /*pInput*/, ma
         if (got < want) {
             std::memset(gInInterleaved + got, 0, (want - got) * sizeof(float));
         }
+        size_t gotAux = gRingAux.read(gAuxInterleaved, want);
+        for (size_t i = 0; i < gotAux; ++i) gInInterleaved[i] += gAuxInterleaved[i];
         for (int i = 0; i < chunk; ++i) {
             gLeft[i] = gInInterleaved[i * 2];
             gRight[i] = gInInterleaved[i * 2 + 1];
@@ -110,10 +117,25 @@ void audioCallback(ma_device* /*dev*/, void* pOutput, const void* /*pInput*/, ma
 // Hand PCM from the pipe to the output ring. When the ring is full we wait for the device (that is
 // what paces mpv to real time). If the device has stopped calling back, drop the data at real-time
 // speed instead of waiting forever, so mpv keeps playing (silently) and never blocks.
-void pushToRing(const float* data, size_t floats) {
+// A writer that starts after a gap (its ring ran dry) would be heard immediately, while the other
+// input is still ~1s of buffered audio away. Pad with as much silence as the other ring holds so
+// both inputs line up the way their mpv positions say they do (crossfade beats stay aligned).
+void alignToOther(RingBuffer& ring, const RingBuffer& other) {
+    if (ring.availableRead() != 0) return;
+    static const float zeros[2048] = {0};
+    size_t pre = other.availableRead() & ~static_cast<size_t>(1);
+    while (pre > 0) {
+        size_t w = ring.write(zeros, std::min<size_t>(pre, 2048));
+        if (w == 0) break;
+        pre -= w;
+    }
+}
+
+void pushToRing(RingBuffer& ring, RingBuffer& other, const float* data, size_t floats) {
+    alignToOther(ring, other);
     size_t written = 0;
     while (written < floats && gEngineRunning.load()) {
-        size_t w = gRing.write(data + written, floats - written);
+        size_t w = ring.write(data + written, floats - written);
         written += w;
         if (w != 0) continue;
         if (nowMs() - gLastCallbackMs.load(std::memory_order_relaxed) > 300) {
@@ -126,12 +148,12 @@ void pushToRing(const float* data, size_t floats) {
     }
 }
 
-void pipeReaderLoop() {
+void pipeReaderLoop(std::string path, RingBuffer* ring, RingBuffer* other) {
     float buf[2048];
 #ifdef _WIN32
-    int wlen = MultiByteToWideChar(CP_UTF8, 0, gPipePath.c_str(), -1, nullptr, 0);
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
     std::wstring wpipe(static_cast<size_t>(wlen), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, gPipePath.c_str(), -1, wpipe.data(), wlen);
+    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wpipe.data(), wlen);
     while (gEngineRunning.load()) {
         HANDLE hPipe = CreateNamedPipeW(
             wpipe.c_str(),
@@ -148,7 +170,7 @@ void pipeReaderLoop() {
                 DWORD bytesRead = 0;
                 if (!ReadFile(hPipe, buf, sizeof(buf), &bytesRead, nullptr) || bytesRead == 0) break;
                 size_t floats = bytesRead / sizeof(float);
-                pushToRing(buf, floats);
+                pushToRing(*ring, *other, buf, floats);
             }
         }
         DisconnectNamedPipe(hPipe);
@@ -156,7 +178,7 @@ void pipeReaderLoop() {
     }
 #else
     while (gEngineRunning.load()) {
-        int fd = open(gPipePath.c_str(), O_RDONLY | O_NONBLOCK);
+        int fd = open(path.c_str(), O_RDONLY | O_NONBLOCK);
         if (fd < 0) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             continue;
@@ -165,7 +187,7 @@ void pipeReaderLoop() {
             ssize_t n = read(fd, buf, sizeof(buf));
             if (n > 0) {
                 size_t floats = static_cast<size_t>(n) / sizeof(float);
-                pushToRing(buf, floats);
+                pushToRing(*ring, *other, buf, floats);
             } else if (n == 0) {
                 // Writer closed (track switch / pause): sleep briefly and wait for next write
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -300,16 +322,21 @@ NV_API const char* nv_start_engine(int sampleRate, int channels) {
     gSampleRate = sampleRate > 0 ? sampleRate : 48000;
     gChannels = channels == 2 ? 2 : 2;
     gRing.clear();
+    gRingAux.clear();
 
 #ifdef _WIN32
     gPipePath = "\\\\.\\pipe\\nekoplay-vst-" + std::to_string(GetCurrentProcessId());
+    gPipePathAux = gPipePath + "-b";
 #else
     gPipePath = "/tmp/nekoplay-vst-" + std::to_string(getpid()) + ".pcm";
+    gPipePathAux = "/tmp/nekoplay-vst-" + std::to_string(getpid()) + "-b.pcm";
     unlink(gPipePath.c_str());
+    unlink(gPipePathAux.c_str());
     if (mkfifo(gPipePath.c_str(), 0600) != 0) {
         nvSetError("创建 PCM 音频管道失败：" + gPipePath);
         return nullptr;
     }
+    if (mkfifo(gPipePathAux.c_str(), 0600) != 0) gPipePathAux.clear();
 #endif
 
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
@@ -340,7 +367,8 @@ NV_API const char* nv_start_engine(int sampleRate, int channels) {
 
     gLastCallbackMs.store(nowMs());
     gEngineRunning.store(true);
-    gPipeThread = std::thread(pipeReaderLoop);
+    gPipeThread = std::thread(pipeReaderLoop, gPipePath, &gRing, &gRingAux);
+    if (!gPipePathAux.empty()) gPipeThreadAux = std::thread(pipeReaderLoop, gPipePathAux, &gRingAux, &gRing);
     return dupStr(gPipePath);
 }
 
@@ -348,23 +376,32 @@ NV_API void nv_stop_engine() {
     if (!gEngineRunning.exchange(false)) return;
 #ifdef _WIN32
     // Wake up blocked ConnectNamedPipe
-    if (!gPipePath.empty()) {
-        int wlen = MultiByteToWideChar(CP_UTF8, 0, gPipePath.c_str(), -1, nullptr, 0);
+    for (const std::string* path : {&gPipePath, &gPipePathAux}) {
+        if (path->empty()) continue;
+        int wlen = MultiByteToWideChar(CP_UTF8, 0, path->c_str(), -1, nullptr, 0);
         std::wstring wpipe(static_cast<size_t>(wlen), L'\0');
-        MultiByteToWideChar(CP_UTF8, 0, gPipePath.c_str(), -1, wpipe.data(), wlen);
+        MultiByteToWideChar(CP_UTF8, 0, path->c_str(), -1, wpipe.data(), wlen);
         HANDLE dummy = CreateFileW(wpipe.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
         if (dummy != INVALID_HANDLE_VALUE) CloseHandle(dummy);
     }
 #endif
     if (gPipeThread.joinable()) gPipeThread.join();
+    if (gPipeThreadAux.joinable()) gPipeThreadAux.join();
     if (gDeviceInit) {
         ma_device_uninit(&gDevice);
         gDeviceInit = false;
     }
 #ifndef _WIN32
     if (!gPipePath.empty()) unlink(gPipePath.c_str());
+    if (!gPipePathAux.empty()) unlink(gPipePathAux.c_str());
 #endif
     gRing.clear();
+    gRingAux.clear();
+}
+
+NV_API const char* nv_aux_pipe() {
+    if (!gEngineRunning.load() || gPipePathAux.empty()) return nullptr;
+    return dupStr(gPipePathAux);
 }
 
 NV_API int nv_read_tap(float* out, int maxFrames, long long* cursor) {
