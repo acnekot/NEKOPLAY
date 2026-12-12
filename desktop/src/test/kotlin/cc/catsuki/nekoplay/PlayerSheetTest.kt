@@ -145,38 +145,75 @@ class PlayerSheetTest {
         } finally { s.close() }
     }
 
+    /** 开着播放页的场景：白底上叠播放页（深色），先关着 */
+    private fun openScene(nav: Nav) = ImageComposeScene(412, 860, Density(1f)) {
+        CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+            Box(Modifier.fillMaxSize().background(Color.White)) { PlayerOverlay() }
+        }
+    }
+    private fun light(img: org.jetbrains.skia.Image, y0: Int): Float {
+        val bmp = org.jetbrains.skia.Bitmap.makeFromImage(img); var sum = 0f; var n = 0
+        for (x in 20..392 step 4) for (y in y0..y0 + 30 step 3) { val c = Color(bmp.getColor(x, y)); sum += (c.red + c.green + c.blue) / 3; n++ }
+        return sum / n
+    }
+    /** 播放页上沿在哪：从上往下第一行变暗的位置 */
+    private fun sheetTop(img: org.jetbrains.skia.Image): Int {
+        val bmp = org.jetbrains.skia.Bitmap.makeFromImage(img)
+        for (y in 0 until 860 step 2) { val c = Color(bmp.getColor(206, y)); if ((c.red + c.green + c.blue) / 3 < .5f) return y }
+        return 860
+    }
+    /** 点开后 [atMs] 毫秒时的画面 */
+    private fun openAt(atMs: Long, keepOpen: (org.jetbrains.skia.Image) -> Unit = {}): org.jetbrains.skia.Image {
+        val keep = Engine.state.value
+        Engine.state.value = PlayState(queue = listOf(Track("1", "Lament Rain", "Ashrount", "A", 165_000, null)), index = 0, format = "mp3", kbps = 192)
+        val nav = Nav()
+        val s = openScene(nav)
+        try {
+            s.pump(0, 100)
+            nav.player = true
+            s.pump(100, 100 + atMs)
+            val img = s.render((116L + atMs) * 1_000_000)
+            s.pump(130 + atMs, 1900)
+            keepOpen(s.render(1_916_000_000L))
+            return img
+        } finally { s.close(); Engine.state.value = keep }
+    }
+
     /**
-     * 点播放条打开：整页从底部平移上来。开到一半时上半屏还是后面的页面（淡入的话上半屏会是半透明的灰），
+     * 点播放条打开：整页从底部平移上来。开到 1/3 时上半屏还是后面的页面（淡入的话上半屏会是半透明的灰），
      * 下半屏已经是播放页；开完后上半屏也是播放页。中间那帧存下来给人看
      */
     @Test fun openSlidesUpFromBottom() {
         TestEnv.init()
-        val keep = Engine.state.value
-        Engine.state.value = PlayState(queue = listOf(Track("1", "Lament Rain", "Ashrount", "A", 165_000, null)), index = 0, format = "mp3", kbps = 192)
-        val nav = Nav()
-        val s = ImageComposeScene(412, 860, Density(1f)) {
-            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
-                Box(Modifier.fillMaxSize().background(Color.White)) { PlayerOverlay() }
-            }
-        }
-        fun light(img: org.jetbrains.skia.Image, y0: Int): Float {
-            val bmp = org.jetbrains.skia.Bitmap.makeFromImage(img); var sum = 0f; var n = 0
-            for (x in 20..392 step 4) for (y in y0..y0 + 30 step 3) { val c = Color(bmp.getColor(x, y)); sum += (c.red + c.green + c.blue) / 3; n++ }
-            return sum / n
-        }
+        AnimStyle.applyPlugin(null)
+        val mid = openAt(Motion.pageMs / 3L) { end -> assertTrue(light(end, 40) < .5f, "开完后顶部也是播放页：${light(end, 40)}") }
+        File("build/player-sheet").apply { mkdirs() }.resolve("opening.png").writeBytes(mid.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        assertTrue(light(mid, 40) > .95f, "开到 1/3 时顶部应当还是后面的白色页面：${light(mid, 40)}")
+        assertTrue(light(mid, 800) < .5f, "底部已经是播放页：${light(mid, 800)}")
+    }
+
+    /** 开合跟着 @type motion 插件（比如 osu! 动效）的「页面」通道走：插件给慢的线性曲线时，同一时刻播放页明显还在下面 */
+    @Test fun openFollowsMotionPlugin() = kotlinx.coroutines.runBlocking {
+        TestEnv.init()
+        AnimStyle.applyPlugin(null)
+        val at = Motion.pageMs / 3L
+        val plain = sheetTop(openAt(at))
+        val script = """
+            // @id _test_sheet_motion
+            // @name Sheet Motion Test
+            // @type motion
+            // @permissions motion.profile, storage
+            // @version 1.0.0
+            // @api 2
+            nk.registerMotion({ profile() { return { name: '慢', page: { easing: 'linear', ms: 1500 }, standard: { easing: 'linear', ms: 1500 } }; } });
+        """.trimIndent()
+        val src = Plugins.importAll(script)
         try {
-            s.pump(0, 100)
-            nav.player = true
-            val third = PlayerSheet.ENTER_MS / 3L
-            s.pump(100, 100 + third)
-            val mid = s.render((116L + third) * 1_000_000)
-            File("build/player-sheet").apply { mkdirs() }.resolve("opening.png").writeBytes(mid.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            assertTrue(light(mid, 40) > .95f, "开到一半时顶部应当还是后面的白色页面：${light(mid, 40)}")
-            assertTrue(light(mid, 800) < .5f, "底部已经是播放页：${light(mid, 800)}")
-            s.pump(130 + third, 400L + PlayerSheet.ENTER_MS)
-            val end = s.render((416L + PlayerSheet.ENTER_MS) * 1_000_000)
-            assertTrue(light(end, 40) < .5f, "开完后顶部也是播放页：${light(end, 40)}")
-        } finally { s.close(); Engine.state.value = keep }
+            AnimStyle.applyPlugin(Plugins.activeMotionProfile())
+            assertTrue(Motion.pageMs > 3 * at * 2, "插件的页面通道生效：${Motion.pageMs}ms")
+            val slow = sheetTop(openAt(at))
+            assertTrue(slow > plain + 200, "装了慢动效插件，同一时刻播放页应当更靠下：默认 $plain，插件 $slow")
+        } finally { AnimStyle.applyPlugin(null); Plugins.delete(src.id) }
     }
 
     /**
