@@ -67,15 +67,6 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
         }
     }
     item { NavRow("字体", "默认 Inter 无衬线；也可以改用系统字体", if (Typo.sans == 0) "系统字体" else "Inter") { Typo.set(1 - Typo.sans) } }
-    item {
-        SetLine("界面语言", "立即生效，无需重启应用") {
-            ChipRow(I18n.options.map { it.nativeName }, I18n.options.indexOfFirst { it.code == I18n.code }.coerceAtLeast(0)) { idx ->
-                val opt = I18n.options[idx]
-                I18n.set(opt.code)
-                nav.toast = "已切换语言：${I18n.currentLabel}"
-            }
-        }
-    }
     if (Features.on("monet")) item { MonetSettings() }
     if (Features.on("bg")) item { NavRow("自定义背景", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
     if (Features.on("bg") && Bg.on) item {
