@@ -70,6 +70,13 @@ object QueueHistory {
     val entries = MutableStateFlow<List<QueueEntry>>(emptyList())
     /** 当前队列的来源 */
     val current = MutableStateFlow<QueueSrc?>(null)
+    /**
+     * [current] 对应的是哪一次整队替换（[PlayState.queueGen]）。识曲、插件这类不经过 [Ctl.playList] 换的队列
+     * 不记历史，代号也对不上，这时不能把它们的歌同步进最前面那条，也不能再显示旧的来源。
+     */
+    @Volatile private var gen = 0
+    /** 播放器现在放的是不是 [current] 那张列表 */
+    fun owns(st: PlayState) = current.value != null && st.queueGen == gen
 
     /** 主界面的导航（Root 里设），用来按当前页面猜队列来源 */
     @Volatile var nav: Nav? = null
@@ -98,7 +105,8 @@ object QueueHistory {
      * 整队替换时调用：先把旧队列现在播到哪首写回它那条，再把新队列放到最前面。
      * 返回更新后的列表（测试用）。
      */
-    fun record(src: QueueSrc, q: List<Track>, index: Int, prevIndex: Int = -1, now: Long = System.currentTimeMillis()): List<QueueEntry> {
+    @Synchronized fun record(src: QueueSrc, q: List<Track>, index: Int, prevIndex: Int = -1, now: Long = System.currentTimeMillis(),
+               gen: Int = Engine.state.value.queueGen): List<QueueEntry> {
         ensureLoaded()
         if (q.isEmpty()) return entries.value
         val prev = current.value
@@ -108,6 +116,7 @@ object QueueHistory {
         list = (listOf(e) + list.filter { it.src.key != src.key }).take(MAX)
         entries.value = list
         current.value = src
+        this.gen = gen
         save()
         return list
     }
@@ -118,28 +127,32 @@ object QueueHistory {
         if (syncing) return
         syncing = true
         ensureLoaded()
-        io.launch {
-            Engine.state.collectLatest { st ->
-                val cur = current.value ?: return@collectLatest
-                val list = entries.value
-                val head = list.firstOrNull()?.takeIf { it.src.key == cur.key } ?: return@collectLatest
-                if (st.fm || st.mode == Mode.HEARTBEAT || st.queue.isEmpty()) return@collectLatest
-                val q = st.queue.take(MAX_TRACKS)
-                if (head.index == st.index && head.tracks == q) return@collectLatest
-                entries.value = listOf(head.copy(tracks = q, index = st.index.coerceIn(0, q.lastIndex))) + list.drop(1)
-                delay(3000); save()
-            }
-        }
+        io.launch { Engine.state.collectLatest { st -> if (sync(st)) { delay(3000); save() } } }
     }
 
-    fun remove(key: String) {
+    /**
+     * 把播放器的队列写回最前面那条；只认同一次整队替换里的加删和换歌。
+     * 换新列表时播放器的新队列可能比 [record] 先到这里，那时代号还对不上，不会把新歌写进上一张列表。
+     */
+    @Synchronized internal fun sync(st: PlayState): Boolean {
+        val cur = current.value ?: return false
+        if (!owns(st) || st.fm || st.mode == Mode.HEARTBEAT || st.queue.isEmpty()) return false
+        val list = entries.value
+        val head = list.firstOrNull()?.takeIf { it.src.key == cur.key } ?: return false
+        val q = st.queue.take(MAX_TRACKS)
+        if (head.index == st.index && head.tracks == q) return false
+        entries.value = listOf(head.copy(tracks = q, index = st.index.coerceIn(0, q.lastIndex))) + list.drop(1)
+        return true
+    }
+
+    @Synchronized fun remove(key: String) {
         ensureLoaded()
         entries.value = entries.value.filter { it.src.key != key }
         if (current.value?.key == key) current.value = null
         save()
     }
 
-    fun clear() { entries.value = emptyList(); current.value = null; save() }
+    @Synchronized fun clear() { entries.value = emptyList(); current.value = null; save() }
 
     private fun save() {
         val o = JSONObject().put("cur", current.value?.toJson())
