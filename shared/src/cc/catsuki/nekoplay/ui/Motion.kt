@@ -46,7 +46,7 @@ object MotionEffects {
     var userHoverTint by mutableStateOf(true)
     var userPressScale by mutableFloatStateOf(0.985f)
     var userPageScale by mutableStateOf(true)
-    /** 手机上播放页像抽屉一样开合：淡入打开、整页跟手下拉收起（开着时不用动效插件的播放页开合） */
+    /** 手机上播放页像抽屉一样开合：从底部滑上来打开、整页跟手下拉收起（开着时不用动效插件的播放页开合） */
     var playerSlide by mutableStateOf(true)
 
     var hoverShiftDp: Float

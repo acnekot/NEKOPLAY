@@ -3,8 +3,9 @@ package cc.catsuki.nekoplay
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,11 +20,11 @@ import androidx.compose.ui.layout.onPlaced
 import kotlin.math.abs
 
 /**
- * 手机上播放页的开合：点播放条淡入打开；在页面上直接往下拖，整页跟着手指走，
+ * 手机上播放页的开合：点播放条整页从底部平移上来（和往下拖收起是同一个方向的抽屉）；在页面上直接往下拖，整页跟着手指走，
  * 不压暗、不缩放，后面的页面原样露出来。松手时拖过一段或甩得快就接着滑走，否则弹回。
  */
 object PlayerSheet {
-    const val ENTER_MS = 200
+    const val ENTER_MS = 320
     const val EXIT_MS = 260
     /** 收起的门槛：拖过页面高度的这么多，或向下甩的速度超过 [FLING]（px/s） */
     const val CLOSE_RATIO = .18f
@@ -31,7 +32,8 @@ object PlayerSheet {
 
     /** 跟手下拉在关掉动效时也能用，只是开合不再有过渡 */
     val on: Boolean get() = MotionEffects.playerSlide && !Screen.wide
-    val enter: EnterTransition get() = if (AnimStyle.off) EnterTransition.None else fadeIn(tween(ENTER_MS))
+    /** 从屏幕底下整页滑上来，先快后慢落到位 */
+    val enter: EnterTransition get() = if (AnimStyle.off) EnterTransition.None else slideInVertically(tween(ENTER_MS, easing = LinearOutSlowInEasing)) { it }
     /** 从当前拖到的位置接着往下滑出屏幕 */
     val exit: ExitTransition get() = if (AnimStyle.off) ExitTransition.None else slideOutVertically(tween(EXIT_MS, easing = FastOutLinearInEasing)) { it }
 

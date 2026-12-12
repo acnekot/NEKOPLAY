@@ -146,6 +146,40 @@ class PlayerSheetTest {
     }
 
     /**
+     * 点播放条打开：整页从底部平移上来。开到一半时上半屏还是后面的页面（淡入的话上半屏会是半透明的灰），
+     * 下半屏已经是播放页；开完后上半屏也是播放页。中间那帧存下来给人看
+     */
+    @Test fun openSlidesUpFromBottom() {
+        TestEnv.init()
+        val keep = Engine.state.value
+        Engine.state.value = PlayState(queue = listOf(Track("1", "Lament Rain", "Ashrount", "A", 165_000, null)), index = 0, format = "mp3", kbps = 192)
+        val nav = Nav()
+        val s = ImageComposeScene(412, 860, Density(1f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                Box(Modifier.fillMaxSize().background(Color.White)) { PlayerOverlay() }
+            }
+        }
+        fun light(img: org.jetbrains.skia.Image, y0: Int): Float {
+            val bmp = org.jetbrains.skia.Bitmap.makeFromImage(img); var sum = 0f; var n = 0
+            for (x in 20..392 step 4) for (y in y0..y0 + 30 step 3) { val c = Color(bmp.getColor(x, y)); sum += (c.red + c.green + c.blue) / 3; n++ }
+            return sum / n
+        }
+        try {
+            s.pump(0, 100)
+            nav.player = true
+            val third = PlayerSheet.ENTER_MS / 3L
+            s.pump(100, 100 + third)
+            val mid = s.render((116L + third) * 1_000_000)
+            File("build/player-sheet").apply { mkdirs() }.resolve("opening.png").writeBytes(mid.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            assertTrue(light(mid, 40) > .95f, "开到一半时顶部应当还是后面的白色页面：${light(mid, 40)}")
+            assertTrue(light(mid, 800) < .5f, "底部已经是播放页：${light(mid, 800)}")
+            s.pump(130 + third, 400L + PlayerSheet.ENTER_MS)
+            val end = s.render((416L + PlayerSheet.ENTER_MS) * 1_000_000)
+            assertTrue(light(end, 40) < .5f, "开完后顶部也是播放页：${light(end, 40)}")
+        } finally { s.close(); Engine.state.value = keep }
+    }
+
+    /**
      * 真的播放页：在页面上、在顶栏上慢慢往下拖 180px（页面高度的 21%，过了 18% 的门槛），停一下再松手，
      * 不靠甩的速度也要收起；页面只走一半时到不了门槛。拖动中的画面存下来给人看
      */
