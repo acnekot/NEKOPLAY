@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
@@ -130,6 +131,9 @@ object ListStagger {
         val slantDp = if (inh == null && vxDp > 0f) ord * (vxDp * 0.22f).coerceIn(6f, 14f) else 0f
         val startAlpha = if (minAlpha > 0f) (minAlpha * (1f - ord * 0.085f)).coerceAtLeast(minAlpha * 0.35f) else 0f
         alpha = (startAlpha + (1f - startAlpha) * p).coerceIn(0f, 1f)
+        // 透明度直接乘到每一笔上，不开按自身大小裁剪的离屏图层：行里伸出边界外的内容（当前曲目的指示条、高亮底色）淡入时也看得见，
+        // 否则要等淡入结束图层撤掉那一帧才突然冒出来
+        compositingStrategy = CompositingStrategy.ModulateAlpha
         translationX = inv * (vxDp + slantDp).dp.toPx()
         if (vyDp != 0f) translationY = inv * vyDp.dp.toPx()
         if (inh != null && inv > 0.001f) { val s = 1f - 0.04f * inv; scaleX = s; scaleY = s }
