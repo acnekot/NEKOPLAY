@@ -11,6 +11,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -73,6 +74,47 @@ class QueueHistoryTest {
         QueueHistory.record(album, tracks("a", 2), 0)
         val o = PlayerSnapshot.json(queue = false)
         if (!Engine.state.value.fm) assertEquals("album", o.getJSONObject("queueSource").getString("kind"))
+    }
+
+    /**
+     * 换新列表时播放器的新队列可能比 record 先同步过来；以前会把新歌写进上一张列表，
+     * 历史播放里每张卡片看到的都是同一串歌。识曲、插件不经 Ctl.playList 换的队列也一样不能写进去。
+     */
+    @Test fun syncOnlyTouchesTheSameQueue() {
+        TestEnv.init()
+        QueueHistory.clear()
+        val p = tracks("p", 5); val a = tracks("a", 3)
+        QueueHistory.record(pl, p, 0, gen = 7)
+        // 新队列（下一次整队替换）先到：不动歌单那条
+        assertFalse(QueueHistory.sync(PlayState(a, 1, queueGen = 8)))
+        assertEquals(p, QueueHistory.entries.value.single().tracks)
+        assertFalse(QueueHistory.owns(PlayState(a, 1, queueGen = 8)), "别的队列在放时不显示旧来源")
+        QueueHistory.record(album, a, 1, gen = 8)
+        assertEquals(listOf(a, p), QueueHistory.entries.value.map { it.tracks }, "每张卡片是自己的歌")
+        // 同一次替换里加歌、换歌照常同步
+        val more = a + tracks("x", 1)
+        assertTrue(QueueHistory.sync(PlayState(more, 2, queueGen = 8)))
+        assertEquals(more, QueueHistory.entries.value.first().tracks)
+        assertEquals(2, QueueHistory.entries.value.first().index)
+        assertEquals(p, QueueHistory.entries.value[1].tracks)
+    }
+
+    @Test fun tapSelectedCardOpensItsPage() {
+        TestEnv.init()
+        val e = QueueEntry(album, tracks("a", 3), 0, 0)
+        val nav = Nav().apply { queue = true; player = true }
+        var picked = 0
+        openHistory(nav, e, selected = false) { picked++ }
+        assertEquals(1, picked, "没选中时只是选中")
+        assertTrue(nav.queue)
+        openHistory(nav, e, selected = true) { picked++ }
+        assertEquals(1, picked)
+        assertFalse(nav.queue); assertFalse(nav.player)
+        assertEquals(album.page(), nav.stack.last(), "再点一下打开专辑页")
+        // 没有页面可回的来源（首页）再点也只是选中
+        val home = Nav()
+        openHistory(home, QueueEntry(QueueSrc.HOME, tracks("h", 1), 0, 0), selected = true) { picked++ }
+        assertEquals(2, picked); assertTrue(home.stack.isEmpty())
     }
 
     /** 两个页签各渲染一遍，设了 SHOT_DIR 时存图 */

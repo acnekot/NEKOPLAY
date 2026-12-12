@@ -245,7 +245,7 @@ object Ctl {
         val prev = Engine.state.value.index
         Engine.playList(list, start, shuffle)
         val st = Engine.state.value
-        QueueHistory.record(src ?: QueueSrc.fromPage(QueueHistory.nav?.stack?.lastOrNull()), st.queue, st.index, prev)
+        QueueHistory.record(src ?: QueueSrc.fromPage(QueueHistory.nav?.stack?.lastOrNull()), st.queue, st.index, prev, gen = st.queueGen)
     }) {
         if (list.isEmpty()) return@route null
         val l = (if (shuffle) list.shuffled() else list).take(Remote.MAX_QUEUE)

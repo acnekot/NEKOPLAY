@@ -71,8 +71,8 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     val p = c
     val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
     val src by QueueHistory.current.collectAsState()
-    // FM、心动模式、远程控制时队列不是从某个页面来的，不显示「来源」
-    val showSrc = src?.page() != null && !st.fm && st.mode != Mode.HEARTBEAT && !Now.remote
+    // FM、心动模式、远程控制、识曲这类没记来源的队列不是从某个页面来的，不显示「来源」
+    val showSrc = src?.page() != null && !st.fm && st.mode != Mode.HEARTBEAT && !Now.remote && QueueHistory.owns(st)
     val hbOn = st.mode == Mode.HEARTBEAT
     QueueTools(st.queue, src?.name ?: tr("播放列表"), lead = {
         if (hbOn || (!Now.remote && Heartbeat.available(st.current)))
@@ -110,6 +110,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
 }
 
 @Composable private fun ColumnScope.HistoryQueue(onPlayed: () -> Unit) {
+    val nav = LocalNav.current
     val p = c
     val list by QueueHistory.entries.collectAsState()
     LaunchedEffect(Unit) { QueueHistory.ensureLoaded() }
@@ -120,7 +121,10 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     var selKey by remember { mutableStateOf(list.first().src.key) }
     val sel = list.firstOrNull { it.src.key == selKey } ?: list.first()
     LazyRow(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentPadding = PaddingValues(horizontal = Sz.PAGE), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(list, key = { _, e -> e.src.key }) { _, e -> HistoryCard(e, e.src.key == sel.src.key) { selKey = e.src.key } }
+        // 第一次点选中这张列表看它的歌；已经选中的再点一下，跳到对应的歌单 / 专辑页
+        itemsIndexed(list, key = { _, e -> e.src.key }) { _, e ->
+            HistoryCard(e, e.src.key == sel.src.key) { openHistory(nav, e, e.src.key == sel.src.key) { selKey = e.src.key } }
+        }
     }
     QueueTools(sel.tracks, sel.src.name, lead = { T(tr("全部歌曲") + " ${sel.tracks.size}", Fs.SUB, p.k, 700) }) {
         IconHit(NIcons.trash, 18.dp) { QueueHistory.remove(sel.src.key) }
@@ -134,6 +138,13 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     }
 }
 
+/** 点历史卡片：没选中时选中；已选中且能跳时关掉播放列表和播放页，打开来源页面 */
+internal fun openHistory(nav: Nav, e: QueueEntry, selected: Boolean, select: () -> Unit) {
+    val pg = e.src.page()
+    if (!selected || pg == null) { select(); return }
+    nav.queue = false; nav.player = false; nav.push(pg)
+}
+
 /** 历史播放顶上的横向卡片：封面 + 「歌单：xxx」 */
 @Composable private fun HistoryCard(e: QueueEntry, on: Boolean, onClick: () -> Unit) {
     val p = c
@@ -141,6 +152,8 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
         verticalAlignment = Alignment.CenterVertically) {
         Cover(e.src.cover ?: e.tracks.firstOrNull()?.cover, 48.dp, e.src.name, border = false)
         Spacer(Modifier.width(8.dp))
-        T(trKnown(e.src.label()), Fs.SUB, if (on) p.k else p.s, if (on) 700 else 400)
+        T(trKnown(e.src.label()), Fs.SUB, if (on) p.k else p.s, if (on) 700 else 400, modifier = Modifier.weight(1f, fill = false))
+        // 选中且能跳回来源页时带个 ›，提示再点一下会打开歌单 / 专辑
+        if (on && e.src.page() != null) NIcon(NIcons.chevronRight, 14.dp, p.k)
     }
 }

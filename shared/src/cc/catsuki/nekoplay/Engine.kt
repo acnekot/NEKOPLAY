@@ -23,6 +23,7 @@ data class PlayState(
     val playbackBadge: String? = null,
     val fm: Boolean = false, // 私人 FM：播到最后自动再要几首
     val want: Boolean = false, // 加载完要不要自动播放（加载中点暂停会改成 false）
+    val queueGen: Int = 0, // 整队换掉一次加一（历史播放靠它分清「换了张列表」和「在原列表上加删」）
 ) { val current: Track? get() = queue.getOrNull(index) }
 
 /** 播放引擎：队列自己管，ExoPlayer 一次只放一首（网易云地址会过期，播到哪首才去取地址）。 */
@@ -195,7 +196,7 @@ object Engine {
         errStreak = 0
         EngineHistory.clear(); Heartbeat.stop(restore = false)
         val q = if (shuffle) list.shuffled() else list
-        state.value = state.value.copy(fm = false, queue = q, index = if (shuffle) 0 else start, mode = if (shuffle) Mode.SHUFFLE else state.value.mode.let { if (it == Mode.SHUFFLE || it == Mode.HEARTBEAT) Mode.LOOP_ALL else it })
+        state.value = state.value.copy(fm = false, queue = q, queueGen = state.value.queueGen + 1, index = if (shuffle) 0 else start, mode = if (shuffle) Mode.SHUFFLE else state.value.mode.let { if (it == Mode.SHUFFLE || it == Mode.HEARTBEAT) Mode.LOOP_ALL else it })
         load(state.value.index, true)
     }
 
@@ -303,7 +304,7 @@ object Engine {
     fun prepare(list: List<Track>, start: Int, startMs: Long, mode: Mode? = null) {
         if (list.isEmpty()) return
         errStreak = 0; EngineHistory.clear(); dropNext(); error.value = null; Heartbeat.stop(restore = false)
-        state.value = state.value.copy(fm = false, queue = list, index = start.coerceIn(0, list.lastIndex), mode = (mode ?: state.value.mode).takeIf { it != Mode.HEARTBEAT } ?: Mode.LOOP_ALL)
+        state.value = state.value.copy(fm = false, queue = list, queueGen = state.value.queueGen + 1, index = start.coerceIn(0, list.lastIndex), mode = (mode ?: state.value.mode).takeIf { it != Mode.HEARTBEAT } ?: Mode.LOOP_ALL)
         load(state.value.index, false, startMs)
     }
 
