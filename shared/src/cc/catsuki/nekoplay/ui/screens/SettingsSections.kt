@@ -216,7 +216,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
             Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            NekoAboutIcon(96.dp)
+            NekoAboutIcon(96.dp, onLongPress = { CatWidget.dock() })
             Spacer(Modifier.height(12.dp))
             T("NEKOPLAY", 22, p.k, 900)
             T(Updater.current, 12, p.s, mono = true, ls = .1f)

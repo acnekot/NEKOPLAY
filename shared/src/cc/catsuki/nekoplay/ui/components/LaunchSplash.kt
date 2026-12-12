@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -205,14 +207,16 @@ private val IconCatInk = Color(0xFF111318)
 }
 
 /** 关于页 logo：只画 NEKOPLAY 几何黑猫（跟随主题墨色，深色模式下自动变浅），轻点会眨眼 */
-@Composable fun NekoAboutIcon(size: androidx.compose.ui.unit.Dp = 112.dp) {
+@Composable fun NekoAboutIcon(size: androidx.compose.ui.unit.Dp = 112.dp, onLongPress: (() -> Unit)? = null) {
     val p = c
     val scope = rememberCoroutineScope()
     val blink = remember { Animatable(1f) }
     val catPath = remember { Path() }
+    if (onLongPress != null) DisposableEffect(Unit) { onDispose { CatWidget.home = null } }
     Canvas(
-        Modifier.size(size).pointerInput(Unit) {
-            detectTapGestures {
+        Modifier.size(size).then(if (onLongPress != null) Modifier.onGloballyPositioned { CatWidget.home = it.boundsInRoot() } else Modifier)
+            .pointerInput(onLongPress) {
+            detectTapGestures(onLongPress = onLongPress?.let { f -> { _ -> f() } }) {
                 scope.launch {
                     blink.animateTo(0.08f, tween(65))
                     blink.animateTo(1f, tween(110, easing = SplashEase))
@@ -220,17 +224,12 @@ private val IconCatInk = Color(0xFF111318)
             }
         }
     ) {
+        // 猫头跑去角落当挂件了：这里留空
+        if (onLongPress != null && CatWidget.docked) return@Canvas
         val s = minOf(this.size.width, this.size.height)
         val ox = (this.size.width - s) * 0.5f
         val oy = (this.size.height - s) * 0.5f
-        catPath.reset()
-        catPath.moveTo(ox + s * 0.15f, oy + s * 0.925f)
-        catPath.lineTo(ox + s * 0.15f, oy + s * 0.12f)
-        catPath.lineTo(ox + s * 0.395f, oy + s * 0.353f)
-        catPath.lineTo(ox + s * 0.617f, oy + s * 0.353f)
-        catPath.lineTo(ox + s * 0.85f, oy + s * 0.12f)
-        catPath.lineTo(ox + s * 0.85f, oy + s * 0.925f)
-        catPath.close()
+        catHeadPath(catPath, ox, oy, s)
         drawPath(catPath, p.k)
 
         // 眼睛与应用图标一致：直角竖长方形，宽约为猫身宽的 11.9%、高约 15.8%（高宽比约 4:3）

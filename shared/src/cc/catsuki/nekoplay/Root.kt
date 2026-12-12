@@ -268,6 +268,7 @@ object Boot {
             }
             }
             SharedHeroHost()
+            CatWidgetLayer(hidden = (nav.player && !wide) || nav.queue, bottomGap = if (hasTrack) 150.dp else 90.dp)
             SkinLayersOverlay("global", 100f..399f)
             if (nav.menu) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { nav.menu = false } })
             AnimatedVisibility(nav.menu, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = if (chrome != null) 54.dp else 59.dp, end = 12.dp),
