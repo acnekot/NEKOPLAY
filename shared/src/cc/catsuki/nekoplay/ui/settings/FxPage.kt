@@ -23,10 +23,10 @@ import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.TagRow
 import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.tr
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import cc.catsuki.nekoplay.pagePadding
 
 @Composable fun FxPage() {
     val p = c

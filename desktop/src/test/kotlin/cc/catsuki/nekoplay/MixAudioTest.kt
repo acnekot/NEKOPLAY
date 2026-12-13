@@ -132,7 +132,7 @@ class MixAudioTest {
         val bar = 4 * 60_000f / 128
         assertEquals((8 * bar).toLong(), p.lenMs)
         // 起点落在小节线上，且过渡在声音结束前做完
-        assertTrue(abs(((p.outStart - 120) % bar) ) < 2 || abs(((p.outStart - 120) % bar) - bar) < 2, "on a bar: ${p.outStart}")
+        assertTrue(abs(((p.outStart - 120) % bar)) < 2 || abs(((p.outStart - 120) % bar) - bar) < 2, "on a bar: ${p.outStart}")
         assertTrue(p.outStart + p.lenMs <= 196_000)
         assertTrue(p.inStart >= 900 && p.locked && abs(p.rateIn - 128f / 126f) < 1e-4)
         // 速度差太多：不对齐、不改速、用等功率

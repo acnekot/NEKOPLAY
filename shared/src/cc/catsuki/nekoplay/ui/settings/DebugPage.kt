@@ -17,9 +17,9 @@ import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.press
 import cc.catsuki.nekoplay.rememberCopy
-import cc.catsuki.nekoplay.pagePadding
 
 @Composable fun DebugPage() {
     val p = c

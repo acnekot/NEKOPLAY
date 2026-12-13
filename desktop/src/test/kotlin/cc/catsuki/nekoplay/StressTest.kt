@@ -1,8 +1,8 @@
 package cc.catsuki.nekoplay
 
 import kotlinx.coroutines.*
-import kotlin.test.*
 import java.io.File
+import kotlin.test.*
 
 class StressTest {
     private fun ensurePlat() {

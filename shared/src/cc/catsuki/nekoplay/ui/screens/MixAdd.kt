@@ -1,6 +1,5 @@
 package cc.catsuki.nekoplay.ui.screens
 
-import cc.catsuki.nekoplay.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cc.catsuki.nekoplay.*
 import cc.catsuki.nekoplay.mix.MixSet
 import kotlinx.coroutines.launch
 

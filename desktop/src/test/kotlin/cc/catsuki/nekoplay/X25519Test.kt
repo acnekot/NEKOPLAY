@@ -30,8 +30,11 @@ class X25519Test {
             val otherPub = other.public.encoded.takeLast(32).toByteArray()
             val ka = javax.crypto.KeyAgreement.getInstance("X25519")
             ka.init(other.private)
-            val myPubJdk = java.security.KeyFactory.getInstance("X25519").generatePublic(
-                java.security.spec.XECPublicKeySpec(java.security.spec.NamedParameterSpec.X25519, java.math.BigInteger(1, X25519.publicKey(mine).reversedArray())))
+            val spec = java.security.spec.XECPublicKeySpec(
+                java.security.spec.NamedParameterSpec.X25519,
+                java.math.BigInteger(1, X25519.publicKey(mine).reversedArray()),
+            )
+            val myPubJdk = java.security.KeyFactory.getInstance("X25519").generatePublic(spec)
             ka.doPhase(myPubJdk, true)
             assertContentEquals(ka.generateSecret(), X25519.scalarMult(mine, otherPub))
         }

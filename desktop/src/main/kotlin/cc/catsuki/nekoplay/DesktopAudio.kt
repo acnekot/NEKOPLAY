@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package cc.catsuki.nekoplay
 
 import com.sun.jna.Library

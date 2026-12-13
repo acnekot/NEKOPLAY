@@ -1,7 +1,7 @@
 package cc.catsuki.nekoplay
 
-import cc.catsuki.nekoplay.SourceError
 import cc.catsuki.nekoplay.Plugins
+import cc.catsuki.nekoplay.SourceError
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher

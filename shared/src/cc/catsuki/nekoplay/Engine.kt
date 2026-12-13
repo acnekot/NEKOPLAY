@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -362,7 +361,7 @@ object Engine {
     /** 换掉队列但不打断正在放的歌（心动模式用）：[index] 必须指向当前这首 */
     internal fun replaceQueue(q: List<Track>, index: Int) { if (q.getOrNull(index)?.id == state.value.current?.id) { dropNext(); state.value = state.value.copy(queue = q, index = index) } }
 
-    fun removeAt(i: Int) { dropNext();
+    fun removeAt(i: Int) { dropNext()
         val s = state.value
         if (i == s.index || i !in s.queue.indices) return
         EngineHistory.onRemove(i)

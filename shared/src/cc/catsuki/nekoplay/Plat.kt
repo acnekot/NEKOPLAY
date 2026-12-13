@@ -63,9 +63,8 @@ interface Audio {
     /** url 为空表示读本地缓存（cacheKey 对应的那份）；meta 给通知栏 / 系统媒体控制用 */
     fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track)
     /** Open a network stream without writing it to the offline audio cache. */
-    fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) {
+    fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track): Unit =
         throw SourceError("此播放内核不支持仅在线取流", ErrCode.UNSUPPORTED)
-    }
     fun clearOnline() = pause()
     fun play()
     fun pause()

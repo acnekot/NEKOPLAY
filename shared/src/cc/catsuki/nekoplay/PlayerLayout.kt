@@ -1,8 +1,5 @@
 package cc.catsuki.nekoplay
 
-import cc.catsuki.nekoplay.ui.player.SleepBtn
-import cc.catsuki.nekoplay.ui.settings.downloadSheet
-
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.ui.player.SleepBtn
+import cc.catsuki.nekoplay.ui.settings.downloadSheet
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 

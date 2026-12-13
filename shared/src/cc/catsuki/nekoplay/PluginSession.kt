@@ -223,4 +223,3 @@ object PluginSessions {
         return sess.sid
     }
 }
-

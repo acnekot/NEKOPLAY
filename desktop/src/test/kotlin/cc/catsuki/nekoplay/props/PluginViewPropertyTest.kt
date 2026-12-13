@@ -1,7 +1,7 @@
 package cc.catsuki.nekoplay.props
 
-import cc.catsuki.nekoplay.LyricLine
 import cc.catsuki.nekoplay.Lrc
+import cc.catsuki.nekoplay.LyricLine
 import cc.catsuki.nekoplay.PluginExtV4
 import cc.catsuki.nekoplay.PluginOverlayRuntime
 import cc.catsuki.nekoplay.PluginView

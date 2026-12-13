@@ -237,7 +237,6 @@ import kotlin.math.roundToInt
                     }
                 }
             }, contentAlignment = Alignment.Center) {
-
             if (stageW > 0f && stageH > 0f) {
             val coverDp: Dp = with(LocalDensity.current) {
                 val raw = if (ls) minOf(stageW * 0.30f, stageH * 0.64f).coerceIn(108f * density, 220f * density)

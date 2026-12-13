@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import cc.catsuki.nekoplay.ActionRow
 import cc.catsuki.nekoplay.Backup
 import cc.catsuki.nekoplay.Boot
+import cc.catsuki.nekoplay.Btn
 import cc.catsuki.nekoplay.Features
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.InputSpec
@@ -23,22 +24,21 @@ import cc.catsuki.nekoplay.Mono
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.OutlineBtn
 import cc.catsuki.nekoplay.Plat
+import cc.catsuki.nekoplay.PluginNet
+import cc.catsuki.nekoplay.Plugins
 import cc.catsuki.nekoplay.PrimaryBar
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
 import cc.catsuki.nekoplay.SwitchRow
-import cc.catsuki.nekoplay.Plugins
-import cc.catsuki.nekoplay.PluginNet
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.fieldBox
 import cc.catsuki.nekoplay.nbf
+import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.tr
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import cc.catsuki.nekoplay.pagePadding
-import cc.catsuki.nekoplay.fieldBox
-import cc.catsuki.nekoplay.Btn
 
 @Composable fun BackupPage() {
     val nav = LocalNav.current
@@ -114,12 +114,15 @@ import cc.catsuki.nekoplay.Btn
     var pwd by remember { mutableStateOf(Backup.cryptPass) }
 
     fun confirmApply(root: JSONObject) {
-        nav.sheet = SheetSpec("导入配置？", "会覆盖本机现在的设置" + (if (Backup.hasLogin(root)) "，包括里面带的账号登录凭证" else ""), listOf(
+        val sub = "会覆盖本机现在的设置" + (if (Backup.hasLogin(root)) "，包括里面带的账号登录凭证" else "")
+        val items = listOf(
             SheetItem("导入并覆盖", danger = true) {
                 scope.launch {
                     runCatching { Backup.apply(root) }.onSuccess { Boot.reloadPrefs(); nav.toast = "已导入，部分设置和登录重启后生效" }.onFailure { nav.toast = "导入失败：${it.message}" }
                 }
-            }))
+            },
+        )
+        nav.sheet = SheetSpec("导入配置？", sub, items)
     }
     fun importText(text: String) {
         val raw = runCatching { JSONObject(text.trim()) }.getOrNull() ?: run { nav.toast = "不是有效的配置"; return }

@@ -10,10 +10,10 @@ import androidx.compose.runtime.setValue
  */
 data class Fx(
     val on: Boolean = false,
-    val bands: List<Float> = List(10) { 0f },   // dB，对应 FREQS
-    val bass: Float = 0f,       // 0..1
-    val surround: Float = 0f,   // 0..1
-    val loud: Float = 0f,       // 0..1（最多 +10dB）
+    val bands: List<Float> = List(10) { 0f }, // dB，对应 FREQS
+    val bass: Float = 0f, // 0..1
+    val surround: Float = 0f, // 0..1
+    val loud: Float = 0f, // 0..1（最多 +10dB）
     val preset: String = "默认",
 ) {
     companion object {

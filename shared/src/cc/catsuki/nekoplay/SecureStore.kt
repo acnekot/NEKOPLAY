@@ -55,5 +55,4 @@ internal object SecureStore {
         index(pid).forEach { k -> runCatching { vault().write(slot(pid, k), null) } }
         runCatching { saveIndex(pid, emptyList()) }
     }
-
 }
