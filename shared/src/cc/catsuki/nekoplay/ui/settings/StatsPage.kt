@@ -48,7 +48,7 @@ import cc.catsuki.nekoplay.pagePadding
                 T(tr("听歌统计"), Fs.HERO, w = 800, lh = 1.3f)
                 T(tr("只统计这台设备上的播放"), 13, p.s)
                 Spacer(Modifier.height(14.dp))
-                ChipRow(listOf("今天", "7 天", "30 天", "全部"), range) { range = it }
+                ChipRow(listOf("今天", "7 天", "30 天", "全部").map { tr(it) }, range) { range = it }
                 Spacer(Modifier.height(14.dp))
                 T(Stats.fmtTime(total), Fs.DISPLAY, p.p, 800, mono = true)
                 Spacer(Modifier.height(16.dp))

@@ -136,7 +136,7 @@ object Monet {
     val p = c
     SetLine("莫奈取色", "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选") {
         val modes = Monet.availableModes
-        ChipRow(modes.map { Monet.MODES[it] }, modes.indexOf(Monet.mode).coerceAtLeast(0)) { Monet.set(modes[it]) }
+        ChipRow(modes.map { tr(Monet.MODES[it]) }, modes.indexOf(Monet.mode).coerceAtLeast(0)) { Monet.set(modes[it]) }
         if (Monet.mode == 2 && !Bg.on) T("还没有设置自定义背景图", 13, p.s, modifier = Modifier.padding(top = 8.dp))
         if (Monet.mode != 0) {
             Spacer(Modifier.height(12.dp))

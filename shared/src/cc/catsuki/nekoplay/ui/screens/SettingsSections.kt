@@ -83,7 +83,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     item {
         val copy = rememberCopy()
         SetLine("歌词滚动样式", "选择内置滚动风格（含 580ms 平滑跟进与逐字浮光效果），或通过 JSON 导入 / 导出自定义样式") {
-            ChipRow(LyricPref.STYLES, LyricPref.style) { LyricPref.applyPreset(it) }
+            ChipRow(LyricPref.STYLES.map { tr(it) }, LyricPref.style) { LyricPref.applyPreset(it) }
             if (LyricPref.customName.isNotBlank()) T("当前导入样式：${LyricPref.customName}", 12, p.p, mono = true, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallBtn("导出样式 JSON", hit = false) { copy(LyricPref.exportJson(), "歌词样式 JSON") }
@@ -266,7 +266,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
         Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).bottomLine().padding(bottom = 12.dp)) {
             T(tr("更新通道"), 16); T(tr("正式版：GitHub Release；测试版：GitHub Pre-release 预发布包"), 13, p.s, lines = 2, lh = 1.4f)
             Spacer(Modifier.height(10.dp))
-            ChipRow(listOf("正式版", "测试版"), if (Updater.nightly) 1 else 0) { Updater.useNightly(it == 1) }
+            ChipRow(listOf("正式版", "测试版").map { tr(it) }, if (Updater.nightly) 1 else 0) { Updater.useNightly(it == 1) }
         }
     }
     if (Edition.selfUpdate) item {

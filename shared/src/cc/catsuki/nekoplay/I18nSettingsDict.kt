@@ -1,0 +1,250 @@
+package cc.catsuki.nekoplay
+
+/** 设置页、动效、桌面歌词、莫奈取色、VST、备份及选项条的英日词条；合进 I18nDict */
+internal object I18nSettingsDict {
+    val en: Map<String, String> = mapOf(
+        // DeskLyric.kt
+        "悬浮歌词主句大小（18–60）" to "Main font size for floating lyrics (18–60)",
+        "单行极简、双行优先显示翻译，或双行显示下一句预告" to "Single line, two lines with translation first, or two lines with next line preview",
+        "悬浮窗内文字的对齐方向" to "Text alignment inside the floating window",
+        "已演唱部分的强调色" to "Highlight color for the sung portion",
+        "调低后更融入桌面壁纸" to "Lower opacity blends better into your desktop wallpaper",
+        "随播放进度平滑染色；关闭后整句以高亮色显示" to "Smoothly highlights as it plays; when off, the whole line uses the highlight color",
+        "开启使用 800 粗体，关闭使用 500 常规字重" to "Uses 800 bold when on, or 500 regular weight when off",
+        "在浅色或复杂壁纸上保持歌词清晰可读" to "Keeps lyrics readable over light or busy wallpapers",
+        // LyricCard.kt & SkinStudioScreen.kt
+        "主色" to "Accent",
+        "圆角" to "Rounded",
+        "45°切角" to "45° Chamfer",
+        // Monet.kt & option lists
+        "莫奈取色" to "Dynamic Color",
+        "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选" to
+            "Generate background, bar, and accent colors from system wallpaper, custom background, current cover, or a custom color",
+        "壁纸" to "Wallpaper",
+        "背景图" to "Background",
+        "封面" to "Cover",
+        "大字流动" to "Large Flow",
+        "平滑跟进" to "Smooth Follow",
+        "居中经典" to "Centered Classic",
+        "逐字浮光" to "Word Shimmer",
+        "顶部" to "Top",
+        "保留上一句" to "Keep Previous",
+        "偏上" to "Upper",
+        // Tuning.kt
+        "启用界面动效" to "Enable UI Animations",
+        "关闭后页面切换、弹窗与交互立即响应，零动画耗时" to "When off, page transitions, sheets, and interactions respond instantly with zero animation time",
+        "基础动效风格" to "Base Motion Style",
+        "全局速度倍率" to "Global Speed Scale",
+        "整体加快或放慢所有页面切换、播放页与弹窗动画" to "Speed up or slow down all page, player, and sheet animations globally",
+        "动效预览" to "Motion Preview",
+        "点击试播感受当前节奏（含外置动效插件）" to "Tap to preview the current pacing (including external motion plugins)",
+        "内置动效引擎" to "Built-in Motion Engine",
+        "完整模式：弹簧 / 缓动 / 线性 / 关闭 / 自定义贝塞尔曲线" to "Full modes: Spring / Easing / Linear / Off / Custom cubic-bezier",
+        "可视化曲线编辑器" to "Visual Curve Editor",
+        "拖动蓝色 P1 与粉色 P2 控制点实时调整 cubic-bezier 曲线（纵轴支持拉出 0~1 产生过冲回弹）" to
+            "Drag the blue P1 and pink P2 handles to adjust the cubic-bezier curve live (Y can exceed 0–1 for overshoot)",
+        "空间微交互" to "Spatial Micro-interactions",
+        "悬停位移、底色高亮、按压缩放与切页微缩放（瀑布入场已剥离至外置动效插件）" to
+            "Hover shift, tint highlight, press scale, and page zoom (cascade entry moved to motion plugins)",
+        "悬停底色高亮" to "Hover Tint Highlight",
+        "鼠标滑过侧边栏导航或歌单项时显示柔和底色" to "Show a subtle highlight when hovering over sidebar items or playlists",
+        "播放页 / 切页微缩放" to "Player & Page Zoom",
+        "展开或收起播放页时叠加空间缩放过渡" to "Add a subtle spatial zoom when opening or closing the player",
+        "弹簧物理参数" to "Spring Physics",
+        "用于「弹簧」模式与播放页展开等物理动效" to "Used by Spring mode and physics-based transitions like player expand",
+        "各场景动画时长（ms）" to "Per-Scene Durations (ms)",
+        "精细控制微交互、弹窗、切页与封面渐变的基准时长" to "Fine-tune base durations for micro-interactions, sheets, pages, and cover fades",
+        "导入 / 导出动效配置" to "Import / Export Motion Config",
+        "复制或粘贴完整的曲线与时长 JSON，方便跨设备同步或分享" to "Copy or paste full curve and duration JSON to sync or share across devices",
+        "简单配置" to "Simple",
+        "高级自定义" to "Advanced",
+        // BrowseScreen.kt
+        "最近一周" to "Past Week",
+        "所有时间" to "All Time",
+        "推荐" to "Recommended",
+        // SettingsLayout.kt
+        "歌词旁的按钮平时隐藏，鼠标靠近才显示" to "Hide buttons beside lyrics until the pointer moves nearby",
+        "宽屏播放页左边封面占可用空间的比例" to "Share of available width used by the left cover in wide player view",
+        "进度条上用深一点的颜色标出已经下载好的部分" to "Highlight already buffered audio on the progress bar in a darker shade",
+        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中" to
+            "Where the active lyric line rests: top, second line (keeping previous line), upper, or center",
+        "左对齐或居中排版" to "Left-aligned or centered layout",
+        "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）" to "Show an accent bar beside the active lyric line (on by default in Hydrogen style)",
+        "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜" to
+            "Choose the source plugin for Home and default search; Mixed aggregates recommendations and charts across enabled sources",
+        // SettingsScreen.kt
+        "用手机流量时换成这个档位" to "Switch to this quality when on mobile data",
+        "10 段均衡器、低音增强、环绕、响度" to "10-band EQ, bass boost, surround, loudness",
+        "VST 插件 (Beta)" to "VST Plugins (Beta)",
+        "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗" to
+            "Experimental: load VST3 / VST2 effects and meters with always-on-top floating windows",
+        "暂停、继续和切歌时音量渐变" to "Fade volume smoothly on pause, resume, and track changes",
+        "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）" to
+            "Pre-queue the next track before the current one ends for seamless transitions (live albums, continuous mixes)",
+        "新下载的歌放在哪个文件夹；已经下载的不会移动" to "Folder for newly downloaded songs; existing downloads are not moved",
+        "按当前音质下载，附带歌词" to "Download at current audio quality with lyrics",
+        "听过的歌存在本地，再听不用重新下载（上限 1GB）" to "Keep played tracks locally so replays skip re-downloading (up to 1 GB)",
+        "使用 macOS 原生不透明圆角窗口与系统阴影（关掉后为直角无边框窗口，重启后生效）" to
+            "Use native macOS rounded window with system shadow (off for sharp borderless window; restart required)",
+        "关闭窗口时缩到系统托盘继续播放；托盘图标可以播放 / 暂停、切歌、退出" to
+            "Minimize to system tray on window close to keep playing; control playback or quit from tray",
+        "窗口变成手机宽度贴在屏幕边上，鼠标离开就收起；也可以右键左上角 NEKOPLAY 进入" to
+            "Dock a phone-width window to the screen edge that auto-hides on mouse leave; also via right-clicking NEKOPLAY",
+        "侧拉模式下窗口的宽度" to "Window width in docked side mode",
+        "在 Discord 上显示正在听的歌（需要打开 Discord 客户端）" to "Show currently playing track on Discord (requires Discord desktop app)",
+        "在 discord.com/developers 新建一个应用（名字会显示成「正在听 xxx」），把 Application ID 填这里" to
+            "Create an app at discord.com/developers (its name appears as Listening to xxx) and enter its Application ID here",
+        "播放、切歌、音量等键盘操作" to "Keyboard shortcuts for playback, skipping, and volume",
+        "导出配置文件、从文件或剪贴板导入" to "Export config or import from file or clipboard",
+        // SettingsSections.kt
+        "按窗口宽度自动微调界面比例（以 1280 宽为基准），拖大窗口更饱满、缩窄更紧凑" to
+            "Auto-scale UI with window width (based on 1280px) for a balanced layout at any size",
+        "有自定义背景时，侧边栏、顶栏、播放条的不透明度" to "Opacity of sidebar, top bar, and player bar over a custom background",
+        "选择内置滚动风格（含 580ms 平滑跟进与逐字浮光效果），或通过 JSON 导入 / 导出自定义样式" to
+            "Pick a built-in scroll style (including 580ms smooth follow & shimmer) or import/export custom JSON",
+        "歌词页、播放页右栏" to "Lyrics page and wide player right panel",
+        "有逐字歌词的歌，当前句一个字一个字亮起来" to "Highlight lyrics word by word when word timestamps are available",
+        "离当前句较远的行轻微模糊（更有层次，略耗性能）" to "Slightly blur distant lyric lines for depth (uses a bit more GPU)",
+        "播放通知里显示当前这句歌词；也会发送状态栏歌词（魅族协议，配合状态栏歌词模块）" to
+            "Show current lyric line in playback notification and broadcast status-bar lyrics",
+        "样式、窗口外观、锁定与位置，以及插件样式的选项" to "Style, appearance, lock, position, and plugin overlay options",
+        "用 CPU 画界面，少占约 170MB 内存，但帧率会掉到 30 帧以下（开背景模糊时更低）。重启生效" to
+            "Render UI on CPU to save ~170 MB RAM, at the cost of <30 FPS (lower with blur). Restart required",
+        "出错时显示接口的真实返回（状态码、内容开头），并记录最近的请求" to "Show raw API errors (status and response snippet) and log recent requests",
+        "最近的接口请求和返回内容" to "Recent API requests and responses",
+        // BackupPage.kt
+        "包含账号登录" to "Include Account Logins",
+        "恢复后免重新登录；若未设置加密口令，凭证将以明文存放在网盘" to
+            "Skip re-login after restore; without a passphrase, credentials are stored in plain text on WebDAV",
+        "已安装音源插件与网盘的登录凭证将写入备份，建议下方设置加密口令并妥善保管" to
+            "Plugin and WebDAV login credentials will be included; set an encryption passphrase below",
+        // VstPage.kt
+        "启用 VST 实时处理" to "Enable Real-time VST Processing",
+        "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
+        "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
+            "Keep spectrum or meter plugin windows always on top for easy monitoring",
+    )
+
+    val ja: Map<String, String> = mapOf(
+        // DeskLyric.kt
+        "悬浮歌词主句大小（18–60）" to "フローティング歌詞のメイン文字サイズ（18–60）",
+        "单行极简、双行优先显示翻译，或双行显示下一句预告" to "1 行表示、翻訳優先の 2 行表示、または次の行プレビューの 2 行表示",
+        "悬浮窗内文字的对齐方向" to "フローティングウィンドウ内の文字揃え",
+        "已演唱部分的强调色" to "歌唱済み部分のハイライト色",
+        "调低后更融入桌面壁纸" to "下げるとデスクトップの壁紙に自然になじみます",
+        "随播放进度平滑染色；关闭后整句以高亮色显示" to "再生に合わせて滑らかに色付けします。オフ時は行全体をハイライト表示します",
+        "开启使用 800 粗体，关闭使用 500 常规字重" to "オンで 800 太字、オフで 500 標準の太さを使用します",
+        "在浅色或复杂壁纸上保持歌词清晰可读" to "明るい壁紙や複雑な背景でも歌詞を見やすく保ちます",
+        // LyricCard.kt & SkinStudioScreen.kt
+        "主色" to "アクセント",
+        "圆角" to "角丸",
+        "45°切角" to "45°面取り",
+        // Monet.kt & option lists
+        "莫奈取色" to "ダイナミックカラー",
+        "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选" to
+            "システム壁紙、カスタム背景、再生中のジャケット、または任意の色から配色を生成します",
+        "壁纸" to "壁紙",
+        "背景图" to "背景画像",
+        "封面" to "ジャケット",
+        "大字流动" to "ビッグフロー",
+        "平滑跟进" to "スムーズ追従",
+        "居中经典" to "中央クラシック",
+        "逐字浮光" to "単語シマー",
+        "顶部" to "上部",
+        "保留上一句" to "前の行を残す",
+        "偏上" to "やや上",
+        // Tuning.kt
+        "启用界面动效" to "UI アニメーションを有効化",
+        "关闭后页面切换、弹窗与交互立即响应，零动画耗时" to "オフにすると画面遷移やシートが待機時間なしで即座に反応します",
+        "基础动效风格" to "基本モーションスタイル",
+        "全局速度倍率" to "全体の速度倍率",
+        "整体加快或放慢所有页面切换、播放页与弹窗动画" to "画面遷移、再生画面、シートのアニメーション速度を一括調整します",
+        "动效预览" to "モーションプレビュー",
+        "点击试播感受当前节奏（含外置动效插件）" to "タップして現在のリズムを確認（外部モーションプラグイン含む）",
+        "内置动效引擎" to "内蔵モーションエンジン",
+        "完整模式：弹簧 / 缓动 / 线性 / 关闭 / 自定义贝塞尔曲线" to "全モード：スプリング / イージング / リニア / オフ / カスタムベジェ",
+        "可视化曲线编辑器" to "ビジュアルカーブエディター",
+        "拖动蓝色 P1 与粉色 P2 控制点实时调整 cubic-bezier 曲线（纵轴支持拉出 0~1 产生过冲回弹）" to
+            "青い P1 とピンクの P2 をドラッグして cubic-bezier を調整（Y 軸は 0〜1 外へオーバーシュート可能）",
+        "空间微交互" to "空間マイクロインタラクション",
+        "悬停位移、底色高亮、按压缩放与切页微缩放（瀑布入场已剥离至外置动效插件）" to
+            "ホバー移動、背景ハイライト、押下スケール、遷移ズーム（カスケード入場はプラグイン側へ分離）",
+        "悬停底色高亮" to "ホバー背景ハイライト",
+        "鼠标滑过侧边栏导航或歌单项时显示柔和底色" to "サイドバーやプレイリストにカーソルを合わせた時に淡い背景を表示",
+        "播放页 / 切页微缩放" to "再生画面・遷移ズーム",
+        "展开或收起播放页时叠加空间缩放过渡" to "再生画面の開閉時にわずかな空間ズームを重ねます",
+        "弹簧物理参数" to "スプリング物理パラメータ",
+        "用于「弹簧」模式与播放页展开等物理动效" to "スプリングモードや再生画面の展開などの物理アニメに使用",
+        "各场景动画时长（ms）" to "シーン別の時間（ms）",
+        "精细控制微交互、弹窗、切页与封面渐变的基准时长" to "マイクロ操作、シート、画面遷移、ジャケットフェードの基準時間を調整",
+        "导入 / 导出动效配置" to "モーション設定のインポート / エクスポート",
+        "复制或粘贴完整的曲线与时长 JSON，方便跨设备同步或分享" to "カーブと時間の JSON をコピー・貼り付けして端末間で共有できます",
+        "简单配置" to "かんたん設定",
+        "高级自定义" to "詳細カスタム",
+        // BrowseScreen.kt
+        "最近一周" to "直近 1 週間",
+        "所有时间" to "全期間",
+        "推荐" to "おすすめ",
+        // SettingsLayout.kt
+        "歌词旁的按钮平时隐藏，鼠标靠近才显示" to "歌詞横のボタンを普段は隠し、カーソルが近づいた時だけ表示します",
+        "宽屏播放页左边封面占可用空间的比例" to "ワイド再生画面で左側のジャケットが占める幅の比率",
+        "进度条上用深一点的颜色标出已经下载好的部分" to "シークバー上でバッファ済みの範囲を濃い色で表示します",
+        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中" to
+            "現在の歌詞行の停止位置：上部、2 行目（前の行を残す）、やや上、または中央",
+        "左对齐或居中排版" to "左揃えまたは中央揃え",
+        "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）" to "現在の歌詞行の左側にアクセント色の縦線を表示します",
+        "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜" to
+            "ホームと既定検索の音源を選択。「ミックス」は有効な各音源のおすすめとランキングを統合します",
+        // SettingsScreen.kt
+        "用手机流量时换成这个档位" to "モバイルデータ通信時にこの音質へ切り替えます",
+        "10 段均衡器、低音增强、环绕、响度" to "10 バンド EQ、低音強化、サラウンド、ラウドネス",
+        "VST 插件 (Beta)" to "VST プラグイン (Beta)",
+        "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗" to
+            "実験的機能：VST3 / VST2 エフェクトやメーターを読み込み、最前面表示に対応します",
+        "暂停、继续和切歌时音量渐变" to "一時停止・再開・曲切り替え時に音量を滑らかに変化させます",
+        "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）" to
+            "曲の終わり際に次の曲を先行接続し、ライブ盤などを途切れず再生します",
+        "新下载的歌放在哪个文件夹；已经下载的不会移动" to "新規ダウンロードの保存先フォルダ（ダウンロード済みの曲は移動しません）",
+        "按当前音质下载，附带歌词" to "現在の音質で歌詞付きダウンロード",
+        "听过的歌存在本地，再听不用重新下载（上限 1GB）" to "再生した曲を端末に保存し、再再生時の通信を省きます（上限 1GB）",
+        "使用 macOS 原生不透明圆角窗口与系统阴影（关掉后为直角无边框窗口，重启后生效）" to
+            "macOS ネイティブの角丸ウィンドウとシステム影を使用（オフで直角ボーダーレス、再起動で反映）",
+        "关闭窗口时缩到系统托盘继续播放；托盘图标可以播放 / 暂停、切歌、退出" to
+            "ウィンドウを閉じてもトレイに常駐して再生を継続し、トレイから操作・終了できます",
+        "窗口变成手机宽度贴在屏幕边上，鼠标离开就收起；也可以右键左上角 NEKOPLAY 进入" to
+            "画面端にスマホ幅で吸着し、カーソルが離れると収納されます（左上 NEKOPLAY 右クリックでも起動）",
+        "侧拉模式下窗口的宽度" to "サイドドックモード時のウィンドウ幅",
+        "在 Discord 上显示正在听的歌（需要打开 Discord 客户端）" to "再生中の曲を Discord に表示（Discord デスクトップアプリが必要）",
+        "在 discord.com/developers 新建一个应用（名字会显示成「正在听 xxx」），把 Application ID 填这里" to
+            "discord.com/developers でアプリを作成し、Application ID をここに入力します",
+        "播放、切歌、音量等键盘操作" to "再生・曲送り・音量などのキーボード操作",
+        "导出配置文件、从文件或剪贴板导入" to "設定を書き出す、またはファイル／クリップボードから読み込む",
+        // SettingsSections.kt
+        "按窗口宽度自动微调界面比例（以 1280 宽为基准），拖大窗口更饱满、缩窄更紧凑" to
+            "ウィンドウ幅（基準 1280px）に応じて UI 倍率を自動調整します",
+        "有自定义背景时，侧边栏、顶栏、播放条的不透明度" to "カスタム背景使用時のサイドバー・トップバー・再生バーの不透明度",
+        "选择内置滚动风格（含 580ms 平滑跟进与逐字浮光效果），或通过 JSON 导入 / 导出自定义样式" to
+            "内蔵スクロールスタイルを選択、または JSON でカスタムスタイルを入出力します",
+        "歌词页、播放页右栏" to "歌詞ページ・再生画面の右パネル",
+        "有逐字歌词的歌，当前句一个字一个字亮起来" to "単語タイムスタンプ付きの歌詞を一文字ずつハイライトします",
+        "离当前句较远的行轻微模糊（更有层次，略耗性能）" to "現在の行から離れた歌詞を軽くぼかします（やや負荷が増えます）",
+        "播放通知里显示当前这句歌词；也会发送状态栏歌词（魅族协议，配合状态栏歌词模块）" to
+            "再生通知に現在の歌詞を表示し、ステータスバー歌詞も送信します",
+        "样式、窗口外观、锁定与位置，以及插件样式的选项" to "スタイル、外観、ロック、位置、プラグインオーバーレイの設定",
+        "用 CPU 画界面，少占约 170MB 内存，但帧率会掉到 30 帧以下（开背景模糊时更低）。重启生效" to
+            "CPU 描画でメモリを約 170MB 節約しますが、フレームレートが 30fps 未満になります（要再起動）",
+        "出错时显示接口的真实返回（状态码、内容开头），并记录最近的请求" to "エラー時に API の生レスポンスを表示し、直近のリクエストを記録します",
+        "最近的接口请求和返回内容" to "直近の API リクエストとレスポンス",
+        // BackupPage.kt
+        "包含账号登录" to "アカウントログインを含める",
+        "恢复后免重新登录；若未设置加密口令，凭证将以明文存放在网盘" to
+            "復元後の再ログインを省略します。暗号化パスフレーズ未設定時は WebDAV に平文保存されます",
+        "已安装音源插件与网盘的登录凭证将写入备份，建议下方设置加密口令并妥善保管" to
+            "プラグインと WebDAV の認証情報がバックアップに含まれます。下で暗号化パスフレーズを設定してください",
+        // VstPage.kt
+        "启用 VST 实时处理" to "VST リアルタイム処理を有効化",
+        "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
+        "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
+            "スペクトラムやメーターのウィンドウを常に手前に固定します",
+    )
+}

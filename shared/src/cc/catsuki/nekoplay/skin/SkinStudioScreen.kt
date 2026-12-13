@@ -187,7 +187,7 @@ import kotlin.math.roundToInt
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     T(tr("边角"), 12, p.s, modifier = Modifier.width(42.dp))
-                    ChipRow(listOf("圆角", "45°切角"), if (curShape.isCut) 1 else 0) { idx ->
+                    ChipRow(listOf("圆角", "45°切角").map { tr(it) }, if (curShape.isCut) 1 else 0) { idx ->
                         val cut = idx == 1
                         commitLive(editing.copy(
                             defaultShape = curShape.copy(cornerStyle = if (cut) "cut" else "round"),
