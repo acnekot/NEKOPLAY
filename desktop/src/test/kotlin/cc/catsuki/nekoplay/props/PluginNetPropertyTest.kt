@@ -1,10 +1,10 @@
 package cc.catsuki.nekoplay.props
 
 import cc.catsuki.nekoplay.Debug
-import cc.catsuki.nekoplay.importAll
 import cc.catsuki.nekoplay.PluginNet
 import cc.catsuki.nekoplay.Plugins
 import cc.catsuki.nekoplay.TestEnv
+import cc.catsuki.nekoplay.importAll
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.boolean
@@ -14,17 +14,17 @@ import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.map
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import okhttp3.ResponseBody
 import okio.Buffer
 import org.json.JSONObject
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 /**
  * 插件网络请求的属性测试。

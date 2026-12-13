@@ -1,8 +1,8 @@
 package cc.catsuki.nekoplay
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -10,11 +10,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 
 /** #57：本地曲目引用与接力事务（两台设备在同一个测试进程里扮演） */
 class HandoffTxTest {

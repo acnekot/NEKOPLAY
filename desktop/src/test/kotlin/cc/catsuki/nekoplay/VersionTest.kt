@@ -7,10 +7,10 @@ import cc.catsuki.nekoplay.Updater
 import org.json.JSONObject
 import java.security.MessageDigest
 import kotlin.random.Random
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class VersionTest {
     @Test fun appVersionIsSemver() {

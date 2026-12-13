@@ -10,9 +10,9 @@ import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 /**
  * 动效和绘制里的纯计算。

@@ -22,13 +22,13 @@ import cc.catsuki.nekoplay.ui.screens.MixEditorPage
 import cc.catsuki.nekoplay.ui.screens.MixWave
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
+import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
-import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.test.assertTrue
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /** 过渡编辑页：两首合成的歌分析完后能画出波形和过渡块；设了 SHOT_DIR 时存图 */
 class MixEditorTest {

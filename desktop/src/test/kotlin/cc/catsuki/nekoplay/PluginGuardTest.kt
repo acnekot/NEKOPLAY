@@ -2,14 +2,14 @@ package cc.catsuki.nekoplay
 
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 /** 插件守门：调用超时分级、响应体大小上限、调试日志凭据打码 */
 class PluginGuardTest {
