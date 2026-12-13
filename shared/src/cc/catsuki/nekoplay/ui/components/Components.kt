@@ -161,6 +161,7 @@ object NIcons {
     const val home = "s|M4 11l8-7 8 7v9h-5v-6H9v6H4z"
     const val library = "s|M5 4v16M10 4v16M15 5l4 15"
     const val queue = "s|M4 6h16M4 12h16M4 18h16"
+    const val pinTop = "s|M12 19V5M6 11l6-6 6 6"
     const val close = "x|M3 3l18 18M21 3L3 21"
     const val download = "s|M12 4v11M7 10l5 5 5-5M5 20h14"
     const val cloud = "s|M7 18h11a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"

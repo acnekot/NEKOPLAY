@@ -123,6 +123,13 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // PlaylistManage.kt / Sheets.kt
+        "置顶" to "Pin to Top",
+        "已置顶" to "Pinned to top",
+        "已选择" to "Selected",
+        "全选" to "Select All",
+        "取消全选" to "Deselect All",
+        "收藏到歌单" to "Add to Playlist",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -246,5 +253,12 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // PlaylistManage.kt / Sheets.kt
+        "置顶" to "先頭に固定",
+        "已置顶" to "先頭に固定しました",
+        "已选择" to "選択中",
+        "全选" to "すべて選択",
+        "取消全选" to "選択解除",
+        "收藏到歌单" to "プレイリストに追加",
     )
 }
