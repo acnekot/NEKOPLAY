@@ -123,6 +123,13 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // VolumeNormPage.kt
+        "音量均衡" to "Volume Normalization",
+        "播放不同歌曲与播客时自动平衡响度" to "Automatically balance loudness across tracks and podcasts",
+        "歌曲" to "Songs",
+        "播客" to "Podcasts",
+        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
+            "Volume normalization automatically balances loudness across songs and podcasts so volume stays consistent",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -246,5 +253,12 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // VolumeNormPage.kt
+        "音量均衡" to "音量ノーマライズ",
+        "播放不同歌曲与播客时自动平衡响度" to "楽曲やポッドキャスト間の音量を自動で均一化します",
+        "歌曲" to "楽曲",
+        "播客" to "ポッドキャスト",
+        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
+            "楽曲やポッドキャストの再生時に音量を自動で調整し、曲ごとの音量差を抑えます",
     )
 }
