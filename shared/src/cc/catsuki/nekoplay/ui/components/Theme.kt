@@ -248,6 +248,9 @@ object UiPref {
     var round by mutableStateOf(true)          // macOS：窗口圆角
     var tray by mutableStateOf(true)            // 桌面：关闭窗口时留在托盘继续播放
     var autoHideSide by mutableStateOf(true)    // PC 播放页按钮竖栏：鼠标靠近才显示
+    var autoHideSideTouch by mutableStateOf(false) // 平板宽屏播放页按钮竖栏：默认常驻，打开后点一下 / 划过才显示
+    /** 当前设备用哪个开关：电脑看 autoHideSide，平板（触屏）看 autoHideSideTouch */
+    val sideAutoHideHere: Boolean get() = if (Plat.isDesktop) autoHideSide else autoHideSideTouch
     var coverPct by mutableIntStateOf(80)       // PC 播放页封面大小（占可用空间的百分比）
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
     /** 播放页底下那排按钮显示哪些 */
@@ -256,8 +259,8 @@ object UiPref {
     var btns by mutableStateOf(setOf("mode", "sleep", "more", "comment", "queue"))
     fun toggleBtn(key: String) { btns = if (key in btns) btns - key else btns + key; k.edit().putStringSet("btns", btns).apply() }
     private val k get() = Plat.prefs("ui")
-    fun load() { k.getStringSet("btns", null)?.let { btns = it }; showBuffer = k.getBoolean("buf", true); lyricBlur = k.getBoolean("lblur", true); karaoke = k.getBoolean("kara", true); barAlpha = k.getFloat("barA", .5f); lowMem = k.getBoolean("lowMem", false); tray = k.getBoolean("tray", true); coverPct = k.getInt("coverPct", 80); autoHideSide = k.getBoolean("sideAuto", true); scale = k.getInt("scale", 100).coerceIn(60, 150); autoScale = k.getBoolean("autoScale", false); round = k.getBoolean("round", true); homePlugin = k.getString("homePlugin", null) ?: listOf("netease", "qqmusic", "kugou", "mix").getOrElse(k.getInt("homeSrc", -1)) { "" } }
-    fun save() { k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putString("homePlugin", homePlugin).apply() }
+    fun load() { k.getStringSet("btns", null)?.let { btns = it }; showBuffer = k.getBoolean("buf", true); lyricBlur = k.getBoolean("lblur", true); karaoke = k.getBoolean("kara", true); barAlpha = k.getFloat("barA", .5f); lowMem = k.getBoolean("lowMem", false); tray = k.getBoolean("tray", true); coverPct = k.getInt("coverPct", 80); autoHideSide = k.getBoolean("sideAuto", true); autoHideSideTouch = k.getBoolean("sideAutoTouch", false); scale = k.getInt("scale", 100).coerceIn(60, 150); autoScale = k.getBoolean("autoScale", false); round = k.getBoolean("round", true); homePlugin = k.getString("homePlugin", null) ?: listOf("netease", "qqmusic", "kugou", "mix").getOrElse(k.getInt("homeSrc", -1)) { "" } }
+    fun save() { k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putBoolean("sideAutoTouch", autoHideSideTouch).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putString("homePlugin", homePlugin).apply() }
 }
 
 /** 歌词样式与字号（支持预设切换及 JSON 导入导出；歌词页 / 右栏 / 播放页共用） */
