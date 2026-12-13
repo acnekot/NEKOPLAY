@@ -9,12 +9,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ChipRow
-import cc.catsuki.nekoplay.Engine
-import cc.catsuki.nekoplay.Now
 import cc.catsuki.nekoplay.Ctl
+import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.Now
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
@@ -23,9 +23,9 @@ import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.TrackRow
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.two
-import cc.catsuki.nekoplay.pagePadding
 
 @Composable fun StatsPage() {
     val nav = LocalNav.current

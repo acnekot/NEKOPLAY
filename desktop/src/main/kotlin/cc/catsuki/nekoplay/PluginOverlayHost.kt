@@ -20,8 +20,8 @@ import java.awt.GraphicsEnvironment
 import java.awt.MouseInfo
 import java.awt.Point
 import java.awt.Rectangle
-import java.awt.Window as AwtWindow
 import kotlin.math.abs
+import java.awt.Window as AwtWindow
 
 // Win32 分层窗口完全透明像素（alpha=0）会被跳过命中测试，未锁定时按需铺 1/255 极微命中层防止缝隙丢 hover
 internal val overlayHitTint = Color(0x01000000)

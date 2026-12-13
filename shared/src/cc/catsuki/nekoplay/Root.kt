@@ -1,19 +1,16 @@
 package cc.catsuki.nekoplay
 
-import cc.catsuki.nekoplay.ui.settings.BackupPage
-import cc.catsuki.nekoplay.ui.settings.DavMusicPage
-import cc.catsuki.nekoplay.ui.settings.DebugPage
-import cc.catsuki.nekoplay.ui.settings.DownloadsPage
-import cc.catsuki.nekoplay.ui.settings.FeaturesPage
-import cc.catsuki.nekoplay.ui.settings.FxPage
-import cc.catsuki.nekoplay.ui.settings.LocalMusicPage
-import cc.catsuki.nekoplay.ui.settings.StatsPage
-
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,25 +20,26 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-
-import kotlinx.coroutines.launch
+import cc.catsuki.nekoplay.ui.settings.BackupPage
+import cc.catsuki.nekoplay.ui.settings.DavMusicPage
+import cc.catsuki.nekoplay.ui.settings.DebugPage
+import cc.catsuki.nekoplay.ui.settings.DownloadsPage
+import cc.catsuki.nekoplay.ui.settings.FeaturesPage
+import cc.catsuki.nekoplay.ui.settings.FxPage
+import cc.catsuki.nekoplay.ui.settings.LocalMusicPage
+import cc.catsuki.nekoplay.ui.settings.StatsPage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 sealed interface Page {
     data class Detail(val kind: String, val id: String, val title: String, val cover: String? = null) : Page

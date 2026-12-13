@@ -67,7 +67,7 @@ object MediaHeaders {
             val hosts = cleanHosts(o, allowLan)
             val headers = cleanHeaders(o.optJSONObject("headers"))
             val image = cleanImage(o.optJSONObject("image"))
-            if (hosts.isEmpty() || headers.isEmpty() && image == null) null else Rule(hosts, headers, image)
+            if (hosts.isEmpty() || (headers.isEmpty() && image == null)) null else Rule(hosts, headers, image)
         }
     }.getOrDefault(emptyList())
 

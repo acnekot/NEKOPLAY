@@ -11,39 +11,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ActionRow
+import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.DlPref
 import cc.catsuki.nekoplay.Downloads
 import cc.catsuki.nekoplay.Engine
-import cc.catsuki.nekoplay.Now
-import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.Fs
+import cc.catsuki.nekoplay.IconHit
 import cc.catsuki.nekoplay.InputSpec
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.LocalNav
 import cc.catsuki.nekoplay.NIcon
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.Nav
-import cc.catsuki.nekoplay.SourceApi
+import cc.catsuki.nekoplay.Now
 import cc.catsuki.nekoplay.OutlineBtn
 import cc.catsuki.nekoplay.Plat
 import cc.catsuki.nekoplay.PrimaryBar
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
+import cc.catsuki.nekoplay.SourceApi
+import cc.catsuki.nekoplay.Sz
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.TrackRow
 import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.press
 import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.trKnown
 import cc.catsuki.nekoplay.trackActions
 import cc.catsuki.nekoplay.two
-import cc.catsuki.nekoplay.pagePadding
-import cc.catsuki.nekoplay.IconHit
-import cc.catsuki.nekoplay.Sz
 
 /** 下载前选音质：选过的会记住，下次默认勾上 */
 fun downloadSheet(nav: Nav, list: List<Track>) {

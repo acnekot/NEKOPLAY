@@ -1,6 +1,5 @@
 package cc.catsuki.nekoplay.ui.screens
 
-import cc.catsuki.nekoplay.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -20,12 +19,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.*
 import cc.catsuki.nekoplay.mix.MixCurves
 import cc.catsuki.nekoplay.mix.MixFilter
 import cc.catsuki.nekoplay.mix.MixFrame
 import cc.catsuki.nekoplay.mix.MixLines
-import cc.catsuki.nekoplay.mix.MixStyle
 import cc.catsuki.nekoplay.mix.MixPlan
+import cc.catsuki.nekoplay.mix.MixStyle
 import cc.catsuki.nekoplay.mix.TrackAnalysis
 import kotlin.math.max
 

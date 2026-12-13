@@ -64,7 +64,7 @@ data class SkinNodeStyle(
 data class SkinLayer(
     val id: String,
     val page: String = "global", // global / player
-    val type: String = "rect",   // rect / text / image
+    val type: String = "rect", // rect / text / image
     val visible: Boolean = true,
     val anchor: SkinAnchor = SkinAnchor.Center,
     val x: SkinDim = SkinDim.DpVal(0f),

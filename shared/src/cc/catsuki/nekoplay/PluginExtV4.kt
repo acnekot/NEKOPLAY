@@ -28,7 +28,7 @@ object PluginExtV4 {
         val layout: JSONObject,
         val surface: String = "",
         val dynamicLayout: Boolean = false,
-    ) { val fullKey: String get() = "${pid}:$id" }
+    ) { val fullKey: String get() = "$pid:$id" }
 
     data class OverlayState(
         val visible: Boolean = false, val locked: Boolean = false,
@@ -67,20 +67,20 @@ object PluginExtV4 {
     }
 
     fun setOverlayVisible(pid: String, id: String, visible: Boolean) {
-        overlayPrefs.edit().putBoolean("${pid}:${id}_vis", visible).apply(); bumpOverlay()
+        overlayPrefs.edit().putBoolean("$pid:${id}_vis", visible).apply(); bumpOverlay()
     }
 
     fun setOverlayLocked(pid: String, id: String, locked: Boolean) {
-        overlayPrefs.edit().putBoolean("${pid}:${id}_lock", locked).apply(); bumpOverlay()
+        overlayPrefs.edit().putBoolean("$pid:${id}_lock", locked).apply(); bumpOverlay()
     }
 
     fun setOverlayBounds(pid: String, id: String, x: Int, y: Int, w: Int, h: Int) {
-        val k = "${pid}:$id"
+        val k = "$pid:$id"
         overlayPrefs.edit().putInt("${k}_x", x).putInt("${k}_y", y).putInt("${k}_w", w).putInt("${k}_h", h).apply()
     }
 
     fun resetOverlay(pid: String, id: String) {
-        val k = "${pid}:$id"
+        val k = "$pid:$id"
         overlayPrefs.edit().remove("${k}_x").remove("${k}_y").remove("${k}_w").remove("${k}_h").apply()
         synchronized(resetRevs) { resetRevs[k] = (resetRevs[k] ?: 0) + 1 }
         bumpOverlay()
@@ -126,13 +126,13 @@ object PluginExtV4 {
     fun overlayVisible(pid: String, id: String): Boolean {
         overlayRev
         deskSurface?.takeIf { isDeskSurface(pid, id) }?.let { return it.state("$pid:$id").optBoolean("visible") }
-        return overlayPrefs.getBoolean("${pid}:${id}_vis", false)
+        return overlayPrefs.getBoolean("$pid:${id}_vis", false)
     }
 
     internal fun handleOverlayOp(pid: String, op: String, id: String, arg: Any?): String? {
         if (id.isEmpty()) return null
         deskSurface?.takeIf { isDeskSurface(pid, id) }?.let { return deskOp(it, "$pid:$id", op, arg) }
-        val k = "${pid}:$id"
+        val k = "$pid:$id"
         return when (op) {
             "show" -> { setOverlayVisible(pid, id, true); null }
             "hide" -> { setOverlayVisible(pid, id, false); null }

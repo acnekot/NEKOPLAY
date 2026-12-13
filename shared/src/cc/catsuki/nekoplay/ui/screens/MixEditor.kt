@@ -1,6 +1,5 @@
 package cc.catsuki.nekoplay.ui.screens
 
-import cc.catsuki.nekoplay.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.*
+import cc.catsuki.nekoplay.ChipRow
 import cc.catsuki.nekoplay.Cover
 import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Fs
+import cc.catsuki.nekoplay.IconHit
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.LocalNav
 import cc.catsuki.nekoplay.NIcon
@@ -39,17 +41,15 @@ import cc.catsuki.nekoplay.Page
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
-import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.SmallBtn
 import cc.catsuki.nekoplay.SquareBtn
 import cc.catsuki.nekoplay.StatusText
 import cc.catsuki.nekoplay.Sz
+import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.TagRow
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.c
-import cc.catsuki.nekoplay.ChipRow
-import cc.catsuki.nekoplay.IconHit
 import cc.catsuki.nekoplay.fmt
 import cc.catsuki.nekoplay.mix.MixAnalysis
 import cc.catsuki.nekoplay.mix.MixEq

@@ -54,8 +54,8 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
 @Composable fun CoverBarTint(content: @Composable (bg: Color) -> Unit) {
     val nav = LocalNav.current
     val tint = CoverTint.bg
-    val f by androidx.compose.animation.core.animateFloatAsState(
-        if (nav.player && PlayerLayout.cover && !Screen.wide && tint != null) 1f else 0f, tween(380), label = "barTint")
+    val target = if (nav.player && PlayerLayout.cover && !Screen.wide && tint != null) 1f else 0f
+    val f by androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint")
     val base = c; val bar = barBg()
     if (f <= 0f || tint == null) { content(bar); return }
     val k = androidx.compose.ui.graphics.lerp(base.k, Color.White, f)
@@ -230,4 +230,3 @@ internal val COVER_LIFT = 24.dp
         }
     }
 }
-

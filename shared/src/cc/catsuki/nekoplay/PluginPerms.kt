@@ -79,7 +79,7 @@ object PluginPerms {
     }
 
     /** 安装 / 更新前要用户确认的权限：声明了、中高风险、用户还没看过的 */
-    fun needConsent(id: String, declared: Set<String>): Set<String> = declared.filter { risk(it) != Risk.LOW } .toSet() - seen(id)
+    fun needConsent(id: String, declared: Set<String>): Set<String> = declared.filter { risk(it) != Risk.LOW }.toSet() - seen(id)
     /** 用户确认后实际授予：之前授予且仍声明的 + 这次同意的 + 低风险的；收回过的不会回来 */
     fun grantAfter(id: String, declared: Set<String>, approved: Set<String>): Set<String> =
         ((granted(id) ?: emptySet()) intersect declared) + (approved intersect declared) + declared.filter { risk(it) == Risk.LOW }
