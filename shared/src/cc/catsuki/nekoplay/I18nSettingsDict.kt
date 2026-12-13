@@ -16,7 +16,7 @@ internal object I18nSettingsDict {
         "主色" to "Accent",
         "圆角" to "Rounded",
         "45°切角" to "45° Chamfer",
-        // Monet.kt & option lists
+        // 动态取色与选项
         "莫奈取色" to "Dynamic Color",
         "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选" to
             "Generate background, bar, and accent colors from system wallpaper, custom background, current cover, or a custom color",
@@ -139,7 +139,7 @@ internal object I18nSettingsDict {
         "主色" to "アクセント",
         "圆角" to "角丸",
         "45°切角" to "45°面取り",
-        // Monet.kt & option lists
+        // 动态取色与选项
         "莫奈取色" to "ダイナミックカラー",
         "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选" to
             "システム壁紙、カスタム背景、再生中のジャケット、または任意の色から配色を生成します",
