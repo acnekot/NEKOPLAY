@@ -1,6 +1,6 @@
 package cc.catsuki.nekoplay
 
-/** 播放页开合、滑条提示、歌词翻译字号的词条；I18nDict 的 en / ja 会合并进来 */
+/** 播放页开合、滑条提示、歌词翻译字号、AirPlay（#145）的词条；I18nDict 的 en / ja 会合并进来 */
 internal object I18nPlayerDict {
     val en: Map<String, String> = mapOf(
         "播放页跟手下滑" to "Swipe down to close player",
@@ -9,6 +9,8 @@ internal object I18nPlayerDict {
         "长按后再拖动" to "Long-press, then drag",
         "歌词翻译字号" to "Lyric translation size",
         "只改译文，原文大小不变；拖到最左边是默认大小" to "Only changes the translation; the original lyrics keep their size. Drag all the way left for the default size",
+        "正在通过 AirPlay 播放" to "Playing via AirPlay", "当前输出" to "Output", "歌词对齐" to "Lyrics sync", "跟随系统" to "System timing",
+        "提前 0.1 秒" to "0.1s earlier", "推后 0.1 秒" to "0.1s later",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -18,5 +20,7 @@ internal object I18nPlayerDict {
         "长按后再拖动" to "長押ししてからドラッグ",
         "歌词翻译字号" to "歌詞の翻訳の文字サイズ",
         "只改译文，原文大小不变；拖到最左边是默认大小" to "翻訳だけを変更し、原文のサイズは変わりません。左端までドラッグすると既定のサイズです",
+        "正在通过 AirPlay 播放" to "AirPlay で再生中", "当前输出" to "出力先", "歌词对齐" to "歌詞の同期", "跟随系统" to "システムに合わせる",
+        "提前 0.1 秒" to "0.1 秒早く", "推后 0.1 秒" to "0.1 秒遅く",
     )
 }

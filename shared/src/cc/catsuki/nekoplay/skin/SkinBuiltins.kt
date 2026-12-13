@@ -12,6 +12,9 @@ internal object SkinBuiltins {
         theme("builtin_matcha", "抹茶纸墨", false, "#E4ECE0", "#EFF4EC", "#D7E3D2", "#2B6E47", "#16211A", "#526658"),
         theme("builtin_cyber", "赛博青", true, "#11141C", "#181D29", "#0C0E14", "#00D4FF", "#EAF4FF", "#8A9BB3"),
         theme("builtin_midnight", "午夜紫", true, "#171624", "#211F33", "#12111D", "#9B72FF", "#EFEAFF", "#9A93B8"),
+        // 朱砂：浅灰底白卡片 + 朱红强调；朱砂夜是它的深色版
+        theme("builtin_cinnabar", "朱砂", false, "#F9F9F9", "#FFFFFF", "#FFFFFF", "#FF3A3A", "#333333", "#888888"),
+        theme("builtin_cinnabar_night", "朱砂夜", true, "#151515", "#1C1C1C", "#1C1C1C", "#FF3A3A", "#FFFFFF", "#999999"),
         // 1. 赛博切角：45°切角 + 霓虹青发光边框 + 胶囊切角按钮 + 悬浮底栏 + 前景细框
         SkinPack(
             id = "skin_cyber_cut",
