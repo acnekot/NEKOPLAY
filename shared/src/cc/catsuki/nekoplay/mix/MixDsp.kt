@@ -87,27 +87,30 @@ object MixDsp {
     fun analyze(pcm: FloatArray, n: Int = pcm.size): TrackAnalysis {
         val frames = max(0, (n - WIN) / HOP + 1)
         val fps = SR.toFloat() / HOP
-        val hann = FloatArray(WIN) { (0.5 - 0.5 * cos(2 * PI * it / (WIN - 1))).toFloat() }
-        val re = FloatArray(WIN); val im = FloatArray(WIN)
+        val hann = window(WIN)
+        val fft = RealFft.of(WIN)
+        val buf = FloatArray(WIN); val mag2 = FloatArray(WIN / 2)
         val half = WIN / 2
         val binHz = SR.toFloat() / WIN
         val loBin = (250 / binHz).toInt(); val midBin = (2000 / binHz).toInt(); val fluxTop = (5000 / binHz).toInt()
-        val prev = FloatArray(half)
+        val prev = FloatArray(fluxTop)
         val onset = FloatArray(frames)
         val bassOn = FloatArray(frames)
         val eLo = FloatArray(frames); val eMid = FloatArray(frames); val eHi = FloatArray(frames)
         for (f in 0 until frames) {
             val o = f * HOP
-            for (i in 0 until WIN) { re[i] = pcm[o + i] * hann[i]; im[i] = 0f }
-            fft(re, im)
+            for (i in 0 until WIN) buf[i] = pcm[o + i] * hann[i]
+            fft.power(buf, mag2, 1, half - 1)
             var flux = 0f; var bf = 0f; var l = 0f; var m = 0f; var h = 0f
             for (k in 1 until half) {
-                val mag = sqrt(re[k] * re[k] + im[k] * im[k])
-                val lg = ln(1f + 100f * mag)
-                val d = lg - prev[k]
-                if (d > 0 && k < fluxTop) { flux += d; if (k < loBin) bf += d }
-                prev[k] = lg
-                val p = mag * mag
+                val p = mag2[k]
+                // 只有 5 kHz 以下参与起音检测，上面的频段不用算对数
+                if (k < fluxTop) {
+                    val lg = lnFast(1f + 100f * sqrt(p))
+                    val d = lg - prev[k]
+                    if (d > 0) { flux += d; if (k < loBin) bf += d }
+                    prev[k] = lg
+                }
                 when { k < loBin -> l += p; k < midBin -> m += p; else -> h += p }
             }
             onset[f] = flux; bassOn[f] = bf; eLo[f] = l; eMid[f] = m; eHi[f] = h
@@ -249,17 +252,20 @@ object MixDsp {
     internal fun key(pcm: FloatArray, n: Int): Int {
         if (n < KEY_WIN * 4) return -1
         val chroma = FloatArray(12)
-        val re = FloatArray(KEY_WIN); val im = FloatArray(KEY_WIN)
-        val hann = FloatArray(KEY_WIN) { (0.5 - 0.5 * cos(2 * PI * it / (KEY_WIN - 1))).toFloat() }
+        val hann = window(KEY_WIN)
+        val fft = RealFft.of(KEY_WIN)
+        val buf = FloatArray(KEY_WIN); val mag2 = FloatArray(KEY_WIN / 2)
         val binHz = SR.toFloat() / KEY_WIN
         val k0 = (55 / binHz).toInt().coerceAtLeast(1); val k1 = (2000 / binHz).toInt()
         val pc = IntArray(k1 + 1) { k -> if (k < k0) -1 else ((roundL(12 * ln(k * binHz / 261.6256) / ln(2.0)) % 12 + 12) % 12).toInt() }
+        val frame = FloatArray(12)
         var o = 0
         while (o + KEY_WIN <= n) {
-            for (i in 0 until KEY_WIN) { re[i] = pcm[o + i] * hann[i]; im[i] = 0f }
-            fft(re, im)
-            val frame = FloatArray(12)
-            for (k in k0..k1) frame[pc[k]] += sqrt(re[k] * re[k] + im[k] * im[k])
+            for (i in 0 until KEY_WIN) buf[i] = pcm[o + i] * hann[i]
+            // 只算 55 Hz–2 kHz 这几百个频点
+            fft.power(buf, mag2, k0, k1)
+            frame.fill(0f)
+            for (k in k0..k1) frame[pc[k]] += sqrt(mag2[k])
             val s = frame.sum()
             if (s > 1e-6f) for (i in 0 until 12) chroma[i] += frame[i] / s
             o += KEY_WIN / 2
@@ -281,32 +287,71 @@ object MixDsp {
         return if (dx <= 0 || dy <= 0) 0f else num / sqrt(dx * dy)
     }
 
-    /** 原地基 2 FFT */
-    internal fun fft(re: FloatArray, im: FloatArray) {
-        val n = re.size
-        var j = 0
-        for (i in 1 until n) {
-            var bit = n shr 1
-            while (j and bit != 0) { j = j xor bit; bit = bit shr 1 }
-            j = j xor bit
-            if (i < j) { var t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t }
-        }
+    /** Hann 窗 */
+    private fun window(n: Int): FloatArray = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
+
+    /** ln(x)，x ≥ 1 时误差约 1e-5：拆成 2 的指数 + [1, 2) 上的级数，比系统 ln 快，起音检测够用 */
+    internal fun lnFast(x: Float): Float {
+        val bits = x.toRawBits()
+        val e = ((bits ushr 23) and 0xff) - 127
+        val m = Float.fromBits((bits and 0x7fffff) or 0x3f800000)
+        val t = (m - 1f) / (m + 1f); val t2 = t * t
+        return e * 0.6931472f + 2f * t * (1f + t2 * (1f / 3f + t2 * (0.2f + t2 * (1f / 7f + t2 / 9f))))
+    }
+}
+
+/**
+ * 实数输入的基 2 FFT：把 n 个实数当 n/2 个复数做一次半长 FFT，再拆回前半边频谱（比按复数做整长 FFT 快一倍）。
+ * 旋转因子和位反转表建实例时算一次；实例不跨线程共用（每次分析各建各的）。
+ */
+internal class RealFft private constructor(private val n: Int) {
+    private val m = n / 2
+    private val re = FloatArray(m); private val im = FloatArray(m)
+    private val t = Tables(n)
+
+    /** 输入 x（长度 n，会被读不会改），输出 k 在 [from, to] 的功率 |X[k]|² 写进 out[k] */
+    fun power(x: FloatArray, out: FloatArray, from: Int, to: Int) {
+        val rev = t.rev
+        for (i in 0 until m) { val j = rev[i]; re[j] = x[2 * i]; im[j] = x[2 * i + 1] }
         var len = 2
-        while (len <= n) {
-            val ang = -2 * PI / len
-            val wr = cos(ang).toFloat(); val wi = sin(ang).toFloat()
+        while (len <= m) {
+            val h = len / 2; val step = m / len
             var i = 0
-            while (i < n) {
-                var cr = 1f; var ci = 0f
-                for (k in 0 until len / 2) {
-                    val a = i + k; val b = a + len / 2
-                    val xr = re[b] * cr - im[b] * ci; val xi = re[b] * ci + im[b] * cr
+            while (i < m) {
+                for (k in 0 until h) {
+                    val wr = t.cosM[k * step]; val wi = -t.sinM[k * step]
+                    val a = i + k; val b = a + h
+                    val xr = re[b] * wr - im[b] * wi; val xi = re[b] * wi + im[b] * wr
                     re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi
-                    val nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr
                 }
                 i += len
             }
             len = len shl 1
         }
+        for (k in from..to) {
+            val c = if (k == 0) 0 else m - k
+            val zr = re[k]; val zi = im[k]; val cr = re[c]; val ci = -im[c]
+            val er = (zr + cr) * 0.5f; val ei = (zi + ci) * 0.5f
+            val pr = (zi - ci) * 0.5f; val pi = -(zr - cr) * 0.5f
+            val wc = t.cosN[k]; val ws = t.sinN[k]
+            val xr = er + wc * pr + ws * pi; val xi = ei + wc * pi - ws * pr
+            out[k] = xr * xr + xi * xi
+        }
+    }
+
+    private class Tables(n: Int) {
+        val m = n / 2
+        val rev = IntArray(m).also { r ->
+            var bits = 0; while (1 shl bits < m) bits++
+            for (i in 0 until m) { var v = 0; var x = i; repeat(bits) { v = (v shl 1) or (x and 1); x = x shr 1 }; r[i] = v }
+        }
+        val cosM = FloatArray(m / 2) { cos(2 * PI * it / m).toFloat() }
+        val sinM = FloatArray(m / 2) { sin(2 * PI * it / m).toFloat() }
+        val cosN = FloatArray(m) { cos(2 * PI * it / n).toFloat() }
+        val sinN = FloatArray(m) { sin(2 * PI * it / n).toFloat() }
+    }
+
+    companion object {
+        fun of(n: Int): RealFft { require(n >= 4 && n and (n - 1) == 0); return RealFft(n) }
     }
 }

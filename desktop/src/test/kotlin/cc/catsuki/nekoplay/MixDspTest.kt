@@ -87,4 +87,28 @@ class MixDspTest {
             assertEquals(null, MixAnalysis.read(f))
         } finally { f.delete() }
     }
+
+    /** 实数 FFT（半长复数 FFT 再拆开）和直接按定义算的 DFT 功率一致 */
+    @Test fun realFftMatchesDft() {
+        val n = 64
+        val rnd = Random(3)
+        val x = FloatArray(n) { (rnd.nextDouble() * 2 - 1).toFloat() }
+        val out = FloatArray(n / 2)
+        cc.catsuki.nekoplay.mix.RealFft.of(n).power(x, out, 0, n / 2 - 1)
+        for (k in 0 until n / 2) {
+            var re = 0.0; var im = 0.0
+            for (i in 0 until n) { re += x[i] * kotlin.math.cos(2 * PI * k * i / n); im -= x[i] * sin(2 * PI * k * i / n) }
+            val want = re * re + im * im
+            assertTrue(abs(out[k] - want) < 1e-3 * (1 + want), "bin $k: ${out[k]} vs $want")
+        }
+    }
+
+    /** 起音检测用的快速对数：1 到 1e6 之间和系统 ln 差不到 1e-4 */
+    @Test fun lnFastIsClose() {
+        var x = 1f
+        while (x < 1e6f) {
+            assertTrue(abs(MixDsp.lnFast(x) - kotlin.math.ln(x)) < 1e-4f, "ln $x")
+            x *= 1.37f
+        }
+    }
 }

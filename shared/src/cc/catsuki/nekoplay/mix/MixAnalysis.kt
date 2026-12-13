@@ -30,8 +30,8 @@ object MixAnalysis {
     val busy = mutableStateMapOf<String, Boolean>()
     private val failed = HashSet<String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    /** 解码很吃 CPU：同一时间只分析一首 */
-    private val gate = Semaphore(1)
+    /** 解码很吃 CPU：同一时间最多分析两首（打开过渡编辑页时上下两首一起算，不用排队等） */
+    private val gate = Semaphore(2)
 
     private fun file(id: String) = File(Plat.impl.filesDir, "mix/${Hash.md5(id)}.bin")
 

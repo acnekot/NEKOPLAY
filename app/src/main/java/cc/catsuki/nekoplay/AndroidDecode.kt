@@ -47,17 +47,19 @@ internal object AndroidDecode {
         // 降采样：每个输出样本取 step 个输入样本的平均（顺带低通）
         var acc = 0.0; var accN = 0; var phase = 0.0
         val limit = maxMs * sr / 1000
+        var shorts = ShortArray(0); var floats = FloatArray(0)
         while (out.size < limit) {
-            if (!inDone) {
-                val ii = codec.dequeueInputBuffer(10_000)
-                if (ii >= 0) {
-                    val buf = codec.getInputBuffer(ii)!!
-                    val n = ex.readSampleData(buf, 0)
-                    if (n < 0) { codec.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
-                    else { codec.queueInputBuffer(ii, 0, n, ex.sampleTime, 0); ex.advance() }
-                }
+            // 有空的输入缓冲就一口气喂满、不等：解码器在自己的线程里连着解，
+            // 以前喂一帧等一帧，每帧都要等一次线程来回，一首歌上万帧全耗在等上
+            while (!inDone) {
+                val ii = codec.dequeueInputBuffer(0)
+                if (ii < 0) break
+                val buf = codec.getInputBuffer(ii)!!
+                val n = ex.readSampleData(buf, 0)
+                if (n < 0) { codec.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
+                else { codec.queueInputBuffer(ii, 0, n, ex.sampleTime, 0); ex.advance() }
             }
-            val oi = codec.dequeueOutputBuffer(info, 10_000)
+            val oi = codec.dequeueOutputBuffer(info, 5_000)
             if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 val f = codec.outputFormat
                 rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
@@ -71,9 +73,14 @@ internal object AndroidDecode {
             val float = enc == android.media.AudioFormat.ENCODING_PCM_FLOAT
             val bytes = if (float) 4 else 2
             val frames = info.size / (bytes * ch)
+            val total = frames * ch
+            // 整块拷出来再算，不逐个样本走 ByteBuffer
+            if (float) { if (floats.size < total) floats = FloatArray(total); b.asFloatBuffer().get(floats, 0, total) }
+            else { if (shorts.size < total) shorts = ShortArray(total); b.asShortBuffer().get(shorts, 0, total) }
+            var idx = 0
             for (f in 0 until frames) {
                 var m = 0.0
-                for (k in 0 until ch) m += if (float) b.float.toDouble() else b.short / 32768.0
+                if (float) { for (k in 0 until ch) m += floats[idx++] } else { for (k in 0 until ch) m += shorts[idx++] / 32768.0 }
                 acc += m / ch; accN++
                 phase += 1.0
                 if (phase >= step) { phase -= step; out.add((acc / accN).toFloat()); acc = 0.0; accN = 0 }

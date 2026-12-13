@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -46,11 +45,12 @@ object MixColors {
 }
 
 /**
- * 两条时间对齐的波形：上面是上一首，下面是下一首，中间圆角块是过渡区，叠着音量 / 低音 / 滤波曲线。
+ * 两条时间对齐的波形：上面是上一首，下面是下一首，中间方块是过渡区，叠着音量 / 低音 / 滤波曲线。
+ * 播放位置用 [playheadMs] 在画的时候才读，位置变了只重画、不重组。
  * 横向拖上面那条改上一首的出点，拖下面那条改下一首的入点（毫秒差，松手时由调用方吸附到拍子上）。
  */
 @Composable fun MixWave(
-    oa: TrackAnalysis?, ia: TrackAnalysis?, plan: MixPlan, playheadMs: Long?,
+    oa: TrackAnalysis?, ia: TrackAnalysis?, plan: MixPlan, playheadMs: () -> Long?,
     card: Color, grid: Color, modifier: Modifier = Modifier,
     onDrag: (top: Boolean, deltaMs: Long) -> Unit, onDragEnd: (top: Boolean) -> Unit,
 ) {
@@ -75,7 +75,7 @@ object MixColors {
         val w = size.width; val h = size.height; val lane = h / 2f
         fun x(t: Float) = (t + pre) / span * w
         // 过渡区
-        drawRoundRect(card, Offset(x(0f), 0f), Size(x(plan.lenMs.toFloat()) - x(0f), h), CornerRadius(14.dp.toPx()))
+        drawRect(card, Offset(x(0f), 0f), Size(x(plan.lenMs.toFloat()) - x(0f), h))
         // 上一首的小节线
         if (oa != null && oa.bpm > 0) {
             var b = oa.prevBar((plan.outStart - pre).toLong()).toFloat()
@@ -90,7 +90,7 @@ object MixColors {
         lane(ia, plan.inStart.toFloat(), plan.rateIn, lane, lane, w, bar, pre, span) { t -> t < 0 }
         // 曲线：在过渡区里取样，区外延平
         curves(plan, frame, ::x, lane, h)
-        playheadMs?.let { ph ->
+        playheadMs()?.let { ph ->
             val xx = x((ph - plan.outStart).toFloat())
             if (xx in 0f..w) drawLine(MixColors.head, Offset(xx, 0f), Offset(xx, h), 3.dp.toPx())
         }

@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.Cover
@@ -41,7 +40,12 @@ import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
 import cc.catsuki.nekoplay.T
+import cc.catsuki.nekoplay.SmallBtn
+import cc.catsuki.nekoplay.SquareBtn
+import cc.catsuki.nekoplay.StatusText
+import cc.catsuki.nekoplay.Sz
 import cc.catsuki.nekoplay.Tag
+import cc.catsuki.nekoplay.TagRow
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.ChipRow
@@ -93,7 +97,8 @@ import kotlinx.coroutines.withContext
 @Composable private fun MixEditorBody(out: Track, inn: Track, index: Int, nav: cc.catsuki.nekoplay.Nav) {
     val p = c
     val st by Engine.state.collectAsState()
-    val pos by Engine.position.collectAsState()
+    // 播放位置每秒变好几次：只在画波形时读，整页不跟着重组
+    val pos = Engine.position.collectAsState()
     LaunchedEffect(out.id, inn.id) {
         withContext(Dispatchers.IO) { MixAnalysis.get(out.id); MixAnalysis.get(inn.id) }
         MixAnalysis.request(out); MixAnalysis.request(inn)
@@ -117,16 +122,17 @@ import kotlinx.coroutines.withContext
             if (saved != null) { LinkBtn("还原") { MixPlanner.savePair(out.id, inn.id, null); style = MixPlanner.style; outAt = null; inAt = null }; Spacer(Modifier.width(8.dp)) }
             LinkBtn("设为默认") { MixPlanner.setDefault(style.copy(preset = if (style.preset == MixPreset.CUSTOM) MixPreset.CUSTOM else style.preset)); nav.toast = tr("没单独设置过的歌之间都用这个过渡") }
             Spacer(Modifier.width(8.dp))
-            val bg = if (dirty) Color(0xFF1ED760) else p.l2
-            Box(Modifier.clip(RoundedCornerShape(50)).background(bg).press { MixPlanner.savePair(out.id, inn.id, draft); nav.toast = tr("已保存这两首之间的过渡") }
-                .padding(horizontal = 18.dp, vertical = 8.dp)) { T(tr("保存"), 14, if (dirty) Color.Black else p.s, 700) }
+            // 有改动时是主色实心，没改动时是次要色描边
+            SmallBtn("保存", on = dirty, color = if (dirty) p.k else p.s) {
+                MixPlanner.savePair(out.id, inn.id, draft); nav.toast = tr("已保存这两首之间的过渡")
+            }
         }
         Spacer(Modifier.height(14.dp))
         TrackLine(out, oa)
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth().height(320.dp)) {
-            val playhead = if (st.current?.id == out.id) pos else null
-            MixWave(oa, ia, plan, playhead, card = p.l1, grid = p.l1, modifier = Modifier.fillMaxSize(),
+            val onOut = st.current?.id == out.id
+            MixWave(oa, ia, plan, { if (onOut) pos.value else null }, card = p.l1, grid = p.l1, modifier = Modifier.fillMaxSize(),
                 onDrag = { top, d ->
                     if (top) outAt = ((outAt ?: plan.outStart) + d).coerceIn(0, (oa?.durationMs ?: out.durationMs).coerceAtLeast(1000) - 1000)
                     else inAt = ((inAt ?: plan.inStart) + d).coerceAtLeast(0)
@@ -141,25 +147,27 @@ import kotlinx.coroutines.withContext
                 Engine.seek((plan.outStart - 6000).coerceAtLeast(0))
                 if (!Engine.state.value.playing && !Engine.state.value.want) Engine.toggle()
             }
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(p.sheet)
-                .press { barsSheet(nav, style.bars) { b -> style = style.copy(bars = b) } }.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    T(tr("%d 个小节").replace("%d", style.bars.toString()), 13, p.k, 600); Spacer(Modifier.width(4.dp)); NIcon(NIcons.chevronDown, 14.dp, p.s)
+            // 分析没出来的那条先占位，分析完哪条先好哪条先画
+            if (oa == null && MixAnalysis.busy[out.id] == true) StatusText("ANALYZING", Modifier.align(Alignment.Center).offset(y = (-80).dp))
+            if (ia == null && MixAnalysis.busy[inn.id] == true) StatusText("ANALYZING", Modifier.align(Alignment.Center).offset(y = 80.dp))
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).background(p.page)) {
+                SmallBtn(tr("%d 个小节").replace("%d", style.bars.toString()), trailing = NIcons.chevronDown, hit = false) {
+                    barsSheet(nav, style.bars) { b -> style = style.copy(bars = b) }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         TrackLine(inn, ia)
         Status(oa, ia, out, inn)
-        Spacer(Modifier.height(18.dp))
-        T(tr("预设"), 13, p.s, 600, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(22.dp))
+        TagRow("PRESET", 0.dp); Spacer(Modifier.height(10.dp))
         val presets = MixPreset.entries
         ChipRow(presets.map { it.label }, presets.indexOf(style.preset)) { k ->
             val pr = presets[k]
             style = when (pr) { MixPreset.CUSTOM -> plan.style.copy(preset = MixPreset.CUSTOM); MixPreset.AUTO -> MixStyle(bars = style.bars); else -> MixStyle.of(pr, style.bars) }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(22.dp))
+        TagRow("PARAMS", 0.dp); Spacer(Modifier.height(4.dp))
         ParamRow("音量", plan.style.vol.label, MixColors.vol) {
             pickSheet(nav, "音量", plan.style.vol.label, MixVol.entries.map { it.label }) { custom(plan.style.copy(vol = MixVol.entries[it])) }
         }
@@ -192,7 +200,7 @@ import kotlinx.coroutines.withContext
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 a?.camelot?.let { code ->
-                    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(MixColors.camelot(code)).padding(horizontal = 5.dp, vertical = 1.dp)) { T(code, 11, Color.Black, 700, mono = true) }
+                    Box(Modifier.background(MixColors.camelot(code)).padding(horizontal = 5.dp, vertical = 1.dp)) { T(code, 11, Color.Black, 700, mono = true) }
                     Spacer(Modifier.width(6.dp))
                 }
                 T(fmt(a?.durationMs?.takeIf { t.durationMs <= 0 } ?: t.durationMs), 13, p.s, mono = true)
@@ -213,10 +221,9 @@ import kotlinx.coroutines.withContext
     if (msg != null) T(msg, 12, p.s, lines = 2, modifier = Modifier.padding(top = 10.dp))
 }
 
+/** 试听：和播放页一样的 44 主色方块按钮 */
 @Composable private fun PreviewBtn(m: Modifier, playing: Boolean, onClick: () -> Unit) {
-    Box(m.size(64.dp, 44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xCC2A2E35)).press(onClick = onClick), contentAlignment = Alignment.Center) {
-        if (playing) Box(Modifier.size(14.dp).background(Color.White)) else NIcon(NIcons.play, 22.dp, Color.White)
-    }
+    Box(m) { SquareBtn(if (playing) NIcons.pauseFill else NIcons.play, Sz.HIT, 18.dp, filled = true, onClick = onClick) }
 }
 
 @Composable private fun ParamRow(title: String, value: String, color: Color, onClick: () -> Unit) {
