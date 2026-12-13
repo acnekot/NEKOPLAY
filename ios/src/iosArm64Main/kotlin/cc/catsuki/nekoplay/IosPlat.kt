@@ -73,6 +73,9 @@ class IosPlat : PlatImpl {
         return "${d.model} / ${d.systemName} ${d.systemVersion}"
     }
     override val audio: Audio by lazy { IosAudio(cacheDir) }
+    /** 设备面板里的 AirPlay：弹系统的输出选择器（#145） */
+    override val systemPanels: Set<String> get() = setOf(AudioOut.AIRPLAY)
+    override fun openSystemPanel(kind: String) { if (kind == AudioOut.AIRPLAY) AirPlayPicker.show() }
 
     /** 下载放「文件」App 里能看到的位置：我的 iPhone / NEKOPLAY / NEKOPLAY */
     override fun downloadDir(): File = File(docs, "NEKOPLAY")

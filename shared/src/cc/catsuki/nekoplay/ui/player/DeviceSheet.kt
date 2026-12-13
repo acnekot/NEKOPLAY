@@ -31,6 +31,8 @@ const val DEVICE_ICON = "s|M3 5h12v9H3zM7 18h4M9 14v4M18 6h3v12h-3zM19.5 15h.01"
 /** 投放设备（电视 + 信号） */
 private const val CAST_ICON = "s|M3 6h18v11H3zM8 21h8M5 3.5c4.5-1.5 9.5-1.5 14 0"
 private const val BT_ICON = "s|M7 7l10 10-5 4V3l5 4L7 17"
+/** AirPlay（屏幕 + 三角） */
+private const val AIRPLAY_ICON = "s|M6 17H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2M12 15l5 6H7z"
 private const val VOL_ICON = "s|M4 9h4l5-4v14l-5-4H4zM16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.7 3 2.7 8 0 11"
 
 /**
@@ -96,7 +98,7 @@ object DeviceVolume {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             T(a?.name ?: DeviceIdentity.name, Fs.TITLE, p.k, 700)
-            T(when { a == null -> tr("正在本机播放"); a.connected -> tr("正在控制"); else -> tr("已断开") + a.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() },
+            T(when { a == null -> localStatus(); a.connected -> tr("正在控制"); else -> tr("已断开") + a.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() },
                 Fs.SUB, if (a != null && !a.connected) p.bad else p.s)
         }
     }
@@ -120,10 +122,37 @@ object DeviceVolume {
         DeviceRow(CAST_ICON, d.name, sub, on = d.active, chevron = true) { CastTargets.select(d) }
     }
     if ("bluetooth" in panels) DeviceRow(BT_ICON, tr("连接蓝牙设备"), null, chevron = true) { Plat.impl.openSystemPanel("bluetooth") }
+    // AirPlay（iOS，#145）：系统列表里选设备，切回本机也在那里选；这一路只管声音从哪出，和上面的远端控制互不影响
+    if (AudioOut.pickable) {
+        val r = AudioOut.route
+        DeviceRow(AIRPLAY_ICON, "AirPlay", if (r.airplay) tr("正在播放") + " · " + r.name else tr("当前输出") + " · " + r.name.ifEmpty { tr("这台设备") },
+            on = r.airplay, chevron = true) { Plat.impl.openSystemPanel(AudioOut.AIRPLAY) }
+        if (r.airplay) AirPlayTuneRow(r)
+    }
     if (list.isEmpty() && casts.isEmpty() && !searching) {
         Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             T(tr("未发现设备？请把设备和本机连到同一个 Wi-Fi"), Fs.SUB, p.s, lines = 2, modifier = Modifier.weight(1f))
             if ("wifi" in panels) SmallBtn("去设置") { Plat.impl.openSystemPanel("wifi") }
+        }
+    }
+}
+
+/** 本机播放时的状态：声音走 AirPlay 时写出那台设备 */
+private fun localStatus(): String {
+    val r = AudioOut.route
+    return if (r.airplay) tr("正在通过 AirPlay 播放") + " · " + r.name else tr("正在本机播放")
+}
+
+/** AirPlay 设备的歌词微调：系统已经按缓冲补偿过，听着还差一点时再调，每台设备单独记 */
+@Composable private fun AirPlayTuneRow(r: AudioOut.Route) {
+    val p = c
+    val ms = AudioOut.tuneOf(r)
+    Column(Modifier.fillMaxWidth().padding(start = Sz.PAGE + Sz.HIT + 12.dp, end = Sz.PAGE)) {
+        T(tr("歌词对齐") + " · " + if (ms == 0L) tr("跟随系统") else "%+.1fs".format(ms / 1000f), Fs.META, p.s)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallBtn("提前 0.1 秒") { AudioOut.setTune(r, ms + AudioOut.STEP) }
+            SmallBtn("推后 0.1 秒") { AudioOut.setTune(r, ms - AudioOut.STEP) }
+            if (ms != 0L) SmallBtn("重置") { AudioOut.setTune(r, 0) }
         }
     }
 }
@@ -169,17 +198,23 @@ object DeviceVolume {
 }
 
 /** 播放条 / 播放页上的设备按钮：没有远端会话、也没有投放插件时不显示；正在控制远端时高亮并显示设备名 */
-@Composable fun DeviceBtn(size: Dp = 44.dp, label: Boolean = false) {
+@Composable fun DeviceBtn(size: Dp = 44.dp, label: Boolean = false, mini: Boolean = false) {
     val nav = LocalNav.current
     val list by Remote.sessions.collectAsState()
     val cur by Remote.active.collectAsState()
-    if (list.isEmpty() && cur == null && !CastTargets.available) return
-    val col = when { cur == null -> c.k; cur!!.connected -> c.p; else -> c.bad }
+    // iOS 能选 AirPlay，按钮一直在；迷你播放条上只在正在用 AirPlay 时出现，免得挤
+    val air = AudioOut.route.airplay
+    if (list.isEmpty() && cur == null && !CastTargets.available && !air && !(AudioOut.pickable && !mini)) return
+    val col = when { cur == null -> if (air) c.p else c.k; cur!!.connected -> c.p; else -> c.bad }
     Row(Modifier.height(size).press(haptic = true) { deviceSheet(nav) }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(size * .5f), contentAlignment = Alignment.Center) { NIcon(DEVICE_ICON, size * .5f, col) }
         if (label && cur != null) {
             Spacer(Modifier.width(6.dp))
             T(cur!!.name + if (!cur!!.connected) " · " + tr("已断开") else "", 12, col, 700, modifier = Modifier.widthIn(max = 140.dp))
+        }
+        if (label && cur == null && air) {
+            Spacer(Modifier.width(6.dp))
+            T(AudioOut.route.name, 12, col, 700, modifier = Modifier.widthIn(max = 140.dp))
         }
     }
 }
