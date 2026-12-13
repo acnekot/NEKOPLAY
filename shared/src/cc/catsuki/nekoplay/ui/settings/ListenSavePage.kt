@@ -48,7 +48,7 @@ fun ListenSavePage() {
                 "省空间 · 根据听歌行为自动保存常听歌曲（播放 3 次及以上）",
                 ListenSave.frequentOnly,
             ) {
-                ListenSave.setFrequentOnly(it)
+                ListenSave.updateFrequentOnly(it)
             }
         }
         item {

@@ -14,7 +14,7 @@ class ListenSaveTest {
         TestEnv.init()
         ListenSave.setFree(false)
         ListenSave.setVip(false)
-        ListenSave.setFrequentOnly(false)
+        ListenSave.updateFrequentOnly(false)
     }
 
     @Test
@@ -35,7 +35,7 @@ class ListenSaveTest {
     @Test
     fun frequentOnlyRequiresMinimumPlayCount() {
         ListenSave.setFree(true)
-        ListenSave.setFrequentOnly(true)
+        ListenSave.updateFrequentOnly(true)
         assertFalse(ListenSave.shouldSave(onlineTrack, restricted = false, isVipQuality = false, playCount = 2, alreadyDownloaded = false))
         assertTrue(ListenSave.shouldSave(onlineTrack, restricted = false, isVipQuality = false, playCount = 3, alreadyDownloaded = false))
     }

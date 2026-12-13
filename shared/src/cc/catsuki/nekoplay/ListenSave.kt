@@ -47,7 +47,7 @@ object ListenSave {
         kv.edit().putBoolean("ls_vip", on).apply()
     }
 
-    fun setFrequentOnly(on: Boolean) {
+    fun updateFrequentOnly(on: Boolean) {
         ensureLoaded()
         frequentOnly = on
         kv.edit().putBoolean("ls_freq", on).apply()
