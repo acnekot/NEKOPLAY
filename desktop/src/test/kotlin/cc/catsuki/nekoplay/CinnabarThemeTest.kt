@@ -11,21 +11,22 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** 朱砂卡片 / 朱砂夜：内置、配色对得上、按钮是胶囊；设了 SHOT_DIR 时把首页和播放页存图 */
-class CinnabarSkinTest {
+/** 朱砂 / 朱砂夜主题：内置、只换配色、配色对得上；设了 SHOT_DIR 时把首页和播放页存图 */
+class CinnabarThemeTest {
     @AfterTest fun tearDown() { SkinStore.select("") }
 
-    @Test fun cinnabarSkinsAreBuiltinWithRedAccent() {
+    @Test fun cinnabarThemesAreBuiltinWithRedAccent() {
         TestEnv.init()
-        val light = assertNotNull(SkinStore.BUILTINS.firstOrNull { it.id == "skin_cinnabar" })
-        val night = assertNotNull(SkinStore.BUILTINS.firstOrNull { it.id == "skin_cinnabar_night" })
+        val light = assertNotNull(SkinStore.BUILTINS.firstOrNull { it.id == "builtin_cinnabar" })
+        val night = assertNotNull(SkinStore.BUILTINS.firstOrNull { it.id == "builtin_cinnabar_night" })
         val lp = light.palette!!.toPal()
         val np = night.palette!!.toPal()
         assertEquals(Color(0xFFFF3A3A), lp.p)
         assertEquals(Color(0xFFF9F9F9), lp.page)
         assertEquals(Color(0xFF151515), np.page)
         assertTrue(np.dark && !lp.dark)
-        assertEquals(999f, light.buttons["btn.play"]?.shape?.tl)
+        // 只换配色：圆角、按钮沿用 NEKOPLAY 自己的样式
+        assertTrue(light.paletteOnly && night.paletteOnly)
         // 导出再导入不丢字段
         val back = SkinPack.fromJson(light.toJson())
         assertEquals(light.palette, back.palette?.copy(builtin = true))
@@ -43,7 +44,7 @@ class CinnabarSkinTest {
         val saved = Engine.state.value
         try {
             Engine.state.value = PlayState(q, 0)
-            for ((id, tag) in listOf("skin_cinnabar" to "light", "skin_cinnabar_night" to "dark", "" to "default")) {
+            for ((id, tag) in listOf("builtin_cinnabar" to "light", "builtin_cinnabar_night" to "dark", "" to "default")) {
                 SkinStore.select(id)
                 for (player in listOf(false, true)) {
                     PlayerBus.openSeq.value = if (player) 1 else 0
