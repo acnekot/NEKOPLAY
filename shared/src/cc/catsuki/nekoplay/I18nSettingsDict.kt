@@ -123,6 +123,10 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // HeadsetControl.kt
+        "耳机线控切歌" to "Headset Button Track Skip",
+        "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to
+            "Single-click play/pause, double-click next, triple-click previous (wired & Bluetooth)",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -246,5 +250,9 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // HeadsetControl.kt
+        "耳机线控切歌" to "イヤホンリモコン曲送り",
+        "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to
+            "1 回押しで再生/一時停止、2 回押しで次の曲、3 回押しで前の曲（有線・Bluetooth 対応）",
     )
 }
