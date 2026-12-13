@@ -29,7 +29,7 @@ object PlaylistOrder {
         runCatching {
             if (!file.exists()) return
             val o = JSONObject(file.readText())
-            for (k in o.keySet()) {
+            for (k in o.keys().asSequence()) {
                 val a = o.optJSONArray(k) ?: continue
                 map[k] = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
             }
