@@ -1,32 +1,32 @@
 package cc.catsuki.nekoplay.props
 
+import cc.catsuki.nekoplay.deleteAsLatest
 import cc.catsuki.nekoplay.Downloads
+import cc.catsuki.nekoplay.importAll
 import cc.catsuki.nekoplay.Lrc
+import cc.catsuki.nekoplay.nextWriteVersion
 import cc.catsuki.nekoplay.PluginExtV4
 import cc.catsuki.nekoplay.Plugins
-import cc.catsuki.nekoplay.TestEnv
-import cc.catsuki.nekoplay.importAll
 import cc.catsuki.nekoplay.spectroSlices
+import cc.catsuki.nekoplay.TestEnv
 import cc.catsuki.nekoplay.Vol
-import cc.catsuki.nekoplay.deleteAsLatest
-import cc.catsuki.nekoplay.nextWriteVersion
 import cc.catsuki.nekoplay.writeTextAtomic
 import cc.catsuki.nekoplay.writeTextAtomicIfNewer
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.choice
-import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
+import io.kotest.property.arbitrary.map
 import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.concurrent.CyclicBarrier
 import kotlin.concurrent.thread
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /** 数据处理的隐含不变量（第四条） */
 class DataInvariantTest {

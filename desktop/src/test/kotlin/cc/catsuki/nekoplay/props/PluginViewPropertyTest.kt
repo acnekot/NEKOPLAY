@@ -1,15 +1,15 @@
 package cc.catsuki.nekoplay.props
 
-import cc.catsuki.nekoplay.LyricLine
+import cc.catsuki.nekoplay.importAll
 import cc.catsuki.nekoplay.Lrc
+import cc.catsuki.nekoplay.LyricLine
 import cc.catsuki.nekoplay.PluginExtV4
 import cc.catsuki.nekoplay.PluginOverlayRuntime
-import cc.catsuki.nekoplay.PluginView
 import cc.catsuki.nekoplay.Plugins
+import cc.catsuki.nekoplay.PluginView
 import cc.catsuki.nekoplay.TestEnv
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.Word
-import cc.catsuki.nekoplay.importAll
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.boolean
@@ -21,9 +21,9 @@ import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.round
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /**
  * 画面插件（v4）里能用属性描述的修复。

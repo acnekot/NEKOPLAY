@@ -1,7 +1,7 @@
 package cc.catsuki.nekoplay
 
-import cc.catsuki.nekoplay.SourceError
 import cc.catsuki.nekoplay.Plugins
+import cc.catsuki.nekoplay.SourceError
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -11,11 +11,11 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 
 /** 插件引擎：脚本加载、宿主接口（http / store / md5）、并发、出错 */
 class PluginEngineTest {

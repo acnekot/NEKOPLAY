@@ -2,15 +2,15 @@ package cc.catsuki.nekoplay
 
 import cc.catsuki.nekoplay.APP_VERSION
 import cc.catsuki.nekoplay.Hash
-import cc.catsuki.nekoplay.Updater
 import cc.catsuki.nekoplay.PluginSubs
-import java.security.MessageDigest
+import cc.catsuki.nekoplay.Updater
 import org.json.JSONObject
+import java.security.MessageDigest
 import kotlin.random.Random
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class VersionTest {
     @Test fun appVersionIsSemver() {

@@ -1,34 +1,34 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.dp
-import cc.catsuki.nekoplay.mix.MixLines
-import cc.catsuki.nekoplay.mix.MixPair
-import cc.catsuki.nekoplay.mix.MixPreset
-import cc.catsuki.nekoplay.mix.MixStyle
-import cc.catsuki.nekoplay.ui.screens.MixWave
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.mix.MixAnalysis
 import cc.catsuki.nekoplay.mix.MixDsp
+import cc.catsuki.nekoplay.mix.MixLines
+import cc.catsuki.nekoplay.mix.MixPair
 import cc.catsuki.nekoplay.mix.MixPlanner
+import cc.catsuki.nekoplay.mix.MixPreset
+import cc.catsuki.nekoplay.mix.MixStyle
 import cc.catsuki.nekoplay.ui.screens.MixEditorPage
+import cc.catsuki.nekoplay.ui.screens.MixWave
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
-import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /** 过渡编辑页：两首合成的歌分析完后能画出波形和过渡块；设了 SHOT_DIR 时存图 */
 class MixEditorTest {

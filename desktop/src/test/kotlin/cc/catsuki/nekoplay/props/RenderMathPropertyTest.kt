@@ -1,7 +1,7 @@
 package cc.catsuki.nekoplay.props
 
-import cc.catsuki.nekoplay.spectroSlices
 import cc.catsuki.nekoplay.SmoothBezierEasing
+import cc.catsuki.nekoplay.spectroSlices
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.bind
 import io.kotest.property.arbitrary.int
@@ -10,9 +10,9 @@ import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /**
  * 动效和绘制里的纯计算。
@@ -61,7 +61,7 @@ class RenderMathPropertyTest {
         }
     }
 
-    @Test fun bezierEasingLandsExactlyOnTheEnds()= runBlocking<Unit> {
+    @Test fun bezierEasingLandsExactlyOnTheEnds() = runBlocking<Unit> {
         checkAll(2000, curves) { e ->
             assertEquals(0f, e.transform(0f)); assertEquals(1f, e.transform(1f))
             // 最后一帧之前一点点：离终点的距离不能大于曲线在终点附近的变化量（不然末帧会「跳」到 1）
