@@ -98,7 +98,7 @@ object DeviceVolume {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             T(a?.name ?: DeviceIdentity.name, Fs.TITLE, p.k, 700)
-            T(when { a == null -> localStatus(); a.connected -> tr("正在控制"); else -> tr("已断开") + a.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() },
+            T(when { a == null -> localStatus(); a.connected -> sessionStatus(a); else -> tr("已断开") + a.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() },
                 Fs.SUB, if (a != null && !a.connected) p.bad else p.s)
         }
     }
@@ -110,7 +110,7 @@ object DeviceVolume {
     }
     DeviceRow(DEVICE_ICON, tr("这台设备"), DeviceIdentity.name, on = a == null) { Remote.select(null) }
     list.forEach { s ->
-        val sub = (if (s.connected) tr("已连接") else tr("已断开")) + s.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
+        val sub = (if (!s.connected) tr("已断开") else if (s.cast) sessionStatus(s) else tr("已连接")) + s.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
         DeviceRow(DEVICE_ICON, s.name, sub, on = a?.key == s.key, bad = !s.connected) { Remote.select(s.key) }
         if (s.actions.isNotEmpty()) Row(Modifier.padding(start = Sz.PAGE + Sz.HIT + 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             s.actions.forEach { (id, label) -> SmallBtn(label) { Remote.send(s, JSONObject().put("op", "action").put("id", id)) } }
@@ -197,6 +197,10 @@ private fun localStatus(): String {
     }
 }
 
+/** 连着的远端会话怎么称呼：投放写「正在投放」，设备报不出进度时补一句（#143） */
+private fun sessionStatus(a: Remote.Session): String =
+    (if (a.cast) tr("正在投放") else tr("正在控制")) + if (!a.posKnown) " · " + tr("设备没有报告进度") else ""
+
 /** 播放条 / 播放页上的设备按钮：没有远端会话、也没有投放插件时不显示；正在控制远端时高亮并显示设备名 */
 @Composable fun DeviceBtn(size: Dp = 44.dp, label: Boolean = false, mini: Boolean = false) {
     val nav = LocalNav.current
@@ -210,7 +214,9 @@ private fun localStatus(): String {
         Box(Modifier.size(size * .5f), contentAlignment = Alignment.Center) { NIcon(DEVICE_ICON, size * .5f, col) }
         if (label && cur != null) {
             Spacer(Modifier.width(6.dp))
-            T(cur!!.name + if (!cur!!.connected) " · " + tr("已断开") else "", 12, col, 700, modifier = Modifier.widthIn(max = 140.dp))
+            val now = cur!!
+            T((if (now.cast && now.connected) tr("正在投放") + " · " else "") + now.name + if (!now.connected) " · " + tr("已断开") else "", 12, col, 700,
+                modifier = Modifier.widthIn(max = 180.dp))
         }
         if (label && cur == null && air) {
             Spacer(Modifier.width(6.dp))

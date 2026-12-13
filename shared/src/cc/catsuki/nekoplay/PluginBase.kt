@@ -101,7 +101,7 @@ object PluginBase {
           nk.player.execute = (cmd) => A('execute', cmd || {});
           // 远端会话（#57）：发布另一台设备的播放状态；用户选中它后，界面和系统控件的命令经导出的 onRemoteCommand(cmd) 转给插件
           nk.player.session = { registerProvider: (o) => A('rsReg', o || {}).then(r => r.session),
-            update: (sid, o) => A('rsUpd', Object.assign({}, o, { session: String(sid) })), unregister: (sid) => A('rsDel', { session: String(sid) }),
+            update: (sid, o) => A('rsUpd', Object.assign({}, o, { session: String(sid) })), unregister: (sid, o) => A('rsDel', { session: String(sid), message: String((o && o.message) || '') }),
             target: () => A('rsTarget', {}) };
           // 跨设备曲目引用：refOf(曲目) → 引用；resolveTrack(引用) → { ok, track, verified } 或 { ok:false, reason, message }
           nk.player.refOf = (t) => P('refOf', t || {});

@@ -35,7 +35,7 @@ internal object PluginOps {
         // 远端会话（#57）
         "rsReg" to op("player.remote") { s, o -> JSONObject().put("session", Remote.register(s, o)) },
         "rsUpd" to op("player.remote") { s, o -> Remote.update(s, o.optString("session"), o); ok() },
-        "rsDel" to op("player.remote") { s, o -> Remote.unregister(s.id, o.optString("session")); ok() },
+        "rsDel" to op("player.remote") { s, o -> Remote.unregister(s.id, o.optString("session"), o.optString("message").ifEmpty { null }); ok() },
         "rsTarget" to op("player.remote") { s, _ -> Remote.targetJson(s.id) },
         // 本体弹窗
         "confirm" to op { s, o -> HostAsk.confirm(s.id, o) },

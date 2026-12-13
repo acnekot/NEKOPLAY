@@ -80,9 +80,10 @@ val LocalLyricsActive = compositionLocalOf { true }
     }
     val offset = LyricOffset.of(t.id)
     // 只在当前句索引变化时才重组整份歌词列表，避免每 50ms 重组上百行
+    // 投放设备报不出可靠进度时不高亮任何一句（#143）
     val cur by remember(l, offset) {
-        Now.position.map { Lrc.indexAt(l, it + offset) }.distinctUntilChanged()
-    }.collectAsState(Lrc.indexAt(l, Now.position.value + offset))
+        kotlinx.coroutines.flow.combine(Now.position, Now.posKnown) { pos, known -> if (known) Lrc.indexAt(l, pos + offset) else -1 }.distinctUntilChanged()
+    }.collectAsState(if (Now.posKnown.value) Lrc.indexAt(l, Now.position.value + offset) else -1)
     val extraPx = with(LocalDensity.current) { extraAbove.roundToPx() }
     if (LyricPref.style == 3) AmllLyricsFlow(l, cur, showTr, offset, onBlank, extraPx)
     else LyricsFlow(l, cur, showTr, offset, onBlank, extraPx)
