@@ -47,6 +47,17 @@ import kotlinx.coroutines.flow.map
  */
 internal fun playbackArtist(artist: String, badge: String?) = if (badge == null) artist else "$badge · $artist"
 
+internal data class PlayerBarWidths(val leftDp: Float, val midPadDp: Float, val rightMaxDp: Float)
+
+/** 按宽屏底栏宽度分配左/中/右空间：平时左右对称，连上外部设备显示名字时右区可适度放宽、设备名优先截断，音量条始终完整可见（#156） */
+internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
+    val left = (barWidthDp * 0.25f).coerceIn(210f, 300f)
+    val midPad = if (barWidthDp < 1040f) 12f else 24f
+    val usable = (barWidthDp - 28f).coerceAtLeast(0f)
+    val rightMax = (usable - left - 280f).coerceIn(300f, 440f)
+    return PlayerBarWidths(left, midPad, rightMax)
+}
+
 @Composable internal fun PlayerBar() {
     val nav = LocalNav.current
     val p = c
@@ -68,10 +79,11 @@ internal fun playbackArtist(artist: String, badge: String?) = if (badge == null)
             if (!Look.flat) drawRect(p.k, Offset.Zero, Size(size.width, 3.dp.toPx()))
         }
     }
-    Box(barMod) {
+    BoxWithConstraints(barMod) {
+    val w = playerBarWidths(maxWidth.value)
     Row(Modifier.fillMaxSize().padding(top = 3.dp, start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         // 左：封面 + 歌名（切歌时丝滑上下滑入淡入淡出）
-        AnimatedContent(t, Modifier.width(300.dp), contentKey = { it?.id ?: "" }, transitionSpec = {
+        AnimatedContent(t, Modifier.width(w.leftDp.dp), contentKey = { it?.id ?: "" }, transitionSpec = {
             val ms = Motion.standardMs
             val ease = AnimStyle.activeEasing
             (androidx.compose.animation.slideInVertically(tween(ms, easing = ease)) { it / 3 } + fadeIn(tween(ms, easing = ease))) togetherWith
@@ -88,7 +100,7 @@ internal fun playbackArtist(artist: String, badge: String?) = if (badge == null)
             }
         }
         // 中：控制 + 进度
-        Column(Modifier.weight(1f).padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).padding(horizontal = w.midPadDp.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScrubRateTag(-1)
                 val modeSb = rememberSkinButton("btn.mode", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
@@ -128,15 +140,15 @@ internal fun playbackArtist(artist: String, badge: String?) = if (badge == null)
                 T(fmt(t?.durationMs ?: 0), 11, p.s, mono = true, modifier = Modifier.width(44.dp).padding(start = 8.dp))
             }
         }
-        // 右：喜欢 · 评论 · 歌词 · 队列 · 音量
-        Row(Modifier.width(300.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        // 右：喜欢 · 评论 · 歌词 · 队列 · 设备 · 音量（设备名按剩余空间截断，不挤掉音量滑条）
+        Row(Modifier.widthIn(min = w.leftDp.dp, max = w.rightMaxDp.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             val on = t != null && t.id in liked
             BarBtn(if (on) NIcons.heart else NIcons.heartLine, on) { if (t != null) Store.toggleLike(t) { nav.toast = it } }
             BarBtn(NIcons.comment, nav.comments != null) { if (t != null) nav.comments = if (nav.comments != null) null else t }
             if (Features.on("desk")) { val toggle = rememberDeskToggle(nav); BarText("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
             BarText("词", nav.side == 1) { nav.side = if (nav.side == 1) 0 else 1 }
             BarBtn(NIcons.queue, nav.side == 2) { nav.side = if (nav.side == 2) 0 else 2 }
-            DeviceBtn(36.dp, label = true)
+            DeviceBtn(36.dp, label = true, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
             VolumeBar()
         }
@@ -167,23 +179,35 @@ object Vol {
     fun set(x: Float, save: Boolean = true) { if (x.isNaN()) return; v = x.coerceIn(0f, 1f); Plat.impl.audio.volume = v; if (save) Plat.prefs("ui").edit().putFloat("vol", v).apply() }
 }
 
-/** 音量：点或拖动设置（存起来，下次打开沿用） */
+/** 音量：本机点或拖动直接设置并持久化；远端设备支持调音量时拖动松手下发，不支持时置灰不可拖 */
 @Composable private fun VolumeBar() {
     val p = c
-    var v by Vol::v
-    Box(Modifier.width(90.dp).height(24.dp).pointerInput(Unit) {
+    val remote by Remote.active.collectAsState()
+    val supported = DeviceVolume.supported(remote)
+    var remoteVol by remember(remote?.key) { mutableFloatStateOf(DeviceVolume.value(remote)) }
+    LaunchedEffect(remote?.key, remote?.volume) { if (remote != null) remoteVol = DeviceVolume.value(remote) }
+    val v = if (remote == null) Vol.v else remoteVol
+    val dragMod = if (supported) Modifier.pointerInput(remote?.key) {
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: continue
-                if (ch.pressed) { Vol.set((ch.position.x / size.width).coerceIn(0f, 1f), save = false); ch.consume() }
-                else if (ch.previousPressed) Vol.set(Vol.v)
+                if (ch.pressed) {
+                    val x = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    if (remote == null) Vol.set(x, save = false) else remoteVol = x
+                    ch.consume()
+                } else if (ch.previousPressed) {
+                    if (remote == null) Vol.set(Vol.v) else DeviceVolume.set(remote, remoteVol, true)
+                }
             }
         }
-    }.drawBehind {
+    } else Modifier
+    Box(Modifier.width(90.dp).height(24.dp).then(dragMod).drawBehind {
         val y = size.height / 2; val h = 4.dp.toPx()
-        drawRect(p.l3, Offset(0f, y - h / 2), Size(size.width, h))
-        drawRect(p.k, Offset(0f, y - h / 2), Size(size.width * v, h))
-        val s = 10.dp.toPx(); drawRect(p.k, Offset((size.width * v - s / 2).coerceIn(0f, (size.width - s).coerceAtLeast(0f)), y - s / 2), Size(s, s))
+        drawRect(if (supported) p.l3 else p.l3.copy(alpha = 0.45f), Offset(0f, y - h / 2), Size(size.width, h))
+        if (supported) {
+            drawRect(p.k, Offset(0f, y - h / 2), Size(size.width * v, h))
+            val s = 10.dp.toPx(); drawRect(p.k, Offset((size.width * v - s / 2).coerceIn(0f, (size.width - s).coerceAtLeast(0f)), y - s / 2), Size(s, s))
+        }
     })
 }
 
