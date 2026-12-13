@@ -75,7 +75,7 @@ class RemoteCastTest {
         // 不给说明时用默认的
         val sid2 = s.call("reg", JSONObject().put("name", "小米音箱").put("cast", true).put("snapshot", snap(true, 0))) as String
         s.call("del", sid2, "")
-        assertEquals("投放已结束：小米音箱", Remote.notice.value)
+        assertEquals(tr("投放已结束") + "：小米音箱", Remote.notice.value)
     }
 
     @Test fun servedUrlMapsBackOnlyForItsOwner() {
