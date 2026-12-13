@@ -123,6 +123,26 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // StoragePage.kt
+        "存储空间管理" to "Storage Management",
+        "查看缓存与下载占用的空间，一键清理" to "Inspect cache and download usage and clear cache",
+        "音乐已用空间" to "App Music Storage",
+        "设备已用空间" to "Device Used",
+        "设备可用空间" to "Device Available",
+        "占用设备" to "Uses",
+        "存储空间" to "of device storage",
+        "数据缓存" to "Data Cache",
+        "音乐下载" to "Music Downloads",
+        "清理" to "Clear",
+        "管理" to "Manage",
+        "缓存是使用音乐中产生的临时数据，清理缓存不影响音乐的正常使用" to
+            "Temporary cache generated during playback; clearing it does not affect normal use",
+        "音乐下载是指在音乐下载目录中的单曲、声音等文件，清理请谨慎" to
+            "Downloaded tracks and audio files in your download directory; manage with care",
+        "已清理数据缓存" to "Data cache cleared",
+        "已用空间说明：" to "Storage note:",
+        "受系统限制，仅统计应用的音乐缓存、音乐下载等数据的占用空间" to
+            "Due to OS limits, only music cache and download storage are counted here",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -246,5 +266,25 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // StoragePage.kt
+        "存储空间管理" to "ストレージ管理",
+        "查看缓存与下载占用的空间，一键清理" to "キャッシュとダウンロードの容量を確認・整理します",
+        "音乐已用空间" to "音楽の使用容量",
+        "设备已用空间" to "端末の使用容量",
+        "设备可用空间" to "端末の空き容量",
+        "占用设备" to "端末容量の",
+        "存储空间" to "を使用",
+        "数据缓存" to "データキャッシュ",
+        "音乐下载" to "ダウンロード音楽",
+        "清理" to "クリア",
+        "管理" to "管理",
+        "缓存是使用音乐中产生的临时数据，清理缓存不影响音乐的正常使用" to
+            "再生時に生成される一時データです。削除しても通常利用には影響しません",
+        "音乐下载是指在音乐下载目录中的单曲、声音等文件，清理请谨慎" to
+            "ダウンロードフォルダ内の楽曲ファイルです。削除時はご注意ください",
+        "已清理数据缓存" to "データキャッシュをクリアしました",
+        "已用空间说明：" to "使用容量について：",
+        "受系统限制，仅统计应用的音乐缓存、音乐下载等数据的占用空间" to
+            "システム制限により、音楽キャッシュとダウンロード分のみを集計しています",
     )
 }

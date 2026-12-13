@@ -129,6 +129,7 @@ import kotlinx.coroutines.withContext
         }
        }
        "storage" -> {
+        item { NavRow("存储空间管理", "查看缓存与下载占用的空间，一键清理", null) { nav.push(Page.StorageMgr) } }
         if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }) { dirSheet(nav) } }
         if (Features.on("dl")) item { val dls by Downloads.items.collectAsState(); NavRow("本地下载", "按当前音质下载，附带歌词", "${dls.size} 首") { nav.push(Page.DlList) } }
         if (Features.on("local")) item { val loc by LocalMusic.list.collectAsState(); NavRow("本地音乐", "扫描手机 / 电脑里的歌", "${loc.size} 首") { nav.push(Page.Local) } }
