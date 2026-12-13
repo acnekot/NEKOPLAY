@@ -147,9 +147,9 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             }
         }
     }
-    item { SetLine("显示行数", "单行极简、双行优先显示翻译，或双行显示下一句预告") { ChipRow(DeskLyric.LINE_MODES, DeskLyric.lineMode) { DeskLyric.lineMode = it; DeskLyric.save() } } }
-    item { SetLine("水平对齐", "悬浮窗内文字的对齐方向") { ChipRow(DeskLyric.ALIGNS, DeskLyric.align) { DeskLyric.align = it; DeskLyric.save() } } }
-    item { SetLine("高亮颜色", "已演唱部分的强调色") { ChipRow(DeskLyric.COLOR_NAMES, DeskLyric.colorIdx) { DeskLyric.colorIdx = it; DeskLyric.save() } } }
+    item { SetLine("显示行数", "单行极简、双行优先显示翻译，或双行显示下一句预告") { ChipRow(DeskLyric.LINE_MODES.map { tr(it) }, DeskLyric.lineMode) { DeskLyric.lineMode = it; DeskLyric.save() } } }
+    item { SetLine("水平对齐", "悬浮窗内文字的对齐方向") { ChipRow(DeskLyric.ALIGNS.map { tr(it) }, DeskLyric.align) { DeskLyric.align = it; DeskLyric.save() } } }
+    item { SetLine("高亮颜色", "已演唱部分的强调色") { ChipRow(DeskLyric.COLOR_NAMES.map { tr(it) }, DeskLyric.colorIdx) { DeskLyric.colorIdx = it; DeskLyric.save() } } }
     item {
         SetLine("文字不透明度", "调低后更融入桌面壁纸") {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -116,7 +116,12 @@ import kotlinx.coroutines.withContext
             // 手机上的仪表带、迷你条波形是「摆在哪」的问题，放在 设置 → 布局
             if (Plat.isDesktop) item { SwitchRow("桌面仪表条", "吸附在屏幕上 / 下边缘置顶显示；拖分隔线调宽度，右键切换布局和吸附位置", MeterBar.visible) { MeterBar.show(it) } }
         }
-        item { val ms = listOf(0, 150, 300, 800); SetLine("淡入淡出", "暂停、继续和切歌时音量渐变") { ChipRow(listOf("关", "短", "中", "长"), ms.indexOf(Engine.fadeMs).coerceAtLeast(0)) { Engine.setFade(ms[it]) } } }
+        item {
+            val ms = listOf(0, 150, 300, 800)
+            SetLine("淡入淡出", "暂停、继续和切歌时音量渐变") {
+                ChipRow(listOf("关", "短", "中", "长").map { tr(it) }, ms.indexOf(Engine.fadeMs).coerceAtLeast(0)) { Engine.setFade(ms[it]) }
+            }
+        }
         item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
         if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
         if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {

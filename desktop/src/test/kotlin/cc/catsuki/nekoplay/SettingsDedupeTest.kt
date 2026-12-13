@@ -28,8 +28,8 @@ class SettingsDedupeTest {
         assertEquals("Follow System", I18nDict.en["跟随系统"])
         assertEquals("Lyric Alignment", I18nDict.en["歌词对齐"])
         assertEquals("システムに従う", I18nDict.ja["跟随系统"])
-        val en = listOf(I18nPluginDict.en, I18nPlayerDict.en, I18nNotifyDict.en, I18nMixDict.en, I18nMixSetDict.en)
-        val ja = listOf(I18nPluginDict.ja, I18nPlayerDict.ja, I18nNotifyDict.ja, I18nMixDict.ja, I18nMixSetDict.ja)
+        val en = listOf(I18nPluginDict.en, I18nPlayerDict.en, I18nNotifyDict.en, I18nMixDict.en, I18nMixSetDict.en, I18nSettingsDict.en)
+        val ja = listOf(I18nPluginDict.ja, I18nPlayerDict.ja, I18nNotifyDict.ja, I18nMixDict.ja, I18nMixSetDict.ja, I18nSettingsDict.ja)
         for (group in listOf(en, ja)) for (i in group.indices) for (j in i + 1 until group.size) {
             val clash = group[i].keys.filter { it in group[j] && group[i][it] != group[j][it] }
             assertTrue(clash.isEmpty(), "两个分词典给同一句不同的译文：$clash")

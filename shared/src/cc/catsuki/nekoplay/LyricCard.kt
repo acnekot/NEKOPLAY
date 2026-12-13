@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                ChipRow(listOf("浅色", "深色", "主色"), style) { style = it }
+                ChipRow(listOf("浅色", "深色", "主色").map { tr(it) }, style) { style = it }
                 Spacer(Modifier.height(10.dp))
                 ActionRow {
                     PrimaryBar("保存图片", NIcons.download, Modifier.weight(1f)) {

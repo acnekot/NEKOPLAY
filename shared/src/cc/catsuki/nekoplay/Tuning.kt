@@ -57,7 +57,7 @@ private val CURVE_PRESETS = listOf(
                 Tag("MOTION"); Spacer(Modifier.height(4.dp))
                 T("动效与曲线", Fs.HERO, w = 800, lh = 1.3f)
                 Spacer(Modifier.height(12.dp))
-                ChipRow(listOf("简单配置", "高级自定义"), tab) { tab = it }
+                ChipRow(listOf("简单配置", "高级自定义").map { tr(it) }, tab) { tab = it }
                 Spacer(Modifier.height(12.dp)); Rule()
             }
         }
