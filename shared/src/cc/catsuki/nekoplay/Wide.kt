@@ -66,7 +66,8 @@ import kotlinx.coroutines.launch
                 scaleX = sc; scaleY = sc
             }
         }) {
-            Row(Modifier.weight(1f).fillMaxWidth()) {
+            // 平板（iPad、安卓平板）横竖屏都把内容放到状态栏下面；背景层在外面，照样铺到状态栏底下（#135）
+            Row(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
                 val skinShell = SkinStore.active()?.shell
                 val sidePos = skinShell?.sidebarPos ?: "left"
                 val showSidebar = sidePos != "hidden" && !(nav.stack.lastOrNull() == Page.CoverFlow && nav.hideSidebar)
