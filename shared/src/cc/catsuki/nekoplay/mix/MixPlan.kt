@@ -24,14 +24,17 @@ data class MixStyle(
     val bars: Int = 8,
     /** 把下一首的速度临时调到和上一首一样，过渡完再慢慢回到原速 */
     val tempo: Boolean = true,
+    /** 手动拉过的曲线（见 [MixLines]）；null = 全按类型算 */
+    val curves: MixCustom? = null,
 ) {
     fun json(): JSONObject = JSONObject().put("p", preset.name).put("v", vol.name).put("e", eq.name).put("f", filter.name).put("b", bars).put("t", tempo)
+        .apply { curves?.let { put("c", it.json()) } }
     companion object {
         val BARS = listOf(1, 2, 4, 8, 16, 32)
         fun from(o: JSONObject?): MixStyle? = o?.let {
             runCatching {
                 MixStyle(MixPreset.valueOf(it.getString("p")), MixVol.valueOf(it.getString("v")), MixEq.valueOf(it.getString("e")),
-                    MixFilter.valueOf(it.getString("f")), it.getInt("b").coerceIn(1, 32), it.optBoolean("t", true))
+                    MixFilter.valueOf(it.getString("f")), it.getInt("b").coerceIn(1, 32), it.optBoolean("t", true), MixCustom.from(it.optJSONObject("c")))
             }.getOrNull()
         }
         /** 预设对应的具体曲线；自动和自定义不在这里（由 MixPlanner 决定） */
@@ -68,6 +71,8 @@ class MixFrame {
     /** 高通 / 低通截止频率（Hz，0 = 关） */
     var outHp = 0f; var inHp = 0f
     var outLp = 0f; var inLp = 0f
+    /** 滤波力度 0..1（0 = 不滤）：上升 / 下沉作用在上一首，进场滤波作用在下一首 */
+    var filt = 0f
 }
 
 object MixCurves {
@@ -91,12 +96,31 @@ object MixCurves {
             MixEq.SWAP -> { val x = smooth(ramp(t, 0.46f, 0.54f)); f.outLow = CUT_DB * x; f.inLow = CUT_DB * (1 - x) }
             MixEq.BLEND -> { val x = ramp(t, 0.25f, 0.75f); f.outLow = CUT_DB * x; f.inLow = CUT_DB * (1 - x) }
         }
+        f.filt = when (s.filter) {
+            MixFilter.NONE -> 0f
+            MixFilter.RISE, MixFilter.SINK -> ramp(t, 0.05f, 1f)
+            MixFilter.WASH -> 1f - ramp(t, 0f, 0.6f)
+        }
+        // 手动拉过的线盖掉按类型算的值
+        s.curves?.lines?.forEach { (id, l) ->
+            val v = l.at(t).coerceIn(0f, 1f)
+            when (id) {
+                MixLines.OUT_VOL -> { f.outGain = v }
+                MixLines.IN_VOL -> { f.inGain = v }
+                MixLines.OUT_BASS -> { f.outLow = CUT_DB * (1 - v) }
+                MixLines.IN_BASS -> { f.inLow = CUT_DB * (1 - v) }
+                MixLines.FILTER -> { if (s.filter != MixFilter.NONE) f.filt = v }
+            }
+        }
         f.outHp = 0f; f.inHp = 0f; f.outLp = 0f; f.inLp = 0f
-        when (s.filter) {
-            MixFilter.NONE -> {}
-            MixFilter.RISE -> { val x = ramp(t, 0.05f, 1f); if (x > 0f) f.outHp = expHz(30f, 1500f, x) }
-            MixFilter.SINK -> { val x = ramp(t, 0.05f, 1f); if (x > 0f) f.outLp = expHz(18000f, 350f, x) }
-            MixFilter.WASH -> { val x = ramp(t, 0f, 0.6f); if (x < 1f) f.inHp = expHz(1200f, 30f, x) }
+        val a = f.filt
+        if (a > 0f) {
+            when (s.filter) {
+                MixFilter.NONE -> {}
+                MixFilter.RISE -> { f.outHp = expHz(30f, 1500f, a) }
+                MixFilter.SINK -> { f.outLp = expHz(18000f, 350f, a) }
+                MixFilter.WASH -> { f.inHp = expHz(30f, 1200f, a) }
+            }
         }
         return f
     }

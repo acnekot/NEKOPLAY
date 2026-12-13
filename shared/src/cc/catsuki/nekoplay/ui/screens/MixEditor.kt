@@ -54,6 +54,7 @@ import cc.catsuki.nekoplay.fmt
 import cc.catsuki.nekoplay.mix.MixAnalysis
 import cc.catsuki.nekoplay.mix.MixEq
 import cc.catsuki.nekoplay.mix.MixFilter
+import cc.catsuki.nekoplay.mix.MixLines
 import cc.catsuki.nekoplay.mix.MixPair
 import cc.catsuki.nekoplay.mix.MixPlanner
 import cc.catsuki.nekoplay.mix.MixPreset
@@ -116,6 +117,11 @@ import kotlinx.coroutines.withContext
     val plan = MixPlanner.compute(oa, ia, out.durationMs, draft, MixPlanner.style)
     val dirty = draft != (saved ?: MixPair(MixPlanner.style))
     val custom = { s: MixStyle -> style = s.copy(preset = MixPreset.CUSTOM) }
+    // 0 拖波形对齐；1 音量 / 2 低音 / 3 滤波：拉对应曲线上的点
+    var pickMode by remember(out.id, inn.id) { mutableStateOf(0) }
+    val hasFilter = plan.style.filter != MixFilter.NONE
+    val mode = if (pickMode == 3 && !hasFilter) 0 else pickMode
+    val edit = when (mode) { 1 -> MixLines.VOL; 2 -> MixLines.BASS; 3 -> MixLines.FILT; else -> emptyList() }
 
     Column(Modifier.padding(top = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,9 +138,13 @@ import kotlinx.coroutines.withContext
         Spacer(Modifier.height(14.dp))
         TrackLine(out, oa)
         Spacer(Modifier.height(12.dp))
+        val modes = listOf(tr("对齐位置"), tr("音量"), tr("低音"), tr("滤波")).let { if (hasFilter) it else it.dropLast(1) }
+        ChipRow(modes, mode) { pickMode = it }
+        Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().height(320.dp)) {
             val onOut = st.current?.id == out.id
             MixWave(oa, ia, plan, { if (onOut) pos.value else null }, card = p.l1, grid = p.l1, modifier = Modifier.fillMaxSize(),
+                edit = edit, onPoint = { id, idx, t, v -> style = MixLines.move(plan.style, id, idx, t, v) },
                 onDrag = { top, d ->
                     if (top) outAt = ((outAt ?: plan.outStart) + d).coerceIn(0, (oa?.durationMs ?: out.durationMs).coerceAtLeast(1000) - 1000)
                     else inAt = ((inAt ?: plan.inStart) + d).coerceAtLeast(0)
@@ -170,14 +180,28 @@ import kotlinx.coroutines.withContext
         }
         Spacer(Modifier.height(22.dp))
         TagRow("PARAMS", 0.dp); Spacer(Modifier.height(4.dp))
+        // 换了类型就丢掉这组手动拉过的点，按新类型重新算
         ParamRow("音量", plan.style.vol.label, MixColors.vol) {
-            pickSheet(nav, "音量", plan.style.vol.label, MixVol.entries.map { it.label }) { custom(plan.style.copy(vol = MixVol.entries[it])) }
+            pickSheet(nav, "音量", plan.style.vol.label, MixVol.entries.map { it.label }) {
+                custom(MixLines.reset(plan.style.copy(vol = MixVol.entries[it]), MixLines.VOL))
+            }
         }
         ParamRow("均衡器", plan.style.eq.label, MixColors.bass) {
-            pickSheet(nav, "均衡器", plan.style.eq.label, MixEq.entries.map { it.label }) { custom(plan.style.copy(eq = MixEq.entries[it])) }
+            pickSheet(nav, "均衡器", plan.style.eq.label, MixEq.entries.map { it.label }) {
+                custom(MixLines.reset(plan.style.copy(eq = MixEq.entries[it]), MixLines.BASS))
+            }
         }
         ParamRow("滤波", plan.style.filter.label, MixColors.filter) {
-            pickSheet(nav, "滤波", plan.style.filter.label, MixFilter.entries.map { it.label }) { custom(plan.style.copy(filter = MixFilter.entries[it])) }
+            pickSheet(nav, "滤波", plan.style.filter.label, MixFilter.entries.map { it.label }) {
+                custom(MixLines.reset(plan.style.copy(filter = MixFilter.entries[it]), MixLines.FILT))
+            }
+        }
+        if (plan.style.curves != null) Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                T(tr("手动拉过的曲线"), 15, p.k, 600)
+                T(tr("拉过的点会跟着预设一起导出"), 12, p.s, lines = 2)
+            }
+            SmallBtn(tr("重置曲线")) { custom(plan.style.copy(curves = null)) }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(3.dp, 18.dp).background(MixColors.head)); Spacer(Modifier.width(10.dp))
@@ -187,7 +211,9 @@ import kotlinx.coroutines.withContext
             }
             NSwitch(plan.style.tempo) { custom(plan.style.copy(tempo = it)) }
         }
-        T(tr("拖动上下两条波形可以改两首歌对齐的位置，松手会吸附到拍子上"), 12, p.s, lines = 2, modifier = Modifier.padding(top = 8.dp))
+        val hint = if (mode == 0) tr("拖动上下两条波形可以改两首歌对齐的位置，松手会吸附到拍子上")
+            else tr("拖曲线上的小方块改形状，首尾两个点只能上下拉")
+        T(hint, 12, p.s, lines = 2, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

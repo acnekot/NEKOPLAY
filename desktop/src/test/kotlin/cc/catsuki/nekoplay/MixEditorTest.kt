@@ -1,6 +1,15 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.mix.MixLines
+import cc.catsuki.nekoplay.mix.MixPair
+import cc.catsuki.nekoplay.mix.MixPreset
+import cc.catsuki.nekoplay.mix.MixStyle
+import cc.catsuki.nekoplay.ui.screens.MixWave
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -72,6 +81,41 @@ class MixEditorTest {
             repeat(20) { img = scene.render((it + 1) * 50_000_000L) }
             System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() }.resolve("mix-editor.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         } finally { scene.close(); Engine.state.value = keep; MixPlanner.draft = null }
+    }
+
+    /** 手动拉过音量和低音曲线的过渡：编辑页显示「手动拉过的曲线」，波形上画出可拖的点；设了 SHOT_DIR 时存图 */
+    @Test fun rendersCurves() {
+        TestEnv.init()
+        MixPlanner.load()
+        val t1 = Track("mix-cv-1", "Midnight Drive", "Neon Cats", "", 60_000, null)
+        val t2 = Track("mix-cv-2", "Sunrise Loop", "Paw Collective", "", 60_000, null)
+        val a1 = MixDsp.analyze(song(124.0, 60, listOf(60, 64, 67)))
+        val a2 = MixDsp.analyze(song(126.0, 60, listOf(57, 60, 64)))
+        MixAnalysis.remember(t1.id, a1); MixAnalysis.remember(t2.id, a2)
+        var st = MixStyle.of(MixPreset.RISE, 16)
+        val mid = MixLines.line(st, MixLines.OUT_VOL).pts.size / 2
+        st = MixLines.move(st, MixLines.OUT_VOL, mid, 0.6f, 0.9f)
+        st = MixLines.move(st, MixLines.IN_BASS, 0, 0f, 0.5f)
+        val pair = MixPair(st)
+        MixPlanner.savePair(t1.id, t2.id, pair)
+        val plan = MixPlanner.compute(a1, a2, t1.durationMs, pair, MixPlanner.style)
+        val keep = Engine.state.value
+        Engine.state.value = PlayState(queue = listOf(t1, t2), index = 0, playing = false)
+        val nav = Nav()
+        val scene = ImageComposeScene(412 * 2, 1700 * 2, Density(2f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                Column(Modifier.fillMaxSize().background(Dark.page)) {
+                    MixWave(a1, a2, plan, { null }, card = Dark.l1, grid = Dark.l1, modifier = Modifier.fillMaxWidth().height(320.dp),
+                        edit = MixLines.VOL + MixLines.BASS, onDrag = { _, _ -> }, onDragEnd = {})
+                    Box(Modifier.weight(1f)) { MixEditorPage(Page.Mix(0)) }
+                }
+            }
+        }
+        try {
+            var img = scene.render(0)
+            repeat(20) { img = scene.render((it + 1) * 50_000_000L) }
+            System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() }.resolve("mix-curves.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+        } finally { scene.close(); Engine.state.value = keep; MixPlanner.draft = null; MixPlanner.savePair(t1.id, t2.id, null) }
     }
 
     /** MIX 首页：三首歌两段过渡，第一段单独设置过；设了 SHOT_DIR 时存图 */

@@ -30,6 +30,8 @@ internal object I18nMixSetDict {
         "预设里没有歌" to "The preset has no songs", "%d 首" to "%d songs", "导入混音预设" to "Import mix preset",
         "换成这套歌单" to "Replace the queue", "已换成预设里的歌单，过渡也都设好了" to "Queue replaced with the preset, transitions included",
         "只导入过渡设置" to "Import transitions only", "已导入过渡设置：同样两首歌相邻时就用它" to "Transitions imported. They apply whenever the same two songs are next to each other",
+        "对齐位置" to "Alignment", "低音" to "Bass", "手动拉过的曲线" to "Hand-drawn curves", "拉过的点会跟着预设一起导出" to "Your points are exported with the preset",
+        "重置曲线" to "Reset curves", "拖曲线上的小方块改形状，首尾两个点只能上下拉" to "Drag the squares on a curve to reshape it. The first and last points only move up and down",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -57,5 +59,7 @@ internal object I18nMixSetDict {
         "预设里没有歌" to "プリセットに曲がありません", "%d 首" to "%d 曲", "导入混音预设" to "ミックスプリセットを読み込む",
         "换成这套歌单" to "キューを置き換える", "已换成预设里的歌单，过渡也都设好了" to "プリセットのキューと遷移に置き換えました",
         "只导入过渡设置" to "遷移設定だけ読み込む", "已导入过渡设置：同样两首歌相邻时就用它" to "遷移を読み込みました。同じ 2 曲が並ぶと使われます",
+        "对齐位置" to "位置合わせ", "低音" to "低音", "手动拉过的曲线" to "手動で描いたカーブ", "拉过的点会跟着预设一起导出" to "描いた点はプリセットと一緒に書き出されます",
+        "重置曲线" to "カーブをリセット", "拖曲线上的小方块改形状，首尾两个点只能上下拉" to "カーブ上の四角をドラッグして形を変えます。最初と最後の点は上下だけ動きます",
     )
 }

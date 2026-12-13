@@ -3,6 +3,8 @@ name: 混音页截图（临时）
 on:
   push:
     branches: [claude/project-thread-qtncjf]
+permissions:
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -12,8 +14,14 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: 渲染
         working-directory: desktop
-        env: { SHOT_DIR: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.MixEditorTest' --tests 'cc.catsuki.nekoplay.MixSetTest' --no-daemon
+        env: { SHOT_DIR: "${{ github.workspace }}/.mix-shots" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.MixEditorTest' --tests 'cc.catsuki.nekoplay.MixSetTest' --tests 'cc.catsuki.nekoplay.MixCustomTest' --no-daemon
+      - name: 截图提交回分支
+        if: always()
+        run: |
+          [ -d .mix-shots ] || exit 0
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f .mix-shots && git commit -m "mix shots [skip ci]" && git push || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mix-shots, path: shots }
+        with: { name: mix-shots, path: .mix-shots }
