@@ -151,8 +151,41 @@ tasks.register("archCheck") {
         uiFiles.filter { it !in sharedFiles }.forEach { errors += "archCheck: uiFiles lists missing file $it; remove it from desktop/build.gradle.kts" }
         val nonUiFiles = sharedFiles.filter { f -> f !in uiFiles && uiDirs.none { f.startsWith(it) } }
         val uiSymRegex = Regex("""\b(UiPref|ThemePref|Look|Monet|LocalNav|SheetSpec|SheetItem|SwitchRow|NavRow|SetLine)\b""")
-        // 剥离注释与字符串字面量后再检查 UI 符号，避免注释里提文件名或英文译文里出现 "Look" 等词被误杀
-        val stripCommentsAndStrings = Regex("/\\*[\\s\\S]*?\\*/|//[^\\n]*|\"\"\"[\\s\\S]*?\"\"\"|\"(?:\\\\.|[^\"\\\\])*\"")
+        // 剥离注释与字符串字面量后再检查 UI 符号，线性扫描避免正则回溯栈溢出
+        fun stripCommentsAndStrings(src: String): String {
+            val sb = StringBuilder(src.length)
+            var i = 0
+            while (i < src.length) {
+                val ch = src[i]
+                val nx = if (i + 1 < src.length) src[i + 1] else '\u0000'
+                when {
+                    ch == '/' && nx == '/' -> {
+                        while (i < src.length && src[i] != '\n') i++
+                        sb.append(' ')
+                    }
+                    ch == '/' && nx == '*' -> {
+                        i += 2
+                        while (i + 1 < src.length && !(src[i] == '*' && src[i + 1] == '/')) i++
+                        i = (i + 2).coerceAtMost(src.length)
+                        sb.append(' ')
+                    }
+                    ch == '"' && i + 2 < src.length && src[i + 1] == '"' && src[i + 2] == '"' -> {
+                        i += 3
+                        while (i + 2 < src.length && !(src[i] == '"' && src[i + 1] == '"' && src[i + 2] == '"')) i++
+                        i = (i + 3).coerceAtMost(src.length)
+                        sb.append(' ')
+                    }
+                    ch == '"' -> {
+                        i++
+                        while (i < src.length && src[i] != '"') { i += if (src[i] == '\\') 2 else 1 }
+                        if (i < src.length) i++
+                        sb.append(' ')
+                    }
+                    else -> { sb.append(ch); i++ }
+                }
+            }
+            return sb.toString()
+        }
         for (name in nonUiFiles) {
             val f = sharedRoot.resolve(name)
             val text = f.readText()
@@ -164,7 +197,7 @@ tasks.register("archCheck") {
                     errors += "$name:${idx + 1} forbidden UI import: $line"
                 }
             }
-            val codeOnly = stripCommentsAndStrings.replace(text, " ")
+            val codeOnly = stripCommentsAndStrings(text)
             if ("@Composable" in codeOnly) errors += "$name contains @Composable"
             uiSymRegex.findAll(codeOnly).map { it.value }.distinct().forEach { sym ->
                 errors += "$name references UI symbol '$sym'"
