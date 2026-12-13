@@ -74,7 +74,7 @@ internal fun PlaylistManageView(
     val allSelected = working.isNotEmpty() && selected.size == working.size
     val picked = remember(working, selected) { working.filter { it.id in selected } }
 
-    Column(Modifier.fillMaxSize().background(p.bg)) {
+    Column(Modifier.fillMaxSize().background(p.w)) {
         Row(
             Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -314,7 +314,7 @@ internal fun playlistRemoveMany(nav: Nav, p: Page.Detail, targets: List<Track>) 
     if (targets.isEmpty()) return
     val ids = targets.map { it.id }
     if (p.kind == "lpl" || p.kind == "llike") {
-        LocalLib.removeMany(p.id, ids)
+        LocalLib.removeMany(p.id, ids.toSet())
         nav.toast = "已从歌单删除"
         return
     }

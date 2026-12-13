@@ -58,7 +58,7 @@ class PlaylistOrderTest {
         LocalLib.pinTop(pl.id, "l2")
         assertEquals(listOf("l2", "l3", "l1", "l4"), LocalLib.lists.value.first { it.id == pl.id }.tracks.map { it.id })
 
-        LocalLib.removeMany(pl.id, listOf("l3", "l4"))
+        LocalLib.removeMany(pl.id, setOf("l3", "l4"))
         assertEquals(listOf("l2", "l1"), LocalLib.lists.value.first { it.id == pl.id }.tracks.map { it.id })
 
         LocalLib.delete(pl.id)
