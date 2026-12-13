@@ -49,7 +49,7 @@ import cc.catsuki.nekoplay.trKnown
                 Spacer(Modifier.height(4.dp))
                 T(tr("关闭的功能会立即隐藏入口并停用后台能力，核心播放不受影响；可按集群一键开关，也可独立微调单个功能。"), 12, p.s, lh = 1.45f, lines = 3)
                 Spacer(Modifier.height(12.dp))
-                ChipRow(listOf("关联集群", "全部单功能"), viewMode) { viewMode = it }
+                ChipRow(listOf("关联集群", "全部单功能").map { tr(it) }, viewMode) { viewMode = it }
             }
         }
 

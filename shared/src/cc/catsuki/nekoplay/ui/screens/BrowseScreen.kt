@@ -222,7 +222,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             Column {
                 Tag("RANKING"); Spacer(Modifier.height(4.dp))
                 T("听歌排行", Fs.HERO, w = 800, lh = 1.3f); T(pg.name, 13, p.s)
-                Spacer(Modifier.height(12.dp)); ChipRow(listOf("最近一周", "所有时间"), sel) { sel = it }
+                Spacer(Modifier.height(12.dp)); ChipRow(listOf("最近一周", "所有时间").map { tr(it) }, sel) { sel = it }
                 Spacer(Modifier.height(12.dp))
                 ActionRow { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) } }
                 Spacer(Modifier.height(12.dp)); Rule()
@@ -265,7 +265,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         item {
             Column {
                 Tag("MUSIC VIDEO"); Spacer(Modifier.height(4.dp)); T(tr("MV 精选"), Fs.HERO, w = 800, lh = 1.3f)
-                Spacer(Modifier.height(12.dp)); ChipRow(listOf("推荐", "排行榜"), sel) { sel = it }
+                Spacer(Modifier.height(12.dp)); ChipRow(listOf("推荐", "排行榜").map { tr(it) }, sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
                 when { err != null -> T(trKnown("加载失败：$err"), 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(top = 20.dp))
                     list == null -> StatusText("LOADING", Modifier.padding(top = 20.dp)) }
