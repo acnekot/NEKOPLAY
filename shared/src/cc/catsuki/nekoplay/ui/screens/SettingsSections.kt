@@ -150,9 +150,20 @@ internal fun LazyListScope.settingsAdvSection(
     item {
         // 看得到这一行时才让性能采样跑起来
         DisposableEffect(Unit) { Perf.watchers.value++; onDispose { Perf.watchers.value-- } }
-        val ps by Perf.stat.collectAsState(); T(Perf.line(ps), 11, p.s, mono = true, lines = 3, lh = 1.5f, modifier = Modifier.padding(vertical = 10.dp))
+        // 读不到的项（如 iOS 的 GPU）整项不显示；还没采到第一次时先占位
+        val ps by Perf.stat.collectAsState()
+        val line = if (ps.sampled) Perf.line(ps) else "…"
+        if (line.isNotEmpty()) T(line, 11, p.s, mono = true, lines = 3, lh = 1.5f, modifier = Modifier.padding(vertical = 10.dp))
     }
-    item { val po by Perf.overlay.collectAsState(); SwitchRow("性能浮窗", "在所有页面左下角显示 CPU、帧率和 GPU", po) { Perf.overlay.value = it; prefs.edit().putBoolean("perf", it).apply() } }
+    item {
+        val ps by Perf.stat.collectAsState()
+        val po by Perf.overlay.collectAsState()
+        // 这个平台什么都读不到时浮窗没有意义，不给开关（已开着的照样能关）
+        if (Perf.overlayUseful(ps) || po) {
+            val what = Perf.overlayItems(ps).let { if (it.size > 1) it.dropLast(1).joinToString("、") + "和" + it.last() else it.joinToString() }
+            SwitchRow("性能浮窗", "在所有页面左下角显示 $what", po) { Perf.overlay.value = it; prefs.edit().putBoolean("perf", it).apply() }
+        }
+    }
     if (Plat.isDesktop) item {
         val soft = prefs.getString("render", "gpu") == "soft"
         SwitchRow("软件渲染（省内存）", "用 CPU 画界面，少占约 170MB 内存，但帧率会掉到 30 帧以下（开背景模糊时更低）。重启生效", soft) { prefs.edit().putString("render", if (it) "soft" else "gpu").apply(); nav.toast = "重启后生效" }

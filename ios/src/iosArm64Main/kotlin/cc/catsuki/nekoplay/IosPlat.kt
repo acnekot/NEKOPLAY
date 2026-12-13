@@ -282,7 +282,21 @@ class IosPlat : PlatImpl {
         val kr = task_info(mach_task_self_, TASK_VM_INFO.toUInt(), info.ptr.reinterpret(), count.ptr)
         if (kr == KERN_SUCCESS) (info.phys_footprint / 1048576u).toLong() else 0L
     }
-    override fun cpuMem(): Pair<Float, Long>? = 0f to footprintMb()
+    /** CPU：本进程用户态 + 内核态累计耗时（getrusage）每秒取差值，按核数平摊，口径和安卓读 /proc/self/stat 一样 */
+    private var lastCpuUs = -1L
+    private var lastWallS = 0.0
+    private fun cpuPercent(): Float = memScoped {
+        val r = alloc<platform.posix.rusage>()
+        if (platform.posix.getrusage(platform.posix.RUSAGE_SELF, r.ptr) != 0) return 0f
+        val us = r.ru_utime.tv_sec.toLong() * 1_000_000L + r.ru_utime.tv_usec.toLong() +
+            r.ru_stime.tv_sec.toLong() * 1_000_000L + r.ru_stime.tv_usec.toLong()
+        val now = NSProcessInfo.processInfo.systemUptime
+        val cores = NSProcessInfo.processInfo.activeProcessorCount.toInt().coerceAtLeast(1)
+        val pct = if (lastCpuUs >= 0 && now > lastWallS) ((us - lastCpuUs) / 1e6 / (now - lastWallS) / cores * 100).toFloat() else 0f
+        lastCpuUs = us; lastWallS = now
+        pct.coerceAtLeast(0f)
+    }
+    override fun cpuMem(): Pair<Float, Long>? = cpuPercent() to footprintMb()
     override fun memInfo(): String = "实占 ${footprintMb()}M"
     override fun memAnalysis(): String = "iOS 只提供总的实占内存：${footprintMb()}M"
 }
