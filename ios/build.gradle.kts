@@ -52,6 +52,8 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
                 implementation("io.coil-kt.coil3:coil-compose:3.3.0")
                 implementation("io.coil-kt.coil3:coil-network-ktor3:3.3.0")
+                // 真的 okio（Coil 也在用）：自己不能再写同名的 okio 类，否则链接时顶掉库里的类，一启动就闪退（#134）
+                implementation("com.squareup.okio:okio:3.15.0")
                 implementation("io.ktor:ktor-client-darwin:3.3.1")
                 implementation("io.github.dokar3:quickjs-kt:1.0.18")
             }
