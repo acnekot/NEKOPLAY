@@ -136,14 +136,14 @@ object Store {
         val v = nextWriteVersion()
         saveRecentsJob = io.launch {
             delay(200L)
-            runCatching { File(dir, "recents.json").writeTextAtomicIfNewer(v, JSONArray(snapshot.map { it.toJson() }).toString()) }
+            runCatching { File(dir, "recents.json").writeTextAtomicIfNewer(v, JSONArray(snapshot.map { it.toJson() }).toString()) }.logFailure("Store.recents")
         }
     }
 
     internal fun flushRecentsSync() {
         saveRecentsJob?.cancel()
         val v = nextWriteVersion()
-        runCatching { File(dir, "recents.json").writeTextAtomicIfNewer(v, JSONArray(recentEntries.value.map { it.toJson() }).toString()) }
+        runCatching { File(dir, "recents.json").writeTextAtomicIfNewer(v, JSONArray(recentEntries.value.map { it.toJson() }).toString()) }.logFailure("Store.recents")
     }
 
     fun reloadLiked() { likedIds.value = prefs.getStringSet("liked", emptySet())!! + LocalLib.liked.value.map { it.id } }
@@ -164,7 +164,7 @@ object Store {
         writeJobs[name]?.cancel()
         val v = nextWriteVersion()
         io.launch {
-            runCatching { File(dir, "$name.json").writeTextAtomicIfNewer(v, JSONArray(l.map { it.toJson() }).toString()) }
+            runCatching { File(dir, "$name.json").writeTextAtomicIfNewer(v, JSONArray(l.map { it.toJson() }).toString()) }.logFailure("Store.$name")
         }.also { writeJobs[name] = it }
     }
 
@@ -175,7 +175,7 @@ object Store {
             runCatching {
                 val a = JSONArray(f.readText())
                 playlists.value = (0 until a.length()).map { val o = a.getJSONObject(it); Playlist(o.getString("id"), o.getString("n"), o.getInt("c"), o.optString("cv").ifEmpty { null }, o.optBoolean("l"), o.optBoolean("m", true)) }
-            }
+            }.logFailure("Store.loadPlaylists")
         }
         if (Plugins.main() == null) { profile.value = null; return@launch }
         PluginStore.refresh().join()      // 先拿到各插件的登录状态
@@ -196,7 +196,7 @@ object Store {
     internal fun applyPlaylists(fresh: List<Playlist>): List<Playlist> {
         val l = mergeRefreshedPlaylists(playlists.value, fresh, Plugins.main()?.id)
         playlists.value = l
-        runCatching { File(dir, "playlists.json").writeTextAtomic(JSONArray(l.map { JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine) }).toString()) }
+        runCatching { File(dir, "playlists.json").writeTextAtomic(JSONArray(l.map { JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine) }).toString()) }.logFailure("Store.playlists")
         return l
     }
 
