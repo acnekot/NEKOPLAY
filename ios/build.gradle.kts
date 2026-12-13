@@ -1,19 +1,12 @@
 plugins {
-    kotlin("multiplatform") version "2.4.20"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.20"
-    id("org.jetbrains.compose") version "1.12.2"
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
 }
 
-// 构建信息（提交号、Actions 运行号）：检查更新时和 Actions 上最新的构建比较
-fun genBuildMeta(dir: File, repoRoot: File): File {
-    val sha = System.getenv("GITHUB_SHA") ?: runCatching { providers.exec { commandLine("git", "-C", repoRoot.path, "rev-parse", "HEAD") }.standardOutput.asText.get().trim() }.getOrDefault("")
-    val time = runCatching { providers.exec { commandLine("git", "-C", repoRoot.path, "log", "-1", "--format=%ct", sha.ifEmpty { "HEAD" }) }.standardOutput.asText.get().trim().toLong() }.getOrDefault(0L)
-    val f = File(dir, "cc/catsuki/nekoplay/BuildMeta.kt"); f.parentFile.mkdirs()
-    val text = "package cc.catsuki.nekoplay\n\n/** 打包时生成，不要手改 */\nobject BuildMeta {\n    const val COMMIT = \"$sha\"\n    /** 提交时间（秒） */\n    const val COMMIT_TIME = ${time}L\n    const val RUN = \"${System.getenv("GITHUB_RUN_ID") ?: ""}\"\n    /** 发行渠道：direct = 官网 / GitHub 直装，store = Microsoft Store */\n    const val CHANNEL = \"direct\"\n}\n"
-    if (!f.exists() || f.readText() != text) f.writeText(text)
-    return dir
-}
-val buildMetaDir = genBuildMeta(layout.buildDirectory.dir("generated/buildmeta").get().asFile, rootDir.parentFile)
+// 生成 BuildMeta.kt 并读出 shared/…/Version.kt 里的版本号（三端共用）
+apply(from = "../gradle/build-meta.gradle.kts")
+val buildMetaDir = extra["buildMetaDir"] as File
 
 // 链接时发现库里有调用对不上（类被同名类顶掉、库版本不配套）就直接编译失败，
 // 免得悄悄换成运行时抛 IrLinkageError。0.8.3 iPad 一启动就闪退就是这么来的（#134）
@@ -50,16 +43,16 @@ kotlin {
             kotlin.srcDir(buildMetaDir)
             kotlin.srcDir("src/iosArm64Main/kotlin")
             dependencies {
-                implementation("org.jetbrains.compose.runtime:runtime:1.12.2")
-                implementation("org.jetbrains.compose.foundation:foundation:1.12.2")
-                implementation("org.jetbrains.compose.ui:ui:1.12.2")
-                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-                implementation("io.coil-kt.coil3:coil-compose:3.3.0")
-                implementation("io.coil-kt.coil3:coil-network-ktor3:3.3.0")
+                implementation(libs.compose.mp.runtime)
+                implementation(libs.compose.mp.foundation)
+                implementation(libs.compose.mp.ui)
+                implementation(libs.coroutines.core)
+                implementation(libs.coil.compose)
+                implementation(libs.coil.network.ktor3)
                 // 真的 okio（Coil 也在用）：自己不能再写同名的 okio 类，否则链接时顶掉库里的类，一启动就闪退（#134）
-                implementation("com.squareup.okio:okio:3.15.0")
-                implementation("io.ktor:ktor-client-darwin:3.3.1")
-                implementation("io.github.dokar3:quickjs-kt:1.0.18")
+                implementation(libs.okio)
+                implementation(libs.ktor.client.darwin)
+                implementation(libs.quickjs)
             }
         }
         val iosArm64Main by getting {

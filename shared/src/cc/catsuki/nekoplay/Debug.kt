@@ -39,8 +39,17 @@ object Debug {
         // 上面两步已经打过码的值不再重复处理
         return kvSecret.replace(c) { if ("***" in it.groupValues[2]) it.value else it.groupValues[1] + mask(it.groupValues[2]) }
     }
+    /** 被吞掉的异常（落盘、读缓存这类失败了也不该打断用户的地方）：总是打印一行，调试模式下还会出现在请求记录里 */
+    fun swallowed(where: String, e: Throwable) {
+        val type = e::class.simpleName ?: "Throwable"
+        println("NEKOPLAY [$where] $type: ${redact(e.message ?: "")}")
+        log("! $where", -1, 0, type, e.message ?: "")
+    }
     /** 拼到错误信息后面的真实数据（调试模式才有） */
     fun detail(path: String, code: Int, type: String, body: String): String =
         if (!on) "" else "\n[$path] HTTP $code · ${type.ifEmpty { "无类型" }} · ${body.length} 字节\n" +
             redact(body.take(800)).take(400).replace(Regex("\\s+"), " ").ifEmpty { "（空响应）" }
 }
+
+/** runCatching 的失败记一笔再继续：`runCatching { … }.logFailure("Store.recents")`，取消异常不记 */
+fun <T> Result<T>.logFailure(where: String): Result<T> = onFailure { if (it !is kotlinx.coroutines.CancellationException) Debug.swallowed(where, it) }

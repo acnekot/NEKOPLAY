@@ -18,7 +18,8 @@ object LocalMusic {
     private val kv by lazy { Plat.prefs("local") }
 
     fun load() {
-        list.value = runCatching { JSONArray(kv.getString("list", "[]")).let { a -> (0 until a.length()).map { Track.fromJson(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
+        list.value = runCatching { JSONArray(kv.getString("list", "[]")).let { a -> (0 until a.length()).map { Track.fromJson(a.getJSONObject(it)) } } }
+            .logFailure("LocalMusic.load").getOrDefault(emptyList())
     }
     fun byId(id: String) = list.value.firstOrNull { it.id == id }
 
