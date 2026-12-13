@@ -185,11 +185,15 @@ const val SCRUB_TRAIL_MS = 150
 
 @Composable fun TimeRow(durMs: Long, scrub: Float? = null, size: Int = 12) {
     val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+    val known by Now.posKnown.collectAsState()
     Row(Modifier.fillMaxWidth()) {
-        T(fmt(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L), size, c.p, mono = true, modifier = Modifier.weight(1f))
+        T(posText(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L, known || scrub != null), size, c.p, mono = true, modifier = Modifier.weight(1f))
         T(fmt(durMs), size, c.s, mono = true)
     }
 }
+
+/** 当前时间：投放设备报不出可靠进度时显示 --:--，不把推算值当成实际进度（#143） */
+fun posText(ms: Long, known: Boolean): String = if (known) fmt(ms) else "--:--"
 
 /** 封面图片按显示尺寸取合适缩略图：各图床的尺寸参数由音源插件声明（MediaHeaders.resize），宿主不写死任何平台 */
 fun img(url: String?, px: Int): String? = url?.let { MediaHeaders.resize(it, px) }

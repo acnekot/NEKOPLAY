@@ -410,6 +410,22 @@ nk.registerFeature({
 
 - **音量**（`player.remote@2`，#107）：`ops` 里写了 `volume` 的会话，「播放设备」面板会显示音量条，拖完发 `{ op:'volume', volume: 0~1 }`；快照里带 `volume`（0~1）时面板显示那台设备当前的音量。`volume` 要明确写进 `ops` 才算支持，省略 `ops` 时不包括它。
 - 以上都依赖同步插件保持运行；`@background true` 只代表 App 启动时就加载插件，App 在后台被系统挂起或结束时插件也会停。
+- **投放会话**（`player.remote@3`，#143）：投放插件（DLNA 之类）把「本机投到一台设备上」发布成远端会话，界面跟着设备走：
+  - `registerProvider({ ..., cast: true })`：注册后直接切到这个会话（不用用户再去面板里选），本机正在放的歌暂停，电脑不出声。面板和播放条上写「正在投放」。
+  - 快照的 `track` 里写 `served: url`（`nk.lan.serve` 返回的地址）时，本体认回本机那首歌，歌词、喜欢照常能用；只认自己开过的地址。
+  - 快照带 `positionKnown: false` 表示设备这次报不出可靠进度：时间显示 `--:--`，进度不往前推，歌词不高亮。不写时沿用上次的值，默认可信。
+  - `unregister(sid, { message })`：给结束原因（如「设备停止了播放」），本体提示「原因：设备名」；不给时投放会话提示「投放已结束」，其它会话照旧提示切回本机。
+
+```js
+const sid = await nk.player.session.registerProvider({
+  name: '小米音箱', platform: 'dlna', cast: true, ops: ['play', 'pause', 'toggle', 'seek'],
+  actions: [{ id: 'stop', label: '停止投放' }],
+  snapshot: { track: { served: s.url, title: s.title, artist: s.artist, duration: s.duration },
+    playing: true, position: 12000, duration: s.duration, positionKnown: true },
+});
+// 每秒问一次设备（AVTransport GetTransportInfo / GetPositionInfo）再 update；设备停了：
+await nk.player.session.unregister(sid, { message: '设备停止了播放' });
+```
 
 ---
 

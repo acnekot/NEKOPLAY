@@ -147,7 +147,8 @@ internal fun playbackArtist(artist: String, badge: String?) = if (badge == null)
 /** 独立作用域 + 按秒去重：避免进度条每 50ms/250ms 触发整个底部播放条重组 */
 @Composable private fun PosText(color: Color, modifier: Modifier = Modifier) {
     val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
-    T(fmt(sec * 1000L), 11, color, mono = true, modifier = modifier)
+    val known by Now.posKnown.collectAsState()
+    T(posText(sec * 1000L, known), 11, color, mono = true, modifier = modifier)
 }
 
 @Composable private fun BarBtn(icon: String, on: Boolean, onClick: () -> Unit) =

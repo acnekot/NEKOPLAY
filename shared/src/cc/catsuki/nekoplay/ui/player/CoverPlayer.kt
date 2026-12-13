@@ -175,10 +175,11 @@ internal val COVER_LIFT = 24.dp
     val nav = LocalNav.current
     val p = c
     val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+    val known by Now.posKnown.collectAsState()
     val q = if (st.format.isEmpty()) SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, 4)].substringBefore(' ')
         else st.format.uppercase() + if (st.kbps > 0) " · ${st.kbps}k" else ""
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        T(fmt(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L), 12, p.s, mono = true, modifier = Modifier.weight(1f))
+        T(posText(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L, known || scrub != null), 12, p.s, mono = true, modifier = Modifier.weight(1f))
         T(trKnown(q), 12, p.s, 700, modifier = Modifier.press { qualitySheet(nav) }.padding(horizontal = 10.dp, vertical = 4.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { T(fmt(durMs), 12, p.s, mono = true) }
     }
