@@ -148,8 +148,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             }
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!coverOn) BgLayer()
-            // 矮屏时顶栏收起了，播放页自己躲开状态栏
-            Column(Modifier.fillMaxSize().then(if (Screen.short && !wideP) Modifier.statusBarsPadding() else Modifier)) {
+            // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
+            Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
                 if (!wideP) Row(Modifier.fillMaxWidth().height(if (Screen.short) 40.dp else 48.dp).then(barDrag.modifier).pointerInput(Unit) {
                     val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
