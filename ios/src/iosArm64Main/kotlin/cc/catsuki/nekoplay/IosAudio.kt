@@ -33,13 +33,22 @@ class IosAudio(cacheRoot: File) : Audio {
     private val downloading = HashSet<String>()
     private var artwork: MPMediaItemArtwork? = null
     private var artworkFor: String? = null
+    private var routeObserver: Any? = null
+    /** 切换输出时进度被系统重置的保护（#145）：上一次可信的进度、最近一次主动跳转 / 换歌 / 换输出的时间（秒，系统启动后） */
+    private var goodPos = 0L
+    private var actedAt = 0.0
+    private var routeAt = -100.0
+    private var suspectAt = -1.0
+    private fun uptime() = NSProcessInfo.processInfo.systemUptime
 
     init {
         // 旧版本存成 .a 的缓存放不了，清掉
         dir.listFiles()?.filter { it.name.endsWith(".a") }?.forEach { it.delete() }
         runCatching {
             val s = AVAudioSession.sharedInstance()
-            s.setCategory(AVAudioSessionCategoryPlayback, null)
+            // 长时音频（音乐）：路由到 HomePod 等 AirPlay 2 设备时用加长缓冲，播放进度按音箱实际出声算（#145）
+            if (!s.setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionModeDefault, AVAudioSessionRouteSharingPolicyLongFormAudio, 0uL, null))
+                s.setCategory(AVAudioSessionCategoryPlayback, null)
             s.setActive(true, null)
         }
         player.automaticallyWaitsToMinimizeStalling = true
@@ -52,10 +61,18 @@ class IosAudio(cacheRoot: File) : Audio {
             if (nx != null) {
                 // 队列自动接到了下一首
                 cur = nx; curMeta = nextMeta; next = null; nextMeta = null; nextKey = null
+                goodPos = 0; suspectAt = -1.0; actedAt = uptime()
                 updateNowPlaying(); listener?.onAdvanced()
             } else listener?.onEnded()
         }
         remote()
+        // 输出设备变了（选了 AirPlay、切回本机、插拔耳机、连蓝牙）：设备面板跟着显示，歌词换成那台设备的微调
+        AudioOut.update(readRoute())
+        routeObserver = NSNotificationCenter.defaultCenter.addObserverForName(AVAudioSessionRouteChangeNotification, null, NSOperationQueue.mainQueue) { _ ->
+            routeAt = uptime()
+            AudioOut.update(readRoute())
+            updateNowPlaying()
+        }
         // 状态轮询：播放 / 缓冲 / 出错
         scope.launch {
             while (isActive) {
@@ -68,8 +85,43 @@ class IosAudio(cacheRoot: File) : Audio {
                     reportedError = c; player.pause(); lastPlaying = false; listener?.onPlaying(false); listener?.onBuffering(false)
                     listener?.onError(c.error?.localizedDescription ?: "播放失败")
                 }
+                guardPosition()
                 delay(200)
             }
+        }
+    }
+
+    /** 当前输出：多台 AirPlay 同时出声时名字连起来；有一台是 AirPlay 就算 AirPlay */
+    private fun readRoute(): AudioOut.Route {
+        val outs = AVAudioSession.sharedInstance().currentRoute.outputs.mapNotNull { it as? AVAudioSessionPortDescription }
+        if (outs.isEmpty()) return AudioOut.Route()
+        val air = outs.filter { it.portType == AVAudioSessionPortAirPlay }
+        if (air.isNotEmpty()) return AudioOut.Route(AudioOut.AIRPLAY, air.joinToString("、") { it.portName }, air.map { it.UID }.sorted().joinToString("+"))
+        val o = outs.first()
+        val kind = when (o.portType) {
+            AVAudioSessionPortBluetoothA2DP, AVAudioSessionPortBluetoothLE, AVAudioSessionPortBluetoothHFP -> AudioOut.BLUETOOTH
+            AVAudioSessionPortHeadphones, AVAudioSessionPortUSBAudio, AVAudioSessionPortLineOut, AVAudioSessionPortHDMI -> AudioOut.WIRED
+            AVAudioSessionPortCarAudio -> AudioOut.CAR
+            else -> AudioOut.LOCAL
+        }
+        return AudioOut.Route(kind, o.portName, o.UID)
+    }
+
+    /**
+     * 有的系统版本在 AirPlay 和本机之间切换时，AVPlayer 会把同一首歌的进度跳回 0（Apple 开发者论坛 724961，至今没有官方修法）。
+     * 进度没来由地掉到开头、前后 3 秒内又换过输出，就拉回切换前的位置；自己跳转、换歌不算。
+     */
+    private fun guardPosition() {
+        val c = cur ?: return
+        if (c.status != AVPlayerItemStatusReadyToPlay) return
+        val now = uptime()
+        val pos = position
+        if (suspectAt < 0) {
+            if (pos < 1500 && goodPos > 3000 && now - actedAt > 1.0) suspectAt = now else { goodPos = pos; return }
+        }
+        when {
+            kotlin.math.abs(routeAt - suspectAt) < 3.0 -> { suspectAt = -1.0; actedAt = now; seek(goodPos) }
+            now - suspectAt > 3.0 -> { suspectAt = -1.0; goodPos = pos }
         }
     }
 
@@ -154,6 +206,7 @@ class IosAudio(cacheRoot: File) : Audio {
         player.removeAllItems()
         next = null; nextMeta = null; nextKey = null
         cur = item; curMeta = meta; reportedError = null; lastPitchLinked = null
+        goodPos = startMs; suspectAt = -1.0; actedAt = uptime()
         if (item == null) { listener?.onError("没有可播放的地址"); return }
         player.insertItem(item, null)
         if (startMs > 0) item.seekToTime(CMTimeMakeWithSeconds(startMs / 1000.0, 1000), CMTimeMake(0, 1), CMTimeMake(0, 1), null)
@@ -178,6 +231,7 @@ class IosAudio(cacheRoot: File) : Audio {
     override fun play() { runCatching { AVAudioSession.sharedInstance().setActive(true, null) }; player.play(); if (desiredRate != 1f) player.rate = desiredRate; updateNowPlaying() }
     override fun pause() { player.pause(); updateNowPlaying() }
     override fun seek(ms: Long) {
+        goodPos = ms; suspectAt = -1.0; actedAt = uptime()
         player.seekToTime(CMTimeMakeWithSeconds(ms / 1000.0, 1000), CMTimeMake(0, 1), CMTimeMake(0, 1)) { _ -> updateNowPlaying() }
     }
     override val isPlaying get() = player.timeControlStatus != AVPlayerTimeControlStatusPaused && cur?.status != AVPlayerItemStatusFailed

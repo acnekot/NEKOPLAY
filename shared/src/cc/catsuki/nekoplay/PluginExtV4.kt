@@ -295,7 +295,7 @@ object PluginExtV4 {
             "lyric.offset" -> {
                 val delta = parts.getOrNull(1)?.trim()?.toLongOrNull() ?: 0L
                 val tid = Engine.state.value.current?.id
-                if (tid != null && delta != 0L) LyricOffset.set(tid, LyricOffset.of(tid) + delta)
+                if (tid != null && delta != 0L) LyricOffset.set(tid, LyricOffset.song(tid) + delta)
                 true
             }
             else -> false
