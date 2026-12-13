@@ -224,8 +224,12 @@ object FloatSource {
 }
 
 interface DeskLyricHost {
-    /** 返回开关函数；打开时缺「显示在其他应用上层」权限就先去申请，这时返回 false，授权回来后再自己打开 */
+    /** 返回开关函数；打开时缺权限或系统不支持画中画时返回 false */
     @Composable fun toggler(): (on: Boolean) -> Boolean
+    /** 非 Composable 入口（如播放页「更多」菜单）直接开关；不需要额外权限弹窗的平台（iOS 画中画）可覆盖 */
+    fun toggleDirect(on: Boolean): Boolean = false
+    /** 无法打开时的提示文案 */
+    val unavailableHint: String get() = "请允许 NEKOPLAY 显示在其他应用上层"
 }
 
 /** 麦克风录音（#34 听歌识曲） */

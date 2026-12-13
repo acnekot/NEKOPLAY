@@ -21,6 +21,9 @@ internal object I18nPlayerDict {
             "NEKOPLAY: three-button mini player, filled tab bar. Vinyl: one-line title, spinning record, ring progress button, tinted tab",
         "手机竖屏的播放页：经典、封面沉浸，或转动的黑胶唱片（点唱片切到歌词）" to "Portrait player: classic, immersive cover, or a spinning record (tap it for lyrics)",
         "字号、滚动样式、逐字高亮、桌面歌词" to "Size, scrolling, word highlight, desktop lyrics", "字号、滚动样式、逐字高亮、通知栏歌词" to "Size, scrolling, word highlight, notification lyrics",
+        "当前设备或系统版本不支持画中画" to "Picture in Picture is not supported on this device or iOS version",
+        "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "Show lyrics in a Picture in Picture window while using other apps",
+        "桌面歌词 · 已开启" to "Desktop Lyrics · On",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -42,5 +45,8 @@ internal object I18nPlayerDict {
             "NEKOPLAY：3 ボタンのミニプレーヤーと塗りつぶしタブ。レコード：1 行の曲名、回転するレコード、リング状の再生ボタン、選択中だけ色付け",
         "手机竖屏的播放页：经典、封面沉浸，或转动的黑胶唱片（点唱片切到歌词）" to "縦向きの再生画面：クラシック、ジャケット没入、または回転するレコード（タップで歌詞）",
         "字号、滚动样式、逐字高亮、桌面歌词" to "サイズ、スクロール、単語ハイライト、デスクトップ歌詞", "字号、滚动样式、逐字高亮、通知栏歌词" to "サイズ、スクロール、単語ハイライト、通知の歌詞",
+        "当前设备或系统版本不支持画中画" to "この端末または iOS バージョンではピクチャ・イン・ピクチャに対応していません",
+        "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "ピクチャ・イン・ピクチャで歌詞を表示し、他のアプリに切り替えても更新を続けます",
+        "桌面歌词 · 已开启" to "デスクトップ歌詞 · オン",
     )
 }
