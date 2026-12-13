@@ -194,7 +194,10 @@ internal val COVER_LIFT = 24.dp
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             if (st.fm) SquareBtn(NIcons.trash) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else SquareBtn(NIcons.prev, scrubDir = -1) { Ctl.prev() }
             Spacer(Modifier.width(10.dp))
-            Row(Modifier.weight(1f).fillMaxHeight().press(.98f, true) { Ctl.toggle() }.background(c.p).padding(horizontal = 18.dp),
+            // 长条播放键跟随皮肤的 primary 按钮（圆角 / 渐变 / 阴影）；没开皮肤时仍是纯色直角
+            val wideSb = rememberSkinButton("btn.playwide", "primary", active = st.playing, defaultBg = c.p, defaultFg = Color.White)
+            Row(Modifier.weight(1f).fillMaxHeight().press(.98f, true) { Ctl.toggle() }
+                .then(if (SkinStore.active() != null) wideSb.modifier else Modifier.background(c.p)).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 val lbl = when {
                     ScrubController.dir > 0 -> "快进 >> %.1f×".format(ScrubController.rate)

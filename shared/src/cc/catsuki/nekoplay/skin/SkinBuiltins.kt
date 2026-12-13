@@ -187,6 +187,9 @@ internal object SkinBuiltins {
                 aeroBubble("aero_bubble_4", SkinAnchor.BottomEnd, -30f, -230f, 26f, 0.8f, 8f),
             ),
         ),
+        // 5. 朱砂卡片（浅色）/ 6. 朱砂夜（深色）：浅灰底白卡片 + 朱红强调 + 胶囊按钮 + 悬浮胶囊播放条
+        cinnabar("skin_cinnabar", "朱砂卡片", dark = false),
+        cinnabar("skin_cinnabar_night", "朱砂夜", dark = true),
     )
 
     /** Frutiger Aero 背景水泡：左上高光、右下反光的玻璃球（45° 渐变起点在左上） */
@@ -197,5 +200,37 @@ internal object SkinBuiltins {
         shape = SkinShape.uniform(999f),
         border = SkinBorder(SkinBorderMode.GlassRim, 1f, "\$accent@35"),
         surface = SkinSurface(gradient = listOf("#E6FFFFFF", "#40FFFFFF", "#1A7FD0F0", "#4D9BE3FF"), gradientAngle = 45f),
+    )
+
+    /** 朱砂：卡片 10dp 圆角、封面 8dp、按钮全胶囊、红色圆形播放键；不画边框，只靠底色和浅阴影分层 */
+    private fun cinnabar(id: String, name: String, dark: Boolean) = SkinPack(
+        id = id,
+        name = name,
+        author = "官方",
+        builtin = true,
+        palette = if (dark) ThemePack("${id}_pal", name, "官方", dark = true, flat = true, page = "#151515", sheet = "#1C1C1C", bar = "#1C1C1C",
+            accent = "#FF3A3A", ink = "#FFFFFF", muted = "#999999", builtin = true)
+        else ThemePack("${id}_pal", name, "官方", dark = false, flat = true, page = "#F9F9F9", sheet = "#FFFFFF", bar = "#FFFFFF",
+            accent = "#FF3A3A", ink = "#333333", muted = "#888888", builtin = true),
+        defaultBorder = SkinBorder(SkinBorderMode.None, 0f),
+        defaultShape = SkinShape.uniform(10f),
+        coverShape = SkinShape.uniform(8f),
+        shell = SkinShell(
+            miniBarPos = "floatBottom",
+            miniBarMarginDp = 10f,
+            miniBarZIndex = 320f,
+            miniBarShape = SkinShape.uniform(999f),
+            miniBarSurface = SkinSurface(bgColor = "\$sheet", shadowDp = if (dark) 0f else 6f),
+        ),
+        buttons = mapOf(
+            "default" to SkinButtonStyle(shape = SkinShape.uniform(999f), surface = SkinSurface(bgColor = "\$ink@08"), pressed = SkinButtonState(scale = 0.96f)),
+            "primary" to SkinButtonStyle(shape = SkinShape.uniform(999f), surface = SkinSurface(bgColor = "\$accent"), normal = SkinButtonState(fg = "#FFFFFF")),
+            "btn.play" to SkinButtonStyle(
+                w = 48f, h = 48f, zIndex = 260f,
+                shape = SkinShape.uniform(999f),
+                surface = SkinSurface(bgColor = "\$accent", shadowDp = 8f),
+                normal = SkinButtonState(fg = "#FFFFFF"),
+            ),
+        ),
     )
 }
