@@ -62,7 +62,7 @@ class MixEditorTest {
         val keep = Engine.state.value
         Engine.state.value = PlayState(queue = listOf(t1, t2), index = 0, playing = false)
         val nav = Nav()
-        val scene = ImageComposeScene(412 * 2, 1000 * 2, Density(2f)) {
+        val scene = ImageComposeScene(412 * 2, 1280 * 2, Density(2f)) {
             CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(Dark.page)) { MixEditorPage(Page.Mix(0)) }
             }

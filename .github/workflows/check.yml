@@ -18,8 +18,12 @@ jobs:
         with: { repository: acnekot/NEKOPLAY_PLUGINS, path: _plugins }
       - name: 架构守门检查 + 桌面端编译与单测
         working-directory: desktop
-        env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins" }
+        env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins", SHOT_DIR: "${{ github.workspace }}/_shots" }
         run: chmod +x gradlew && ./gradlew archCheck compileKotlin test --no-daemon
+      # 临时：把单测里渲染的页面截图传上来做前后对比，合并前去掉
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: _shots, if-no-files-found: ignore }
 
   # 桌面版主要在 Windows 上用；文件替换、计时这类问题只在 Windows 上出（#49），单测在 Windows 上也跑一遍
   windows-desktop-test:
