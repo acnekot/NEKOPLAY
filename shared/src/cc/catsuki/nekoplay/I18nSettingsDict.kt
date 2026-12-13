@@ -123,6 +123,22 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // CrossResumePage.kt
+        "跨端续播" to "Cross-Device Resume",
+        "在不同设备间同步播放进度并一键续播" to "Sync playback progress across devices and resume with one tap",
+        "跨端续播复用 WebDAV 同步通道，请先在「备份 / 导入」中配置 WebDAV 地址。" to
+            "Cross-device resume uses your WebDAV sync channel. Configure WebDAV in Backup / Import first.",
+        "前往配置 WebDAV" to "Configure WebDAV",
+        "立即同步" to "Sync Now",
+        "同步中…" to "Syncing…",
+        "已同步跨端设备状态" to "Cross-device state synced",
+        "移动端" to "Mobile",
+        "桌面端" to "Desktop",
+        "暂无其他设备记录，在另一台设备配置同一 WebDAV 后会自动出现" to
+            "No other devices yet. Sign in to the same WebDAV on another device to appear here.",
+        "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
+            "Sync current track and position across devices so you can resume anytime",
+        "续播" to "Resume",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -246,5 +262,21 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // CrossResumePage.kt
+        "跨端续播" to "クロスデバイス続行再生",
+        "在不同设备间同步播放进度并一键续播" to "複数端末間で再生位置を同期して続きから再生します",
+        "跨端续播复用 WebDAV 同步通道，请先在「备份 / 导入」中配置 WebDAV 地址。" to
+            "WebDAV 同期チャンネルを使用します。先に「バックアップ / インポート」で WebDAV を設定してください。",
+        "前往配置 WebDAV" to "WebDAV を設定",
+        "立即同步" to "今すぐ同期",
+        "同步中…" to "同期中…",
+        "已同步跨端设备状态" to "端末状態を同期しました",
+        "移动端" to "モバイル",
+        "桌面端" to "デスクトップ",
+        "暂无其他设备记录，在另一台设备配置同一 WebDAV 后会自动出现" to
+            "他の端末はまだありません。別端末で同じ WebDAV を設定すると表示されます。",
+        "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
+            "端末間で再生中の曲と位置を同期し、いつでもワンタップで続きから再生できます",
+        "续播" to "続きから再生",
     )
 }

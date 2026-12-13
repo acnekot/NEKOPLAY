@@ -122,6 +122,7 @@ import kotlinx.coroutines.withContext
             }
         }
         item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
+        item { NavRow("跨端续播", "在不同设备间同步播放进度并一键续播", if (CrossResume.configured) "已配置" else null) { nav.push(Page.CrossResume) } }
         if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
         if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {
             val m = cc.catsuki.nekoplay.mix.MixPlanner
