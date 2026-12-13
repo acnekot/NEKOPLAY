@@ -33,6 +33,8 @@ android {
         }
     }
     buildFeatures { compose = true }
+    // AGP 9.3 的 K2 Lint 分析器扫描 .gradle.kts 会触发 findCompiledFirSymbol 崩溃，跳过 release 构建里的 lintVital
+    lint { checkReleaseBuilds = false }
     // 共用代码（界面、接口、播放队列）在 ../shared，桌面版也用同一份
     sourceSets["main"].kotlin.srcDir("../shared/src")
     sourceSets["main"].kotlin.srcDir(buildMetaDir)
