@@ -13,19 +13,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import cc.catsuki.nekoplay.mix.MixPlanner as Mix
 
-enum class Mode { LOOP_ALL, LOOP_ONE, SHUFFLE, HEARTBEAT } // HEARTBEAT：心动模式，见 Heartbeat
-
-data class PlayState(
-    val queue: List<Track> = emptyList(),
-    val index: Int = -1, val playing: Boolean = false, val loading: Boolean = false,
-    val mode: Mode = Mode.LOOP_ALL,
-    val format: String = "", val kbps: Int = 0, val cached: Boolean = false,
-    val playbackBadge: String? = null,
-    val fm: Boolean = false, // 私人 FM：播到最后自动再要几首
-    val want: Boolean = false, // 加载完要不要自动播放（加载中点暂停会改成 false）
-    val queueGen: Int = 0, // 整队换掉一次加一（历史播放靠它分清「换了张列表」和「在原列表上加删」）
-) { val current: Track? get() = queue.getOrNull(index) }
-
 /** 播放引擎：队列自己管，ExoPlayer 一次只放一首（网易云地址会过期，播到哪首才去取地址）。 */
 object Engine {
     /** 曲目自带的地址：WebDAV 的「dav:/路径」换成带认证的完整地址 */
@@ -361,20 +348,18 @@ object Engine {
     /** 换掉队列但不打断正在放的歌（心动模式用）：[index] 必须指向当前这首 */
     internal fun replaceQueue(q: List<Track>, index: Int) { if (q.getOrNull(index)?.id == state.value.current?.id) { dropNext(); state.value = state.value.copy(queue = q, index = index) } }
 
-    fun removeAt(i: Int) { dropNext()
-        val s = state.value
-        if (i == s.index || i !in s.queue.indices) return
+    fun removeAt(i: Int) {
+        dropNext()
+        val next = EngineQueueOps.removeAt(state.value, i) ?: return
         EngineHistory.onRemove(i)
-        val q = s.queue.toMutableList().apply { removeAt(i) }
-        state.value = s.copy(queue = q, index = if (i < s.index) s.index - 1 else s.index)
+        state.value = next
     }
 
-    fun enqueueNext(t: Track) { dropNext()
+    fun enqueueNext(t: Track) {
+        dropNext()
         val s = state.value
         if (s.queue.isEmpty()) { playList(listOf(t), 0); return }
-        val q = s.queue.filterIndexed { i, x -> x.id != t.id || i == s.index }.toMutableList()
-        val cur = q.indexOfFirst { it.id == s.current?.id }.coerceAtLeast(0)
-        q.add(cur + 1, t); state.value = s.copy(queue = q, index = cur)
+        state.value = EngineQueueOps.enqueueNext(s, t)
     }
 
     fun enqueue(t: Track) {
