@@ -33,7 +33,7 @@ object MixPlanner {
     var style by mutableStateOf(MixStyle()); private set
     /** 逐对设置变了就加一：已经排好的过渡要重算 */
     var rev by mutableIntStateOf(0); private set
-    private val pairs = HashMap<String, MixPair>()
+    private val pairs = LinkedHashMap<String, MixPair>()
 
     /** 这台设备能不能做过渡（要两台播放器；iOS 暂不支持） */
     val supported: Boolean get() = Plat.impl.audio is MixAudio
@@ -53,10 +53,13 @@ object MixPlanner {
 
     private fun key(outId: String, inId: String) = "$outId>$inId"
     fun pair(outId: String, inId: String): MixPair? = pairs[key(outId, inId)]
-    fun savePair(outId: String, inId: String, p: MixPair?) {
-        if (p == null) pairs.remove(key(outId, inId)) else pairs[key(outId, inId)] = p
-        // 只留最近 300 对，免得越存越多
-        while (pairs.size > 300) pairs.remove(pairs.keys.first())
+    fun savePair(outId: String, inId: String, p: MixPair?) = savePairs(mapOf((outId to inId) to p))
+    /** 一次存好几段（整单套用、导入预设），只写一次盘；null = 删掉那段 */
+    fun savePairs(m: Map<Pair<String, String>, MixPair?>) {
+        if (m.isEmpty()) return
+        m.forEach { (k, p) -> val kk = key(k.first, k.second); pairs.remove(kk); if (p != null) pairs[kk] = p }
+        // 只留最近 1000 对，免得越存越多（整个歌单的混音一次就要存几十对）
+        while (pairs.size > 1000) pairs.remove(pairs.keys.first())
         prefs.edit().putString("pairs", JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.json()) } }.toString()).apply()
         rev++
     }

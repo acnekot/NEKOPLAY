@@ -227,7 +227,7 @@ import kotlinx.coroutines.launch
                 is Page.LyricCard -> LyricCardPage(page.t)
                 is Page.SongWiki -> SongWikiPage(page.t)
                 Page.Meters -> MetersPage()
-                is Page.Mix -> cc.catsuki.nekoplay.ui.screens.MixEditorPage(page)
+                is Page.Mix -> if (page.index < 0) cc.catsuki.nekoplay.ui.screens.MixSetPage() else cc.catsuki.nekoplay.ui.screens.MixEditorPage(page)
                 Page.CoverFlow -> CoverFlowPage()
                 Page.SkinStudio -> SkinStudioPage()
                 is Page.PluginPage -> PluginPageScreen(page.id, page.route)

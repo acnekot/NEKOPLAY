@@ -145,7 +145,7 @@ import kotlinx.coroutines.withContext
         item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
         if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {
             val m = cc.catsuki.nekoplay.mix.MixPlanner
-            NavRow("混音过渡", "像 DJ 一样接歌：对齐节拍、交换低音；可以逐对编辑", if (m.on) m.style.preset.label else "关") { nav.push(Page.Mix()) }
+            NavRow("混音过渡", "像 DJ 一样把整个歌单接起来：对齐节拍、交换低音；可以逐段调", if (m.on) m.style.preset.label else "关") { nav.push(Page.Mix()) }
         }
        }
        "storage" -> {
