@@ -122,7 +122,7 @@ object IosPipLyric : DeskLyricHost {
         pip?.let { return it }
         val pbDel = PlaybackDelegate().also { playbackDelegate = it }
         val del = PipDelegate().also { pipDelegate = it }
-        val source = AVPictureInPictureControllerContentSource(
+        val source = AVPictureInPictureControllerContentSource.create(
             sampleBufferDisplayLayer = layer,
             playbackDelegate = pbDel,
         )
@@ -249,9 +249,9 @@ object IosPipLyric : DeskLyricHost {
             fmt = fmtVar.value ?: return null
 
             val timing = alloc<CMSampleTimingInfo>()
-            timing.duration = CMTimeMake(1L, 30)
-            timing.presentationTimeStamp = CMClockGetTime(CMClockGetHostTimeClock())
-            timing.decodeTimeStamp = kCMTimeInvalid.readValue()
+            CMTimeMake(1L, 30).place(timing.duration.ptr)
+            CMClockGetTime(CMClockGetHostTimeClock()).place(timing.presentationTimeStamp.ptr)
+            kCMTimeInvalid.readValue().place(timing.decodeTimeStamp.ptr)
 
             val sbVar = alloc<CMSampleBufferRefVar>()
             if (CMSampleBufferCreateReadyWithImageBuffer(kCFAllocatorDefault, pb, fmt, timing.ptr, sbVar.ptr) != 0) return null
@@ -259,7 +259,7 @@ object IosPipLyric : DeskLyricHost {
 
             val attachments = CMSampleBufferGetSampleAttachmentsArray(sb, true)
             if (attachments != null && CFArrayGetCount(attachments) > 0) {
-                val dict = CFArrayGetValueAtIndex(attachments, 0)?.reinterpret<__CFDictionary>()
+                val dict: CFMutableDictionaryRef? = CFArrayGetValueAtIndex(attachments, 0)?.reinterpret()
                 if (dict != null) {
                     CFDictionarySetValue(dict, kCMSampleAttachmentKey_DisplayImmediately, kCFBooleanTrue)
                 }
@@ -325,12 +325,12 @@ object IosPipLyric : DeskLyricHost {
             if (hasSub) {
                 val subNs = NSString.create(string = frame.sub)
                 val para = NSMutableParagraphStyle().apply {
-                    alignment = when (DeskLyric.align) {
+                    setAlignment(when (DeskLyric.align) {
                         1 -> NSTextAlignmentLeft
                         2 -> NSTextAlignmentRight
                         else -> NSTextAlignmentCenter
-                    }
-                    lineBreakMode = NSLineBreakByTruncatingTail
+                    })
+                    setLineBreakMode(NSLineBreakByTruncatingTail)
                 }
                 val subAttrs = mapOf<Any?, Any?>(
                     NSFontAttributeName to subFont,
