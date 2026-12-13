@@ -149,6 +149,10 @@ object Perf {
     /** 采样过且一项都读不到时，浮窗没有意义：设置里不给开关 */
     fun overlayUseful(s: PerfStat) = !s.sampled || overlayText(s).isNotEmpty()
 
-    private fun rows(vararg rows: List<String?>, sep: String = " · ") =
-        rows.map { r -> r.filterNotNull().joinToString(sep) }.filter { it.isNotEmpty() }.joinToString("\n")
+    /** 每行用分隔符拼起来；前一项以全角括号结尾时省掉分隔符前的空格（「（峰值 40%）· 60 帧/秒」） */
+    private fun rows(vararg rows: List<String?>, sep: String = " · ") = rows.map { r ->
+        r.filterNotNull().fold("") { acc, part ->
+            when { acc.isEmpty() -> part; acc.endsWith("）") -> acc + sep.trimStart() + part; else -> acc + sep + part }
+        }
+    }.filter { it.isNotEmpty() }.joinToString("\n")
 }
