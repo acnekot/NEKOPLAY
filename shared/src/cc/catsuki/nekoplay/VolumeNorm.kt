@@ -64,7 +64,7 @@ object VolumeNorm {
         runCatching {
             if (!file.exists()) return
             val o = JSONObject(file.readText())
-            for (k in o.keySet()) {
+            for (k in o.keys().asSequence()) {
                 val g = o.optDouble(k, 1.0).toFloat()
                 if (!g.isNaN() && g in MIN_GAIN..MAX_GAIN) cache[k] = g
             }
