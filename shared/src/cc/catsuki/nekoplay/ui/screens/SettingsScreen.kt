@@ -112,7 +112,8 @@ import kotlinx.coroutines.withContext
         }
         item { NavRow("播放页布局", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
         item {
-            SwitchRow("PC 按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }
+            if (Plat.isDesktop) SwitchRow("PC 按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }
+            else SwitchRow("歌词旁竖栏自动隐藏", "平板宽屏播放页歌词旁的按钮平时隐藏，点一下或划过那块才显示", UiPref.autoHideSideTouch) { UiPref.autoHideSideTouch = it; UiPref.save() }
         }
         item {
             SetLine("PC 播放页封面大小", "宽屏播放页左边封面占可用空间的比例") {

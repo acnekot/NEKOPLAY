@@ -54,6 +54,16 @@ internal object LanCast {
         return "$base.$ext"
     }
 
+    /** 开出去的地址 → (插件 id, 曲目)：投放会话靠它把设备上的歌认回本机曲目（#143）；只留最近 [MAX_SERVED] 个 */
+    const val MAX_SERVED = 32
+    private val served = LinkedHashMap<String, Pair<String, Track>>()
+    private fun remember(owner: String, url: String, t: Track) = synchronized(served) {
+        served.remove(url); served[url] = owner to t
+        while (served.size > MAX_SERVED) served.remove(served.keys.first())
+    }
+    /** [owner] 自己开过的 [url] 对应的曲目；别的插件开的不给 */
+    fun servedTrack(owner: String, url: String): Track? = synchronized(served) { served[url]?.takeIf { it.first == owner }?.second }
+
     /** 插件的 nk.lan.serve：返回 {url, mime, size, name, title, artist, album, duration, cover} */
     fun serve(s: JsSource, host: LanHost, t: Track, peer: String?): JSONObject {
         if (peer != null && (peer.isBlank() || !NetAddr.isPrivate(peer))) throw SourceError("接收端要是局域网地址：$peer", ErrCode.INVALID)
@@ -62,6 +72,7 @@ internal object LanCast {
         val ext = f.extension.lowercase()
         val mime = MIME[ext] ?: throw SourceError("不支持投放这种格式：.$ext", ErrCode.UNSUPPORTED)
         val r = host.serve(s.id, f, safeName(t.title, ext), mime, peer)
+        remember(s.id, r.url, t)
         return PluginBridge.trackJson(t).put("url", r.url).put("mime", mime).put("size", r.size).put("ext", ext)
     }
 
@@ -78,6 +89,7 @@ internal object LanCast {
         val ext = st.format.lowercase().substringBefore('?').take(8)
         val mime = MIME[ext] ?: throw SourceError("接收端多半放不了这种格式：.$ext，换个音质再试", ErrCode.UNSUPPORTED)
         val r = host.serveRemote(s.id, st.url, safeName(t.title, ext), mime, peer) { onlineStream(t.id, fresh = true).url }
+        remember(s.id, r.url, t)
         return PluginBridge.trackJson(t).put("url", r.url).put("mime", mime).put("size", r.size).put("ext", ext)
     }
 

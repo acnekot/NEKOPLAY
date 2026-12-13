@@ -66,7 +66,8 @@ object PluginFeatures {
      */
     val LEVELS: Map<String, Int> = mapOf(
         // 2：远端会话可以声明 ops 里的 volume，快照带 volume，设备面板能调那台设备的音量（#107）
-        "player.remote" to 2,
+        // 3：registerProvider 的 cast:true（投放会话，自动切过去、本机停下）、快照 positionKnown 和 track.served、unregister 的 message（#143）
+        "player.remote" to 3,
     )
     /** 测试用：临时换一套等级 */
     @kotlin.concurrent.Volatile internal var levelsOverride: Map<String, Int>? = null

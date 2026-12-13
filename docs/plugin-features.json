@@ -92,7 +92,7 @@
     {"name": "lan.discover", "platforms": ["desktop"], "note": "桌面端"},
     {"name": "lan.serveOnline", "platforms": ["desktop"], "note": "桌面端"}
   ],
-  "levels": {"player.remote": 2},
+  "levels": {"player.remote": 3},
   "snapshots": {
     "v4-first": [
       "player.read",

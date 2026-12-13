@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,15 +40,21 @@ object Remote {
         val state: PlayState, val items: List<String>, val position: Long, val posAt: Long, val duration: Long,
         /** 那台设备的音量 0~1；-1 = 不知道 */
         val volume: Float = -1f,
+        /** 投放会话（#143，cast:true）：本机把歌投给了那台设备，界面跟着设备走 */
+        val cast: Boolean = false,
+        /** 设备报的进度可不可信（快照 positionKnown:false 时为 false）：不可信时不显示进度、不推算 */
+        val posKnown: Boolean = true,
     ) {
         fun posNow(now: Long = System.currentTimeMillis()): Long {
+            if (!posKnown) return 0L
             val p = if (state.playing && connected) position + (now - posAt) else position
             return if (duration > 0) p.coerceIn(0, duration) else p.coerceAtLeast(0)
         }
         internal fun with(connected: Boolean = this.connected, error: String = this.error, ops: Set<String> = this.ops, name: String = this.name,
                           actions: List<Pair<String, String>> = this.actions, state: PlayState = this.state, items: List<String> = this.items,
-                          position: Long = this.position, posAt: Long = this.posAt, duration: Long = this.duration, volume: Float = this.volume) =
-            Session(key, pid, sid, name, platform, connected, ops, error, actions, state, items, position, posAt, duration, volume)
+                          position: Long = this.position, posAt: Long = this.posAt, duration: Long = this.duration, volume: Float = this.volume,
+                          posKnown: Boolean = this.posKnown) =
+            Session(key, pid, sid, name, platform, connected, ops, error, actions, state, items, position, posAt, duration, volume, cast, posKnown)
     }
 
     val sessions = MutableStateFlow<List<Session>>(emptyList())
@@ -78,12 +85,19 @@ object Remote {
         val name = o.optString("name").trim().take(40).ifEmpty { throw SourceError("缺少设备名 name", ErrCode.INVALID) }
         val sid = "r" + (++seq).toString(36)
         val ops = o.optJSONArray("ops")?.let(::opsOf) ?: OPS.toSet()
+        val cast = o.optBoolean("cast")
         val empty = Session("${s.id}/$sid", s.id, sid, name, o.optString("platform").take(16), o.optBoolean("connected", true), ops, "", emptyList(),
-            PlayState(), emptyList(), 0L, System.currentTimeMillis(), 0L)
+            PlayState(), emptyList(), 0L, System.currentTimeMillis(), 0L, cast = cast)
         sessions.value = sessions.value + merge(s, empty, o)
+        // 投放：用户刚点了投放，界面直接切过去跟着设备走；本机停下不出声
+        if (cast) { target = empty.key; castStarted() }
         refresh()
         sid
     }
+
+    /** 投放开始时把本机停下（播放器要在主线程操作）；测试里换掉 */
+    internal var castStarted: () -> Unit = { main.launch { if (Engine.state.value.playing) Engine.pause() } }
+    private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun update(s: JsSource, sid: String, o: JSONObject): Unit = synchronized(this) {
         val cur = sessions.value.firstOrNull { it.pid == s.id && it.sid == sid } ?: throw SourceError("没有这个远端会话：$sid", ErrCode.NOT_FOUND)
@@ -91,13 +105,21 @@ object Remote {
         refresh()
     }
 
-    fun unregister(pid: String, sid: String?) {
-        val gone = synchronized(this) {
+    fun unregister(pid: String, sid: String?, message: String? = null) {
+        val (gone, all) = synchronized(this) {
             val g = sessions.value.filter { it.pid == pid && (sid == null || it.sid == sid) }
             sessions.value = sessions.value - g.toSet()
-            g.firstOrNull { it.key == target }.also { refresh() }
+            (g.firstOrNull { it.key == target } to g).also { refresh() }
         }
-        if (gone != null) notice.value = tr("远端会话已关闭，已切回本机") + "：${gone.name}"
+        val msg = message?.trim()?.take(120)?.ifEmpty { null }
+        when {
+            // 投放结束（停止、设备断开、设备换放别的）：说清楚，正在看的话顺带说切回了本机
+            all.any { it.cast } -> {
+                val c = gone ?: all.first { it.cast }
+                notice.value = (msg ?: tr("投放已结束")) + "：${c.name}"
+            }
+            gone != null -> notice.value = (msg ?: tr("远端会话已关闭，已切回本机")) + "：${gone.name}"
+        }
     }
     /** 插件关掉、被删或收回权限：它发布的会话全部撤掉 */
     fun dropPlugin(pid: String) = unregister(pid, null)
@@ -136,11 +158,15 @@ object Remote {
             mode = PlayerSnapshot.modeOf(o.optString("mode")) ?: cur.state.mode, want = playing)
         val dur = o.optLong("duration", st.current?.durationMs ?: 0L)
         val vol = o.optDouble("volume", Double.NaN).takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0f, 1f) ?: cur.volume
-        return cur.with(state = st, items = items, position = o.optLong("position", cur.posNow()), posAt = System.currentTimeMillis(), duration = dur, volume = vol)
+        // positionKnown:false = 设备这次没给出可靠进度（#143）：不显示、不推算；不写时沿用上次
+        val known = if (o.has("positionKnown")) o.optBoolean("positionKnown", true) else cur.posKnown
+        return cur.with(state = st, items = items, position = o.optLong("position", cur.posNow()), posAt = System.currentTimeMillis(), duration = dur, volume = vol, posKnown = known)
     }
 
     /** 远端曲目只用来显示：带引用的尽量换成本机能认的曲目（歌词、喜欢能用），否则只留显示信息 */
     private fun trackOf(s: JsSource, o: JSONObject, item: String): Track {
+        // 投放（#143）：插件用 nk.lan.serve 开出去的地址指回本机那首歌，歌词、喜欢照常能用
+        o.optString("served").takeIf { it.isNotEmpty() }?.let { u -> LanCast.servedTrack(s.id, u)?.let { return it } }
         val ref = o.optJSONObject("ref") ?: o.takeIf { it.has("kind") }
         ref?.let { r -> runCatching { TrackRefs.lazyTrack(s, r) }.getOrNull()?.let { return it } }
         val m = ref ?: o
@@ -212,6 +238,8 @@ object Now {
     val position: StateFlow<Long> = Pick({ Remote.active.value?.posNow() ?: Engine.position.value },
         combine(Engine.position, Remote.pos, Remote.active) { e, r, a -> if (a != null) r else e })
     val remote: Boolean get() = Remote.active.value != null
+    /** 进度可不可信：远端设备报不出可靠进度时为 false，界面显示 --:--、歌词不高亮（#143） */
+    val posKnown: StateFlow<Boolean> = Pick({ Remote.active.value?.posKnown ?: true }, Remote.active.map { it?.posKnown ?: true })
     val isPlaying: Boolean get() = Remote.active.value?.state?.playing ?: Engine.isPlaying
 }
 

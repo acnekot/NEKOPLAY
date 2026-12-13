@@ -317,19 +317,13 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     Controls(t, st, if (bottom.isEmpty()) null else ({ Spacer(Modifier.weight(1f)); SlotRow(true, "bottom", bx); Spacer(Modifier.weight(1f)) })) }
             }
             // 按钮竖栏：贴在封面区右边、和控制条底部对齐，往上排
-            // 自动隐藏：鼠标靠近（进入竖栏周围这块区域）才淡入，离开一会儿再淡出
+            // 自动隐藏（电脑默认开、平板默认关）：鼠标靠近才淡入；触屏隐藏时点一下 / 划过先呼出，这一下不触发按钮（SideReveal.kt）
             if (sideKeys.isNotEmpty()) {
-                var near by remember { mutableStateOf(false) }
-                val show = near || !UiPref.autoHideSide
+                val reveal = rememberSideReveal(alwaysShow = !UiPref.sideAutoHideHere)
+                val show = reveal.shown
                 val a = animateFloatAsState(if (show) 1f else 0f, tween(if (show) 160 else 420, delayMillis = if (show) 0 else 900), label = "side")
-                Box(Modifier.width(76.dp).pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val e = awaitPointerEvent()
-                            when (e.type) { androidx.compose.ui.input.pointer.PointerEventType.Enter, androidx.compose.ui.input.pointer.PointerEventType.Move -> near = true; androidx.compose.ui.input.pointer.PointerEventType.Exit -> near = false }
-                        }
-                    }
-                }.padding(start = 8.dp, top = 80.dp, bottom = 4.dp, end = 24.dp).graphicsLayer { alpha = a.value }) {
+                Box(Modifier.width(76.dp).sideReveal(reveal)
+                    .padding(start = 8.dp, top = 80.dp, bottom = 4.dp, end = 24.dp).graphicsLayer { alpha = a.value }) {
                     Column(Modifier.width(44.dp), horizontalAlignment = Alignment.CenterHorizontally) { SlotCol(true, "side", bx, 4.dp) }
                 }
             }
