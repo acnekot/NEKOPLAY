@@ -148,7 +148,7 @@ private fun localStatus(): String {
     val p = c
     val ms = AudioOut.tuneOf(r)
     Column(Modifier.fillMaxWidth().padding(start = Sz.PAGE + Sz.HIT + 12.dp, end = Sz.PAGE)) {
-        T(tr("歌词对齐") + " · " + if (ms == 0L) tr("跟随系统") else "%+.1fs".format(ms / 1000f), Fs.META, p.s)
+        T(tr("歌词同步") + " · " + if (ms == 0L) tr("按系统补偿") else "%+.1fs".format(ms / 1000f), Fs.META, p.s)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallBtn("提前 0.1 秒") { AudioOut.setTune(r, ms + AudioOut.STEP) }
             SmallBtn("推后 0.1 秒") { AudioOut.setTune(r, ms - AudioOut.STEP) }

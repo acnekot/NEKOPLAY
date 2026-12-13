@@ -54,7 +54,7 @@ class AudioOutTest {
     }
 
     @Test fun translated() {
-        for (s in listOf("正在通过 AirPlay 播放", "当前输出", "歌词对齐", "跟随系统", "提前 0.1 秒", "推后 0.1 秒")) {
+        for (s in listOf("正在通过 AirPlay 播放", "当前输出", "歌词同步", "按系统补偿", "提前 0.1 秒", "推后 0.1 秒")) {
             assertTrue(s in I18nDict.en, "缺英文：$s")
             assertTrue(s in I18nDict.ja, "缺日文：$s")
         }

@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import coil3.SingletonImageLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -16,14 +15,14 @@ import kotlin.math.roundToInt
 
 /** 设置二级页分组（外观 / 歌词 / 高级 / 关于）拆分，保持 SettingsScreen 简洁可维护 */
 internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolean) {
-    item { SwitchRow("跟随系统", "跟随系统的深浅色设置", ThemePref.mode == 0) { ThemePref.set(if (it) 0 else if (sysDark) 2 else 1) } }
+    // 原来是「跟随系统」「深色模式」两个开关管同一个设置，合成一行三选一
     item {
         val sub = when {
             SkinStore.activePal() != null -> "当前主题自带配色，切回默认主题后生效"
-            ThemePref.mode == 0 -> "当前跟随系统，点击可手动切换"
-            else -> "切换为暗色界面"
+            ThemePref.mode == 0 -> if (sysDark) "跟随系统，现在是深色" else "跟随系统，现在是浅色"
+            else -> "界面用浅色还是深色"
         }
-        SwitchRow("深色模式", sub, if (ThemePref.mode == 0) sysDark else ThemePref.mode == 2) { ThemePref.set(if (it) 2 else 1) }
+        SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
     }
     item {
         SetLine("主题与皮肤", "一键切换配色主题或完整皮肤；制作、导入导出在皮肤工坊（长按自定义项可删除）") {
@@ -120,11 +119,9 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
             }
         }
     }
-    item { SwitchRow("当前句指示条", "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）", LyricPref.accentBar) { LyricPref.accentBar = it; LyricPref.save() } }
     item { SwitchRow("逐字高亮", "有逐字歌词的歌，当前句一个字一个字亮起来", UiPref.karaoke) { UiPref.karaoke = it; UiPref.save() } }
     item { SwitchRow("远处歌词模糊", "离当前句较远的行轻微模糊（更有层次，略耗性能）", UiPref.lyricBlur) { UiPref.lyricBlur = it; UiPref.save() } }
     if (!Plat.isDesktop && Features.on("notify")) item { SwitchRow("通知栏歌词", "播放通知里显示当前这句歌词；也会发送状态栏歌词（魅族协议，配合状态栏歌词模块）", DeskLyric.notify) { DeskLyric.notify = it; DeskLyric.save() } }
-    if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
     if (Features.on("desk")) item {
         val toggle = rememberDeskToggle(nav)
         SwitchRow("桌面歌词", if (Plat.isDesktop) "置顶的悬浮歌词窗：鼠标移上去可以切歌、调字号、锁定；托盘菜单也能开关"
@@ -136,11 +133,23 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     }
 }
 
+/** 图片缓存（封面、头像）：和播放缓存放在一起，清空时内存里的那份也一起清掉 */
+@Composable internal fun ImageCacheRow(nav: Nav) {
+    val loader = coil3.SingletonImageLoader.get(coil3.compose.LocalPlatformContext.current)
+    var bytes by remember { mutableStateOf(0L) }
+    LaunchedEffect(nav.sheet) { bytes = withContext(Dispatchers.IO) { runCatching { loader.diskCache?.size ?: 0L }.getOrDefault(0L) } }
+    val mb = "%.0f MB".format(bytes / 1048576.0)
+    NavRow("图片缓存", "封面、头像等图片存在本地，翻页时不用重新加载", mb) {
+        nav.sheet = SheetSpec("图片缓存", tr("已用") + " " + mb, listOf(SheetItem("清空图片缓存", danger = true) {
+            loader.memoryCache?.clear(); loader.diskCache?.clear(); bytes = 0; nav.toast = "已清理图片缓存"
+        }))
+    }
+}
+
 internal fun LazyListScope.settingsAdvSection(
     nav: Nav,
     p: Pal,
     prefs: KV,
-    pctx: coil3.PlatformContext,
     scope: CoroutineScope,
     mem: String,
     analysis: String,
@@ -178,7 +187,6 @@ internal fun LazyListScope.settingsAdvSection(
             }
             Column(horizontalAlignment = Alignment.End) {
                 LinkBtn("分析", 14) { scope.launch { onAnalysis(withContext(Dispatchers.IO) { Plat.impl.memAnalysis() }) } }
-                LinkBtn("清理缓存", 14) { SingletonImageLoader.get(pctx).memoryCache?.clear(); SingletonImageLoader.get(pctx).diskCache?.clear(); nav.toast = "已清理图片缓存" }
             }
         }
     }
