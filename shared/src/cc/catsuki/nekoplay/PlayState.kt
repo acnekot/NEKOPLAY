@@ -1,0 +1,30 @@
+package cc.catsuki.nekoplay
+
+enum class Mode { LOOP_ALL, LOOP_ONE, SHUFFLE, HEARTBEAT } // HEARTBEAT：心动模式，见 Heartbeat
+
+data class PlayState(
+    val queue: List<Track> = emptyList(),
+    val index: Int = -1, val playing: Boolean = false, val loading: Boolean = false,
+    val mode: Mode = Mode.LOOP_ALL,
+    val format: String = "", val kbps: Int = 0, val cached: Boolean = false,
+    val playbackBadge: String? = null,
+    val fm: Boolean = false, // 私人 FM：播到最后自动再要几首
+    val want: Boolean = false, // 加载完要不要自动播放（加载中点暂停会改成 false）
+    val queueGen: Int = 0, // 整队换掉一次加一（历史播放靠它分清「换了张列表」和「在原列表上加删」）
+) { val current: Track? get() = queue.getOrNull(index) }
+
+/** 播放队列的纯状态变换（从 Engine.kt 拆出，保持主文件精简） */
+internal object EngineQueueOps {
+    fun removeAt(s: PlayState, i: Int): PlayState? {
+        if (i == s.index || i !in s.queue.indices) return null
+        val q = s.queue.toMutableList().apply { removeAt(i) }
+        return s.copy(queue = q, index = if (i < s.index) s.index - 1 else s.index)
+    }
+
+    fun enqueueNext(s: PlayState, t: Track): PlayState {
+        val q = s.queue.filterIndexed { i, x -> x.id != t.id || i == s.index }.toMutableList()
+        val cur = q.indexOfFirst { it.id == s.current?.id }.coerceAtLeast(0)
+        q.add(cur + 1, t)
+        return s.copy(queue = q, index = cur)
+    }
+}
