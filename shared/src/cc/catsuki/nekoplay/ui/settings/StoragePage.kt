@@ -52,6 +52,7 @@ import cc.catsuki.nekoplay.tr
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
