@@ -66,6 +66,7 @@ import androidx.compose.runtime.withFrameMillis
     Box(outerMod) {
         Row(Modifier.fillMaxSize().then(rowBgMod)
             .press { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }.padding(start = 14.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (LayoutTheme.disc) { DiscMiniContent(t, st); return@Row }
             Cover(t.cover, 40.dp, t.title, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2).geomReveal(t.id))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { T(t.title, 15, w = 700, lh = 1.3f); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s, lh = 1.3f) }; DeviceBtn(40.dp, mini = true)
@@ -75,7 +76,7 @@ import androidx.compose.runtime.withFrameMillis
         }
         var scrub by remember { mutableStateOf<Float?>(null) }
         val floatInset = if (sh?.miniBarPos == "floatBottom") ((sh.miniBarShape?.tl ?: 14f) * 0.65f).coerceIn(8f, 20f).dp else null // 悬浮底栏：进度条缩进到圆角里、贴底
-        Box(if (floatInset == null) Modifier.offset(y = (-7).dp) else Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = floatInset).offset(y = 2.dp)) {
+        if (!LayoutTheme.disc) Box(if (floatInset == null) Modifier.offset(y = (-7).dp) else Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = floatInset).offset(y = 2.dp)) {
             ScrubBar(t.durationMs) { scrub = it } }
         if (MeterBar.miniWaveOn()) MiniWaveLine(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(14.dp).graphicsLayer { alpha = .4f }) // 底部细波形；拖动时时间气泡跟着手指
         scrub?.let { f ->
@@ -222,7 +223,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                             }
                         }
                     }.then(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics })) {
-                        CoverRevealSwitch(t.cover, coverDp, t.title, revealKey = t.id)
+                        if (LayoutTheme.disc) DiscCover(t.cover, coverDp, t.title, st.playing, revealKey = t.id)
+                        else CoverRevealSwitch(t.cover, coverDp, t.title, revealKey = t.id)
                     }
                     // 标题：两套各在自己的位置淡入淡出
                     // 信息块：和封面左边对齐，宽度等于封面；爱心在歌名同一行最右，对齐封面右边缘
@@ -252,7 +254,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     PlayerMeterStrip(Modifier.align(Alignment.BottomCenter), ctrlH, free - nowTop - coverNow) { ltState.value } // 仪表带：在歌名和控制组之间居中
                     val bx = BtnCtx(t, st, showTr) { showTr = !showTr }
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(d) { ctrlH.toDp() }).skinNode("player.controls")) {
-                        Controls(t, st) { SlotRow(false, "left", bx); Spacer(Modifier.weight(1f)); SlotRow(false, "right", bx) }
+                        if (LayoutTheme.disc) DiscControls(t, st, bx)
+                        else Controls(t, st) { SlotRow(false, "left", bx); Spacer(Modifier.weight(1f)); SlotRow(false, "right", bx) }
                     }
                 }
             }

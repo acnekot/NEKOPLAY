@@ -36,6 +36,12 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             nav.sheet = SheetSpec("界面风格", null, Look.NAMES.mapIndexed { i, n -> SheetItem((if (i == Look.style) "✓  " else "    ") + n) { Look.set(i) } })
         }
     }
+    item {
+        NavRow("布局主题", "NEKOPLAY 原样 / 唱片：转动的黑胶封面、一行歌名的迷你播放条、五键控制栏", LayoutTheme.NAMES[LayoutTheme.style]) {
+            val items = LayoutTheme.NAMES.mapIndexed { i, n -> SheetItem((if (i == LayoutTheme.style) "✓  " else "    ") + n) { LayoutTheme.set(i) } }
+            nav.sheet = SheetSpec("布局主题", null, items)
+        }
+    }
     if (Plat.isDesktop) item { SwitchRow("自适应大小", "按窗口宽度自动微调界面比例（以 1280 宽为基准），拖大窗口更饱满、缩窄更紧凑", UiPref.autoScale) { UiPref.autoScale = it; UiPref.save() } }
     item {
         var draft by remember { mutableIntStateOf(UiPref.scale) }

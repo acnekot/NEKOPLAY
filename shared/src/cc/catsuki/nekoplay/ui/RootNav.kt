@@ -70,11 +70,13 @@ import kotlinx.coroutines.launch
     val active = nav.stack.isEmpty()
     val indX = animateFloatAsState(nav.tab.toFloat(), spF, label = "bnx")
     val indA = animateFloatAsState(if (active) 1f else 0f, Motion.quick(), label = "bna")
+    val disc = LayoutTheme.disc // 唱片布局：不铺色块，顶上一条细线，选中项染成主题色
     Box(Modifier.fillMaxWidth().background(barBg()).drawBehind {
-        if (!Look.flat) drawRect(p.k, size = androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
+        if (disc) drawRect(p.l1, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+        else if (!Look.flat) drawRect(p.k, size = androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
     }.navigationBarsPadding().padding(top = 3.dp).height(56.dp)) {
         // 与桌面 Sidebar 统一的连续滑动高亮块：切 Tab 时顺滑横移，0 重组
-        Box(Modifier.fillMaxWidth(.5f).fillMaxHeight().graphicsLayer {
+        if (!disc) Box(Modifier.fillMaxWidth(.5f).fillMaxHeight().graphicsLayer {
             translationX = size.width * indX.value
             alpha = indA.value
         }.background(p.p))
@@ -82,7 +84,7 @@ import kotlinx.coroutines.launch
             listOf(Triple(NIcons.home, tr("主页"), 0), Triple(NIcons.library, tr("曲库"), 1)).forEach { (i, l, k) ->
                 val on = nav.tab == k && active
                 val selA = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "bns$k")
-                val fg = if (on) Color.White else p.k
+                val fg = if (disc) (if (on) p.p else p.s) else if (on) Color.White else p.k
                 Column(Modifier.weight(1f).fillMaxHeight().press(haptic = true) { nav.stack.clear(); nav.tab = k },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     val cGain = (MotionEffects.selectCoverScale - 1f).coerceAtLeast(0f)

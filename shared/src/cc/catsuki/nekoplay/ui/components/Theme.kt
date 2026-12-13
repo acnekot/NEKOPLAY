@@ -81,6 +81,15 @@ object Look {
     fun set(v: Int) { style = v; Plat.prefs("ui").edit().putInt("look", v).apply() }
 }
 
+/** 布局主题：0 NEKOPLAY（默认）/ 1 唱片（转动的黑胶封面、一行歌名的迷你播放条、五键控制栏，见 DiscLayout.kt） */
+object LayoutTheme {
+    val NAMES = listOf("NEKOPLAY", "唱片")
+    var style by mutableIntStateOf(0)
+    val disc get() = style == 1
+    fun load() { style = Plat.prefs("ui").getInt("layout_theme", 0).coerceIn(0, NAMES.lastIndex) }
+    fun set(v: Int) { style = v; Plat.prefs("ui").edit().putInt("layout_theme", v).apply() }
+}
+
 /** 边框：有自定义皮肤时按皮肤默认边框与圆角绘制；否则无边框主题下不画 */
 @Composable fun Modifier.nb(width: Dp, color: Color): Modifier {
     val sk = SkinStore.active()
