@@ -36,10 +36,15 @@ object PlayerLayout {
     private val PHONE_DEF = mapOf("top" to listOf("device", "tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
     private val PC_DEF = mapOf("info" to emptyList(), "side" to listOf("device", "tr", "like", "dl", "mode", "sleep", "comment", "queue", "more"), "bottom" to emptyList())
 
-    /** 手机竖屏的播放页样式：false 经典，true 封面沉浸 */
-    var cover by mutableStateOf(false)
-        private set
-    fun useCover(v: Boolean) { cover = v; Plat.prefs("ui").edit().putBoolean("player_cover", v).apply() }
+    /** 手机竖屏的播放页样式：0 经典 / 1 封面沉浸 / 2 唱片（转动的黑胶 + 五键控制栏，见 DiscLayout.kt） */
+    val STYLES = listOf("经典", "封面沉浸", "唱片")
+    private var styleIdx by mutableIntStateOf(0)
+    val style get() = styleIdx
+    val cover get() = style == 1
+    val disc get() = style == 2
+    /** 旧版只存了 player_cover 开关，一起写上，降级回旧版本时仍是对的样式 */
+    fun setStyle(v: Int) { styleIdx = v.coerceIn(0, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_style", styleIdx).putBoolean("player_cover", style == 1).apply() }
+    fun useCover(v: Boolean) = setStyle(if (v) 1 else 0)
     var phone by mutableStateOf(PHONE_DEF)
     var pc by mutableStateOf(PC_DEF)
 
@@ -78,7 +83,7 @@ object PlayerLayout {
             d.mapValues { (_, v) -> v.filter { it in old || it == "like" || it == "tr" } }
         }
         pc = dec(k.getString("lay_pc2", null)) ?: PC_DEF
-        cover = k.getBoolean("player_cover", false)
+        styleIdx = k.getInt("player_style", if (k.getBoolean("player_cover", false)) 1 else 0).coerceIn(0, STYLES.lastIndex)
         // 0.x 存下的布局里没有设备按钮：放到顶栏 / 竖栏最前面（没有远端会话时不显示）
         if (!k.getBoolean("lay_dev", false)) {
             if (slotOf(false, "device") == "hide") phone = phone + ("top" to listOf("device") + phone["top"].orEmpty())
@@ -173,8 +178,6 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
     LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp)) {
         item {
             ChipRow(listOf(if (Plat.isDesktop) "手机 / 侧拉" else "竖屏", if (Plat.isDesktop) "PC 宽屏" else "横屏 / 平板"), if (isPc) 1 else 0) { isPc = it == 1 }
-            if (!isPc) { Spacer(Modifier.height(14.dp)); Tag(tr("播放页样式")); Spacer(Modifier.height(8.dp))
-                ChipRow(listOf(tr("经典"), tr("封面沉浸")), if (PlayerLayout.cover) 1 else 0) { PlayerLayout.useCover(it == 1) } }
             Spacer(Modifier.height(14.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { if (isPc) PcPreview() else PhonePreview() }
             Spacer(Modifier.height(6.dp))

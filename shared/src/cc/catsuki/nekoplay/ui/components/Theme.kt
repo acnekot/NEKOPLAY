@@ -81,7 +81,7 @@ object Look {
     fun set(v: Int) { style = v; Plat.prefs("ui").edit().putInt("look", v).apply() }
 }
 
-/** 布局主题：0 NEKOPLAY（默认）/ 1 唱片（转动的黑胶封面、一行歌名的迷你播放条、五键控制栏，见 DiscLayout.kt） */
+/** 主题布局（设置 → 布局）：迷你播放条和手机底栏的样式。0 NEKOPLAY（默认）/ 1 唱片（一行歌名 + 小唱片 + 圆环进度键，底栏只给选中项上色） */
 object LayoutTheme {
     val NAMES = listOf("NEKOPLAY", "唱片")
     var style by mutableIntStateOf(0)

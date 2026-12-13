@@ -223,7 +223,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                             }
                         }
                     }.then(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics })) {
-                        if (LayoutTheme.disc) DiscCover(t.cover, coverDp, t.title, st.playing, revealKey = t.id)
+                        if (PlayerLayout.disc) DiscCover(t.cover, coverDp, t.title, st.playing, revealKey = t.id)
                         else CoverRevealSwitch(t.cover, coverDp, t.title, revealKey = t.id)
                     }
                     // 标题：两套各在自己的位置淡入淡出
@@ -254,7 +254,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     PlayerMeterStrip(Modifier.align(Alignment.BottomCenter), ctrlH, free - nowTop - coverNow) { ltState.value } // 仪表带：在歌名和控制组之间居中
                     val bx = BtnCtx(t, st, showTr) { showTr = !showTr }
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(d) { ctrlH.toDp() }).skinNode("player.controls")) {
-                        if (LayoutTheme.disc) DiscControls(t, st, bx)
+                        if (PlayerLayout.disc) DiscControls(t, st, bx)
                         else Controls(t, st) { SlotRow(false, "left", bx); Spacer(Modifier.weight(1f)); SlotRow(false, "right", bx) }
                     }
                 }

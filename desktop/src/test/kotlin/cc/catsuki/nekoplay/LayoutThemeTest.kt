@@ -10,9 +10,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 布局主题：设置存得住、越界值回到默认；唱片布局的首页和播放页能画出来（设了 SHOT_DIR 时存图） */
+/** 主题布局和播放页样式：设置存得住、旧版开关能迁移；唱片布局的首页和播放页能画出来（设了 SHOT_DIR 时存图） */
 class LayoutThemeTest {
-    @AfterTest fun tearDown() { LayoutTheme.set(0); SkinStore.select("") }
+    @AfterTest fun tearDown() { LayoutTheme.set(0); PlayerLayout.setStyle(0); SkinStore.select("") }
 
     @Test fun styleSavesAndLoads() {
         TestEnv.init()
@@ -27,6 +27,21 @@ class LayoutThemeTest {
         assertFalse(LayoutTheme.disc)
     }
 
+    @Test fun playerStyleMigratesOldCoverSwitch() {
+        TestEnv.init()
+        val k = Plat.prefs("ui")
+        k.edit().remove("player_style").putBoolean("player_cover", true).apply()
+        PlayerLayout.load()
+        assertTrue(PlayerLayout.cover)
+        PlayerLayout.setStyle(2)
+        assertTrue(PlayerLayout.disc && !PlayerLayout.cover)
+        assertFalse(k.getBoolean("player_cover", true))
+        PlayerLayout.load()
+        assertEquals(2, PlayerLayout.style)
+        PlayerLayout.useCover(true)
+        assertEquals(1, PlayerLayout.style)
+    }
+
     @Test fun discLayoutRenders() {
         TestEnv.init()
         Boot.initFast()
@@ -35,7 +50,7 @@ class LayoutThemeTest {
         val saved = Engine.state.value
         try {
             Engine.state.value = PlayState(q, 0)
-            LayoutTheme.set(1)
+            LayoutTheme.set(1); PlayerLayout.setStyle(2)
             for ((id, tag) in listOf("builtin_cinnabar" to "cinnabar", "builtin_cinnabar_night" to "cinnabar-night", "" to "default")) {
                 SkinStore.select(id)
                 for (player in listOf(false, true)) {

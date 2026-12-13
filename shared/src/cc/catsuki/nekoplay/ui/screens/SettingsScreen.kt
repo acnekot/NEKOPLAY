@@ -81,8 +81,8 @@ import kotlinx.coroutines.withContext
                 })
             }
         }
-        item { SecRow("布局", "首页模块、播放页按钮、封面大小、进度条") { nav.push(Page.SetSub("layout")) } }
-        item { SecRow("歌词", if (Plat.isDesktop) "字号、位置、对齐、逐字高亮、桌面歌词" else "字号、位置、对齐、逐字高亮、通知栏歌词") { nav.push(Page.SetSub("lyric")) } }
+        item { SecRow("布局", "主题布局、播放页布局、歌词布局、其他布局") { nav.push(Page.SetSub("layout")) } }
+        item { SecRow("歌词", if (Plat.isDesktop) "字号、滚动样式、逐字高亮、桌面歌词" else "字号、滚动样式、逐字高亮、通知栏歌词") { nav.push(Page.SetSub("lyric")) } }
         item { Group("PLAYBACK") }
         item { SecRow("播放", "音质、效果器、淡入淡出、无缝播放") { nav.push(Page.SetSub("play")) } }
         item { SecRow("存储", "下载、本地音乐、播放缓存") { nav.push(Page.SetSub("storage")) } }
@@ -102,29 +102,7 @@ import kotlinx.coroutines.withContext
         item { NavRow("关于", "版本、更新、链接", APP_VERSION) { nav.push(Page.SetSub("about")) } }
        }
        "look" -> settingsLookSection(nav, p, sysDark)
-       "layout" -> {
-        item { NavRow("首页布局", "调整首页模块的顺序，或关掉不需要的", "${HomeLayout.visible.size}/${HomeLayout.ALL.size}") { nav.push(Page.HomeLayout) } }
-        if (HomeSrc.options.size > 1) item {
-            val opts = HomeSrc.options
-            SetLine("首页内容来源", "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜") {
-                ChipRow(opts.map { it.first }, opts.indexOfFirst { it.second == HomeSrc.current }.coerceAtLeast(0)) { HomeSrc.set(opts[it].second) }
-            }
-        }
-        item { NavRow("播放页布局", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
-        item {
-            if (Plat.isDesktop) SwitchRow("PC 按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }
-            else SwitchRow("歌词旁竖栏自动隐藏", "平板宽屏播放页歌词旁的按钮平时隐藏，点一下或划过那块才显示", UiPref.autoHideSideTouch) { UiPref.autoHideSideTouch = it; UiPref.save() }
-        }
-        item {
-            SetLine("PC 播放页封面大小", "宽屏播放页左边封面占可用空间的比例") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { NSlider(UiPref.coverPct.toFloat(), 50f..100f, onDone = { UiPref.save() }) { UiPref.coverPct = it.toInt() } }
-                    Spacer(Modifier.width(10.dp)); T("${UiPref.coverPct}%", 14, p.p, 700, mono = true)
-                }
-            }
-        }
-        item { SwitchRow("进度条显示缓存", "进度条上用深一点的颜色标出已经下载好的部分", UiPref.showBuffer) { UiPref.showBuffer = it; UiPref.save() } }
-       }
+       "layout" -> settingsLayoutSection(nav, p)
        "lyric" -> settingsLyricSection(nav, p)
        "desklyric" -> deskLyricSettings(p)
        "play" -> {

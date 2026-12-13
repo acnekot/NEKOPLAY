@@ -36,12 +36,6 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             nav.sheet = SheetSpec("界面风格", null, Look.NAMES.mapIndexed { i, n -> SheetItem((if (i == Look.style) "✓  " else "    ") + n) { Look.set(i) } })
         }
     }
-    item {
-        NavRow("布局主题", "NEKOPLAY 原样 / 唱片：转动的黑胶封面、一行歌名的迷你播放条、五键控制栏", LayoutTheme.NAMES[LayoutTheme.style]) {
-            val items = LayoutTheme.NAMES.mapIndexed { i, n -> SheetItem((if (i == LayoutTheme.style) "✓  " else "    ") + n) { LayoutTheme.set(i) } }
-            nav.sheet = SheetSpec("布局主题", null, items)
-        }
-    }
     if (Plat.isDesktop) item { SwitchRow("自适应大小", "按窗口宽度自动微调界面比例（以 1280 宽为基准），拖大窗口更饱满、缩窄更紧凑", UiPref.autoScale) { UiPref.autoScale = it; UiPref.save() } }
     item {
         var draft by remember { mutableIntStateOf(UiPref.scale) }
@@ -126,8 +120,6 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
             }
         }
     }
-    item { SetLine("当前句位置", "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中") { ChipRow(LyricPref.ANCHORS, LyricPref.anchor) { LyricPref.changeAnchor(it) } } }
-    item { SetLine("歌词对齐", "左对齐或居中排版") { ChipRow(LyricPref.ALIGNS, LyricPref.align) { LyricPref.changeAlign(it) } } }
     item { SwitchRow("当前句指示条", "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）", LyricPref.accentBar) { LyricPref.accentBar = it; LyricPref.save() } }
     item { SwitchRow("逐字高亮", "有逐字歌词的歌，当前句一个字一个字亮起来", UiPref.karaoke) { UiPref.karaoke = it; UiPref.save() } }
     item { SwitchRow("远处歌词模糊", "离当前句较远的行轻微模糊（更有层次，略耗性能）", UiPref.lyricBlur) { UiPref.lyricBlur = it; UiPref.save() } }
