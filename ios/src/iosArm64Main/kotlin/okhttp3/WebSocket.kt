@@ -1,5 +1,6 @@
 package okhttp3
 
+import okio.ByteString.Companion.toByteString
 import java.io.toByteArray
 import kotlinx.cinterop.*
 import platform.Foundation.*
@@ -61,7 +62,7 @@ internal class IosWebSocket(private val request: Request, private val listener: 
             if (err != null) { fail(java.io.IOException(err.localizedDescription)); return@receiveMessageWithCompletionHandler }
             if (msg != null) {
                 if (msg.type == NSURLSessionWebSocketMessageTypeString) msg.string?.let { listener.onMessage(this, it) }
-                else msg.data?.let { listener.onMessage(this, okio.ByteString(it.toByteArray())) }
+                else msg.data?.let { listener.onMessage(this, it.toByteArray().toByteString()) }
             }
             if (!done) receive()
         }
