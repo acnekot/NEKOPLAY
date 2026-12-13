@@ -143,7 +143,7 @@ tasks.register("archCheck") {
             "Bg.kt", "DeskLyric.kt", "DeskLyricHit.kt", "EngineScrub.kt", "Fm.kt", "HomeCards.kt", "HomeLayout.kt",
             "LyricCard.kt", "LyricClock.kt", "LyricOffset.kt", "Monet.kt", "Plat.kt", "PlayerLayout.kt", "PluginUi.kt",
             "Root.kt", "Tuning.kt", "Wide.kt",
-            "meters/MeterMobile.kt", "meters/MeterViews.kt",
+            "meters/MeterMobile.kt", "meters/MeterTimeViews.kt", "meters/MeterViews.kt",
         )
         val sharedFiles = sharedRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { it.relativeTo(sharedRoot).invariantSeparatorsPath }.toList()
         uiFiles.filter { it !in sharedFiles }.forEach { errors += "archCheck: uiFiles lists missing file $it; remove it from desktop/build.gradle.kts" }
