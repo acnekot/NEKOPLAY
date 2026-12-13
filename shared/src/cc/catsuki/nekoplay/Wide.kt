@@ -73,7 +73,8 @@ import kotlinx.coroutines.launch
                 if (sidePos == "left") AnimatedVisibility(showSidebar,
                     enter = expandHorizontally(Motion.page()) + fadeIn(Motion.standard()),
                     exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) { Sidebar() }
-                Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                // 页面和右栏都躲开顶部状态栏（iPad、安卓平板；桌面没有状态栏，这里是 0），背景照样铺到状态栏下面（#135）
+                Box(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().clipToBounds()) {
                     WideContent()
                     // 右栏（歌词 / 队列 / 评论）：纯 GPU 位移滑入滑出，不改变主内容区宽度，避免每帧全页重排掉帧
                     androidx.compose.animation.AnimatedVisibility((nav.side != 0 || nav.comments != null) && hasTrack,
@@ -103,12 +104,13 @@ import kotlinx.coroutines.launch
     val skinShell = SkinStore.active()?.shell
     val sideW = (skinShell?.sidebarWidthDp ?: 232f).dp
     val sideMod = if (skinShell != null) {
-        Modifier.width(sideW).fillMaxHeight().skinSurface(null, skinShell.sidebarBorder, null, p, fallbackBg = barBg())
+        Modifier.width(sideW).fillMaxHeight().skinSurface(null, skinShell.sidebarBorder, null, p, fallbackBg = barBg()).statusBarsPadding()
     } else {
         Modifier.width(sideW).fillMaxHeight().background(barBg()).drawBehind {
             if (!Look.flat) drawRect(p.k, Offset(size.width - 3.dp.toPx(), 0f), Size(3.dp.toPx(), size.height))
-        }.padding(end = 3.dp)
+        }.padding(end = 3.dp).statusBarsPadding()
     }
+    // 侧栏底色铺到状态栏下面，里面的内容从状态栏下方开始
     Column(sideMod) {
         // 桌面版的名字在标题栏里，侧边栏就不重复了
         if (!Plat.isDesktop) Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
