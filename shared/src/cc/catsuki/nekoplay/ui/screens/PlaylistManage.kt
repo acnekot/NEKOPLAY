@@ -74,7 +74,7 @@ internal fun PlaylistManageView(
     val allSelected = working.isNotEmpty() && selected.size == working.size
     val picked = remember(working, selected) { working.filter { it.id in selected } }
 
-    Column(Modifier.fillMaxSize().background(p.w)) {
+    Column(Modifier.fillMaxSize().background(p.page)) {
         Row(
             Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
