@@ -73,6 +73,8 @@ class IosPlat : PlatImpl {
         return "${d.model} / ${d.systemName} ${d.systemVersion}"
     }
     override val audio: Audio by lazy { IosAudio(cacheDir) }
+    /** iOS / iPadOS 画中画桌面歌词（#154） */
+    override val deskLyric: DeskLyricHost get() = IosPipLyric
     /** 设备面板里的 AirPlay：弹系统的输出选择器（#145） */
     override val systemPanels: Set<String> get() = setOf(AudioOut.AIRPLAY)
     override fun openSystemPanel(kind: String) { if (kind == AudioOut.AIRPLAY) AirPlayPicker.show() }

@@ -114,13 +114,14 @@ object DeskLyric {
     }
 }
 
-/** 开关桌面歌词并提示；手机第一次打开先去要「显示在其他应用上层」权限（#53） */
+/** 开关桌面歌词并提示；安卓第一次打开先去要悬浮窗权限（#53），iOS 走画中画（#154） */
 @Composable fun rememberDeskToggle(nav: Nav): (Boolean) -> Unit {
     val host = Plat.impl.deskLyric?.toggler()
-    return remember(host, nav) {
+    val hint = Plat.impl.deskLyric?.unavailableHint ?: "请允许 NEKOPLAY 显示在其他应用上层"
+    return remember(host, hint, nav) {
         { on ->
             val done = host?.invoke(on) ?: run { DeskLyric.on = on; DeskLyric.save(); true }
-            nav.toast = when { !done -> "请允许 NEKOPLAY 显示在其他应用上层"; on -> "已打开桌面歌词"; else -> "已关闭桌面歌词" }
+            nav.toast = when { !done -> hint; on -> "已打开桌面歌词"; else -> "已关闭桌面歌词" }
         }
     }
 }

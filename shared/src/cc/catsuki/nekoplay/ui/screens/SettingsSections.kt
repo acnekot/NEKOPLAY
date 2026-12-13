@@ -124,8 +124,12 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     if (!Plat.isDesktop && Features.on("notify")) item { SwitchRow("通知栏歌词", "播放通知里显示当前这句歌词；也会发送状态栏歌词（魅族协议，配合状态栏歌词模块）", DeskLyric.notify) { DeskLyric.notify = it; DeskLyric.save() } }
     if (Features.on("desk")) item {
         val toggle = rememberDeskToggle(nav)
-        SwitchRow("桌面歌词", if (Plat.isDesktop) "置顶的悬浮歌词窗：鼠标移上去可以切歌、调字号、锁定；托盘菜单也能开关"
-            else "在其他应用上层显示歌词：点一下出现控制条，上下拖动换位置；需要「显示在其他应用上层」权限", DeskLyric.on) { toggle(it) }
+        val desc = when {
+            Plat.isDesktop -> "置顶的悬浮歌词窗：鼠标移上去可以切歌、调字号、锁定；托盘菜单也能开关"
+            Plat.impl.name == "ios" -> "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新"
+            else -> "在其他应用上层显示歌词：点一下出现控制条，上下拖动换位置；需要「显示在其他应用上层」权限"
+        }
+        SwitchRow("桌面歌词", desc, DeskLyric.on) { toggle(it) }
     }
     if (Features.on("desk") && DeskLyric.on) item {
         val style = PluginExtV4.deskLyricOverlays().firstOrNull { it.fullKey == DeskLyric.styleKey }?.title ?: tr("NEKOPLAY 经典")

@@ -64,6 +64,15 @@ private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = bu
     if (cc.catsuki.nekoplay.mix.MixPlanner.supported && hasNext) add("mix" to SheetItem("混音过渡", icon = NIcons.disc) { nav.player = false; nav.push(Page.Mix()) })
     add("sleep" to SheetItem("定时关闭" + if (Sleep.active) " · ${Sleep.left()}" else "", icon = NIcons.moon) { sleepSheet(nav) })
     add("playSettings" to SheetItem("播放设置", icon = NIcons.gear) { nav.player = false; nav.push(Page.SetSub("play")) })
+    // iOS 播放页「更多」菜单提供桌面歌词（画中画）入口（#154）
+    val deskHost = Plat.impl.deskLyric
+    if (deskHost != null && Plat.impl.name == "ios" && Features.on("desk")) {
+        add("desk" to SheetItem(if (DeskLyric.on) "桌面歌词 · 已开启" else "桌面歌词", icon = NIcons.phone) {
+            val next = !DeskLyric.on
+            val ok = deskHost.toggleDirect(next)
+            nav.toast = when { !ok -> deskHost.unavailableHint; next -> "已打开桌面歌词"; else -> "已关闭桌面歌词" }
+        })
+    }
 }
 
 /** 歌手行的「关注」：登录了、这首歌的音源支持 followArtist 才有 */

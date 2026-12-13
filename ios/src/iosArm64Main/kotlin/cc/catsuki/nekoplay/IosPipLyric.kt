@@ -1,0 +1,393 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
+package cc.catsuki.nekoplay
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import kotlinx.cinterop.*
+import kotlinx.coroutines.*
+import platform.AVFoundation.*
+import platform.AVKit.*
+import platform.CoreFoundation.*
+import platform.CoreGraphics.*
+import platform.CoreMedia.*
+import platform.CoreVideo.*
+import platform.Foundation.*
+import platform.UIKit.*
+import platform.darwin.*
+
+/**
+ * iOS / iPadOS 画中画桌面歌词（#154）：
+ * 使用 AVPictureInPictureController + AVSampleBufferDisplayLayer 渲染低矮双行歌词画面，
+ * 音频仍由 IosAudio 播放，不启动第二路音频。
+ *
+ * 时间轴直接读取播放器当前位置 + LyricOffset.of(track.id)（含 #145 AirPlay 设备微调），
+ * 暂停 / 缓冲时冻结不自行滚动，关闭画中画只关浮窗不打断音乐。
+ */
+object IosPipLyric : DeskLyricHost {
+    private const val W = 900
+    private const val H = 200
+    private const val PAD_X = 36.0
+
+    override val unavailableHint: String get() = "当前设备或系统版本不支持画中画"
+
+    private val scope = MainScope()
+    private var hostView: UIView? = null
+    private var displayLayer: AVSampleBufferDisplayLayer? = null
+    private var pip: AVPictureInPictureController? = null
+    private var pipDelegate: PipDelegate? = null
+    private var playbackDelegate: PlaybackDelegate? = null
+    private var loopJob: Job? = null
+    private var lyricJob: Job? = null
+    private var cachedTrackId: String? = null
+    private var cachedLyrics: List<LyricLine> = emptyList()
+    private var lastRenderedKey: String? = null
+
+    /** 需要 iOS / iPadOS 15.0+ 且系统支持画中画 */
+    fun supported(): Boolean {
+        val os15 = NSProcessInfo.processInfo.isOperatingSystemAtLeastVersion(
+            cValue<NSOperatingSystemVersion> { majorVersion = 15; minorVersion = 0; patchVersion = 0 }
+        )
+        return os15 && AVPictureInPictureController.isPictureInPictureSupported()
+    }
+
+    @Composable override fun toggler(): (on: Boolean) -> Boolean = remember { { on -> toggleDirect(on) } }
+
+    override fun toggleDirect(on: Boolean): Boolean {
+        if (!on) {
+            stop(updatePref = true)
+            return true
+        }
+        if (!supported()) return false
+        return start()
+    }
+
+    private fun start(): Boolean {
+        val win = UIApplication.sharedApplication.keyWindow ?: return false
+        ensureController(win) ?: return false
+        DeskLyric.on = true
+        DeskLyric.save()
+        lastRenderedKey = null
+        startLoop()
+        renderCurrent(force = true)
+        val ctrl = pip ?: return false
+        if (!ctrl.pictureInPictureActive) {
+            // 首次送帧后系统需要极短时间准备好画中画会话
+            dispatch_async(dispatch_get_main_queue()) {
+                if (DeskLyric.on && !ctrl.pictureInPictureActive) {
+                    if (ctrl.pictureInPicturePossible) ctrl.startPictureInPicture()
+                    else scope.launch {
+                        delay(180)
+                        if (DeskLyric.on && !ctrl.pictureInPictureActive) {
+                            renderCurrent(force = true)
+                            ctrl.startPictureInPicture()
+                        }
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    private fun stop(updatePref: Boolean) {
+        loopJob?.cancel(); loopJob = null
+        lyricJob?.cancel(); lyricJob = null
+        lastRenderedKey = null
+        if (updatePref && DeskLyric.on) {
+            DeskLyric.on = false
+            DeskLyric.save()
+        }
+        val ctrl = pip
+        if (ctrl != null && ctrl.pictureInPictureActive) {
+            ctrl.stopPictureInPicture()
+        }
+    }
+
+    private fun ensureController(win: UIWindow): AVPictureInPictureController? {
+        val hv = hostView ?: UIView(frame = CGRectMake(0.0, 0.0, 300.0, 67.0)).apply {
+            alpha = 0.01
+            userInteractionEnabled = false
+            backgroundColor = UIColor.clearColor
+        }.also { hostView = it }
+        if (hv.superview != win) {
+            hv.removeFromSuperview()
+            win.addSubview(hv)
+        }
+        val layer = displayLayer ?: AVSampleBufferDisplayLayer().apply {
+            frame = hv.bounds
+            videoGravity = AVLayerVideoGravityResizeAspect
+            hv.layer.addSublayer(this)
+        }.also { displayLayer = it }
+
+        pip?.let { return it }
+        val pbDel = PlaybackDelegate().also { playbackDelegate = it }
+        val del = PipDelegate().also { pipDelegate = it }
+        val source = AVPictureInPictureControllerContentSource(
+            sampleBufferDisplayLayer = layer,
+            playbackDelegate = pbDel,
+        )
+        return AVPictureInPictureController(contentSource = source).apply {
+            delegate = del
+            canStartPictureInPictureAutomaticallyFromInline = true
+        }.also { pip = it }
+    }
+
+    private fun startLoop() {
+        loopJob?.cancel()
+        loopJob = scope.launch {
+            var lastPlaying: Boolean? = null
+            while (isActive && DeskLyric.on) {
+                val st = Now.state.value
+                val track = st.current
+                if (track?.id != cachedTrackId) {
+                    cachedTrackId = track?.id
+                    cachedLyrics = track?.let { LyricCache.peek(it.id) } ?: emptyList()
+                    if (track != null && cachedLyrics.isEmpty()) loadLyrics(track.id)
+                } else if (track != null) {
+                    LyricCache.peek(track.id)?.let { if (it !== cachedLyrics) cachedLyrics = it }
+                }
+                if (lastPlaying != st.playing) {
+                    lastPlaying = st.playing
+                    pip?.invalidatePlaybackState()
+                }
+                renderCurrent(force = false)
+                // 播放且非缓冲时 80ms 刷新逐字进度；暂停或缓冲时降低频率，不自行滚动
+                delay(if (st.playing && !st.loading) 80L else 250L)
+            }
+        }
+    }
+
+    private fun loadLyrics(id: String) {
+        lyricJob?.cancel()
+        lyricJob = scope.launch {
+            val loaded = withContext(Dispatchers.Default) { runCatching { LyricCache.get(id) }.getOrDefault(emptyList()) }
+            if (cachedTrackId == id) {
+                cachedLyrics = loaded
+                renderCurrent(force = true)
+            }
+        }
+    }
+
+    private fun renderCurrent(force: Boolean) {
+        val layer = displayLayer ?: return
+        val st = Now.state.value
+        val track = st.current
+        val rawPos = if (Now.remote) Now.position.value else Plat.impl.audio.position
+        val posMs = PipLyricState.syncPosMs(track?.id, rawPos)
+        val frame = PipLyricState.compute(
+            track = track,
+            lyrics = if (track?.id == cachedTrackId) cachedLyrics else emptyList(),
+            posMs = posMs,
+            playing = st.playing,
+            buffering = st.loading,
+            lineMode = DeskLyric.lineMode,
+            karaoke = DeskLyric.karaoke,
+        )
+        val qProg = (frame.progress * 200f).toInt()
+        val key = "${frame.main}|${frame.sub}|$qProg|${DeskLyric.colorIdx}|${DeskLyric.align}|${DeskLyric.bold}"
+        if (!force && key == lastRenderedKey) return
+        lastRenderedKey = key
+
+        if (layer.status == AVQueuedSampleBufferRenderingStatusFailed) layer.flush()
+        createSampleBuffer(frame)?.let { sb ->
+            try {
+                layer.enqueueSampleBuffer(sb)
+            } finally {
+                CFRelease(sb)
+            }
+        }
+    }
+
+    private fun accentUIColor(): UIColor {
+        val col = DeskLyric.COLORS.getOrNull(DeskLyric.colorIdx) ?: return UIColor.colorWithRed(0.36, 0.72, 1.0, 1.0)
+        return UIColor.colorWithRed(col.red.toDouble(), col.green.toDouble(), col.blue.toDouble(), 1.0)
+    }
+
+    private fun createSampleBuffer(frame: PipLyricFrame): CMSampleBufferRef? = memScoped {
+        val pbVar = alloc<CVPixelBufferRefVar>()
+        val emptyDict = CFDictionaryCreate(kCFAllocatorDefault, null, null, 0, null, null)
+        val attrs = CFDictionaryCreateMutable(kCFAllocatorDefault, 1, null, null)
+        if (attrs != null && emptyDict != null) {
+            CFDictionarySetValue(attrs, kCVPixelBufferIOSurfacePropertiesKey, emptyDict)
+        }
+        val status = CVPixelBufferCreate(
+            kCFAllocatorDefault,
+            W.toULong(),
+            H.toULong(),
+            kCVPixelFormatType_32BGRA,
+            attrs,
+            pbVar.ptr,
+        )
+        if (emptyDict != null) CFRelease(emptyDict)
+        if (attrs != null) CFRelease(attrs)
+        if (status != kCVReturnSuccess) return null
+        val pb = pbVar.value ?: return null
+
+        var fmt: CMVideoFormatDescriptionRef? = null
+        var sb: CMSampleBufferRef? = null
+        try {
+            CVPixelBufferLockBaseAddress(pb, 0uL)
+            try {
+                val base = CVPixelBufferGetBaseAddress(pb) ?: return null
+                val bpr = CVPixelBufferGetBytesPerRow(pb)
+                val cs = CGColorSpaceCreateDeviceRGB() ?: return null
+                val bitmapInfo = kCGBitmapByteOrder32Little or CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst.value
+                val ctx = CGBitmapContextCreate(base, W.toULong(), H.toULong(), 8uL, bpr, cs, bitmapInfo)
+                CGColorSpaceRelease(cs)
+                if (ctx == null) return null
+                try {
+                    drawFrame(ctx, frame)
+                } finally {
+                    CGContextRelease(ctx)
+                }
+            } finally {
+                CVPixelBufferUnlockBaseAddress(pb, 0uL)
+            }
+
+            val fmtVar = alloc<CMVideoFormatDescriptionRefVar>()
+            if (CMVideoFormatDescriptionCreateForImageBuffer(kCFAllocatorDefault, pb, fmtVar.ptr) != 0) return null
+            fmt = fmtVar.value ?: return null
+
+            val timing = alloc<CMSampleTimingInfo>()
+            timing.duration = CMTimeMake(1L, 30)
+            timing.presentationTimeStamp = CMClockGetTime(CMClockGetHostTimeClock())
+            timing.decodeTimeStamp = kCMTimeInvalid.readValue()
+
+            val sbVar = alloc<CMSampleBufferRefVar>()
+            if (CMSampleBufferCreateReadyWithImageBuffer(kCFAllocatorDefault, pb, fmt, timing.ptr, sbVar.ptr) != 0) return null
+            sb = sbVar.value ?: return null
+
+            val attachments = CMSampleBufferGetSampleAttachmentsArray(sb, true)
+            if (attachments != null && CFArrayGetCount(attachments) > 0) {
+                val dict = CFArrayGetValueAtIndex(attachments, 0)?.reinterpret<__CFDictionary>()
+                if (dict != null) {
+                    CFDictionarySetValue(dict, kCMSampleAttachmentKey_DisplayImmediately, kCFBooleanTrue)
+                }
+            }
+            return sb.also { sb = null }
+        } finally {
+            if (sb != null) CFRelease(sb)
+            if (fmt != null) CFRelease(fmt)
+            CVPixelBufferRelease(pb)
+        }
+    }
+
+    private fun drawFrame(ctx: CGContextRef, frame: PipLyricFrame) {
+        // CoreGraphics 默认原点在左下角；翻转坐标系以便 UIKit NSString 自上而下绘制
+        CGContextTranslateCTM(ctx, 0.0, H.toDouble())
+        CGContextScaleCTM(ctx, 1.0, -1.0)
+        UIGraphicsPushContext(ctx)
+        try {
+            // 深色圆角条底色，浅/深壁纸上均清晰可读
+            UIColor.colorWithRed(0.08, 0.09, 0.12, 1.0).setFill()
+            CGContextFillRect(ctx, CGRectMake(0.0, 0.0, W.toDouble(), H.toDouble()))
+
+            val maxW = W.toDouble() - PAD_X * 2.0
+            val mainFont = if (DeskLyric.bold) UIFont.boldSystemFontOfSize(46.0) else UIFont.systemFontOfSize(46.0)
+            val subFont = UIFont.systemFontOfSize(30.0)
+            val mainNs = NSString.create(string = frame.main)
+            val baseAttrs = mapOf<Any?, Any?>(
+                NSFontAttributeName to mainFont,
+                NSForegroundColorAttributeName to UIColor.colorWithWhite(1.0, if (frame.hasLyrics) 0.45 else 0.72),
+            )
+            val hiAttrs = mapOf<Any?, Any?>(
+                NSFontAttributeName to mainFont,
+                NSForegroundColorAttributeName to accentUIColor(),
+            )
+            val mainSize = mainNs.sizeWithAttributes(baseAttrs)
+            val mw = mainSize.useContents { width }
+            val mh = mainSize.useContents { height }
+
+            val hasSub = frame.sub.isNotEmpty()
+            val mainY = if (hasSub) 38.0 else (H.toDouble() - mh) / 2.0
+            val shift = PipLyricState.scrollOffset(mw.toFloat(), maxW.toFloat(), frame.progress).toDouble()
+            val mainX = if (mw <= maxW) {
+                when (DeskLyric.align) {
+                    1 -> PAD_X
+                    2 -> W.toDouble() - PAD_X - mw
+                    else -> (W.toDouble() - mw) / 2.0
+                }
+            } else {
+                PAD_X - shift
+            }
+
+            // 裁切到水平安全区画底字，再按逐字进度裁切画高亮字
+            CGContextSaveGState(ctx)
+            CGContextClipToRect(ctx, CGRectMake(PAD_X, 0.0, maxW, H.toDouble()))
+            mainNs.drawAtPoint(CGPointMake(mainX, mainY), withAttributes = baseAttrs)
+            if (frame.hasLyrics && frame.progress > 0f) {
+                val clipW = (mw * frame.progress.toDouble()).coerceAtLeast(0.0)
+                CGContextClipToRect(ctx, CGRectMake(mainX, 0.0, clipW, H.toDouble()))
+                mainNs.drawAtPoint(CGPointMake(mainX, mainY), withAttributes = hiAttrs)
+            }
+            CGContextRestoreGState(ctx)
+
+            if (hasSub) {
+                val subNs = NSString.create(string = frame.sub)
+                val para = NSMutableParagraphStyle().apply {
+                    alignment = when (DeskLyric.align) {
+                        1 -> NSTextAlignmentLeft
+                        2 -> NSTextAlignmentRight
+                        else -> NSTextAlignmentCenter
+                    }
+                    lineBreakMode = NSLineBreakByTruncatingTail
+                }
+                val subAttrs = mapOf<Any?, Any?>(
+                    NSFontAttributeName to subFont,
+                    NSForegroundColorAttributeName to UIColor.colorWithWhite(1.0, 0.58),
+                    NSParagraphStyleAttributeName to para,
+                )
+                subNs.drawInRect(CGRectMake(PAD_X, 118.0, maxW, 48.0), withAttributes = subAttrs)
+            }
+        } finally {
+            UIGraphicsPopContext()
+        }
+    }
+
+    private class PipDelegate : NSObject(), AVPictureInPictureControllerDelegateProtocol {
+        override fun pictureInPictureControllerDidStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+            renderCurrent(force = true)
+        }
+
+        override fun pictureInPictureControllerDidStopPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+            // 关闭画中画只关歌词浮窗，不打断音乐播放
+            stop(updatePref = true)
+        }
+
+        override fun pictureInPictureController(
+            pictureInPictureController: AVPictureInPictureController,
+            failedToStartPictureInPictureWithError: NSError,
+        ) {
+            stop(updatePref = true)
+        }
+    }
+
+    private class PlaybackDelegate : NSObject(), AVPictureInPictureSampleBufferPlaybackDelegateProtocol {
+        override fun pictureInPictureController(pictureInPictureController: AVPictureInPictureController, setPlaying: Boolean) {
+            val cur = Now.state.value.playing
+            if (setPlaying != cur) Ctl.toggle()
+            pictureInPictureController.invalidatePlaybackState()
+        }
+
+        override fun pictureInPictureControllerTimeRangeForPlayback(pictureInPictureController: AVPictureInPictureController): CValue<CMTimeRange> =
+            CMTimeRangeMake(start = kCMTimeZero.readValue(), duration = kCMTimePositiveInfinity.readValue())
+
+        override fun pictureInPictureControllerIsPlaybackPaused(pictureInPictureController: AVPictureInPictureController): Boolean =
+            !Now.state.value.playing
+
+        override fun pictureInPictureController(
+            pictureInPictureController: AVPictureInPictureController,
+            didTransitionToRenderSize: CValue<CMVideoDimensions>,
+        ) {
+            renderCurrent(force = true)
+        }
+
+        override fun pictureInPictureController(
+            pictureInPictureController: AVPictureInPictureController,
+            skipByInterval: CValue<CMTime>,
+            completionHandler: () -> Unit,
+        ) {
+            completionHandler()
+        }
+    }
+}
