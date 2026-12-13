@@ -49,6 +49,7 @@ import cc.catsuki.nekoplay.TagRow
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.ChipRow
+import cc.catsuki.nekoplay.IconHit
 import cc.catsuki.nekoplay.fmt
 import cc.catsuki.nekoplay.mix.MixAnalysis
 import cc.catsuki.nekoplay.mix.MixEq
@@ -118,6 +119,7 @@ import kotlinx.coroutines.withContext
 
     Column(Modifier.padding(top = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            SegmentNav(index, st.queue.size, nav)
             Box(Modifier.weight(1f))
             if (saved != null) { LinkBtn("还原") { MixPlanner.savePair(out.id, inn.id, null); style = MixPlanner.style; outAt = null; inAt = null }; Spacer(Modifier.width(8.dp)) }
             LinkBtn("设为默认") { MixPlanner.setDefault(style.copy(preset = if (style.preset == MixPreset.CUSTOM) MixPreset.CUSTOM else style.preset)); nav.toast = tr("没单独设置过的歌之间都用这个过渡") }
@@ -187,6 +189,15 @@ import kotlinx.coroutines.withContext
         }
         T(tr("拖动上下两条波形可以改两首歌对齐的位置，松手会吸附到拍子上"), 12, p.s, lines = 2, modifier = Modifier.padding(top = 8.dp))
     }
+}
+
+/** 整单混音里一段一段往前 / 往后切：换掉栈顶这一页，返回还是回到整单页 */
+@Composable private fun SegmentNav(index: Int, size: Int, nav: cc.catsuki.nekoplay.Nav) {
+    val p = c
+    fun go(i: Int) { if (i in 0 until size - 1 && nav.stack.isNotEmpty()) nav.stack[nav.stack.lastIndex] = Page.Mix(i) }
+    IconHit(NIcons.back, 14.dp, if (index > 0) p.k else p.l1) { go(index - 1) }
+    T("${index + 1}/${(size - 1).coerceAtLeast(1)}", 12, p.s, 700, mono = true)
+    IconHit(NIcons.chevronRight, 14.dp, if (index < size - 2) p.k else p.l1) { go(index + 1) }
 }
 
 @Composable private fun TrackLine(t: Track, a: TrackAnalysis?) {

@@ -73,4 +73,30 @@ class MixEditorTest {
             System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() }.resolve("mix-editor.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         } finally { scene.close(); Engine.state.value = keep; MixPlanner.draft = null }
     }
+
+    /** MIX 首页：三首歌两段过渡，第一段单独设置过；设了 SHOT_DIR 时存图 */
+    @Test fun rendersSet() {
+        TestEnv.init()
+        MixPlanner.load()
+        val ts = listOf(Track("mix-set-1", "Midnight Drive", "Neon Cats", "", 60_000, null),
+            Track("mix-set-2", "Sunrise Loop", "Paw Collective", "", 60_000, null),
+            Track("mix-set-3", "Afterglow", "Whisker Unit", "", 60_000, null))
+        MixAnalysis.remember(ts[0].id, MixDsp.analyze(song(124.0, 60, listOf(60, 64, 67))))
+        MixAnalysis.remember(ts[1].id, MixDsp.analyze(song(126.0, 60, listOf(57, 60, 64))))
+        MixAnalysis.remember(ts[2].id, MixDsp.analyze(song(140.0, 60, listOf(62, 66, 69))))
+        MixPlanner.savePair(ts[0].id, ts[1].id, cc.catsuki.nekoplay.mix.MixPair(cc.catsuki.nekoplay.mix.MixStyle.of(cc.catsuki.nekoplay.mix.MixPreset.SWAP, 16)))
+        val keep = Engine.state.value
+        Engine.state.value = PlayState(queue = ts, index = 0, playing = false)
+        val nav = Nav()
+        val scene = ImageComposeScene(412 * 2, 1100 * 2, Density(2f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                Box(Modifier.fillMaxSize().background(Dark.page)) { cc.catsuki.nekoplay.ui.screens.MixSetPage() }
+            }
+        }
+        try {
+            var img = scene.render(0)
+            repeat(20) { img = scene.render((it + 1) * 50_000_000L) }
+            System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() }.resolve("mix-set.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+        } finally { scene.close(); Engine.state.value = keep; MixPlanner.savePair(ts[0].id, ts[1].id, null) }
+    }
 }
