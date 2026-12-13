@@ -323,8 +323,10 @@ fun listMeta(l: List<Track>) = "${two(l.size)} 首 · ${fmt(l.sumOf { it.duratio
 @Composable fun Avatar(size: Dp, font: Int) {
     val p by Store.profile.collectAsState()
     Box(Modifier.size(size).background(c.p).nb(1.dp, c.k), contentAlignment = Alignment.Center) {
-        if (p == null) T("猫", font, Color.White, 900)
-        else Plat.impl.AnimatedImage(p!!.avatar, Modifier.matchParentSize())
+        // 「猫」字垫在底下：头像还没加载出来或加载失败时显示它，不留一块空色块
+        T("猫", font, Color.White, 900)
+        val av = p?.avatar
+        if (!av.isNullOrBlank()) Plat.impl.AnimatedImage(av, Modifier.matchParentSize())
     }
 }
 

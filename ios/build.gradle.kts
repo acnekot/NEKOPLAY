@@ -15,6 +15,10 @@ fun genBuildMeta(dir: File, repoRoot: File): File {
 }
 val buildMetaDir = genBuildMeta(layout.buildDirectory.dir("generated/buildmeta").get().asFile, rootDir.parentFile)
 
+// 链接时发现库里有调用对不上（类被同名类顶掉、库版本不配套）就直接编译失败，
+// 免得悄悄换成运行时抛 IrLinkageError。0.8.3 iPad 一启动就闪退就是这么来的（#134）
+val linkCheck = "-Xpartial-linkage-loglevel=ERROR"
+
 kotlin {
     // 真机（arm64）与 Apple Silicon 模拟器（simulatorArm64），最低 iOS 14
     iosArm64 {
@@ -23,13 +27,13 @@ kotlin {
         binaries.executable {
             entryPoint = "cc.catsuki.nekoplay.main"
             baseName = "NEKOPLAY"
-            freeCompilerArgs += listOf("-Xbinary=bundleId=cc.catsuki.nekoplay", "-Xoverride-konan-properties=minVersion.ios=14.0")
+            freeCompilerArgs += listOf("-Xbinary=bundleId=cc.catsuki.nekoplay", "-Xoverride-konan-properties=minVersion.ios=14.0", linkCheck)
         }
         // Xcode 工程（iosApp/）用的静态框架：Swift 入口调用 MainViewController()
         binaries.framework {
             baseName = "NekoApp"
             isStatic = true
-            freeCompilerArgs += listOf("-Xbinary=bundleId=cc.catsuki.nekoplay.kit", "-Xoverride-konan-properties=minVersion.ios=14.0")
+            freeCompilerArgs += listOf("-Xbinary=bundleId=cc.catsuki.nekoplay.kit", "-Xoverride-konan-properties=minVersion.ios=14.0", linkCheck)
         }
     }
     iosSimulatorArm64 {
@@ -52,6 +56,9 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
                 implementation("io.coil-kt.coil3:coil-compose:3.3.0")
                 implementation("io.coil-kt.coil3:coil-network-ktor3:3.3.0")
+                // 用真正的 Okio（Coil 也靠它读写缓存）。不要再在 ios/src 里自己写 okio 包下的类：
+                // 和库里的同名类撞上后，链接时库里的代码会被换成 IrLinkageError，一用图片就闪退（#134）
+                implementation("com.squareup.okio:okio:3.15.0")
                 implementation("io.ktor:ktor-client-darwin:3.3.1")
                 implementation("io.github.dokar3:quickjs-kt:1.0.18")
             }
