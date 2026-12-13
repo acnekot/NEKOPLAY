@@ -80,7 +80,7 @@ object HeadsetControl {
         enabled = kv.getBoolean("headset_ctrl", true)
     }
 
-    fun setEnabled(on: Boolean) {
+    fun updateEnabled(on: Boolean) {
         ensureLoaded()
         enabled = on
         if (!on) tracker.reset()

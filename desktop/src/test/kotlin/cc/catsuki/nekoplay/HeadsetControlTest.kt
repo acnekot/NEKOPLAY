@@ -12,7 +12,7 @@ class HeadsetControlTest {
     @BeforeTest
     fun setUp() {
         TestEnv.init()
-        HeadsetControl.setEnabled(true)
+        HeadsetControl.updateEnabled(true)
     }
 
     @Test
@@ -44,10 +44,10 @@ class HeadsetControlTest {
     @Test
     fun respectsEnabledPreference() {
         assertTrue(HeadsetControl.isEnabled)
-        HeadsetControl.setEnabled(false)
+        HeadsetControl.updateEnabled(false)
         assertFalse(HeadsetControl.isEnabled)
         assertFalse(HeadsetControl.handleButtonPress())
-        HeadsetControl.setEnabled(true)
+        HeadsetControl.updateEnabled(true)
         assertTrue(HeadsetControl.isEnabled)
     }
 }
