@@ -133,7 +133,9 @@ tasks.register("archCheck") {
     doLast {
         val sharedRoot = rootDir.parentFile.resolve("shared/src/cc/catsuki/nekoplay")
         val errors = mutableListOf<String>()
+        // 纯翻译词典文件（I18n*Dict.kt）豁免 400 行上限，避免为了凑行数硬拆导致后合并词条覆盖前面译文
         sharedRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
+            if (f.name.startsWith("I18n") && f.name.endsWith("Dict.kt")) return@forEach
             val lines = f.readLines()
             if (lines.size > 400) errors += "${f.relativeTo(sharedRoot)}: ${lines.size} lines (> 400)"
         }
@@ -149,6 +151,8 @@ tasks.register("archCheck") {
         uiFiles.filter { it !in sharedFiles }.forEach { errors += "archCheck: uiFiles lists missing file $it; remove it from desktop/build.gradle.kts" }
         val nonUiFiles = sharedFiles.filter { f -> f !in uiFiles && uiDirs.none { f.startsWith(it) } }
         val uiSymRegex = Regex("""\b(UiPref|ThemePref|Look|Monet|LocalNav|SheetSpec|SheetItem|SwitchRow|NavRow|SetLine)\b""")
+        // 剥离注释与字符串字面量后再检查 UI 符号，避免注释里提文件名或英文译文里出现 "Look" 等词被误杀
+        val stripCommentsAndStrings = Regex("/\\*[\\s\\S]*?\\*/|//[^\\n]*|\"\"\"[\\s\\S]*?\"\"\"|\"(?:\\\\.|[^\"\\\\])*\"")
         for (name in nonUiFiles) {
             val f = sharedRoot.resolve(name)
             val text = f.readText()
@@ -160,8 +164,9 @@ tasks.register("archCheck") {
                     errors += "$name:${idx + 1} forbidden UI import: $line"
                 }
             }
-            if ("@Composable" in text) errors += "$name contains @Composable"
-            uiSymRegex.findAll(text).map { it.value }.distinct().forEach { sym ->
+            val codeOnly = stripCommentsAndStrings.replace(text, " ")
+            if ("@Composable" in codeOnly) errors += "$name contains @Composable"
+            uiSymRegex.findAll(codeOnly).map { it.value }.distinct().forEach { sym ->
                 errors += "$name references UI symbol '$sym'"
             }
         }
