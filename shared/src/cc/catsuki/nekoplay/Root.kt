@@ -298,28 +298,34 @@ object Boot {
 
 /** 独立作用域：每秒刷新性能数据只重组这个小浮窗，不牵连整个 Root */
 @Composable private fun PerfOverlay(modifier: Modifier) {
+    val active by Perf.active.collectAsState(false)
+    if (active && Plat.impl.name != "android") PerfFrameCounter()
     val po by Perf.overlay.collectAsState()
     if (!po) return
-    // 桌面版没有系统帧统计：浮窗开着时自己数帧。
-    // 刷新周期取最近 120 帧的中位数（60Hz 稳在 16.7ms，120Hz 稳在 8.3ms，不会被单次提前提交的短帧带偏误报掉帧），
-    // 间隔超过 1.5 倍算掉帧；超过 0.5 秒的空档是窗口在后台 / 被系统节流，不算
-    if (Plat.isDesktop) LaunchedEffect(Unit) {
-        var last = 0L
-        val win = ArrayDeque<Long>()
-        while (true) androidx.compose.runtime.withFrameNanos { t ->
-            val d = t - last
-            if (last != 0L && d < 500_000_000L) {
-                win.addLast(d); if (win.size > 120) win.removeFirst()
-                val period = if (win.size >= 10) win.sorted()[win.size / 2].coerceIn(7_000_000L, 18_000_000L) else 16_666_667L
-                Perf.frame(d, 0, win.size >= 10 && d > period * 3 / 2)
-            }
-            last = t
-        }
-    }
     val ps by Perf.stat.collectAsState()
+    val text = Perf.overlayText(ps)
+    if (text.isEmpty()) return
     Box(modifier.background(Color(0xCC000000)).padding(horizontal = 6.dp, vertical = 4.dp)) {
-        T(if (Plat.isDesktop) "CPU %.0f%%  %dfps\n帧 %.1fms 掉帧%d/s\n内存 %dM".format(ps.cpu, ps.fps, ps.frameMs, ps.jank, ps.pss)
-          else "CPU %.0f%%  %dfps\n帧 %.1f GPU %.1fms 掉帧%d/s\nGPU %s  PSS %dM".format(ps.cpu, ps.fps, ps.frameMs, ps.gpuMs, ps.jank, ps.gpu ?: "-", ps.pss), 10, Color.White, mono = true, lines = 3, lh = 1.3f)
+        T(text, 10, Color.White, mono = true, lines = 3, lh = 1.3f)
+    }
+}
+
+/**
+ * 桌面版和 iOS 没有系统帧统计：性能浮窗或设置页性能区开着时自己数帧（安卓用系统 FrameMetrics）。
+ * 刷新周期取最近 120 帧的中位数（60Hz 稳在 16.7ms，120Hz 稳在 8.3ms，不会被单次提前提交的短帧带偏误报掉帧），
+ * 间隔超过 1.5 倍算掉帧；超过 0.5 秒的空档是窗口在后台 / 被系统节流，不算
+ */
+@Composable private fun PerfFrameCounter() = LaunchedEffect(Unit) {
+    var last = 0L
+    val win = ArrayDeque<Long>()
+    while (true) androidx.compose.runtime.withFrameNanos { t ->
+        val d = t - last
+        if (last != 0L && d < 500_000_000L) {
+            win.addLast(d); if (win.size > 120) win.removeFirst()
+            val period = if (win.size >= 10) win.sorted()[win.size / 2].coerceIn(7_000_000L, 18_000_000L) else 16_666_667L
+            Perf.frame(d, 0, win.size >= 10 && d > period * 3 / 2)
+        }
+        last = t
     }
 }
 

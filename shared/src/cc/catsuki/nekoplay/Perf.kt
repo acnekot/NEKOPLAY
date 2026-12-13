@@ -10,17 +10,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 
+/**
+ * 一次性能采样。null = 这台设备 / 这个平台读不到这一项（界面上整项不显示，不再显示 0 或「不可读」）。
+ * 例：iOS 没有 GPU 耗时和 GPU 占用率，桌面版没有 GPU 耗时，安卓 12 以下没有 GPU 耗时
+ */
 data class PerfStat(
-    val cpu: Float = 0f,
-    val cpuPeak: Float = 0f,
-    val fps: Int = 0,
-    val frameMs: Float = 0f,
-    val gpuMs: Float = 0f,
-    val jank: Int = 0,
+    val cpu: Float? = null,
+    val cpuPeak: Float? = null,
+    val fps: Int? = null,
+    val frameMs: Float? = null,
+    val gpuMs: Float? = null,
+    val jank: Int? = null,
     val gpu: String? = null,
-    val pss: Long = 0,
-    val heapMb: Long = 0,
-    val coldStartMs: Long = 0,
+    val pss: Long? = null,
+    val heapMb: Long? = null,
+    val coldStartMs: Long? = null,
+    /** 至少采过一次（还没采样时什么都不知道，不能据此判断「读不到」） */
+    val sampled: Boolean = false,
 )
 
 /** 性能监测：每秒统计本进程 CPU、实际渲染帧数、每帧耗时和 GPU 耗时（系统 FrameMetrics）、卡顿帧、内存（RSS/堆）与冷启动耗时 */
@@ -32,6 +38,8 @@ object Perf {
     /** 当前是否需要采样（安卓据此挂 / 摘 FrameMetrics 监听） */
     val active = combine(overlay, watchers) { o, w -> o || w > 0 }
     private var frames = 0; private var totalNs = 0L; private var gpuNs = 0L; private var jank = 0
+    /** 有没有平台给过帧数据 / GPU 耗时：从来没给过就当这台设备读不到 */
+    private var framed = false; private var gpuTimed = false
     private var lastTicks = -1L; private var lastAt = 0L; private var peak = 0f
     private var launchNs = 0L
     @kotlin.concurrent.Volatile var coldStartMs: Long = 0L
@@ -51,7 +59,10 @@ object Perf {
 
     /** 平台每渲染一帧调用一次：总耗时、GPU 耗时、是否超时（卡顿） */
     fun frame(totalNs: Long, gpuNs: Long, late: Boolean) {
-        synchronized(lock) { frames++; this.totalNs += totalNs; this.gpuNs += gpuNs; if (late) jank++ }
+        synchronized(lock) {
+            frames++; this.totalNs += totalNs; this.gpuNs += gpuNs; if (late) jank++
+            framed = true; if (gpuNs > 0) gpuTimed = true
+        }
     }
 
     fun start() = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -61,26 +72,48 @@ object Perf {
                 lastTicks = -1L; synchronized(lock) { frames = 0; totalNs = 0; gpuNs = 0; jank = 0 }
             }
             delay(1000)
-            var cpu = 0f
+            var cpu: Float? = null
             runCatching {
                 val s = File("/proc/self/stat").readText()
                 val f = s.substring(s.lastIndexOf(')') + 2).split(' ')
                 val ticks = f[11].toLong() + f[12].toLong()
                 val now = System.nanoTime()
-                if (lastTicks >= 0) cpu = (ticks - lastTicks) / 100f / ((now - lastAt) / 1e9f) / cores * 100
+                cpu = if (lastTicks >= 0) (ticks - lastTicks) / 100f / ((now - lastAt) / 1e9f) / cores * 100 else 0f
                 lastTicks = ticks; lastAt = now
             }
-            if (cpu > peak) peak = cpu
-            var pss = runCatching { File("/proc/self/smaps_rollup").readLines().first { it.startsWith("Pss:") }.split(Regex("\\s+"))[1].toLong() / 1024 }.getOrDefault(0)
-            // 桌面版（Windows / macOS 没有 /proc）：用 JVM 的系统接口
-            runCatching { Plat.impl.cpuMem() }.getOrNull()?.let { (c0, m) -> cpu = c0; pss = m }
-            if (cpu > peak) peak = cpu
+            var mem = runCatching { procMemMb() }.getOrNull()
+            // 桌面版 / iOS 没有 /proc：用平台自己的接口
+            runCatching { Plat.impl.cpuMem() }.getOrNull()?.let { (c0, m) -> cpu = c0; mem = m }
+            cpu?.let { if (it > peak) peak = it }
             val heap = runCatching { Plat.impl.heapMb() }.getOrDefault(0L)
             synchronized(lock) {
-                stat.value = PerfStat(cpu, peak, frames, if (frames == 0) 0f else totalNs / frames / 1e6f, if (frames == 0) 0f else gpuNs / frames / 1e6f, jank, gpu(), pss, heap, coldStartMs)
+                stat.value = sample(cpu, peak, mem, heap)
                 frames = 0; totalNs = 0; gpuNs = 0; jank = 0   // 掉帧数按每秒算，不累计
             }
         }
+    }
+
+    private fun sample(cpu: Float?, peak: Float, mem: Long?, heap: Long) = PerfStat(
+        cpu = cpu, cpuPeak = cpu?.let { peak },
+        fps = if (framed) frames else null,
+        frameMs = if (framed) (if (frames == 0) 0f else totalNs / frames / 1e6f) else null,
+        gpuMs = if (gpuTimed) (if (frames == 0) 0f else gpuNs / frames / 1e6f) else null,
+        jank = if (framed) jank else null,
+        gpu = gpu(),
+        pss = mem?.takeIf { it > 0 },
+        heapMb = heap.takeIf { it > 0 },
+        coldStartMs = coldStartMs.takeIf { it > 0 },
+        sampled = true,
+    )
+
+    /** 安卓：PSS（smaps_rollup，安卓 10+），读不到退回 RSS（/proc/self/status） */
+    private fun procMemMb(): Long? {
+        val rollup = runCatching {
+            File("/proc/self/smaps_rollup").readLines().first { it.startsWith("Pss:") }.split(Regex("\\s+"))[1].toLong() / 1024
+        }.getOrNull()
+        return rollup ?: runCatching {
+            File("/proc/self/status").readLines().first { it.startsWith("VmRSS") }.split(Regex("\\s+"))[1].toLong() / 1024
+        }.getOrNull()
     }
 
     private val gpuPaths = listOf("/sys/kernel/ged/hal/gpu_utilization", "/sys/class/misc/mali0/device/utilization", "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage", "/sys/kernel/gpu/gpu_busy")
@@ -89,6 +122,37 @@ object Perf {
         return null
     }
 
-    fun line(s: PerfStat) = if (Plat.isDesktop) "CPU %.1f%%（峰值 %.0f%%）· %d 帧/秒\n每帧间隔 %.1fms · 掉帧 %d/秒\nRSS %dMB（堆 %dMB）· 启动 %dms".format(s.cpu, s.cpuPeak, s.fps, s.frameMs, s.jank, s.pss, s.heapMb, s.coldStartMs)
-        else "CPU %.1f%%（峰值 %.0f%%）· %d 帧/秒\n每帧间隔 %.1fms · GPU %.1fms · 掉帧 %d/秒\n内存 %dMB · 启动 %dms · GPU %s".format(s.cpu, s.cpuPeak, s.fps, s.frameMs, s.gpuMs, s.jank, s.pss, s.coldStartMs, s.gpu ?: "不可读")
+    /** 设置页性能区：只列读得到的项，读不到的整项不显示；一行都没有就返回空串 */
+    fun line(s: PerfStat, desktop: Boolean = Plat.isDesktop): String {
+        val mem = if (desktop) s.pss?.let { m -> "RSS ${m}MB" + (s.heapMb?.let { "（堆 ${it}MB）" } ?: "") }
+            else s.pss?.let { "内存 ${it}MB" }
+        return rows(
+            listOf(s.cpu?.let { "CPU %.1f%%（峰值 %.0f%%）".format(it, s.cpuPeak ?: it) }, s.fps?.let { "$it 帧/秒" }),
+            listOf(s.frameMs?.let { "每帧间隔 %.1fms".format(it) }, s.gpuMs?.let { "GPU %.1fms".format(it) }, s.jank?.let { "掉帧 $it/秒" }),
+            listOf(mem, s.coldStartMs?.let { "启动 ${it}ms" }, s.gpu?.let { "GPU $it" }),
+        )
+    }
+
+    /** 左下角性能浮窗（更紧凑），规则同 [line] */
+    fun overlayText(s: PerfStat): String = rows(
+        listOf(s.cpu?.let { "CPU %.0f%%".format(it) }, s.fps?.let { "${it}fps" }),
+        listOf(s.frameMs?.let { "帧 %.1fms".format(it) }, s.gpuMs?.let { "GPU %.1fms".format(it) }, s.jank?.let { "掉帧$it/s" }),
+        listOf(s.gpu?.let { "GPU $it" }, s.pss?.let { "内存 ${it}M" }),
+        sep = "  ",
+    )
+
+    /** 浮窗里能显示的项（给开关的说明文字用）；没采样过时按常见情况猜 */
+    fun overlayItems(s: PerfStat): List<String> =
+        if (!s.sampled) listOf("CPU", "帧率", "内存")
+        else listOfNotNull(s.cpu?.let { "CPU" }, s.fps?.let { "帧率" }, s.pss?.let { "内存" }, (s.gpu ?: s.gpuMs)?.let { "GPU" })
+
+    /** 采样过且一项都读不到时，浮窗没有意义：设置里不给开关 */
+    fun overlayUseful(s: PerfStat) = !s.sampled || overlayText(s).isNotEmpty()
+
+    /** 每行用分隔符拼起来；前一项以全角括号结尾时省掉分隔符前的空格（「（峰值 40%）· 60 帧/秒」） */
+    private fun rows(vararg rows: List<String?>, sep: String = " · ") = rows.map { r ->
+        r.filterNotNull().fold("") { acc, part ->
+            when { acc.isEmpty() -> part; acc.endsWith("）") -> acc + sep.trimStart() + part; else -> acc + sep + part }
+        }
+    }.filter { it.isNotEmpty() }.joinToString("\n")
 }

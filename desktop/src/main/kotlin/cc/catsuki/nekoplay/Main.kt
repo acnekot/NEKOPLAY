@@ -50,7 +50,7 @@ fun main() {
             for (sec in 1..20) {
                 Thread.sleep(1000)
                 val s = Perf.stat.value
-                out.appendText("t=${sec}s coldStartMs=${s.coldStartMs} rssMB=${s.pss} heapMB=${s.heapMb} cpu=${"%.2f".format(s.cpu)}% fps=${s.fps} jank=${s.jank}\n")
+                out.appendText("t=${sec}s coldStartMs=${s.coldStartMs ?: 0} rssMB=${s.pss ?: 0} heapMB=${s.heapMb ?: 0} cpu=${"%.2f".format(s.cpu ?: 0f)}% fps=${s.fps ?: 0} jank=${s.jank ?: 0}\n")
             }
         }.apply { isDaemon = true; name = "perf-bench" }.start()
     }
