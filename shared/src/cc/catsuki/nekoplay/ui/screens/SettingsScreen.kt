@@ -129,6 +129,7 @@ import kotlinx.coroutines.withContext
         }
        }
        "storage" -> {
+        if (Features.on("dl")) item { NavRow("边听边存", "播放时自动保存已缓存的歌曲到本地", if (ListenSave.anyOn) "开" else "关") { nav.push(Page.ListenSave) } }
         if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }) { dirSheet(nav) } }
         if (Features.on("dl")) item { val dls by Downloads.items.collectAsState(); NavRow("本地下载", "按当前音质下载，附带歌词", "${dls.size} 首") { nav.push(Page.DlList) } }
         if (Features.on("local")) item { val loc by LocalMusic.list.collectAsState(); NavRow("本地音乐", "扫描手机 / 电脑里的歌", "${loc.size} 首") { nav.push(Page.Local) } }
