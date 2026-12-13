@@ -9,7 +9,6 @@ on:
 jobs:
   arch-and-desktop:
     runs-on: ubuntu-latest
-    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -19,20 +18,8 @@ jobs:
         with: { repository: acnekot/NEKOPLAY_PLUGINS, path: _plugins }
       - name: 架构守门检查 + 桌面端编译与单测
         working-directory: desktop
-        env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins", SHOT_DIR: "${{ github.workspace }}/_shots" }
+        env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins" }
         run: chmod +x gradlew && ./gradlew archCheck compileKotlin test --no-daemon
-      # 临时（合并前去掉）：再按 main 渲染一次过渡编辑页，前后两张截图推回 PR 分支的 .shots/ 做对比
-      - name: 临时：前后截图推回 PR 分支
-        if: github.event_name == 'pull_request'
-        env: { BASE: "${{ github.event.pull_request.base.sha }}", HEAD_SHA: "${{ github.event.pull_request.head.sha }}", REF: "${{ github.head_ref }}" }
-        run: |
-          git fetch --depth 1 origin "$BASE" && git worktree add "$RUNNER_TEMP/base" "$BASE"
-          cp desktop/src/test/kotlin/cc/catsuki/nekoplay/MixEditorTest.kt "$RUNNER_TEMP/base/desktop/src/test/kotlin/cc/catsuki/nekoplay/"
-          (cd "$RUNNER_TEMP/base/desktop" && chmod +x gradlew && SHOT_DIR="$RUNNER_TEMP/before" ./gradlew test --tests '*MixEditorTest*' --no-daemon)
-          git fetch --depth 1 origin "$REF" && git checkout -B shots FETCH_HEAD
-          mkdir -p .shots && cp "$RUNNER_TEMP/before/mix-editor.png" .shots/before.png && cp _shots/mix-editor.png .shots/after.png
-          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .shots && git commit -m "CI 截图 ${HEAD_SHA::7}（临时）" && git push origin HEAD:"$REF"
 
   # 桌面版主要在 Windows 上用；文件替换、计时这类问题只在 Windows 上出（#49），单测在 Windows 上也跑一遍
   windows-desktop-test:
