@@ -28,7 +28,6 @@ import kotlinx.coroutines.withContext
     val nav = LocalNav.current
     val prof by Store.profile.collectAsState()
     val prefs = remember { Plat.prefs("ui") }
-    val pctx = coil3.compose.LocalPlatformContext.current
     var cacheSize by remember { mutableStateOf(0L) }
     LaunchedEffect(nav.sheet) { cacheSize = withContext(Dispatchers.IO) { Engine.cacheBytes() } }
     var mem by remember { mutableStateOf("") }
@@ -85,7 +84,7 @@ import kotlinx.coroutines.withContext
         item { SecRow("歌词", if (Plat.isDesktop) "字号、滚动样式、逐字高亮、桌面歌词" else "字号、滚动样式、逐字高亮、通知栏歌词") { nav.push(Page.SetSub("lyric")) } }
         item { Group("PLAYBACK") }
         item { SecRow("播放", "音质、效果器、淡入淡出、无缝播放") { nav.push(Page.SetSub("play")) } }
-        item { SecRow("存储", "下载、本地音乐、播放缓存") { nav.push(Page.SetSub("storage")) } }
+        item { SecRow("存储", "下载、本地音乐、播放缓存、图片缓存") { nav.push(Page.SetSub("storage")) } }
         item { Group("EXTENSIONS") }
         item { val pl by Plugins.list.collectAsState(); NavRow("插件", "音源、歌词、动效、仪表插件", if (pl.isEmpty()) null else "${pl.count { Plugins.on(it.id) }}/${pl.size}") { nav.push(Page.PluginMgr) } }
         item {
@@ -114,14 +113,12 @@ import kotlinx.coroutines.withContext
         }
         if (MeterBar.available) {
             item { NavRow("音频仪表", "频谱、波形、相位、示波器、响度、瀑布频谱（由仪表插件提供）", MeterBar.current()?.title) { nav.push(Page.Meters) } }
+            // 手机上的仪表带、迷你条波形是「摆在哪」的问题，放在 设置 → 布局
             if (Plat.isDesktop) item { SwitchRow("桌面仪表条", "吸附在屏幕上 / 下边缘置顶显示；拖分隔线调宽度，右键切换布局和吸附位置", MeterBar.visible) { MeterBar.show(it) } }
-            else {
-                item { SwitchRow("播放页仪表带", "封面下面一条，左右滑切换仪表，点一下打开全屏仪表", MeterBar.strip) { MeterBar.showStrip(it) } }
-                item { SwitchRow("迷你播放条波形", "底部播放条上显示一条细波形", MeterBar.miniWave) { MeterBar.showMiniWave(it) } }
-            }
         }
         item { val ms = listOf(0, 150, 300, 800); SetLine("淡入淡出", "暂停、继续和切歌时音量渐变") { ChipRow(listOf("关", "短", "中", "长"), ms.indexOf(Engine.fadeMs).coerceAtLeast(0)) { Engine.setFade(ms[it]) } } }
         item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
+        if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
         if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {
             val m = cc.catsuki.nekoplay.mix.MixPlanner
             NavRow("混音过渡", "像 DJ 一样把整个歌单接起来：对齐节拍、交换低音；可以逐段调", if (m.on) m.style.preset.label else "关") { nav.push(Page.Mix()) }
@@ -129,7 +126,7 @@ import kotlinx.coroutines.withContext
        }
        "storage" -> {
         if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }) { dirSheet(nav) } }
-        if (Features.on("dl")) item { val dls by Downloads.items.collectAsState(); NavRow("本地下载", "按当前音质下载，附带歌词 · ${Downloads.dir.absolutePath}", "${dls.size} 首") { nav.push(Page.DlList) } }
+        if (Features.on("dl")) item { val dls by Downloads.items.collectAsState(); NavRow("本地下载", "按当前音质下载，附带歌词", "${dls.size} 首") { nav.push(Page.DlList) } }
         if (Features.on("local")) item { val loc by LocalMusic.list.collectAsState(); NavRow("本地音乐", "扫描手机 / 电脑里的歌", "${loc.size} 首") { nav.push(Page.Local) } }
         item {
             NavRow("播放缓存", "听过的歌存在本地，再听不用重新下载（上限 1GB）", "%.0f MB".format(cacheSize / 1048576.0)) {
@@ -138,6 +135,7 @@ import kotlinx.coroutines.withContext
                 }))
             }
         }
+        item { ImageCacheRow(nav) }
        }
        "desktop" -> {
         if (UiPref.isMac) item { SwitchRow("窗口圆角", "使用 macOS 原生不透明圆角窗口与系统阴影（关掉后为直角无边框窗口，重启后生效）", UiPref.round) { UiPref.round = it; UiPref.save(); nav.toast = "重启后生效" } }
@@ -167,7 +165,7 @@ import kotlinx.coroutines.withContext
         item { NavRow("备份 / 导入", "导出配置文件、从文件或剪贴板导入" + if (Features.on("webdav")) "，或备份到 WebDAV 网盘" else "", if (Backup.last > 0) java.text.SimpleDateFormat("MM-dd").format(java.util.Date(Backup.last)) else null) { nav.push(Page.Backup) } }
         if (Features.on("stats")) item { NavRow("听歌统计", "本机的播放次数和时长", null) { nav.push(Page.Stats) } }
        }
-       "adv" -> settingsAdvSection(nav, p, prefs, pctx, scope, mem, analysis) { analysis = it }
+       "adv" -> settingsAdvSection(nav, p, prefs, scope, mem, analysis) { analysis = it }
        "about" -> settingsAboutSection(nav, p, scope)
       }
       if (sec != null) pluginSettingsSection(sec, p, nav)
