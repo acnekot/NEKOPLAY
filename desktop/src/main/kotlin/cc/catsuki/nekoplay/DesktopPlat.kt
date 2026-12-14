@@ -61,6 +61,8 @@ class DesktopPlat : PlatImpl {
     override val mic: Mic get() = DesktopMic
     override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = MpvDecode.decode(url, sr, maxMs)
     override val lan: LanHost get() = LanServer
+    override val supportsTaskbarLyric: Boolean
+        get() = MacObjC.isMac || System.getProperty("os.name").orEmpty().lowercase().contains("win")
     override fun storageStats(): StorageStats? = runCatching {
         val total = filesDir.totalSpace
         val avail = filesDir.usableSpace

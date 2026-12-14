@@ -135,6 +135,25 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
         val style = PluginExtV4.deskLyricOverlays().firstOrNull { it.fullKey == DeskLyric.styleKey }?.title ?: tr("NEKOPLAY 经典")
         NavRow("桌面歌词设置", "样式、窗口外观、锁定与位置，以及插件样式的选项", style) { nav.push(Page.SetSub("desklyric")) }
     }
+    if (Plat.impl.supportsTaskbarLyric) {
+        item {
+            TaskbarLyric.ensureLoaded()
+            SwitchRow(
+                if (UiPref.isMac) "菜单栏歌词" else "任务栏歌词",
+                "在系统顶部菜单栏 / 任务栏显示实时歌词，鼠标移上去自动切换为播控按钮",
+                TaskbarLyric.on,
+            ) {
+                TaskbarLyric.updateOn(it)
+            }
+        }
+        if (TaskbarLyric.on) {
+            item {
+                NavRow("任务栏歌词设置", "最大宽度、悬停播控、超长句滚动与译文显示", "${TaskbarLyric.maxWidth}pt") {
+                    nav.push(Page.TaskbarLyric)
+                }
+            }
+        }
+    }
 }
 
 /** 图片缓存（封面、头像）：和播放缓存放在一起，清空时内存里的那份也一起清掉 */

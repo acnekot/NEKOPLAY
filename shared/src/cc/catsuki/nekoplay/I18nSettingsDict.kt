@@ -196,6 +196,24 @@ internal object I18nSettingsDict {
         "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
             "Sync current track and position across devices so you can resume anytime",
         "续播" to "Resume",
+        // TaskbarLyricPage.kt
+        "菜单栏歌词" to "Menu Bar Lyrics",
+        "任务栏歌词" to "Taskbar Lyrics",
+        "在系统顶部菜单栏 / 任务栏显示实时歌词，鼠标移上去自动切换为播控按钮" to
+            "Show live lyrics in the menu bar / taskbar and reveal playback controls on hover",
+        "任务栏歌词设置" to "Taskbar Lyrics Settings",
+        "最大宽度、悬停播控、超长句滚动与译文显示" to "Max width, hover controls, marquee scrolling, and translations",
+        "悬停显示播控按钮" to "Show Controls on Hover",
+        "鼠标移入歌词区域时就地切换为上一首 / 播放暂停 / 下一首 / 喜欢" to
+            "Replace lyrics inline with Previous / Play-Pause / Next / Like buttons on hover",
+        "无歌词时显示歌名" to "Show Title When No Lyrics",
+        "前奏或暂无歌词时显示「歌名 - 歌手」" to "Display \"Title - Artist\" during intros or when lyrics are unavailable",
+        "优先显示译文" to "Prefer Translation",
+        "有翻译歌词时优先在单行中显示译文" to "Show translated lyrics on the single line when available",
+        "超长句横向滚动" to "Marquee Long Lines",
+        "歌词超出最大宽度时随播放进度平滑滚动" to "Scroll lyrics smoothly when they exceed the max width",
+        "最大宽度" to "Max Width",
+        "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "Maximum horizontal width for menu bar / taskbar lyrics (160–480)",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -392,5 +410,23 @@ internal object I18nSettingsDict {
         "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
             "端末間で再生中の曲と位置を同期し、いつでもワンタップで続きから再生できます",
         "续播" to "続きから再生",
+        // TaskbarLyricPage.kt
+        "菜单栏歌词" to "メニューバー歌詞",
+        "任务栏歌词" to "タスクバー歌詞",
+        "在系统顶部菜单栏 / 任务栏显示实时歌词，鼠标移上去自动切换为播控按钮" to
+            "メニューバーやタスクバーに歌詞を表示し、ホバー時に再生コントロールへ切り替えます",
+        "任务栏歌词设置" to "タスクバー歌詞の設定",
+        "最大宽度、悬停播控、超长句滚动与译文显示" to "最大幅、ホバー操作、スクロール、翻訳表示の設定",
+        "悬停显示播控按钮" to "ホバー時に再生ボタンを表示",
+        "鼠标移入歌词区域时就地切换为上一首 / 播放暂停 / 下一首 / 喜欢" to
+            "カーソルを重ねると前へ / 再生・一時停止 / 次へ / お気に入りボタンに切り替わります",
+        "无歌词时显示歌名" to "歌詞がない時に曲名を表示",
+        "前奏或暂无歌词时显示「歌名 - 歌手」" to "イントロや歌詞がない時に「曲名 - アーティスト」を表示します",
+        "优先显示译文" to "翻訳を優先表示",
+        "有翻译歌词时优先在单行中显示译文" to "翻訳歌詞がある場合は 1 行表示で翻訳を優先します",
+        "超长句横向滚动" to "長い行を横スクロール",
+        "歌词超出最大宽度时随播放进度平滑滚动" to "最大幅を超える歌詞を再生に合わせて滑らかにスクロールします",
+        "最大宽度" to "最大幅",
+        "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "メニューバー / タスクバー歌詞の最大横幅（160–480）",
     )
 }
