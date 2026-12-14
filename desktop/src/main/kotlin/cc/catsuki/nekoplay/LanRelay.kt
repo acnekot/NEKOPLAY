@@ -16,6 +16,24 @@ internal object LanRelay {
 
     /** 测试用：替换真实的网络请求 */
     @Volatile internal var fetch: (url: String, range: String?, head: Boolean) -> Response = ::realFetch
+    @Volatile internal var fetchDirect: (url: String) -> Response = ::realFetchDirect
+
+    private fun realFetchDirect(url: String): Response =
+        SourceApi.http.newCall(Request.Builder().url(url).header("Range", "bytes=0-0").build()).execute()
+
+    /** 不带自定义请求头/Cookie 试拉第一个字节，确认音响可直接拉取直链 */
+    fun probeDirect(url: String): Long? {
+        if (!isWeb(url)) return null
+        return runCatching {
+            fetchDirect(url).use {
+                when (it.code) {
+                    206 -> it.header("Content-Range")?.substringAfterLast('/')?.trim()?.toLongOrNull() ?: -1L
+                    200 -> it.body?.contentLength() ?: -1L
+                    else -> null
+                }
+            }
+        }.getOrNull()
+    }
 
     private fun realFetch(url: String, range: String?, head: Boolean): Response {
         val b = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0")
@@ -72,7 +90,7 @@ internal object LanRelay {
      */
     fun respond(
         r: Remote, head: Boolean, rangeHeader: String?, keep: Boolean, mime: String, out: OutputStream,
-        alive: () -> Boolean, status: (Int, String, String) -> Boolean,
+        alive: () -> Boolean, status: (Int, String, String) -> Boolean, onBytes: (Long) -> Unit = {},
     ): Boolean {
         val (range, ok) = upstreamRange(rangeHeader, r.size)
         if (!ok) return status(416, "Range Not Satisfiable", "Content-Range: bytes */${r.size}\r\n")
@@ -87,7 +105,8 @@ internal object LanRelay {
             if (it.code == 416) return status(416, "Range Not Satisfiable", if (r.size >= 0) "Content-Range: bytes */${r.size}\r\n" else "")
             if (it.code != 200 && it.code != 206) return status(502, "Bad Gateway", "")
             val body = it.body ?: return status(502, "Bad Gateway", "")
-            val len = body.contentLength()
+            val bodyLen = body.contentLength()
+            val len = if (bodyLen >= 0) bodyLen else if (it.code == 200 && range == null) r.size else -1L
             // 不知道长度时只能读到音源断开为止，这条连接用完就关
             val reuse = keep && len >= 0
             val sb = StringBuilder(if (it.code == 206) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
@@ -102,6 +121,7 @@ internal object LanRelay {
                     if (!alive()) return false
                     val n = ins.read(b); if (n < 0) break
                     out.write(b, 0, n)
+                    onBytes(n.toLong())
                 }
             }
             out.flush()
