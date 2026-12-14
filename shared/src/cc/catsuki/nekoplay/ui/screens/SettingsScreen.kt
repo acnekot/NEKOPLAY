@@ -107,6 +107,7 @@ import kotlinx.coroutines.withContext
         item { NavRow(if (Plat.isDesktop) "音质" else "Wi-Fi 音质", "在线播放的档位，拿不到时自动降一档", SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, 4)]) { qualitySheet(nav) } }
         if (!Plat.isDesktop) item { NavRow("流量音质", "用手机流量时换成这个档位", if (Engine.qualityCell < 0) "同 Wi-Fi" else SourceApi.LEVEL_LABELS[Engine.qualityCell]) { cellQualitySheet(nav) } }
         if (Features.on("fx")) item { NavRow("效果器", "10 段均衡器、低音增强、环绕、响度", if (FxStore.fx.on) FxStore.fx.preset else "关") { nav.push(Page.Effects) } }
+        item { NavRow("音量均衡", "播放不同歌曲与播客时自动平衡响度", if (VolumeNorm.anyOn) "开" else "关") { nav.push(Page.VolumeNorm) } }
         if (Features.on("vst")) Plat.impl.vst?.let { v ->
             item { NavRow("VST 插件 (Beta)", "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗", if (v.enabled) "${v.chain.size} 个运行中" else if (v.chain.isNotEmpty()) "已停用（${v.chain.size}）" else "关") { nav.push(Page.Vst) } }
         }
@@ -122,6 +123,7 @@ import kotlinx.coroutines.withContext
             }
         }
         item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
+        item { SwitchRow("耳机线控切歌", "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）", HeadsetControl.isEnabled) { HeadsetControl.updateEnabled(it) } }
         item { NavRow("跨端续播", "在不同设备间同步播放进度并一键续播", if (CrossResume.configured) "已配置" else null) { nav.push(Page.CrossResume) } }
         if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
         if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {
@@ -130,6 +132,8 @@ import kotlinx.coroutines.withContext
         }
        }
        "storage" -> {
+        item { NavRow("存储空间管理", "查看缓存与下载占用的空间，一键清理", null) { nav.push(Page.StorageMgr) } }
+        if (Features.on("dl")) item { NavRow("边听边存", "播放时自动保存已缓存的歌曲到本地", if (ListenSave.anyOn) "开" else "关") { nav.push(Page.ListenSave) } }
         if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }) { dirSheet(nav) } }
         if (Features.on("dl")) item { val dls by Downloads.items.collectAsState(); NavRow("本地下载", "按当前音质下载，附带歌词", "${dls.size} 首") { nav.push(Page.DlList) } }
         if (Features.on("local")) item { val loc by LocalMusic.list.collectAsState(); NavRow("本地音乐", "扫描手机 / 电脑里的歌", "${loc.size} 首") { nav.push(Page.Local) } }

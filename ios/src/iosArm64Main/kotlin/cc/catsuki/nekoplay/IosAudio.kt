@@ -283,8 +283,8 @@ class IosAudio(cacheRoot: File) : Audio {
         c.playCommand.addTargetWithHandler { if (!Now.isPlaying) Ctl.toggle(); MPRemoteCommandHandlerStatusSuccess }
         c.pauseCommand.addTargetWithHandler { Ctl.pause(); MPRemoteCommandHandlerStatusSuccess }
         c.togglePlayPauseCommand.addTargetWithHandler { Ctl.toggle(); MPRemoteCommandHandlerStatusSuccess }
-        c.nextTrackCommand.addTargetWithHandler { Ctl.next(); MPRemoteCommandHandlerStatusSuccess }
-        c.previousTrackCommand.addTargetWithHandler { Ctl.prev(); MPRemoteCommandHandlerStatusSuccess }
+        c.nextTrackCommand.addTargetWithHandler { if (HeadsetControl.isEnabled) Ctl.next(); MPRemoteCommandHandlerStatusSuccess }
+        c.previousTrackCommand.addTargetWithHandler { if (HeadsetControl.isEnabled) Ctl.prev(); MPRemoteCommandHandlerStatusSuccess }
         c.changePlaybackPositionCommand.addTargetWithHandler { e ->
             (e as? MPChangePlaybackPositionCommandEvent)?.let { Ctl.seek((it.positionTime * 1000).toLong()) }
             MPRemoteCommandHandlerStatusSuccess
