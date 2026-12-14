@@ -109,8 +109,13 @@ class Nav {
     var side by mutableIntStateOf(0) // 默认不打开
     /** 封面墙宽屏模式下是否收起左侧边栏 */
     var hideSidebar by mutableStateOf(false)
+    /** 当前子页的自适应页内搜索开关与关键词（切页时自动重置） */
+    var pageFilterOn by mutableStateOf(false)
+    var pageFilterQuery by mutableStateOf("")
     var input by mutableStateOf<InputSpec?>(null)
-    fun push(p: Page) { stack.add(p) }
+    fun clearPageFilter() { pageFilterOn = false; pageFilterQuery = "" }
+    fun togglePageFilter() { if (pageFilterOn) clearPageFilter() else pageFilterOn = true }
+    fun push(p: Page) { clearPageFilter(); stack.add(p) }
     fun back(): Boolean = when {
         input != null -> { input = null; true }
         sheet != null -> { sheet = null; true }
@@ -119,7 +124,8 @@ class Nav {
         menu -> { menu = false; true }
         queue -> { queue = false; true }
         player -> { player = false; true }
-        stack.isNotEmpty() -> { stack.removeAt(stack.lastIndex); true }
+        pageFilterOn -> { clearPageFilter(); true }
+        stack.isNotEmpty() -> { clearPageFilter(); stack.removeAt(stack.lastIndex); true }
         tab == 1 -> { tab = 0; true }
         else -> false
     }
