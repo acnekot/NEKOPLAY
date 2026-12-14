@@ -129,7 +129,8 @@ fun main() {
             winRef[0] = window
             DisposableEffect(window) {
                 val detachMediaSession = WinMediaSession.attach(window)
-                onDispose { detachMediaSession() }
+                val detachNowPlaying = MacNowPlaying.attach()
+                onDispose { detachMediaSession(); detachNowPlaying() }
             }
             if (macNativeRound) LaunchedEffect(Unit) {
                 window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
