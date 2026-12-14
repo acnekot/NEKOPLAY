@@ -1,0 +1,65 @@
+package cc.catsuki.nekoplay
+
+import kotlin.math.roundToLong
+
+data class StorageSummary(
+    val appUsed: Long,
+    val cacheBytes: Long,
+    val downloadBytes: Long,
+    val deviceTotal: Long,
+    val deviceUsed: Long,
+    val deviceAvailable: Long,
+)
+
+/** 存储空间统计、格式化与环形图比例计算（纯逻辑，供 StoragePage 与单测共用） */
+object StorageCalc {
+    fun summarize(cacheBytes: Long, downloadBytes: Long, dev: StorageStats?): StorageSummary {
+        val cache = cacheBytes.coerceAtLeast(0L)
+        val dl = downloadBytes.coerceAtLeast(0L)
+        val app = cache + dl
+        val total = dev?.totalBytes?.coerceAtLeast(0L) ?: 0L
+        val avail = dev?.availableBytes?.coerceIn(0L, total) ?: 0L
+        val used = (total - avail).coerceAtLeast(0L)
+        return StorageSummary(app, cache, dl, total, used, avail)
+    }
+
+    fun formatBytes(bytes: Long): String {
+        val b = bytes.coerceAtLeast(0L)
+        if (b < 1024L) return "${b}B"
+        val kb = b / 1024.0
+        if (kb < 1024.0) return formatDecimal(kb, 1) + "KB"
+        val mb = kb / 1024.0
+        if (mb < 1024.0) return formatDecimal(mb, 2) + "M"
+        val gb = mb / 1024.0
+        return formatDecimal(gb, 2) + "G"
+    }
+
+    fun percentText(part: Long, total: Long): String {
+        if (total <= 0L || part <= 0L) return "0.0%"
+        val pct = (part.toDouble() / total.toDouble() * 100.0).coerceIn(0.0, 100.0)
+        return formatDecimal(pct, 1) + "%"
+    }
+
+    /** 返回 (应用占比, 设备其它已用占比, 设备可用占比)，三者之和为 1f */
+    fun ringFractions(s: StorageSummary): Triple<Float, Float, Float> {
+        if (s.deviceTotal <= 0L) {
+            return if (s.appUsed > 0L) Triple(1f, 0f, 0f) else Triple(0f, 0f, 1f)
+        }
+        val total = s.deviceTotal.toFloat()
+        val rawApp = (s.appUsed.toFloat() / total).coerceIn(0f, 1f)
+        // 应用占用非零时至少给 1.5% 的可见弧段，避免在 256G/512G 硬盘上看不到色块
+        val app = if (s.appUsed > 0L) rawApp.coerceAtLeast(0.015f) else 0f
+        val avail = (s.deviceAvailable.toFloat() / total).coerceIn(0f, 1f - app)
+        val otherUsed = (1f - app - avail).coerceAtLeast(0f)
+        return Triple(app, otherUsed, avail)
+    }
+
+    private fun formatDecimal(value: Double, digits: Int): String {
+        var factor = 1L
+        repeat(digits) { factor *= 10L }
+        val scaled = (value * factor).roundToLong()
+        val intPart = scaled / factor
+        val fracPart = (scaled % factor).toString().padStart(digits, '0')
+        return "$intPart.$fracPart"
+    }
+}

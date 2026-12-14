@@ -203,7 +203,12 @@ object Engine {
         val id = reportId ?: return
         reportId = null
         val sec = listenedMs / 1000; listenedMs = 0
-        state.value.queue.firstOrNull { it.id == id }?.let { if (Features.on("stats")) Stats.add(it, sec) }
+        state.value.queue.firstOrNull { it.id == id }?.let {
+            if (Features.on("stats")) Stats.add(it, sec)
+            if (sec >= 30 || (it.durationMs > 0 && sec * 2000 >= it.durationMs)) {
+                ListenSave.onTrackPlayed(it, restricted = retryOnline || borrowed != null, quality = q)
+            }
+        }
         if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:")) scope.launch { SourceApi.scrobble(id, sec) }
     }
 
@@ -233,14 +238,20 @@ object Engine {
                 val dl = Downloads.file(t.id)
                 val startAt = pendingStartMs
                 if (t.src != null) {
-                    audio.open(srcUrl(t.src), "loc_${t.id}", startAt, state.value.want, t); opened = true
+                    val u = srcUrl(t.src)
+                    audio.open(u, "loc_${t.id}", startAt, state.value.want, t); opened = true
+                    VolumeNorm.onTrackLoaded(t, u, "loc_${t.id}")
                     state.value = state.value.copy(loading = false, format = t.src.substringAfterLast('.', "").takeIf { it.length in 2..4 }?.lowercase() ?: "", kbps = 0, cached = true)
                 } else if (dl != null) {
                     if (t.durationMs > 0) localKbps = (dl.length() * 8 / t.durationMs).toInt()
-                    audio.open(dl.toURI().toString(), "dl_${t.id}", startAt, state.value.want, t); opened = true
+                    val u = dl.toURI().toString()
+                    audio.open(u, "dl_${t.id}", startAt, state.value.want, t); opened = true
+                    VolumeNorm.onTrackLoaded(t, u, "dl_${t.id}")
                     state.value = state.value.copy(loading = false, format = dl.extension.lowercase(), kbps = 0, cached = true)
                 } else if (hit != null) {
-                    audio.open(null, cacheKey(t.id, hit.first), startAt, state.value.want, t); opened = true
+                    val ck = cacheKey(t.id, hit.first)
+                    audio.open(null, ck, startAt, state.value.want, t); opened = true
+                    VolumeNorm.onTrackLoaded(t, null, ck)
                     state.value = state.value.copy(loading = false, format = hit.second, kbps = 0, cached = true, level = hit.first)
                 } else {
                     val purpose = if (autoplay) MediaPurpose.PLAYBACK else MediaPurpose.PRELOAD
@@ -248,6 +259,7 @@ object Engine {
                     retryOnline = !autoplay && result.restricted
                     val active = EngineOnline.open(audio, prefs, t, result, startAt, state.value.want)
                     val stream = active.requireStream()
+                    VolumeNorm.onTrackLoaded(t, stream.url, cacheKey(t.id, stream.level))
                     stream.trial?.let { error.value = it }
                     borrowed = active.borrowed; opened = true
                     state.value = state.value.copy(loading = false, format = stream.format, kbps = stream.kbps, cached = false, level = stream.level, playbackBadge = borrowed?.badge)

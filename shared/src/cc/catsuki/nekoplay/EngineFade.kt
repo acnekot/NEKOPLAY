@@ -20,7 +20,7 @@ internal class EngineFade(private val scope: CoroutineScope, private val audio: 
     private suspend fun ramp(from: Float, to: Float, ms: Int) {
         val steps = (ms / 16).coerceAtLeast(1)
         for (i in 1..steps) {
-            audio().volume = Vol.v * (from + (to - from) * i / steps)
+            audio().volume = Vol.effective() * (from + (to - from) * i / steps)
             delay(16)
         }
     }
@@ -30,15 +30,16 @@ internal class EngineFade(private val scope: CoroutineScope, private val audio: 
         val a = audio()
         if (fadeMs == 0 || !a.isPlaying) { a.pause(); return }
         // 从当前音量开始淡出：淡入途中按暂停时，不会先跳回满音量再降
-        val from = if (Vol.v > 0f) (a.volume / Vol.v).coerceIn(0f, 1f) else 1f
+        val base = Vol.effective()
+        val from = if (base > 0f) (a.volume / base).coerceIn(0f, 1f) else 1f
         rampOnPlay = false
-        fadeJob = scope.launch { ramp(from, 0f, (fadeMs * from).toInt()); a.pause(); a.volume = Vol.v }
+        fadeJob = scope.launch { ramp(from, 0f, (fadeMs * from).toInt()); a.pause(); a.volume = Vol.effective() }
     }
 
     fun fadePlay() {
         fadeJob?.cancel()
         val a = audio()
-        if (fadeMs == 0) { a.volume = Vol.v; a.play(); return }
+        if (fadeMs == 0) { a.volume = Vol.effective(); a.play(); return }
         a.volume = 0f; a.play()
         fadeJob = scope.launch { ramp(0f, 1f, fadeMs) }
     }
@@ -50,7 +51,7 @@ internal class EngineFade(private val scope: CoroutineScope, private val audio: 
             a.volume = 0f
             rampOnPlay = true
         } else if (!rampOnPlay) {
-            a.volume = Vol.v
+            a.volume = Vol.effective()
         }
     }
 
@@ -58,14 +59,14 @@ internal class EngineFade(private val scope: CoroutineScope, private val audio: 
         if (!rampOnPlay) return
         rampOnPlay = false
         fadeJob?.cancel()
-        if (fadeMs == 0) audio().volume = Vol.v
+        if (fadeMs == 0) audio().volume = Vol.effective()
         else fadeJob = scope.launch { ramp(0f, 1f, fadeMs) }
     }
 
     fun cancelImmediate() {
         rampOnPlay = false
         fadeJob?.cancel()
-        audio().volume = Vol.v
+        audio().volume = Vol.effective()
     }
 
     val pendingRamp: Boolean get() = rampOnPlay

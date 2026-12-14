@@ -64,11 +64,14 @@ sealed interface Page {
     data object Background : Page
     data object HomeLayout : Page
     data object Effects : Page
+    data object VolumeNorm : Page
     data object Vst : Page
     data object Fm : Page
     data object Tuning : Page
     data object KeyMap : Page
     data object DlList : Page
+    data object StorageMgr : Page
+    data object ListenSave : Page
     data object Local : Page
     data object Dav : Page
     data object Backup : Page
