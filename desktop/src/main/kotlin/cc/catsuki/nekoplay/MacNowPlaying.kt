@@ -143,7 +143,7 @@ internal object MacNowPlaying {
             setInt(12, 0)
             setPointer(16, CallbackReference.getFunctionPointer(fn))
             setPointer(24, desc)
-        }.also { keep += listOf(it, sig, desc) }
+        }.also { keep.addAll(listOf(it, sig, desc)) }
     }
     private val keep = mutableListOf<Any>()
     private val imageBlock: Pointer? by lazy {

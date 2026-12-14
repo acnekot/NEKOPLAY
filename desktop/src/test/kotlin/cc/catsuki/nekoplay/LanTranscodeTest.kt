@@ -42,7 +42,7 @@ class LanTranscodeTest {
 
     @Test fun wavBecomesBigEndianL16WithoutHeader() {
         val pcm = ByteArray(44100 * 4) { (it % 251).toByte() }
-        val wav = File.createTempFile("t", ".wav").apply { writeBytes(wavOf(pcm)) }
+        val wav = File.createTempFile("wav-test", ".wav").apply { writeBytes(wavOf(pcm)) }
         try {
             assertEquals(44L, MpvTranscode.dataOffset(wav))
             val l16 = MpvTranscode.toL16(wav)
