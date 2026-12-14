@@ -123,6 +123,10 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // 自适应页内搜索
+        "搜索歌手的歌曲、专辑或 MV" to "Search artist's songs, albums, or MVs",
+        "搜索专辑内歌曲" to "Search songs in this album",
+        "全站" to "Global",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -246,5 +250,9 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // 自适应页内搜索
+        "搜索歌手的歌曲、专辑或 MV" to "アーティストの曲・アルバム・MV を検索",
+        "搜索专辑内歌曲" to "アルバム内の曲を検索",
+        "全站" to "全体検索",
     )
 }
