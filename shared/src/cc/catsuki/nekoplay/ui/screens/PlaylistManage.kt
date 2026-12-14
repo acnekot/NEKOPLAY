@@ -40,9 +40,10 @@ import androidx.compose.ui.zIndex
 import cc.catsuki.nekoplay.ui.settings.downloadSheet
 
 /**
- * 歌单管理 / 排列模式：
- * 顶部「已选择 N 项」+「全选」，每行左侧多选框 + 中间歌名/歌手专辑 + 右侧三横线拖拽换位，
+ * 歌单管理 / 排列模式（入口在曲目长按菜单「排序与多选」）：
+ * 顶部「已选择 N 项」+「全选」，每行左侧多选框 + 封面 + 歌名/歌手专辑 + 右侧三横线拖拽换位（拖动时整行连封面一起走），
  * 底部「下一首播放 / 收藏到歌单 / 下载 / 删除」批量操作栏。
+ * initialSelected：从哪首歌长按进来的，进入时默认选中并滚到它那里。
  */
 @Composable
 internal fun PlaylistManageView(
@@ -50,12 +51,13 @@ internal fun PlaylistManageView(
     canRemove: Boolean,
     onReorder: (List<Track>) -> Unit,
     onRemoveMany: (List<Track>) -> Unit,
+    initialSelected: String? = null,
     onClose: () -> Unit,
 ) {
     val nav = LocalNav.current
     val p = c
     var working by remember { mutableStateOf(tracks) }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var selected by remember { mutableStateOf(if (initialSelected != null && tracks.any { it.id == initialSelected }) setOf(initialSelected) else emptySet()) }
     var dragId by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
@@ -68,6 +70,11 @@ internal fun PlaylistManageView(
     }
 
     val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        val idx = if (initialSelected == null) -1 else working.indexOfFirst { it.id == initialSelected }
+        // 往上留两行，让长按的那首不贴在顶栏下面
+        if (idx > 2) listState.scrollToItem(idx - 2)
+    }
     val rowPx = with(LocalDensity.current) { 64.dp.toPx() }
     val curWorking by rememberUpdatedState(working)
     val curOnReorder by rememberUpdatedState(onReorder)
@@ -112,7 +119,13 @@ internal fun PlaylistManageView(
                         .fillMaxWidth()
                         .height(64.dp)
                         .zIndex(if (isDragging) 1f else 0f)
-                        .graphicsLayer { if (isDragging) translationY = dragOffsetY }
+                        .graphicsLayer {
+                            if (isDragging) {
+                                translationY = dragOffsetY
+                                scaleX = 1.02f
+                                scaleY = 1.02f
+                            }
+                        }
                         .background(if (isDragging) p.l3 else Color.Transparent)
                         .press(.99f) {
                             selected = if (isChecked) selected - t.id else selected + t.id
@@ -121,7 +134,9 @@ internal fun PlaylistManageView(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CheckBoxMark(isChecked)
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Cover(t.cover, 44.dp, t.title)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         T(t.title, 15, w = 600, lines = 1)
                         Spacer(Modifier.height(2.dp))
