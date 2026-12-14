@@ -111,6 +111,7 @@ fun main() {
         if (UiPref.tray && trayOk) NekoTrayHost(appIcon, show, quit)
         val close = { if (UiPref.tray && trayOk) { visible = false; if (UiPref.lowMem) Thread { Thread.sleep(1500); System.gc(); WinMem.trim() }.apply { isDaemon = true }.start() } else quit() }
         if (DeskLyric.on && Features.on("desk")) UnifiedDeskLyricWindow(appIcon)
+        if (TaskbarLyric.on) WinTaskbarLyricWindow()
         PluginOverlayWindows(appIcon)
         BindPluginGlobalHotkeys()
         remember { MeterBar.load() }
