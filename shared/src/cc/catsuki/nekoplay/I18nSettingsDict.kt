@@ -130,6 +130,7 @@ internal object I18nSettingsDict {
         "全选" to "Select All",
         "取消全选" to "Deselect All",
         "收藏到歌单" to "Add to Playlist",
+        "排序与多选" to "Sort & Select",
         // 自适应页内搜索
         "搜索歌手的歌曲、专辑或 MV" to "Search artist's songs, albums, or MVs",
         "搜索专辑内歌曲" to "Search songs in this album",
@@ -325,6 +326,7 @@ internal object I18nSettingsDict {
         "全选" to "すべて選択",
         "取消全选" to "選択解除",
         "收藏到歌单" to "プレイリストに追加",
+        "排序与多选" to "並べ替え・複数選択",
         // 自适应页内搜索
         "搜索歌手的歌曲、专辑或 MV" to "アーティストの曲・アルバム・MV を検索",
         "搜索专辑内歌曲" to "アルバム内の曲を検索",
