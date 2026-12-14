@@ -65,7 +65,15 @@ compose.desktop {
             "-Djna.encoding=UTF-8",
             "-Dskiko.vsync.enabled=true", "-Dskiko.buffering=TRIPLE",
             "-Dskiko.gpu.resourceCacheLimit=67108864",
-        ) + if (mac) listOf("-Dskiko.rendering.macos.waitForPreviousFrameVsyncOnRedrawImmediately=false") else emptyList()
+        ) + if (mac) {
+            listOf(
+                "-Dskiko.rendering.macos.waitForPreviousFrameVsyncOnRedrawImmediately=false",
+                // MacObjC.nsWindow 从 AWT 的 peer 里读 NSWindow 指针（桌面歌词点击穿透、拖窗口等要用）
+                "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+                "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+                "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
+            )
+        } else emptyList()
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb) // AppImage 和 dmg 共用输出目录会冲突；免安装版另外打 zip
             packageName = "NEKOPLAY"
@@ -91,7 +99,11 @@ compose.desktop {
                 bundleID = "cc.catsuki.nekoplay"
                 iconFile.set(project.file("icons/icon.icns"))
                 // 听歌识曲要用麦克风（#34）：没有这项说明，macOS 不弹授权、只录到静音
-                infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>听歌识曲时录一段声音，识别是哪首歌</string>" }
+                // macOS 15 起连局域网设备（DLNA 搜设备、控制音箱）要「本地网络」授权，没有这项说明时授权框不写用途
+                infoPlist {
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>听歌识曲时录一段声音，识别是哪首歌</string>" +
+                        "<key>NSLocalNetworkUsageDescription</key><string>搜索并控制局域网里的 DLNA 音箱、电视，把歌投过去播放</string>"
+                }
             }
             linux { iconFile.set(project.file("icons/icon.png")) }
         }

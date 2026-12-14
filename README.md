@@ -73,7 +73,7 @@ NEKOPLAY 是一个**本地音乐播放器**：播放你自己设备上或自己�
 |---|---|
 | 安卓 | `NEKOPLAY-android-arm64.apk`（大部分手机）/ `armv7` |
 | Windows | `.msi` / `.exe` 安装包，或免安装 zip |
-| macOS | `.dmg` |
+| macOS | Apple 芯片 `NEKOPLAY-版本-arm64.dmg` / Intel `NEKOPLAY-版本-x64.dmg`，免安装 zip 同样分 arm64 / x64 |
 | Linux | `.deb` |
 | iOS | 未签名 `.ipa`，需自行签名安装 |
 

@@ -225,8 +225,9 @@ nk.registerFeature({
 | `nk.perms.has(name)` | 无 | 自己的某项权限是否生效（用户可能收回了） |
 | `setTimeout` / `setInterval` / `clearTimeout` / `clearInterval` / `nk.sleep(ms)` | 无 | 定时器：间隔至少 50ms，每个插件最多 32 个；有定时器在跑时插件不会被空闲回收 |
 
-| `nk.lan.serve(track, { peer? })` | `lan.serve` | 给一首本地、已下载或在线的歌开一个局域网地址，返回曲目对象加 `{ url, mime, size, ext }`（见下面「局域网投放」） |
+| `nk.lan.serve(track, { peer?, accept? })` | `lan.serve` | 给一首本地、已下载或在线的歌开一个局域网地址，返回曲目对象加 `{ url, mime, size, ext }`，转过码时还有 `{ transcoded, from }`（见下面「局域网投放」） |
 | `nk.lan.stop(url?)` | `lan.serve` | 收回一个地址；不给 `url` 收回自己开过的全部。返回收回了几个 |
+| `nk.lan.stats(url)` | `lan.serve` | 接收端来取过几次：`{ hits, bytes }`（含 `HEAD`；在线歌不计 `bytes`）；地址已收回或不是自己开的返回 `null`（`lan.serve@2`） |
 | `await nk.lan.discover({ st?, timeout? })` | `lan` | SSDP 搜索局域网设备，返回 `[{ location, st, usn, server }]` |
 
 **曲目对象**：`{ id, title, artist, album, duration, cover, source }`。`id` 是本体里的 id，交回给本体时原样用；音源插件交给 `nk.player` 的曲目可以直接用自己的原始 id，本体会自动补上来源。
@@ -236,9 +237,11 @@ nk.registerFeature({
 **局域网投放**（宿主 0.7.1+，只有桌面端，用 `nk.host.has('lan.serve')` 判断）：给 DLNA / UPnP 投放这类插件用，本体只管开地址和搜设备，让设备播放（AVTransport 之类）由插件自己用 `nk.http` 发（需要 `lan`）。
 - `serve` 认本地歌（扫描到的本地音乐）和已下载的歌；WebDAV 上的歌会报错。格式按扩展名认：mp3、flac、m4a / mp4、aac、ogg / opus、wav、wma、ape。
 - 没下载的在线歌（宿主有 `lan.serveOnline` 时）：本体用对应音源插件按当前音质取地址，接收端来拉时由本机代取再转过去。接收端只拿得到局域网地址，音源地址、请求头和登录信息都不出本机；音源地址过期时本体自己换新的。只有试听片段、取不到音频、格式不在上面的列表里时报错（`unsupported` / `network`），提示可以直接给用户看。在线歌的 `size` 拿不到时是 `-1`。音源插件不能投自己的在线歌。
+- `accept`（`lan.serve@2`）写接收端收的类型，就是 DLNA `GetProtocolInfo` 返回的 `Sink` 里每项的第三段（如 `audio/mpeg`、`audio/L16;rate=44100;channels=2`）。原格式在里面（同一格式的不同写法、`*`、`audio/*` 都算）就原样给；不在里面时，宿主有 `lan.transcode` 就用本机播放内核整首转成设备收的格式再开地址，按 MP3、WAV、L16 的顺序挑，返回的 `mime` / `ext` 是转好的格式，`transcoded` 是 `mp3` / `wav` / `l16`，`from` 是原来的扩展名。转码要几秒到几十秒，调用前先给用户提示。设备收的里面一个都转不成、或者平台不能转码时报错（`unsupported` / `failed`），提示可以直接给用户看。不写或写空数组时不检查。
+- `track` 也可以是曲目引用（`{ kind, … }`，远端会话命令里 `tracks` 的格式，`lan.serve@2`）。
 - `peer` 写接收端的局域网地址（如 `192.168.1.8`），本体用对着它的那块网卡的地址拼 `url`；不写时挑一块像局域网的网卡。
-- 地址带随机令牌，只回应本机和局域网来的连接，只认 `GET` / `HEAD`，支持单段 `Range`，带 `contentFeatures.dlna.org` 头。
-- 收回后立刻 404，正在传的连接也断开；每个插件同时最多 8 个地址，多的挤掉最早的；3 小时没人来拉自动收回；插件被关掉、删除或收回 `lan.serve` 时全部收回。
+- 地址带随机令牌，只回应本机和局域网来的连接，只认 `GET` / `HEAD`，支持单段 `Range`，带 `contentFeatures.dlna.org` 头（MP3 带 `DLNA.ORG_PN=MP3`，L16 带 `DLNA.ORG_PN=LPCM`）。
+- 收回后立刻 404，正在传的连接也断开；每个插件同时最多 8 个地址，多的挤掉最早的；3 小时没人来拉自动收回；插件被关掉、删除或收回 `lan.serve` 时全部收回。转码出来的临时文件随地址一起删掉。
 - 第一次开地址时本体才开端口（Windows 可能弹防火墙询问，要允许「专用网络」），全部收回后关掉。
 - `discover` 每块局域网网卡各发一次 `M-SEARCH`，`st` 默认 `ssdp:all`，`timeout` 300–6000 毫秒（默认 2500）；只返回 `location` 是局域网地址的设备。
 
