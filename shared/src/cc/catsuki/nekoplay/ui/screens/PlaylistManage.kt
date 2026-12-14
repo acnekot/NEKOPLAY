@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -66,13 +67,13 @@ internal fun PlaylistManageView(
     val p = c
     var working by remember { mutableStateOf(tracks) }
     var selected by remember { mutableStateOf(if (initialSelected != null && tracks.any { it.id == initialSelected }) setOf(initialSelected) else emptySet()) }
-    var dragId by remember { mutableStateOf<String?>(null) }
+    var dragTrack by remember { mutableStateOf<Track?>(null) }
     var dragIndex by remember { mutableIntStateOf(-1) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var floatingTopY by remember { mutableFloatStateOf(0f) }
     var pointerY by remember { mutableFloatStateOf(Float.NaN) }
 
     LaunchedEffect(tracks) {
-        if (dragId == null) {
+        if (dragTrack == null) {
             working = tracks
             val valid = tracks.mapTo(HashSet()) { it.id }
             selected = selected.filterTo(HashSet()) { it in valid }
@@ -87,34 +88,44 @@ internal fun PlaylistManageView(
     }
     val rowPx = with(LocalDensity.current) { 64.dp.toPx() }
     val handleWidthPx = with(LocalDensity.current) { 56.dp.toPx() }
+    val hysteresisPx = with(LocalDensity.current) { 6.dp.toPx() }
     val haptic = LocalHapticFeedback.current
-    val curWorking by rememberUpdatedState(working)
     val curOnReorder by rememberUpdatedState(onReorder)
     val allSelected = working.isNotEmpty() && selected.size == working.size
     val picked = remember(working, selected) { working.filter { it.id in selected } }
 
-    fun applyDragDelta(delta: Float) {
+    // 按悬浮行中心位置决定是否与相邻行换位（带 6dp 滞回死区，防止手指压在行边界时来回抖动）
+    fun syncSwapWithFloating() {
         val idx = dragIndex
-        if (idx < 0) return
-        val res = PlaylistOrder.dragStep(curWorking, idx, dragOffsetY + delta, rowPx)
-        dragOffsetY = res.offsetY
-        if (res.moved) {
-            val firstIdx = listState.firstVisibleItemIndex
-            val firstOff = listState.firstVisibleItemScrollOffset
-            working = res.list
-            dragIndex = res.index
-            // 换位涉及当前顶部锚点项时锁定滚动位置，防止 LazyColumn 跟着被拖项猛跳一行
-            if (idx == firstIdx || res.index == firstIdx) {
-                listState.requestScrollToItem(firstIdx, firstOff)
-            }
+        val list = working
+        if (idx !in list.indices) return
+        val info = listState.layoutInfo
+        val centerY = floatingTopY + rowPx * 0.5f - info.beforeContentPadding
+        val hit = info.visibleItemsInfo.firstOrNull {
+            centerY >= it.offset && centerY <= it.offset + it.size
+        } ?: return
+        val target = hit.index
+        if (target == idx || target !in list.indices) return
+        val crossed = if (target > idx) {
+            centerY > hit.offset + hysteresisPx
+        } else {
+            centerY < hit.offset + hit.size - hysteresisPx
+        }
+        if (!crossed) return
+        val firstIdx = listState.firstVisibleItemIndex
+        val firstOff = listState.firstVisibleItemScrollOffset
+        working = PlaylistOrder.move(list, idx, target)
+        dragIndex = target
+        if (idx == firstIdx || target == firstIdx) {
+            listState.requestScrollToItem(firstIdx, firstOff)
         }
     }
 
-    // 拖近列表上下边缘时平滑自动滚动，同时把滚动量补回拖拽位移以保持跟手
-    LaunchedEffect(dragId) {
-        if (dragId == null) return@LaunchedEffect
+    // 拖近列表上下边缘时平滑自动滚动，悬浮行紧贴手指不动，仅底层列表滚动并触发换位
+    LaunchedEffect(dragTrack?.id) {
+        if (dragTrack == null) return@LaunchedEffect
         val edgePx = rowPx * 1.1f
-        while (dragId != null) {
+        while (dragTrack != null) {
             val y = pointerY
             val vpH = listState.layoutInfo.viewportSize.height.toFloat()
             if (!y.isNaN() && vpH > 0f) {
@@ -123,9 +134,8 @@ internal fun PlaylistManageView(
                     y > vpH - edgePx -> ((y - (vpH - edgePx)) / edgePx).coerceIn(0f, 1f) * 14f
                     else -> 0f
                 }
-                if (speed != 0f) {
-                    val scrolled = listState.scrollBy(speed)
-                    if (scrolled != 0f) applyDragDelta(scrolled)
+                if (speed != 0f && listState.scrollBy(speed) != 0f) {
+                    syncSwapWithFloating()
                 }
             }
             delay(16L)
@@ -156,24 +166,25 @@ internal fun PlaylistManageView(
         }
         Rule()
 
-        // 手势挂在静止的 LazyColumn 外层坐标系，避免行自身 translationY 造成本地坐标反馈抽搐
-        LazyColumn(
+        // 外层悬浮副本 + Initial 拦截右侧手柄区：彻底隔离 LazyColumn 重排与按压缩放，零抽搐
+        Box(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .pointerInput(Unit) {
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         if (down.position.x < size.width - handleWidthPx) return@awaitEachGesture
-                        val relY = down.position.y.toInt() - listState.layoutInfo.viewportStartOffset
-                        val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull {
-                            relY in it.offset..(it.offset + it.size)
+                        val info = listState.layoutInfo
+                        val relY = down.position.y - info.beforeContentPadding
+                        val hit = info.visibleItemsInfo.firstOrNull {
+                            relY >= it.offset && relY <= it.offset + it.size
                         } ?: return@awaitEachGesture
-                        val hitTrack = curWorking.getOrNull(hit.index) ?: return@awaitEachGesture
+                        val hitTrack = working.getOrNull(hit.index) ?: return@awaitEachGesture
                         down.consume()
-                        dragId = hitTrack.id
+                        dragTrack = hitTrack
                         dragIndex = hit.index
-                        dragOffsetY = 0f
+                        floatingTopY = (hit.offset + info.beforeContentPadding).toFloat()
                         pointerY = down.position.y
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         try {
@@ -181,61 +192,58 @@ internal fun PlaylistManageView(
                                 val dy = change.positionChange().y
                                 change.consume()
                                 pointerY = change.position.y
-                                applyDragDelta(dy)
+                                val maxY = (size.height - hit.size).coerceAtLeast(0).toFloat()
+                                floatingTopY = (floatingTopY + dy).coerceIn(0f, maxY)
+                                syncSwapWithFloating()
                             }
                         } finally {
-                            val finalList = curWorking
-                            dragId = null
+                            val finalList = working
+                            dragTrack = null
                             dragIndex = -1
-                            dragOffsetY = 0f
                             pointerY = Float.NaN
                             curOnReorder(finalList)
                         }
                     }
                 },
-            state = listState,
-            userScrollEnabled = dragId == null,
-            contentPadding = PaddingValues(vertical = 4.dp),
         ) {
-            itemsIndexed(working, key = { _, t -> t.id }) { _, t ->
-                val isChecked = t.id in selected
-                val isDragging = dragId == t.id
-                val sub = if (t.album.isNotEmpty()) "${t.artist} - ${t.album}" else t.artist
-                Row(
-                    Modifier
-                        .then(if (isDragging) Modifier else Modifier.animateItem())
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .zIndex(if (isDragging) 1f else 0f)
-                        .graphicsLayer {
-                            if (isDragging) {
-                                translationY = dragOffsetY
-                                scaleX = 1.02f
-                                scaleY = 1.02f
-                            }
-                        }
-                        .background(if (isDragging) p.l3 else Color.Transparent)
-                        .press(.99f) {
-                            if (dragId == null) {
-                                selected = if (isChecked) selected - t.id else selected + t.id
-                            }
-                        }
-                        .padding(start = 16.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CheckBoxMark(isChecked)
-                    Spacer(Modifier.width(12.dp))
-                    Cover(t.cover, 44.dp, t.title)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        T(t.title, 15, w = 600, lines = 1)
-                        Spacer(Modifier.height(2.dp))
-                        T(sub, 12, p.s, lines = 1)
-                    }
-                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                        NIcon(NIcons.queue, 18.dp, if (isDragging) p.p else p.s)
-                    }
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                state = listState,
+                userScrollEnabled = dragTrack == null,
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                itemsIndexed(working, key = { _, t -> t.id }) { _, t ->
+                    val isChecked = t.id in selected
+                    val isDragging = dragTrack?.id == t.id
+                    ManageTrackRow(
+                        track = t,
+                        checked = isChecked,
+                        highlighted = false,
+                        modifier = Modifier
+                            .animateItem()
+                            .alpha(if (isDragging) 0f else 1f)
+                            .press(.99f) {
+                                if (dragTrack == null) {
+                                    selected = if (isChecked) selected - t.id else selected + t.id
+                                }
+                            },
+                    )
                 }
+            }
+            val active = dragTrack
+            if (active != null) {
+                ManageTrackRow(
+                    track = active,
+                    checked = active.id in selected,
+                    highlighted = true,
+                    modifier = Modifier
+                        .zIndex(2f)
+                        .graphicsLayer {
+                            translationY = floatingTopY
+                            scaleX = 1.02f
+                            scaleY = 1.02f
+                        },
+                )
             }
         }
 
@@ -267,6 +275,38 @@ internal fun PlaylistManageView(
                     onRemoveMany(targets)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ManageTrackRow(
+    track: Track,
+    checked: Boolean,
+    highlighted: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val p = c
+    val sub = if (track.album.isNotEmpty()) "${track.artist} - ${track.album}" else track.artist
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .background(if (highlighted) p.sheet else Color.Transparent)
+            .padding(start = 16.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CheckBoxMark(checked)
+        Spacer(Modifier.width(12.dp))
+        Cover(track.cover, 44.dp, track.title)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            T(track.title, 15, w = 600, lines = 1)
+            Spacer(Modifier.height(2.dp))
+            T(sub, 12, p.s, lines = 1)
+        }
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            NIcon(NIcons.queue, 18.dp, if (highlighted) p.p else p.s)
         }
     }
 }
@@ -310,88 +350,5 @@ private fun ManageBarBtn(
         NIcon(icon, 20.dp, tint)
         Spacer(Modifier.height(4.dp))
         T(tr(label), 11, tint, w = 600, lines = 1)
-    }
-}
-
-/** 批量收藏多首曲目到本机歌单或同源账号歌单 */
-fun addTracksToPlaylist(nav: Nav, tracks: List<Track>) {
-    if (tracks.isEmpty()) return
-    if (tracks.size == 1) {
-        addToPlaylist(nav, tracks.first())
-        return
-    }
-    val pids = tracks.mapNotNull { if (Plugins.isPlugin(it.id)) Plugins.pidOf(it.id) else null }.distinct()
-    val src = if (pids.size == 1 && tracks.none { it.local }) Plugins.get(pids.first()) else null
-    val isMain = src != null && src.id == Plugins.main()?.id
-    val srcLoggedIn = src != null && (if (isMain) SourceApi.loggedIn else PluginStore.accounts.value[src.id] != null)
-    val sameSrc = srcLoggedIn && src.has("editPlaylist")
-    val mine = if (!sameSrc) emptyList() else {
-        (if (isMain) Store.playlists.value else PluginStore.playlists.value[src.id].orEmpty()).filter { it.mine }
-    }
-
-    fun addOnline(pl: Playlist) = Store.run {
-        try {
-            SourceApi.playlistTracks(pl.id, "add", tracks.map { it.id })
-            nav.toast = "已加入「${if (pl.liked) "我喜欢" else pl.name}」"
-            if (isMain) Store.refreshPlaylists(pl.id) else PluginStore.refresh()
-        } catch (e: Exception) {
-            nav.toast = "添加失败：${e.message}"
-        }
-    }
-
-    fun addLocal(id: String, name: String) {
-        val added = LocalLib.add(id, tracks)
-        nav.toast = if (added > 0) "已加入「$name」（$added 首）" else "「$name」里已有这些歌"
-    }
-
-    nav.sheet = SheetSpec(
-        "收藏到歌单",
-        "${tracks.size} 首",
-        buildList {
-            add(
-                SheetItem("＋ 新建本地歌单") {
-                    nav.input = InputSpec("新建本地歌单", "歌单名称") { name ->
-                        addLocal(LocalLib.create(name).id, name)
-                    }
-                },
-            )
-            LocalLib.lists.value.forEach { l ->
-                add(SheetItem("本地 · " + l.name) { addLocal(l.id, l.name) })
-            }
-            mine.forEach { pl ->
-                add(SheetItem(if (pl.liked) "我喜欢" else pl.name) { addOnline(pl) })
-            }
-        },
-    )
-}
-
-internal fun playlistPinTop(nav: Nav, p: Page.Detail, track: Track, current: List<Track>) {
-    if (p.kind == "lpl" || p.kind == "llike") LocalLib.pinTop(p.id, track.id)
-    else PlaylistOrder.pinTop(p.id, track.id, current)
-    nav.toast = "已置顶"
-}
-
-internal fun playlistReorder(p: Page.Detail, ordered: List<Track>) {
-    val ids = ordered.map { it.id }
-    if (p.kind == "lpl" || p.kind == "llike") LocalLib.reorder(p.id, ids)
-    else PlaylistOrder.saveOrder(p.id, ids)
-}
-
-internal fun playlistRemoveMany(nav: Nav, p: Page.Detail, targets: List<Track>) {
-    if (targets.isEmpty()) return
-    val ids = targets.map { it.id }
-    if (p.kind == "lpl" || p.kind == "llike") {
-        LocalLib.removeMany(p.id, ids.toSet())
-        nav.toast = "已从歌单删除"
-        return
-    }
-    Store.run {
-        try {
-            SourceApi.playlistTracks(p.id, "del", ids)
-            nav.toast = "已从歌单删除"
-            Store.refreshPlaylists(p.id)
-        } catch (e: Exception) {
-            nav.toast = "删除失败：${e.message}"
-        }
     }
 }
