@@ -150,8 +150,8 @@ fun ApplicationScope.WinTaskbarLyricWindow() {
     if (primary.isEmpty()) return
 
     val idx = Lrc.indexAt(lines, adjPos)
-    val lineStart = lines.getOrNull(idx)?.ms ?: 0L
-    val lineEnd = lines.getOrNull(idx + 1)?.ms ?: (lineStart + 4000L)
+    val lineStart = lines.getOrNull(idx)?.t ?: 0L
+    val lineEnd = lines.getOrNull(idx + 1)?.t ?: (lineStart + 4000L)
     val shown = TaskbarLyric.marqueeWindow(
         primary,
         (curSlot.width / 7).coerceAtLeast(12),
