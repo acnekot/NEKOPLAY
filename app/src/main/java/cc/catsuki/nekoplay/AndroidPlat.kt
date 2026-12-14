@@ -163,6 +163,12 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         return ok to { l.launch(perm) }
     }
     override fun systemSeed(): Int? = if (android.os.Build.VERSION.SDK_INT >= 31) ctx.getColor(android.R.color.system_accent1_500) else null
+    override fun storageStats(): StorageStats? = runCatching {
+        val stat = android.os.StatFs(filesDir.absolutePath)
+        val total = stat.totalBytes
+        val avail = stat.availableBytes
+        if (total > 0L) StorageStats(total, avail.coerceIn(0L, total)) else null
+    }.getOrNull()
     override fun mediaScan(f: File) { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.absolutePath), null, null) }
     private val kvs = HashMap<String, KV>()
     override fun prefs(name: String): KV = kvs.getOrPut(name) { SpKV(ctx.getSharedPreferences(name, Context.MODE_PRIVATE)) }

@@ -180,11 +180,23 @@ import kotlinx.coroutines.launch
     val nav = LocalNav.current
     val p = c
     Column(Modifier.fillMaxSize()) {
-        if (page !is Page.Search && !(Screen.landscape && page == Page.CoverFlow)) Row(Modifier.fillMaxWidth().height(48.dp).drawBehind { if (!Look.flat) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
-            .press { nav.back() }.padding(start = 6.dp, end = 18.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
-            NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.Local -> "LOCAL"; Page.Dav -> "WEBDAV"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + if (page.sec == "desklyric") "DESK LYRIC" else page.sec.uppercase(); Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.LyricCard -> "CARD"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN" })
+        if (page !is Page.Search && !(Screen.landscape && page == Page.CoverFlow)) Row(
+            Modifier.fillMaxWidth().height(48.dp)
+                .drawBehind { if (!Look.flat) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+                .padding(start = 6.dp, end = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f).fillMaxHeight().press { nav.back() }, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
+                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.Dav -> "WEBDAV"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + if (page.sec == "desklyric") "DESK LYRIC" else page.sec.uppercase(); Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.LyricCard -> "CARD"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN" })
+            }
+            // 平板宽屏无全局顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
+            if (!Plat.isDesktop && Screen.wide && page.supportsPageSearch()) {
+                val active = nav.pageFilterOn
+                Box(Modifier.size(40.dp).press(.92f, true) { nav.togglePageFilter() }, contentAlignment = Alignment.Center) {
+                    NIcon(if (active) NIcons.close else NIcons.search, if (active) 16.dp else 19.dp, if (active) c.p else c.k)
+                }
+            }
         }
         Box(Modifier.weight(1f)) {
             when (page) {
@@ -208,11 +220,14 @@ import kotlinx.coroutines.launch
                 Page.Background -> BgEditorPage()
                 Page.HomeLayout -> HomeLayoutPage()
                 Page.Effects -> FxPage()
+                Page.VolumeNorm -> cc.catsuki.nekoplay.ui.settings.VolumeNormPage()
                 Page.Vst -> VstPage()
                 Page.Fm -> FmPage()
                 Page.Tuning -> TuningPage()
                 Page.KeyMap -> KeysPage()
                 Page.DlList -> DownloadsPage()
+                Page.StorageMgr -> cc.catsuki.nekoplay.ui.settings.StoragePage()
+                Page.ListenSave -> cc.catsuki.nekoplay.ui.settings.ListenSavePage()
                 Page.Local -> LocalMusicPage()
                 Page.Dav -> DavMusicPage()
                 Page.Backup -> BackupPage()
@@ -238,13 +253,25 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** 顶栏右边的搜索 + 头像：在搜索页或播放页打开时搜索图标收起（淡出），头像一直保留。两端共用。 */
+/** 顶栏右边的搜索 + 头像：在歌单/歌手/专辑页自适应切换为页内搜索，其余页面进全站搜索。两端共用。 */
 @Composable fun TopActions(box: Dp, icon: Dp, avatar: Dp) {
     val nav = LocalNav.current
-    val hideSearch = nav.player || nav.stack.lastOrNull() is Page.Search
+    val top = nav.stack.lastOrNull()
+    val hideSearch = nav.player || top is Page.Search
+    val inPage = top.supportsPageSearch()
+    val active = inPage && nav.pageFilterOn
     AnimatedVisibility(!hideSearch, enter = fadeIn(Motion.standard()) + expandHorizontally(Motion.standard()), exit = fadeOut(Motion.quick()) + shrinkHorizontally(Motion.quick())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(box).press(.92f, true) { nav.player = false; nav.comments = null; if (nav.stack.lastOrNull() !is Page.Search) nav.push(Page.Search) }, contentAlignment = Alignment.Center) { NIcon(NIcons.search, icon) }
+            Box(
+                Modifier.size(box).press(.92f, true) {
+                    nav.player = false; nav.comments = null
+                    if (inPage) nav.togglePageFilter()
+                    else if (top !is Page.Search) nav.push(Page.Search)
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                NIcon(if (active) NIcons.close else NIcons.search, if (active) icon * 0.82f else icon, if (active) c.p else c.k)
+            }
             Spacer(Modifier.width(6.dp))
         }
     }

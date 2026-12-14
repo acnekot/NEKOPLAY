@@ -64,6 +64,30 @@ object LocalLib {
         save(); return n
     }
     fun remove(id: String, trackId: String) { lists.value = lists.value.map { l -> if (l.id != id) l else LocalList(l.id, l.name, l.tracks.filter { it.id != trackId }, l.created) }; save() }
+    fun removeMany(id: String, trackIds: Set<String>) {
+        if (trackIds.isEmpty()) return
+        if (id == "llike") {
+            liked.value = liked.value.filter { it.id !in trackIds }
+        } else {
+            lists.value = lists.value.map { l -> if (l.id != id) l else LocalList(l.id, l.name, l.tracks.filter { it.id !in trackIds }, l.created) }
+        }
+        save()
+    }
+    fun reorder(id: String, trackIds: List<String>) {
+        fun arrange(src: List<Track>): List<Track> {
+            val byId = src.associateBy { it.id }
+            val set = trackIds.toHashSet()
+            return src.filter { it.id !in set } + trackIds.mapNotNull { byId[it] }
+        }
+        if (id == "llike") liked.value = arrange(liked.value)
+        else lists.value = lists.value.map { l -> if (l.id != id) l else LocalList(l.id, l.name, arrange(l.tracks), l.created) }
+        save()
+    }
+    fun pinTop(id: String, trackId: String) {
+        val cur = if (id == "llike") liked.value else get(id)?.tracks ?: return
+        if (cur.none { it.id == trackId }) return
+        reorder(id, listOf(trackId) + cur.map { it.id }.filter { it != trackId })
+    }
 
     /** 给界面用的歌单卡片 */
     fun asPlaylists() = lists.value.map { Playlist(it.id, it.name, it.tracks.size, it.tracks.firstOrNull { t -> t.cover != null }?.cover, false, true) }

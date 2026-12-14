@@ -123,6 +123,58 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // PlaylistManage.kt / Sheets.kt
+        "置顶" to "Pin to Top",
+        "已置顶" to "Pinned to top",
+        "已选择" to "Selected",
+        "全选" to "Select All",
+        "取消全选" to "Deselect All",
+        "收藏到歌单" to "Add to Playlist",
+        // 自适应页内搜索
+        "搜索歌手的歌曲、专辑或 MV" to "Search artist's songs, albums, or MVs",
+        "搜索专辑内歌曲" to "Search songs in this album",
+        "全站" to "Global",
+        // StoragePage.kt
+        "存储空间管理" to "Storage Management",
+        "查看缓存与下载占用的空间，一键清理" to "Inspect cache and download usage and clear cache",
+        "音乐已用空间" to "App Music Storage",
+        "设备已用空间" to "Device Used",
+        "设备可用空间" to "Device Available",
+        "占用设备" to "Uses",
+        "存储空间" to "of device storage",
+        "数据缓存" to "Data Cache",
+        "音乐下载" to "Music Downloads",
+        "清理" to "Clear",
+        "管理" to "Manage",
+        "缓存是使用音乐中产生的临时数据，清理缓存不影响音乐的正常使用" to
+            "Temporary cache generated during playback; clearing it does not affect normal use",
+        "音乐下载是指在音乐下载目录中的单曲、声音等文件，清理请谨慎" to
+            "Downloaded tracks and audio files in your download directory; manage with care",
+        "已清理数据缓存" to "Data cache cleared",
+        "已用空间说明：" to "Storage note:",
+        "受系统限制，仅统计应用的音乐缓存、音乐下载等数据的占用空间" to
+            "Due to OS limits, only music cache and download storage are counted here",
+        // ListenSavePage.kt
+        "边听边存" to "Listen & Save",
+        "播放时自动保存已缓存的歌曲到本地" to "Auto-save cached tracks locally during playback",
+        "免费歌曲" to "Free Tracks",
+        "VIP 专属曲库歌曲" to "VIP Catalog Tracks",
+        "会占用当月付费下载额度" to "Uses your monthly paid download quota",
+        "仅存常听歌曲" to "Frequent Tracks Only",
+        "省空间 · 根据听歌行为自动保存常听歌曲（播放 3 次及以上）" to
+            "Space saver · Auto-save tracks played 3+ times",
+        "开启后播放过程中缓存完的歌曲自动保存为本地文件，不会额外消耗流量。" to
+            "When enabled, tracks cached during playback are saved locally without extra data usage.",
+        "部分受限歌曲不支持保存。" to "Some restricted tracks cannot be saved.",
+        "开启仅存常听歌曲后，将根据听歌行为下载常听歌曲，节约存储空间。" to
+            "When Frequent Tracks Only is enabled, only frequently played tracks are saved to conserve space.",
+        // VolumeNormPage.kt
+        "音量均衡" to "Volume Normalization",
+        "播放不同歌曲与播客时自动平衡响度" to "Automatically balance loudness across tracks and podcasts",
+        "歌曲" to "Songs",
+        "播客" to "Podcasts",
+        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
+            "Volume normalization automatically balances loudness across songs and podcasts so volume stays consistent",
         // HeadsetControl.kt
         "耳机线控切歌" to "Headset Button Track Skip",
         "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to
@@ -250,6 +302,58 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // PlaylistManage.kt / Sheets.kt
+        "置顶" to "先頭に固定",
+        "已置顶" to "先頭に固定しました",
+        "已选择" to "選択中",
+        "全选" to "すべて選択",
+        "取消全选" to "選択解除",
+        "收藏到歌单" to "プレイリストに追加",
+        // 自适应页内搜索
+        "搜索歌手的歌曲、专辑或 MV" to "アーティストの曲・アルバム・MV を検索",
+        "搜索专辑内歌曲" to "アルバム内の曲を検索",
+        "全站" to "全体検索",
+        // StoragePage.kt
+        "存储空间管理" to "ストレージ管理",
+        "查看缓存与下载占用的空间，一键清理" to "キャッシュとダウンロードの容量を確認・整理します",
+        "音乐已用空间" to "音楽の使用容量",
+        "设备已用空间" to "端末の使用容量",
+        "设备可用空间" to "端末の空き容量",
+        "占用设备" to "端末容量の",
+        "存储空间" to "を使用",
+        "数据缓存" to "データキャッシュ",
+        "音乐下载" to "ダウンロード音楽",
+        "清理" to "クリア",
+        "管理" to "管理",
+        "缓存是使用音乐中产生的临时数据，清理缓存不影响音乐的正常使用" to
+            "再生時に生成される一時データです。削除しても通常利用には影響しません",
+        "音乐下载是指在音乐下载目录中的单曲、声音等文件，清理请谨慎" to
+            "ダウンロードフォルダ内の楽曲ファイルです。削除時はご注意ください",
+        "已清理数据缓存" to "データキャッシュをクリアしました",
+        "已用空间说明：" to "使用容量について：",
+        "受系统限制，仅统计应用的音乐缓存、音乐下载等数据的占用空间" to
+            "システム制限により、音楽キャッシュとダウンロード分のみを集計しています",
+        // ListenSavePage.kt
+        "边听边存" to "聴きながら保存",
+        "播放时自动保存已缓存的歌曲到本地" to "再生中にキャッシュした曲を自動でローカル保存します",
+        "免费歌曲" to "無料楽曲",
+        "VIP 专属曲库歌曲" to "VIP 専用カタログ楽曲",
+        "会占用当月付费下载额度" to "当月の有料ダウンロード枠を消費します",
+        "仅存常听歌曲" to "よく聴く曲のみ保存",
+        "省空间 · 根据听歌行为自动保存常听歌曲（播放 3 次及以上）" to
+            "省容量 · 3 回以上再生したよく聴く曲のみ自動保存",
+        "开启后播放过程中缓存完的歌曲自动保存为本地文件，不会额外消耗流量。" to
+            "有効にすると、再生中にキャッシュされた楽曲を自動でローカルファイルとして保存します。",
+        "部分受限歌曲不支持保存。" to "一部の制限付き楽曲は保存できません。",
+        "开启仅存常听歌曲后，将根据听歌行为下载常听歌曲，节约存储空间。" to
+            "「よく聴く曲のみ保存」を有効にすると、よく再生する曲だけを保存して容量を節約します。",
+        // VolumeNormPage.kt
+        "音量均衡" to "音量ノーマライズ",
+        "播放不同歌曲与播客时自动平衡响度" to "楽曲やポッドキャスト間の音量を自動で均一化します",
+        "歌曲" to "楽曲",
+        "播客" to "ポッドキャスト",
+        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
+            "楽曲やポッドキャストの再生時に音量を自動で調整し、曲ごとの音量差を抑えます",
         // HeadsetControl.kt
         "耳机线控切歌" to "イヤホンリモコン曲送り",
         "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to

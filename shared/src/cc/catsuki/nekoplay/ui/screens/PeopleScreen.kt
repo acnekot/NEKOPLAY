@@ -40,8 +40,18 @@ import kotlinx.coroutines.launch
     var expand by remember { mutableStateOf(false) }
     val a = info
     val hot = a?.hot ?: emptyList()
+    val filterOn = nav.pageFilterOn && nav.stack.lastOrNull() == pg
+    val fq = if (filterOn) nav.pageFilterQuery else ""
+    val filtering = filterOn && fq.isNotBlank()
+    val hitHot = remember(hot, fq, filtering) { if (filtering) TrackFilter.indices(hot, fq) else null }
+    val hitAlbums = remember(albums, fq, filtering) { if (filtering) albums.filter { TrackFilter.matchText(it.name, it.year, query = fq) } else albums }
+    val hitMvs = remember(mvs, fq, filtering) { if (filtering) mvs.filter { TrackFilter.matchText(it.name, it.artist, query = fq) } else mvs }
+    val totalCount = hot.size + albums.size + mvs.size
+    val hitCount = (hitHot?.size ?: hot.size) + hitAlbums.size + hitMvs.size
+    val als = rememberLazyListState()
+    LaunchedEffect(filterOn) { if (filterOn && als.firstVisibleItemIndex > 0) als.scrollToItem(0) }
     val p = c
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    LazyColumn(Modifier.fillMaxSize(), als, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("ARTIST"); Spacer(Modifier.height(12.dp))
@@ -68,15 +78,26 @@ import kotlinx.coroutines.launch
                         FollowBtn(a.followed, "关注", "已关注") { on -> SourceApi.followArtist(pg.id, on) }
                     }
                 }
+                if (filterOn) {
+                    Spacer(Modifier.height(12.dp))
+                    TrackFilterBar(fq, hitCount, totalCount, pg.searchPlaceholder(), onGlobalSearch = { nav.push(Page.Search) }) { nav.pageFilterQuery = it }
+                }
                 if (err != null) T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
-                if (albums.isNotEmpty()) {
-                    Spacer(Modifier.height(26.dp)); TagRow("ALBUMS", 12.dp) { T(if (info?.albums ?: 0 > albums.size) "${two(info!!.albums)} 张" else "${two(albums.size)} 张", 13, p.s, mono = true); Spacer(Modifier.width(8.dp)); LinkBtn("全部", 13) { nav.push(Page.ArtistAlbums(pg.id, pg.name)) } }; Spacer(Modifier.height(12.dp))
+                if (filtering && hitCount == 0) T("NO MATCH", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
+                if (hitAlbums.isNotEmpty()) {
+                    Spacer(Modifier.height(26.dp))
+                    TagRow("ALBUMS", 12.dp) {
+                        T(if (!filtering && (info?.albums ?: 0) > albums.size) "${two(info!!.albums)} 张" else "${two(hitAlbums.size)} 张", 13, p.s, mono = true)
+                        Spacer(Modifier.width(8.dp))
+                        LinkBtn("全部", 13) { nav.push(Page.ArtistAlbums(pg.id, pg.name)) }
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
-        if (albums.isNotEmpty()) item {
+        if (hitAlbums.isNotEmpty()) item {
             LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(albums, key = { it.id }) { al ->
+                items(hitAlbums, key = { it.id }) { al ->
                     Column(Modifier.width(120.dp).press { SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic)) }) {
                         Cover(al.pic, 120.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)); Spacer(Modifier.height(8.dp))
                         T(al.name, 15, w = 700, lh = 1.35f); T(listOf(al.year, if (al.size > 0) "${al.size} 首" else "").filter { it.isNotEmpty() }.joinToString(" · "), 13, p.s)
@@ -84,15 +105,15 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        if (mvs.isNotEmpty()) {
-            item { Column(Modifier.padding(top = 26.dp, bottom = 12.dp)) { TagRow("MV", 12.dp) { T("${two(mvs.size)} 支", 13, p.s, mono = true) } } }
+        if (hitMvs.isNotEmpty()) {
+            item { Column(Modifier.padding(top = 26.dp, bottom = 12.dp)) { TagRow("MV", 12.dp) { T("${two(hitMvs.size)} 支", 13, p.s, mono = true) } } }
             item {
                 LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(mvs, key = { "mv" + it.id }) { mv -> MvCard(mv, 200.dp) { nav.push(Page.Mv(mv.id, mv.name, mv.artist)) } }
+                    items(hitMvs, key = { "mv" + it.id }) { mv -> MvCard(mv, 200.dp) { nav.push(Page.Mv(mv.id, mv.name, mv.artist)) } }
                 }
             }
         }
-        if (simi.isNotEmpty()) {
+        if (!filtering && simi.isNotEmpty()) {
             item { Column(Modifier.padding(top = 26.dp, bottom = 12.dp)) { TagRow("SIMILAR", 12.dp) { T("${two(simi.size)} 位", 13, p.s, mono = true) } } }
             item {
                 LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -100,9 +121,15 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("HOT SONGS", 12.dp) { T("${two(hot.size)} 首", 13, p.s, mono = true) } } }
+        val hotRows = hitHot ?: hot.indices.toList()
+        if (!filtering || hotRows.isNotEmpty()) {
+            item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("HOT SONGS", 12.dp) { T("${two(hotRows.size)} 首", 13, p.s, mono = true) } } }
+        }
         if (a == null && err == null) item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
-        itemsIndexed(hot, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(hot, i) } }
+        items(hotRows, key = { i -> rowKey(i, hot[i].id) }) { i ->
+            val t = hot[i]
+            TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(hot, i) }
+        }
     }
 }
 
@@ -114,8 +141,14 @@ import kotlinx.coroutines.launch
     val data by produceState<Pair<Album, List<Track>>?>(null, pg.id) { try { value = SourceApi.album(pg.id) } catch (e: Exception) { err = e.message } }
     val list = data?.second ?: emptyList()
     val al = data?.first
+    val filterOn = nav.pageFilterOn && nav.stack.lastOrNull() == pg
+    val fq = if (filterOn) nav.pageFilterQuery else ""
+    val filtering = filterOn && fq.isNotBlank()
+    val hitIdx = remember(list, fq, filtering) { if (filtering) TrackFilter.indices(list, fq) else null }
+    val als = rememberLazyListState()
+    LaunchedEffect(filterOn) { if (filterOn && als.firstVisibleItemIndex > 0) als.scrollToItem(0) }
     val p = c
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    LazyColumn(Modifier.fillMaxSize(), als, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("ALBUM"); Spacer(Modifier.height(12.dp))
@@ -140,12 +173,21 @@ import kotlinx.coroutines.launch
                         Spacer(Modifier.width(10.dp)); FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subAlbum(pg.id, on); Store.refreshPlaylists() }
                     }
                 }
+                if (filterOn) {
+                    Spacer(Modifier.height(12.dp))
+                    TrackFilterBar(fq, hitIdx?.size ?: list.size, list.size, pg.searchPlaceholder(), onGlobalSearch = { nav.push(Page.Search) }) { nav.pageFilterQuery = it }
+                }
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (err != null) T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
                 else if (data == null) StatusText("LOADING", Modifier.padding(vertical = 24.dp))
+                else if (hitIdx?.isEmpty() == true) T("NO MATCH", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
             }
         }
-        itemsIndexed(list, key = { i, t -> rowKey(i, t.id) }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) } }
+        val rows = hitIdx ?: list.indices.toList()
+        items(rows, key = { i -> rowKey(i, list[i].id) }) { i ->
+            val t = list[i]
+            TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
+        }
     }
 }
 
