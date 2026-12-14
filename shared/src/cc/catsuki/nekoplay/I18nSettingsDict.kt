@@ -214,6 +214,10 @@ internal object I18nSettingsDict {
         "歌词超出最大宽度时随播放进度平滑滚动" to "Scroll lyrics smoothly when they exceed the max width",
         "最大宽度" to "Max Width",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "Maximum horizontal width for menu bar / taskbar lyrics (160–480)",
+        // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
+        "红绿灯窗口按钮" to "Traffic Light Window Controls",
+        "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to
+            "Replace top-right minimize/maximize/close buttons with macOS-style top-left traffic lights (takes effect immediately)",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -428,5 +432,9 @@ internal object I18nSettingsDict {
         "歌词超出最大宽度时随播放进度平滑滚动" to "最大幅を超える歌詞を再生に合わせて滑らかにスクロールします",
         "最大宽度" to "最大幅",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "メニューバー / タスクバー歌詞の最大横幅（160–480）",
+        // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
+        "红绿灯窗口按钮" to "信号機ウィンドウボタン",
+        "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to
+            "右上の最小化・最大化・閉じるボタンを macOS 風の左上の信号機ボタンに切り替えます（即時反映）",
     )
 }
