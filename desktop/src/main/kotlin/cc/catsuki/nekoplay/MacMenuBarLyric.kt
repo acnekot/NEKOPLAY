@@ -261,8 +261,8 @@ internal object MacMenuBarLyric {
                     continue
                 }
                 val idx = Lrc.indexAt(cachedLines, pos)
-                val lineStart = cachedLines.getOrNull(idx)?.ms ?: 0L
-                val lineEnd = cachedLines.getOrNull(idx + 1)?.ms ?: (lineStart + 4000L)
+                val lineStart = cachedLines.getOrNull(idx)?.t ?: 0L
+                val lineEnd = cachedLines.getOrNull(idx + 1)?.t ?: (lineStart + 4000L)
                 val maxUnits = (TaskbarLyric.maxWidth / 7).coerceAtLeast(12)
                 currentText = TaskbarLyric.marqueeWindow(
                     primary,
