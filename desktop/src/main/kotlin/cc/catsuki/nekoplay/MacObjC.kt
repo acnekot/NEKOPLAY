@@ -29,6 +29,8 @@ internal object MacObjC {
     /** [recv sel:args…]，返回对象指针；BOOL 参数传 Int 0 / 1，NSInteger 传 Long，结构体传 Structure.ByValue */
     fun msg(recv: Pointer?, sel: String, vararg args: Any?): Pointer? = if (recv == null) null else send?.invokePointer(arrayOf(recv, sel(sel), *args))
     fun msgLong(recv: Pointer?, sel: String, vararg args: Any?): Long = if (recv == null) 0L else send?.invokeLong(arrayOf(recv, sel(sel), *args)) ?: 0L
+    /** 返回 double 的方法（arm64 和 x86_64 都走普通 objc_msgSend） */
+    fun msgDouble(recv: Pointer?, sel: String, vararg args: Any?): Double = if (recv == null) 0.0 else send?.invokeDouble(arrayOf(recv, sel(sel), *args)) ?: 0.0
     fun msgVoid(recv: Pointer?, sel: String, vararg args: Any?) { if (recv != null) send?.invokeVoid(arrayOf(recv, sel(sel), *args)) }
 
     /** Kotlin 字符串 → NSString（autorelease，只在当次主线程任务里用） */

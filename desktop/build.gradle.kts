@@ -99,7 +99,11 @@ compose.desktop {
                 bundleID = "cc.catsuki.nekoplay"
                 iconFile.set(project.file("icons/icon.icns"))
                 // 听歌识曲要用麦克风（#34）：没有这项说明，macOS 不弹授权、只录到静音
-                infoPlist { extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>听歌识曲时录一段声音，识别是哪首歌</string>" }
+                // macOS 15 起连局域网设备（DLNA 搜设备、控制音箱）要「本地网络」授权，没有这项说明时授权框不写用途
+                infoPlist {
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>听歌识曲时录一段声音，识别是哪首歌</string>" +
+                        "<key>NSLocalNetworkUsageDescription</key><string>搜索并控制局域网里的 DLNA 音箱、电视，把歌投过去播放</string>"
+                }
             }
             linux { iconFile.set(project.file("icons/icon.png")) }
         }
