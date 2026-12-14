@@ -70,6 +70,7 @@ sealed interface Page {
     data object KeyMap : Page
     data object DlList : Page
     data object StorageMgr : Page
+    data object ListenSave : Page
     data object Local : Page
     data object Dav : Page
     data object Backup : Page

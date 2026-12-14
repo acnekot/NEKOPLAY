@@ -203,7 +203,12 @@ object Engine {
         val id = reportId ?: return
         reportId = null
         val sec = listenedMs / 1000; listenedMs = 0
-        state.value.queue.firstOrNull { it.id == id }?.let { if (Features.on("stats")) Stats.add(it, sec) }
+        state.value.queue.firstOrNull { it.id == id }?.let {
+            if (Features.on("stats")) Stats.add(it, sec)
+            if (sec >= 30 || (it.durationMs > 0 && sec * 2000 >= it.durationMs)) {
+                ListenSave.onTrackPlayed(it, restricted = retryOnline || borrowed != null, quality = q)
+            }
+        }
         if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:")) scope.launch { SourceApi.scrobble(id, sec) }
     }
 

@@ -154,6 +154,20 @@ internal object I18nSettingsDict {
         "已用空间说明：" to "Storage note:",
         "受系统限制，仅统计应用的音乐缓存、音乐下载等数据的占用空间" to
             "Due to OS limits, only music cache and download storage are counted here",
+        // ListenSavePage.kt
+        "边听边存" to "Listen & Save",
+        "播放时自动保存已缓存的歌曲到本地" to "Auto-save cached tracks locally during playback",
+        "免费歌曲" to "Free Tracks",
+        "VIP 专属曲库歌曲" to "VIP Catalog Tracks",
+        "会占用当月付费下载额度" to "Uses your monthly paid download quota",
+        "仅存常听歌曲" to "Frequent Tracks Only",
+        "省空间 · 根据听歌行为自动保存常听歌曲（播放 3 次及以上）" to
+            "Space saver · Auto-save tracks played 3+ times",
+        "开启后播放过程中缓存完的歌曲自动保存为本地文件，不会额外消耗流量。" to
+            "When enabled, tracks cached during playback are saved locally without extra data usage.",
+        "部分受限歌曲不支持保存。" to "Some restricted tracks cannot be saved.",
+        "开启仅存常听歌曲后，将根据听歌行为下载常听歌曲，节约存储空间。" to
+            "When Frequent Tracks Only is enabled, only frequently played tracks are saved to conserve space.",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -308,5 +322,19 @@ internal object I18nSettingsDict {
         "已用空间说明：" to "使用容量について：",
         "受系统限制，仅统计应用的音乐缓存、音乐下载等数据的占用空间" to
             "システム制限により、音楽キャッシュとダウンロード分のみを集計しています",
+        // ListenSavePage.kt
+        "边听边存" to "聴きながら保存",
+        "播放时自动保存已缓存的歌曲到本地" to "再生中にキャッシュした曲を自動でローカル保存します",
+        "免费歌曲" to "無料楽曲",
+        "VIP 专属曲库歌曲" to "VIP 専用カタログ楽曲",
+        "会占用当月付费下载额度" to "当月の有料ダウンロード枠を消費します",
+        "仅存常听歌曲" to "よく聴く曲のみ保存",
+        "省空间 · 根据听歌行为自动保存常听歌曲（播放 3 次及以上）" to
+            "省容量 · 3 回以上再生したよく聴く曲のみ自動保存",
+        "开启后播放过程中缓存完的歌曲自动保存为本地文件，不会额外消耗流量。" to
+            "有効にすると、再生中にキャッシュされた楽曲を自動でローカルファイルとして保存します。",
+        "部分受限歌曲不支持保存。" to "一部の制限付き楽曲は保存できません。",
+        "开启仅存常听歌曲后，将根据听歌行为下载常听歌曲，节约存储空间。" to
+            "「よく聴く曲のみ保存」を有効にすると、よく再生する曲だけを保存して容量を節約します。",
     )
 }
