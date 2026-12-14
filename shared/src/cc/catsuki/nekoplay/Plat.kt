@@ -172,6 +172,8 @@ interface PlatImpl {
     val hasWebView: Boolean get() = false
     val hasIsolatedWebView: Boolean get() = false
     val sourceSessionVault: SourceSessionVault? get() = null
+    /** 设备存储总容量与可用容量（字节）；拿不到时返回 null */
+    fun storageStats(): StorageStats? = null
     /** 桌面版：本进程 CPU（%）和内存 RSS/WorkingSet（MB）；安卓返回 null（用 /proc） */
     fun cpuMem(): Pair<Float, Long>? = null
     /** 当前已用堆内存（MB）；不支持的平台返回 0 */
@@ -285,6 +287,8 @@ interface VstHost {
     fun openEditor(id: Int): String?
     fun closeEditor(id: Int)
 }
+
+data class StorageStats(val totalBytes: Long, val availableBytes: Long)
 
 /** MV 播放控制（由平台实现填充） */
 class VideoControl {
