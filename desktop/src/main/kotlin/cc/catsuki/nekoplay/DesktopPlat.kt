@@ -133,8 +133,8 @@ class DesktopPlat : PlatImpl {
         }
     }
 
-    // 内嵌网页（插件网页登录）：Windows x64 使用 WebView2，Linux 使用 JavaFX WebView；有原生扫码的插件桌面端仍优先扫码
-    override val hasWebView get() = DesktopWebView.available || FxWebView.available
+    // 内嵌网页（插件网页登录）：Windows x64 使用 WebView2，macOS 使用系统 WKWebView（单独的登录窗口），Linux 使用 JavaFX WebView；有原生扫码的插件桌面端仍优先扫码
+    override val hasWebView get() = DesktopWebView.available || MacWebView.available || FxWebView.available
     override val sourceSessionVault: SourceSessionVault? by lazy { desktopSourceSessionVault() }
     @Composable override fun WebPage(
         url: String,
@@ -150,6 +150,7 @@ class DesktopPlat : PlatImpl {
     ) {
         if (isolated) return
         if (DesktopWebView.available) DesktopWebPage(url, modifier, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept)
+        else if (MacWebView.available) MacWebPage(url, modifier, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept)
         else FxWebPage(url, modifier, desktopUa, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept)
     }
 
