@@ -99,7 +99,12 @@ import java.awt.MouseInfo
         Row(Modifier.fillMaxSize().padding(start = if (traffic) 16.dp else 26.dp, end = if (traffic) 16.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (traffic) {
-                MacTrafficLights(side = side, onClose = onClose, onMin = { state.isMinimized = true }, onMax = { toggleMax() })
+                MacTrafficLights(
+                    side = side,
+                    onClose = onClose,
+                    onMin = { MacWindow.minimize(window) { state.isMinimized = true } },
+                    onMax = { toggleMax() },
+                )
                 Spacer(Modifier.width(16.dp))
             }
             // 右键 NEKOPLAY：侧拉模式菜单
@@ -123,7 +128,7 @@ import java.awt.MouseInfo
                 }
             } else {
                 Spacer(Modifier.width(10.dp))
-                if (!side) CaptionClick(onClick = { state.isMinimized = true }) { col -> line(col, -8f, 0f, 8f, 0f) }
+                if (!side) CaptionClick(onClick = { MacWindow.minimize(window) { state.isMinimized = true } }) { col -> line(col, -8f, 0f, 8f, 0f) }
                 // 侧拉模式：这个位置换成「退出侧拉」（两个方框 → 一个箭头）
                 if (side) CaptionClick(onClick = { SidePref.exit?.invoke() }) { col -> if (SidePref.active < 0) { line(col, -4f, -7f, 4f, 0f); line(col, 4f, 0f, -4f, 7f) } else { line(col, 4f, -7f, -4f, 0f); line(col, -4f, 0f, 4f, 7f) } }
                 else CaptionClick(onClick = { toggleMax() }) { col ->
