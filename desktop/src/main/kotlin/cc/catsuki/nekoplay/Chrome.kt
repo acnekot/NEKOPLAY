@@ -82,12 +82,15 @@ import java.awt.MouseInfo
                 moved = true
                 val nx = w0.x + dx; val ny = w0.y + dy
                 if (nx != lastWinX || ny != lastWinY) {
-                    window.setLocation(nx, ny)
+                    // macOS：直接让 NSWindow 跟手（合并成最新位置、同一时间只排一个），见 MacWindowMove
+                    if (MacWindowMove.on) MacWindowMove.moveTo(window, nx, ny) else window.setLocation(nx, ny)
                     lastWinX = nx; lastWinY = ny
                 }
                 WinFrame.preview(p0)
                 ev.changes.forEach { it.consume() }
             }
+            // macOS 松手时经 AWT 再落一次最终位置，保证 window.bounds 和屏幕上一致（下面的贴边判断要用）
+            if (moved && MacWindowMove.on) window.setLocation(lastWinX, lastWinY)
             // 松手：拖到屏幕顶边 = 最大化，拖到左 / 右边 = 占半屏（和 Windows 的贴边一样，但不会盖住任务栏）
             if (moved) WinFrame.drop(window, MouseInfo.getPointerInfo().location)
         }
@@ -237,5 +240,44 @@ object WinFrame {
             // 标题栏拖到屏幕上方外面了：拉回来，保证还能抓到
             w.y < u.y -> w.setLocation(w.x, u.y)
         }
+    }
+}
+
+/**
+ * macOS 拖动标题栏：不再每个鼠标事件都调一次 window.setLocation。
+ * AWT 在 macOS 上的 setLocation 是把「setFrame:display:YES + 回调 Java 同步位置」异步排到 AppKit 主线程，
+ * 鼠标事件比主线程处理得快时（高回报率触控板、虚拟机、主线程正忙着画模糊背景）这些请求会排队，窗口就落后于鼠标、一顿一顿地追。
+ * 这里改成：只记下最新目标位置，主线程上同一时间最多排一个移动任务，执行时直接取最新位置调 setFrameTopLeftPoint:，
+ * 不强制重画；AWT 通过 windowDidMove 自己同步 bounds。拿不到 NSWindow 时退回 setLocation。
+ */
+internal object MacWindowMove {
+    @com.sun.jna.Structure.FieldOrder("x", "y")
+    class NSPoint(@JvmField var x: Double = 0.0, @JvmField var y: Double = 0.0) : com.sun.jna.Structure(), com.sun.jna.Structure.ByValue
+
+    private class Target(val w: java.awt.Window, val x: Int, val y: Int, val primaryH: Int)
+    private val target = java.util.concurrent.atomic.AtomicReference<Target?>()
+    private val queued = java.util.concurrent.atomic.AtomicBoolean(false)
+    // 只在主线程上读写：拖动期间不用每次都反射去找 NSWindow
+    private var cachedWin: java.awt.Window? = null
+    private var cachedNs: com.sun.jna.Pointer? = null
+
+    val on: Boolean get() = MacObjC.isMac && MacObjC.ok && MacObjC.canMain
+
+    fun moveTo(w: java.awt.Window, x: Int, y: Int) {
+        // AWT 的屏幕坐标以主屏左上角为原点、y 向下；Cocoa 以主屏左下角为原点、y 向上（AWT 自己也是按主屏高度换算）
+        val ph = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.bounds.height
+        target.set(Target(w, x, y, ph))
+        if (queued.compareAndSet(false, true)) pump()
+    }
+
+    private fun pump(): Unit = MacObjC.main {
+        target.getAndSet(null)?.let { t ->
+            val ns = (if (cachedWin === t.w && t.w.isDisplayable) cachedNs else null) ?: MacObjC.nsWindow(t.w)?.also { cachedWin = t.w; cachedNs = it }
+            if (ns != null) MacObjC.msgVoid(ns, "setFrameTopLeftPoint:", NSPoint(t.x.toDouble(), (t.primaryH - t.y).toDouble()))
+            else java.awt.EventQueue.invokeLater { t.w.setLocation(t.x, t.y) }
+        }
+        queued.set(false)
+        // 执行期间又来了新位置：再排一个
+        if (target.get() != null && queued.compareAndSet(false, true)) pump()
     }
 }
