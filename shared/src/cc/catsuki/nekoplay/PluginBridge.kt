@@ -183,7 +183,15 @@ object PluginBridge {
                     "serve" -> {
                         val o = JSONObject(b.ifEmpty { "{}" })
                         val accept = o.optJSONArray("accept")?.let { l -> (0 until minOf(l.length(), 200)).map { l.optString(it).take(200) } }
-                        LanCast.serve(s, host, lanTrack(s, JSONObject(a.ifEmpty { "{}" })), o.optString("peer").ifEmpty { null }, accept).toString()
+                        LanCast.serve(
+                            s,
+                            host,
+                            lanTrack(s, JSONObject(a.ifEmpty { "{}" })),
+                            o.optString("peer").ifEmpty { null },
+                            accept,
+                            direct = o.optBoolean("direct", false),
+                            allowHttps = o.optBoolean("https", false),
+                        ).toString()
                     }
                     "stop" -> host.stop(s.id, a.ifEmpty { null })
                     "stats" -> LanCast.statsJson(host, s.id, a)
