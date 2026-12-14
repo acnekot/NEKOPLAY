@@ -726,10 +726,13 @@
           <div>
             <span class="tag">DESKTOP</span>
             <div class="dl-os">macOS</div>
-            <div class="dl-fmt">Apple Silicon .dmg</div>
+            <div class="dl-fmt">Apple Silicon / Intel .dmg</div>
           </div>
           <p class="dl-note">Metal 120fps 渲染、原生硬件圆角与内置 libmpv 播放内核。</p>
-          <a class="dl-btn dl-link" data-match="macos" href="https://github.com/acnekot/NEKOPLAY/releases/latest" target="_blank" rel="noopener">下载 macOS</a>
+          <div class="dl-btns">
+            <a class="dl-btn dl-link" data-match="macos" href="https://github.com/acnekot/NEKOPLAY/releases/latest" target="_blank" rel="noopener">Apple 芯片版</a>
+            <a class="dl-btn dl-link" data-match="macosIntel" href="https://github.com/acnekot/NEKOPLAY/releases/latest" target="_blank" rel="noopener">Intel 版</a>
+          </div>
         </div>
 
         <div class="dl-card" data-os="android">
@@ -857,6 +860,8 @@
       'Microsoft Store 获取': ['Get it from Microsoft Store', 'Microsoft Store から入手'],
       '下载 Windows': ['Download for Windows', 'Windows 版をダウンロード'],
       '下载 macOS': ['Download for macOS', 'macOS 版をダウンロード'],
+      'Apple 芯片版': ['Apple Silicon', 'Apple シリコン版'],
+      'Intel 版': ['Intel', 'Intel 版'],
       '下载 Android': ['Download for Android', 'Android 版をダウンロード'],
       '下载 Linux': ['Download for Linux', 'Linux 版をダウンロード'],
       '下载 iOS': ['Download for iOS', 'iOS 版をダウンロード'],
@@ -1033,7 +1038,8 @@
         const assets = rel.assets || [];
         const pick = {
           windows: assets.find(a => /\.exe$/i.test(a.name)) || assets.find(a => /\.msi$/i.test(a.name)),
-          macos: assets.find(a => /\.dmg$/i.test(a.name)),
+          macos: assets.find(a => /arm64\.dmg$/i.test(a.name)) || assets.find(a => /\.dmg$/i.test(a.name) && !/x64\.dmg$/i.test(a.name)),
+          macosIntel: assets.find(a => /x64\.dmg$/i.test(a.name)),
           android: assets.find(a => /arm64.*\.apk$/i.test(a.name)) || assets.find(a => /\.apk$/i.test(a.name)),
           linux: assets.find(a => /\.deb$/i.test(a.name)),
           ios: assets.find(a => /\.ipa$/i.test(a.name))

@@ -58,13 +58,26 @@ class VersionTest {
         fun rel(tag: String, pub: String, vararg files: String) = JSONObject().put("tag_name", tag).put("published_at", pub).put("prerelease", true)
             .put("assets", org.json.JSONArray(files.map { JSONObject().put("name", it).put("browser_download_url", "https://example.invalid/$it") }))
         val os = System.getProperty("os.name").orEmpty().lowercase()
-        val mine = when { "win" in os -> "NEKOPLAY-1.msi"; "mac" in os -> "NEKOPLAY-1.dmg"; else -> "nekoplay_1_amd64.deb" }
+        val mine = when { "win" in os -> "NEKOPLAY-1.msi"; "mac" in os -> if (System.getProperty("os.arch") == "aarch64") "NEKOPLAY-1-arm64.dmg" else "NEKOPLAY-1-x64.dmg"; else -> "nekoplay_1_amd64.deb" }
         val older = rel("v0.8.1-nightly.20261211.4", "2026-12-11T08:00:00Z", mine, "NEKOPLAY-ios-unsigned.ipa")
         val newer = rel("v0.8.1-nightly.20261211.5", "2026-12-11T09:00:00Z", "NEKOPLAY-android-arm64.apk")
         assertEquals("v0.8.1-nightly.20261211.4", Updater.nightlyFor(listOf(newer, older))?.optString("tag_name"))
         // 都没有本平台的包时仍然给最新的那个（让人去网页看）
         val bare = rel("v0.8.1-nightly.20261211.3", "2026-12-11T07:00:00Z")
         assertEquals("v0.8.1-nightly.20261211.5", Updater.nightlyFor(listOf(bare, newer))?.optString("tag_name"))
+    }
+
+    @Test fun macPicksDmgForThisCpu() {
+        val both = listOf("NEKOPLAY-1.8.4-arm64.dmg", "NEKOPLAY-1.8.4-x64.dmg", "NEKOPLAY-1.8.4.msi", "nekoplay_0.8.4_amd64.deb")
+        assertEquals("NEKOPLAY-1.8.4-arm64.dmg", Updater.pickDesktop(both, "Mac OS X", "aarch64"))
+        assertEquals("NEKOPLAY-1.8.4-x64.dmg", Updater.pickDesktop(both, "Mac OS X", "x86_64"))
+        assertEquals("NEKOPLAY-1.8.4-x64.dmg", Updater.pickDesktop(both.reversed(), "Mac OS X", "x86_64"))
+        // 旧版只有一个不带架构的 dmg（Apple 芯片版）：Apple 芯片照用，Intel 机不能装，交给网页
+        val old = listOf("NEKOPLAY-1.8.3.dmg", "NEKOPLAY-1.8.3.msi")
+        assertEquals("NEKOPLAY-1.8.3.dmg", Updater.pickDesktop(old, "Mac OS X", "aarch64"))
+        assertEquals(null, Updater.pickDesktop(old, "Mac OS X", "x86_64"))
+        assertEquals("NEKOPLAY-1.8.4.msi", Updater.pickDesktop(both, "Windows 11", "amd64"))
+        assertEquals("nekoplay_0.8.4_amd64.deb", Updater.pickDesktop(both, "Linux", "amd64"))
     }
 
     @Test fun md5MatchesJdk() {
