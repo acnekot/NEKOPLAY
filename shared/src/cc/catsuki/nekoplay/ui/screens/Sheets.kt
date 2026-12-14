@@ -41,8 +41,16 @@ data class SheetSpec(val title: String, val sub: String?, val items: List<SheetI
  * 曲目长按 / 播放页「更多」的菜单。每个内置项都有固定 id（PluginBridge.TRACK_MENU_IDS），
  * 插件可以隐藏内置项（menu.hide），也可以用 before / after 把自己的动作插到指定位置（见 docs/plugin-api.md）
  */
-fun trackActions(nav: Nav, t: Track, fromPl: String? = null) {
-    nav.sheet = SheetSpec(t.title, t.artist, withPluginMenu(nav, t, trackItems(nav, t, fromPl)))
+fun trackActions(nav: Nav, t: Track, fromPl: String? = null, onPinTop: (() -> Unit)? = null) {
+    val items = trackItems(nav, t, fromPl)
+    if (onPinTop != null) items.add(0, "pinTop" to SheetItem("置顶", icon = NIcons.pinTop) { onPinTop() })
+    val onArtist: (() -> Unit)? = if (t.local) null else ({ nav.sheet = null; openArtists(nav, t) })
+    nav.sheet = SheetSpec(
+        t.title,
+        t.artist,
+        withPluginMenu(nav, t, items),
+        head = SheetHead(t.cover, t.title, t.artist, onSub = onArtist),
+    )
 }
 
 /** 曲目菜单的内置项（带固定 id），长按菜单和播放页「更多」共用 */

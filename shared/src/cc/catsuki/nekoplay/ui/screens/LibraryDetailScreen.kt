@@ -223,7 +223,10 @@ import kotlin.math.roundToInt
     val recentEntries by Store.recentEntries.collectAsState()
     val dayGroups = remember(isRecent, recentEntries) { if (isRecent) Store.groupRecentByDay(recentEntries) else emptyList() }
     var collapsedDays by remember(p.id) { mutableStateOf(emptySet<String>()) }
-    val list = if (isRecent) remember(dayGroups) { dayGroups.flatMap { g -> g.entries.map { it.track } } } else (tracks ?: emptyList())
+    val orderRev by PlaylistOrder.rev.collectAsState()
+    val rawList = if (isRecent) remember(dayGroups) { dayGroups.flatMap { g -> g.entries.map { it.track } } } else (tracks ?: emptyList())
+    val list = remember(p.id, p.kind, rawList, orderRev) { if (isRecent || p.kind == "lpl" || p.kind == "llike") rawList else PlaylistOrder.apply(p.id, rawList) }
+    var managing by remember(p.id) { mutableStateOf(false) }
     // 歌单内自适应搜索：由顶栏搜索按钮开关，只影响显示，点歌仍按整张列表播放
     val filterOn = nav.pageFilterOn && nav.stack.lastOrNull() == p
     val fq = if (filterOn) nav.pageFilterQuery else ""
@@ -268,6 +271,10 @@ import kotlin.math.roundToInt
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
                     Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
+                    if (!isRecent && list.isNotEmpty()) {
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.size(48.dp).press(.96f, true) { managing = true }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 20.dp) }
+                    }
                     if (!isRecent && list.isNotEmpty() && Features.on("dl")) {
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.size(48.dp).press(.96f, true) {
@@ -325,7 +332,9 @@ import kotlin.math.roundToInt
             val rows = hitIdx ?: list.indices.toList()
             items(rows, key = { i -> "$i-${list[i].id}" }, contentType = { "track" }) { i ->
                 val t = list[i]
-                TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t, if (mine) p.id else null) }) { Ctl.playList(list, i) }
+                TrackRow(t, st.current?.id == t.id, onLong = {
+                    trackActions(nav, t, if (mine) p.id else null) { playlistPinTop(nav, p, t, list) }
+                }) { Ctl.playList(list, i) }
             }
         }
     }
@@ -349,6 +358,9 @@ import kotlin.math.roundToInt
         }
     }
     LocateBtn(dls, targetIdx)
+    if (managing) {
+        PlaylistManageView(list, mine || p.kind == "llike", { playlistReorder(p, it) }, { playlistRemoveMany(nav, p, it) }) { managing = false }
+    }
     }
 }
 
