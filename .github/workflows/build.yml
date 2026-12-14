@@ -72,7 +72,8 @@ jobs:
         run: |
           OS=()
           if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_WIN" = "true" ]; then OS+=('"windows-latest"'); fi
-          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_MAC" = "true" ]; then OS+=('"macos-latest"'); fi
+          # macOS 打两份：macos-latest 是 Apple 芯片（arm64），macos-15-intel 是 Intel（x64）
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_MAC" = "true" ]; then OS+=('"macos-latest"' '"macos-15-intel"'); fi
           if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_LINUX" = "true" ]; then OS+=('"ubuntu-latest"'); fi
           if [ ${#OS[@]} -eq 0 ]; then
             echo "desktop_os=[]" >> "$GITHUB_OUTPUT"
@@ -192,7 +193,10 @@ jobs:
         run: |
           mkdir -p out
           cd desktop/build/compose/binaries/main/app
-          if [ "$RUNNER_OS" = "Windows" ]; then 7z a ../../../../../../out/NEKOPLAY-${{ runner.os }}-portable.zip NEKOPLAY; else zip -qry ../../../../../../out/NEKOPLAY-${{ runner.os }}-portable.zip .; fi
+          # macOS 文件名带上架构：Apple 芯片 arm64、Intel x64
+          name=NEKOPLAY-$RUNNER_OS
+          if [ "$RUNNER_OS" = "macOS" ]; then name=$name-$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]'); fi
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z a ../../../../../../out/$name-portable.zip NEKOPLAY; else zip -qry ../../../../../../out/$name-portable.zip .; fi
       - name: 确认 WiX 3（Windows）
         if: runner.os == 'Windows'
         shell: pwsh
@@ -203,6 +207,22 @@ jobs:
         working-directory: desktop
         shell: bash
         run: ./gradlew packageDistributionForCurrentOS --no-daemon
+      # 打出来的运行时和原生库必须是这台机器的架构（Intel 机 x86_64、Apple 芯片 arm64），防止混进另一种架构的包
+      - name: 核对 macOS 包的架构
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          want=$([ "$RUNNER_ARCH" = "X64" ] && echo x86_64 || echo arm64)
+          app=$(find desktop/build/compose/binaries/main/app -maxdepth 1 -name "*.app" | head -1)
+          jvm=$(find "$app/Contents/runtime" -name libjvm.dylib | head -1)
+          bad=0
+          libs=$(find "$app/Contents/app" -name "*.dylib")
+          [ -n "$jvm" ] && [ -n "$libs" ] || { echo "::error::没找到运行时或原生库"; exit 1; }
+          for f in $jvm $libs; do
+            a=$(lipo -archs "$f"); echo "$(basename "$f"): $a"
+            case " $a " in *" $want "*) ;; *) echo "::error::$f 不含 $want"; bad=1;; esac
+          done
+          exit $bad
       - name: 出错时打印 jpackage 日志
         if: failure()
         shell: bash
@@ -232,10 +252,18 @@ jobs:
         run: |
           mkdir -p out
           find desktop/build/compose/binaries/main -maxdepth 2 -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.dmg" -o -name "*.deb" \) -exec cp {} out/ \;
+          # dmg 改名成 NEKOPLAY-<版本>-arm64.dmg / NEKOPLAY-<版本>-x64.dmg，两份并列发布不会撞名；应用内更新按本机架构挑
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            arch=$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
+            for f in out/*.dmg; do
+              if [ -e "$f" ]; then mv "$f" "${f%.dmg}-$arch.dmg"; fi
+            done
+          fi
+          ls -l out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: NEKOPLAY-${{ runner.os }}
+          name: NEKOPLAY-${{ runner.os }}-${{ runner.arch }}
           path: out/*
           if-no-files-found: ignore
 

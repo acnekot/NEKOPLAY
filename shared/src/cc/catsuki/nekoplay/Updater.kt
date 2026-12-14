@@ -56,14 +56,26 @@ object Updater {
         val i = when (Plat.impl.name) {
             "android" -> n.indexOfFirst { it.endsWith(".apk") && "arm64" in it }.takeIf { it >= 0 } ?: n.indexOfFirst { it.endsWith(".apk") }
             "ios" -> n.indexOfFirst { it.endsWith(".ipa") }
-            else -> {
-                val os = System.getProperty("os.name").orEmpty().lowercase()
-                when {
-                    "win" in os -> n.indexOfFirst { it.endsWith(".msi") }.takeIf { it >= 0 } ?: n.indexOfFirst { it.endsWith(".exe") }
-                    "mac" in os -> n.indexOfFirst { it.endsWith(".dmg") }
-                    else -> n.indexOfFirst { it.endsWith(".deb") }
-                }
+            else -> return pickDesktop(names, System.getProperty("os.name").orEmpty(), System.getProperty("os.arch").orEmpty())
+        }
+        return i.takeIf { it >= 0 }?.let { names[it] }
+    }
+
+    /** 桌面端按系统挑包；macOS 再按本机架构挑 Intel（x64）或 Apple 芯片（arm64）的 dmg */
+    internal fun pickDesktop(names: List<String>, osName: String, arch: String): String? {
+        val n = names.map { it.lowercase() }
+        val os = osName.lowercase()
+        val i = when {
+            "win" in os -> n.indexOfFirst { it.endsWith(".msi") }.takeIf { it >= 0 } ?: n.indexOfFirst { it.endsWith(".exe") }
+            "mac" in os -> {
+                val intelTag = { s: String -> "-x64" in s || "x86_64" in s || "intel" in s }
+                val armTag = { s: String -> "-arm64" in s || "aarch64" in s }
+                if (arch.lowercase() in listOf("x86_64", "amd64", "x64")) n.indexOfFirst { it.endsWith(".dmg") && intelTag(it) }
+                // 以前的版本只有一个不带架构的 dmg，那是 Apple 芯片版
+                else n.indexOfFirst { it.endsWith(".dmg") && armTag(it) }.takeIf { it >= 0 }
+                    ?: n.indexOfFirst { it.endsWith(".dmg") && !intelTag(it) }
             }
+            else -> n.indexOfFirst { it.endsWith(".deb") }
         }
         return i.takeIf { it >= 0 }?.let { names[it] }
     }
