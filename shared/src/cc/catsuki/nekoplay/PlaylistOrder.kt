@@ -89,4 +89,29 @@ object PlaylistOrder {
         m.add(to, item)
         return m
     }
+
+    data class DragStepResult(val list: List<Track>, val index: Int, val offsetY: Float, val moved: Boolean)
+
+    /** 根据静止坐标系下的累计偏移量计算换位结果，支持一次跨越多行且避免坐标反馈振荡 */
+    fun dragStep(list: List<Track>, currentIndex: Int, offsetY: Float, rowPx: Float): DragStepResult {
+        if (currentIndex !in list.indices || rowPx <= 0f) return DragStepResult(list, currentIndex, offsetY, false)
+        var cur = list
+        var idx = currentIndex
+        var off = offsetY
+        var moved = false
+        val threshold = rowPx * 0.5f
+        while (off > threshold && idx < cur.lastIndex) {
+            cur = move(cur, idx, idx + 1)
+            idx++
+            off -= rowPx
+            moved = true
+        }
+        while (off < -threshold && idx > 0) {
+            cur = move(cur, idx, idx - 1)
+            idx--
+            off += rowPx
+            moved = true
+        }
+        return DragStepResult(cur, idx, off, moved)
+    }
 }

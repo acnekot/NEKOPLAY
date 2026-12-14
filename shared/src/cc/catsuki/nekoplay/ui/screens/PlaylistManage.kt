@@ -2,7 +2,10 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -33,11 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import cc.catsuki.nekoplay.ui.settings.downloadSheet
+import kotlinx.coroutines.delay
 
 /**
  * 歌单管理 / 排列模式（入口在曲目长按菜单「排序与多选」）：
@@ -59,7 +67,9 @@ internal fun PlaylistManageView(
     var working by remember { mutableStateOf(tracks) }
     var selected by remember { mutableStateOf(if (initialSelected != null && tracks.any { it.id == initialSelected }) setOf(initialSelected) else emptySet()) }
     var dragId by remember { mutableStateOf<String?>(null) }
+    var dragIndex by remember { mutableIntStateOf(-1) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var pointerY by remember { mutableFloatStateOf(Float.NaN) }
 
     LaunchedEffect(tracks) {
         if (dragId == null) {
@@ -76,10 +86,51 @@ internal fun PlaylistManageView(
         if (idx > 2) listState.scrollToItem(idx - 2)
     }
     val rowPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val handleWidthPx = with(LocalDensity.current) { 56.dp.toPx() }
+    val haptic = LocalHapticFeedback.current
     val curWorking by rememberUpdatedState(working)
     val curOnReorder by rememberUpdatedState(onReorder)
     val allSelected = working.isNotEmpty() && selected.size == working.size
     val picked = remember(working, selected) { working.filter { it.id in selected } }
+
+    fun applyDragDelta(delta: Float) {
+        val idx = dragIndex
+        if (idx < 0) return
+        val res = PlaylistOrder.dragStep(curWorking, idx, dragOffsetY + delta, rowPx)
+        dragOffsetY = res.offsetY
+        if (res.moved) {
+            val firstIdx = listState.firstVisibleItemIndex
+            val firstOff = listState.firstVisibleItemScrollOffset
+            working = res.list
+            dragIndex = res.index
+            // 换位涉及当前顶部锚点项时锁定滚动位置，防止 LazyColumn 跟着被拖项猛跳一行
+            if (idx == firstIdx || res.index == firstIdx) {
+                listState.requestScrollToItem(firstIdx, firstOff)
+            }
+        }
+    }
+
+    // 拖近列表上下边缘时平滑自动滚动，同时把滚动量补回拖拽位移以保持跟手
+    LaunchedEffect(dragId) {
+        if (dragId == null) return@LaunchedEffect
+        val edgePx = rowPx * 1.1f
+        while (dragId != null) {
+            val y = pointerY
+            val vpH = listState.layoutInfo.viewportSize.height.toFloat()
+            if (!y.isNaN() && vpH > 0f) {
+                val speed = when {
+                    y < edgePx -> -((edgePx - y) / edgePx).coerceIn(0f, 1f) * 14f
+                    y > vpH - edgePx -> ((y - (vpH - edgePx)) / edgePx).coerceIn(0f, 1f) * 14f
+                    else -> 0f
+                }
+                if (speed != 0f) {
+                    val scrolled = listState.scrollBy(speed)
+                    if (scrolled != 0f) applyDragDelta(scrolled)
+                }
+            }
+            delay(16L)
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(p.page)) {
         Row(
@@ -105,9 +156,45 @@ internal fun PlaylistManageView(
         }
         Rule()
 
+        // 手势挂在静止的 LazyColumn 外层坐标系，避免行自身 translationY 造成本地坐标反馈抽搐
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (down.position.x < size.width - handleWidthPx) return@awaitEachGesture
+                        val relY = down.position.y.toInt() - listState.layoutInfo.viewportStartOffset
+                        val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                            relY in it.offset..(it.offset + it.size)
+                        } ?: return@awaitEachGesture
+                        val hitTrack = curWorking.getOrNull(hit.index) ?: return@awaitEachGesture
+                        down.consume()
+                        dragId = hitTrack.id
+                        dragIndex = hit.index
+                        dragOffsetY = 0f
+                        pointerY = down.position.y
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        try {
+                            verticalDrag(down.id) { change ->
+                                val dy = change.positionChange().y
+                                change.consume()
+                                pointerY = change.position.y
+                                applyDragDelta(dy)
+                            }
+                        } finally {
+                            val finalList = curWorking
+                            dragId = null
+                            dragIndex = -1
+                            dragOffsetY = 0f
+                            pointerY = Float.NaN
+                            curOnReorder(finalList)
+                        }
+                    }
+                },
             state = listState,
+            userScrollEnabled = dragId == null,
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
             itemsIndexed(working, key = { _, t -> t.id }) { _, t ->
@@ -116,6 +203,7 @@ internal fun PlaylistManageView(
                 val sub = if (t.album.isNotEmpty()) "${t.artist} - ${t.album}" else t.artist
                 Row(
                     Modifier
+                        .then(if (isDragging) Modifier else Modifier.animateItem())
                         .fillMaxWidth()
                         .height(64.dp)
                         .zIndex(if (isDragging) 1f else 0f)
@@ -128,7 +216,9 @@ internal fun PlaylistManageView(
                         }
                         .background(if (isDragging) p.l3 else Color.Transparent)
                         .press(.99f) {
-                            selected = if (isChecked) selected - t.id else selected + t.id
+                            if (dragId == null) {
+                                selected = if (isChecked) selected - t.id else selected + t.id
+                            }
                         }
                         .padding(start = 16.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -142,45 +232,7 @@ internal fun PlaylistManageView(
                         Spacer(Modifier.height(2.dp))
                         T(sub, 12, p.s, lines = 1)
                     }
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .pointerInput(t.id) {
-                                detectVerticalDragGestures(
-                                    onDragStart = {
-                                        dragId = t.id
-                                        dragOffsetY = 0f
-                                    },
-                                    onDragEnd = {
-                                        val finalList = curWorking
-                                        dragId = null
-                                        dragOffsetY = 0f
-                                        curOnReorder(finalList)
-                                    },
-                                    onDragCancel = {
-                                        val finalList = curWorking
-                                        dragId = null
-                                        dragOffsetY = 0f
-                                        curOnReorder(finalList)
-                                    },
-                                    onVerticalDrag = { change, amount ->
-                                        change.consume()
-                                        dragOffsetY += amount
-                                        val cur = curWorking
-                                        val idx = cur.indexOfFirst { it.id == t.id }
-                                        if (idx < 0) return@detectVerticalDragGestures
-                                        if (dragOffsetY > rowPx * 0.55f && idx < cur.lastIndex) {
-                                            working = PlaylistOrder.move(cur, idx, idx + 1)
-                                            dragOffsetY -= rowPx
-                                        } else if (dragOffsetY < -rowPx * 0.55f && idx > 0) {
-                                            working = PlaylistOrder.move(cur, idx, idx - 1)
-                                            dragOffsetY += rowPx
-                                        }
-                                    },
-                                )
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         NIcon(NIcons.queue, 18.dp, if (isDragging) p.p else p.s)
                     }
                 }
