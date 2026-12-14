@@ -46,6 +46,8 @@ object PluginFeatures {
         Cond("lan.discover", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
         // #114：nk.lan.serve 也能投没下载的在线歌（本机代取音频）
         Cond("lan.serveOnline", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
+        // nk.lan.serve 的 accept：设备不收原格式时本机转码成 MP3 / WAV / L16（要有能用的播放内核）
+        Cond("lan.transcode", listOf("desktop"), "桌面端，播放内核可用") { Plat.impl.lan?.canTranscode == true },
     )
 
     /** 历史版本本体的能力，插件仓用来检查「老本体上能退回或提示更新」 */
@@ -68,6 +70,8 @@ object PluginFeatures {
         // 2：远端会话可以声明 ops 里的 volume，快照带 volume，设备面板能调那台设备的音量（#107）
         // 3：registerProvider 的 cast:true（投放会话，自动切过去、本机停下）、快照 positionKnown 和 track.served、unregister 的 message（#143）
         "player.remote" to 3,
+        // 2：nk.lan.serve 认曲目引用（投放时远端命令里的 tracks）、选项 accept；nk.lan.stats 看设备来取过几次
+        "lan.serve" to 2,
     )
     /** 测试用：临时换一套等级 */
     @kotlin.concurrent.Volatile internal var levelsOverride: Map<String, Int>? = null

@@ -90,9 +90,10 @@
     {"name": "auth.slot.web", "platforms": ["android","ios"], "note": "有系统密钥库，且有隔离的 WebView（安卓要 MULTI_PROFILE）"},
     {"name": "lan.serve", "platforms": ["desktop"], "note": "桌面端"},
     {"name": "lan.discover", "platforms": ["desktop"], "note": "桌面端"},
-    {"name": "lan.serveOnline", "platforms": ["desktop"], "note": "桌面端"}
+    {"name": "lan.serveOnline", "platforms": ["desktop"], "note": "桌面端"},
+    {"name": "lan.transcode", "platforms": ["desktop"], "note": "桌面端，播放内核可用"}
   ],
-  "levels": {"player.remote": 3},
+  "levels": {"lan.serve": 2, "player.remote": 3},
   "snapshots": {
     "v4-first": [
       "player.read",

@@ -16,8 +16,11 @@ interface LanHost {
     /** 设备 SSDP 回应：description 地址、类型、唯一名、服务器标识 */
     class Found(val location: String, val st: String, val usn: String, val server: String)
 
-    /** 给 [file] 开一个局域网地址，归 [owner]（插件 id）；[peer] 是接收端地址，用来挑对着它的那块网卡 */
-    fun serve(owner: String, file: File, name: String, mime: String, peer: String?): Served
+    /**
+     * 给 [file] 开一个局域网地址，归 [owner]（插件 id）；[peer] 是接收端地址，用来挑对着它的那块网卡。
+     * [temp] 为 true 时文件是投放转码出来的临时文件，地址收回时一起删掉
+     */
+    fun serve(owner: String, file: File, name: String, mime: String, peer: String?, temp: Boolean = false): Served
     /** 收回地址；[url] 为 null 时收回 [owner] 开过的全部。返回收回了几个 */
     fun stop(owner: String, url: String?): Int
     /**
@@ -26,6 +29,12 @@ interface LanHost {
      */
     fun serveRemote(owner: String, upstream: String, name: String, mime: String, peer: String?, refresh: (() -> String)?): Served =
         throw SourceError("这个平台还不能投放没下载的在线歌，先下载到本机", ErrCode.UNSUPPORTED)
+    /** 能不能把设备不收的格式转码（#投放转码）；不支持的平台保持 false */
+    val canTranscode: Boolean get() = false
+    /** 把 [src]（file: 或网络地址）整首转成 [target]（mp3 / wav / l16）存进临时文件；转不了返回 null */
+    fun transcode(src: String, target: String): File? = null
+    /** [owner] 开出去的 [url] 被接收端请求了几次（含 HEAD）、送出了多少字节；不是它开的或已收回返回 null */
+    fun stats(owner: String, url: String): Pair<Int, Long>? = null
     /** 局域网里发 SSDP M-SEARCH，等 [timeoutMs] 收回应 */
     fun discover(st: String, timeoutMs: Long): List<Found>
 }
@@ -64,29 +73,82 @@ internal object LanCast {
     /** [owner] 自己开过的 [url] 对应的曲目；别的插件开的不给 */
     fun servedTrack(owner: String, url: String): Track? = synchronized(served) { served[url]?.takeIf { it.first == owner }?.second }
 
-    /** 插件的 nk.lan.serve：返回 {url, mime, size, name, title, artist, album, duration, cover} */
-    fun serve(s: JsSource, host: LanHost, t: Track, peer: String?): JSONObject {
+    /**
+     * 插件的 nk.lan.serve：返回 {url, mime, size, ext, title, artist, album, duration, cover}。
+     * [accept] 是接收端收的类型（DLNA 的 GetProtocolInfo Sink 里的第三段）；原格式不在里面时转码成设备收的 MP3 / WAV / L16，
+     * 返回里多 transcoded（转成了什么）和 from（原来的扩展名）。null 或空 = 不知道，原样给
+     */
+    fun serve(s: JsSource, host: LanHost, t: Track, peer: String?, accept: List<String>? = null): JSONObject {
         if (peer != null && (peer.isBlank() || !NetAddr.isPrivate(peer))) throw SourceError("接收端要是局域网地址：$peer", ErrCode.INVALID)
         if (t.src?.startsWith("dav:") == true) throw SourceError("WebDAV 上的歌暂不支持投放，先下载到本机", ErrCode.UNSUPPORTED)
-        val f = fileOf(t) ?: return serveOnline(s, host, t, peer)
+        val f = fileOf(t) ?: return serveOnline(s, host, t, peer, accept)
         val ext = f.extension.lowercase()
-        val mime = MIME[ext] ?: throw SourceError("不支持投放这种格式：.$ext", ErrCode.UNSUPPORTED)
+        val mime = MIME[ext]
+        if (needsTranscode(accept, mime)) return transcoded(s, host, t, f.toURI().toString(), ext, peer, accept!!)
+        mime ?: throw SourceError("不支持投放这种格式：.$ext", ErrCode.UNSUPPORTED)
         val r = host.serve(s.id, f, safeName(t.title, ext), mime, peer)
         remember(s.id, r.url, t)
         return PluginBridge.trackJson(t).put("url", r.url).put("mime", mime).put("size", r.size).put("ext", ext)
+    }
+
+    // ---------- 转码：设备不收原格式时（Mac 测试者的音箱只收 MP3） ----------
+    /** 同一种格式的不同写法归到一个 */
+    private val ALIAS = mapOf(
+        "audio/mp3" to "audio/mpeg", "audio/x-mp3" to "audio/mpeg", "audio/mpeg3" to "audio/mpeg", "audio/x-mpeg" to "audio/mpeg", "audio/mpg" to "audio/mpeg",
+        "audio/x-flac" to "audio/flac", "audio/x-wav" to "audio/wav", "audio/wave" to "audio/wav", "audio/vnd.wave" to "audio/wav",
+        "audio/x-m4a" to "audio/mp4", "audio/m4a" to "audio/mp4", "audio/x-mp4" to "audio/mp4", "audio/x-aac" to "audio/aac", "audio/aacp" to "audio/aac",
+        "application/ogg" to "audio/ogg", "audio/x-ogg" to "audio/ogg", "audio/vorbis" to "audio/ogg",
+    )
+    fun norm(mime: String): String = mime.substringBefore(';').trim().lowercase().let { ALIAS[it] ?: it }
+    private fun wild(a: String) = a == "*" || a == "*/*" || a == "audio/*"
+    /** 接收端收不收 [mime]；不知道接收端收什么（空表）时当收 */
+    fun accepts(accept: List<String>, mime: String): Boolean {
+        val l = accept.map(::norm).filter { it.isNotEmpty() }
+        return l.isEmpty() || l.any { wild(it) || it == norm(mime) }
+    }
+    private fun needsTranscode(accept: List<String>?, mime: String?) =
+        accept != null && accept.any { norm(it).isNotEmpty() } && (mime == null || !accepts(accept, mime))
+
+    /** 转码目标 → 类型；L16 要写清采样率和声道 */
+    val TARGET_MIME = mapOf("mp3" to "audio/mpeg", "wav" to "audio/wav", "l16" to "audio/L16;rate=44100;channels=2")
+    /** 设备收的里面能转成哪些，按优先顺序：MP3（小）、WAV、L16 */
+    fun targetsFor(accept: List<String>): List<String> {
+        val l = accept.map(::norm).toSet()
+        return listOf("mp3" to "audio/mpeg", "wav" to "audio/wav", "l16" to "audio/l16").filter { it.second in l }.map { it.first }
+    }
+
+    private fun transcoded(s: JsSource, host: LanHost, t: Track, src: String, ext: String, peer: String?, accept: List<String>): JSONObject {
+        val targets = targetsFor(accept)
+        if (targets.isEmpty()) throw SourceError("设备不收 .$ext，也不收能转成的 MP3 / WAV", ErrCode.UNSUPPORTED)
+        if (!host.canTranscode) throw SourceError("设备不收 .$ext，这个平台还不能转码", ErrCode.UNSUPPORTED)
+        for (tg in targets) {
+            val out = host.transcode(src, tg) ?: continue
+            val mime = TARGET_MIME.getValue(tg)
+            val outExt = if (tg == "l16") "pcm" else tg
+            val r = try { host.serve(s.id, out, safeName(t.title, outExt), mime, peer, temp = true) } catch (e: Exception) { out.delete(); throw e }
+            remember(s.id, r.url, t)
+            return PluginBridge.trackJson(t).put("url", r.url).put("mime", mime).put("size", r.size).put("ext", outExt)
+                .put("transcoded", tg).put("from", ext)
+        }
+        throw SourceError(
+            if (targets == listOf("mp3")) "设备只收 MP3，这台电脑的播放内核转不了 MP3" else "转码失败：.$ext 转不成 ${targets.joinToString(" / ") { it.uppercase() }}",
+            ErrCode.FAILED,
+        )
     }
 
     /** 在线歌一次取地址最多等多久 */
     const val RESOLVE_MS = 20_000L
 
     /** 没下载的在线歌：用音源插件按当前音质取地址，交给平台转发 */
-    private fun serveOnline(s: JsSource, host: LanHost, t: Track, peer: String?): JSONObject {
+    private fun serveOnline(s: JsSource, host: LanHost, t: Track, peer: String?, accept: List<String>?): JSONObject {
         if (t.local || !Plugins.isPlugin(t.id)) throw SourceError("只能投放本地歌、已下载的歌或在线音源里的歌", ErrCode.UNSUPPORTED)
         val src = Plugins.ofOrNull(t.id) ?: throw SourceError("要先打开「${Plugins.nameOf(Plugins.pidOf(t.id))}」音源插件才能投放这首歌", ErrCode.NOT_FOUND)
         // 音源插件投自己的歌：取地址要再进同一个插件，会卡住
         if (src === s) throw SourceError("音源插件不能投放自己的在线歌，先下载到本机", ErrCode.UNSUPPORTED)
         val st = onlineStream(t.id, fresh = false)
         val ext = st.format.lowercase().substringBefore('?').take(8)
+        // 转码时由本机播放内核直接去取音源地址（带上音源要的请求头），接收端拿到的是转好的文件
+        if (needsTranscode(accept, MIME[ext])) return transcoded(s, host, t, st.url, ext, peer, accept!!)
         val mime = MIME[ext] ?: throw SourceError("接收端多半放不了这种格式：.$ext，换个音质再试", ErrCode.UNSUPPORTED)
         val r = host.serveRemote(s.id, st.url, safeName(t.title, ext), mime, peer) { onlineStream(t.id, fresh = true).url }
         remember(s.id, r.url, t)
@@ -103,6 +165,10 @@ internal object LanCast {
         if (!st.url.startsWith("https://", true) && !st.url.startsWith("http://", true)) throw SourceError("音源给的不是网络地址，不能投放", ErrCode.UNSUPPORTED)
         st
     }
+
+    /** nk.lan.stats：{hits, bytes}；不是自己开的或已收回返回 null */
+    fun statsJson(host: LanHost, owner: String, url: String): String? =
+        host.stats(owner, url)?.let { (h, b) -> JSONObject().put("hits", h).put("bytes", b).toString() }
 
     fun discoverJson(host: LanHost, st: String, timeoutMs: Long): String = JSONArray().apply {
         host.discover(st.ifBlank { "ssdp:all" }.take(200), timeoutMs.coerceIn(300, MAX_DISCOVER_MS))

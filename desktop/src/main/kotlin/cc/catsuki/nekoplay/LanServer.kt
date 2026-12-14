@@ -34,8 +34,14 @@ internal object LanServer : LanHost {
     const val MAX_CONN = 16
     private const val MAX_HEAD = 8 * 1024
 
-    private class Entry(val token: String, val owner: String, val file: File?, val name: String, val mime: String, @Volatile var lastHit: Long, val remote: LanRelay.Remote? = null) {
+    private class Entry(
+        val token: String, val owner: String, val file: File?, val name: String, val mime: String, @Volatile var lastHit: Long,
+        val remote: LanRelay.Remote? = null, val temp: Boolean = false,
+    ) {
         val socks: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+        /** 接收端来请求过几次（含 HEAD）、送出多少字节：插件用来判断设备到底有没有来取歌 */
+        val hits = AtomicInteger()
+        val bytes = java.util.concurrent.atomic.AtomicLong()
     }
     private val entries = ConcurrentHashMap<String, Entry>()
     private var server: ServerSocket? = null
@@ -69,8 +75,14 @@ internal object LanServer : LanHost {
         runCatching { server?.close() }; server = null
     }
 
-    override fun serve(owner: String, file: File, name: String, mime: String, peer: String?): LanHost.Served =
-        open(owner, peer) { token -> Entry(token, owner, file, name, mime, now()) }.let { (url, _) -> LanHost.Served(url, file.length()) }
+    override fun serve(owner: String, file: File, name: String, mime: String, peer: String?, temp: Boolean): LanHost.Served =
+        open(owner, peer) { token -> Entry(token, owner, file, name, mime, now(), temp = temp) }.let { (url, _) -> LanHost.Served(url, file.length()) }
+
+    override val canTranscode: Boolean get() = MpvLib.lib != null
+    override fun transcode(src: String, target: String): File? = MpvTranscode.transcode(src, target)
+
+    override fun stats(owner: String, url: String): Pair<Int, Long>? =
+        entries.values.firstOrNull { it.owner == owner && url.contains("/${it.token}/") }?.let { it.hits.get() to it.bytes.get() }
 
     /** 在线歌（#114）：先试拉一下音源地址拿到大小、确认能取，再开局域网地址；之后每次请求由本机代取 */
     override fun serveRemote(owner: String, upstream: String, name: String, mime: String, peer: String?, refresh: (() -> String)?): LanHost.Served {
@@ -102,6 +114,7 @@ internal object LanServer : LanHost {
     private fun drop(e: Entry) {
         entries.remove(e.token)
         e.socks.forEach { runCatching { it.close() } }
+        if (e.temp) e.file?.let { f -> runCatching { f.delete() } }
     }
 
     /** 收回太久没人来拉的地址 */
@@ -168,6 +181,7 @@ internal object LanServer : LanHost {
         val token = path.trimStart('/').substringBefore('/').substringBefore('?')
         val e = entries[token] ?: return status(404, "Not Found")
         e.lastHit = now()
+        e.hits.incrementAndGet()
         e.remote?.let { r ->
             e.socks += s
             try { return LanRelay.respond(r, method == "HEAD", hs["range"], keep, e.mime, out, { entries[token] === e }, ::status) }
@@ -185,7 +199,7 @@ internal object LanServer : LanHost {
         sb.append(if (range != null) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
         sb.append("Content-Type: ${e.mime}\r\nContent-Length: $len\r\nAccept-Ranges: bytes\r\n")
         if (range != null) sb.append("Content-Range: bytes ${range.first}-${range.last}/$size\r\n")
-        sb.append(DLNA_HEADERS)
+        sb.append(dlnaHeaders(e.mime))
         if (!keep) sb.append("Connection: close\r\n")
         sb.append("\r\n")
         out.write(sb.toString().toByteArray())
@@ -198,7 +212,7 @@ internal object LanServer : LanHost {
                 while (left > 0) {
                     if (entries[token] !== e) return false
                     val n = f.read(b, 0, minOf(b.size.toLong(), left).toInt()); if (n < 0) return false
-                    out.write(b, 0, n); left -= n
+                    out.write(b, 0, n); left -= n; e.bytes.addAndGet(n.toLong())
                 }
             }
             out.flush()
@@ -210,6 +224,18 @@ internal object LanServer : LanHost {
     /** DLNA 设备要这两个头才肯拖进度（ORG_OP=01：支持按字节跳转） */
     const val DLNA_HEADERS = "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;" +
         "DLNA.ORG_FLAGS=01700000000000000000000000000000\r\nCache-Control: no-store\r\n"
+
+    /**
+     * 按类型带上 DLNA 格式名（ORG_PN）：有的只认 MP3 的音箱没有 PN=MP3 就不放；
+     * 转码出来的 audio/L16 是 LPCM
+     */
+    fun dlnaHeaders(mime: String): String {
+        val m = mime.substringBefore(';').trim().lowercase()
+        val pn = when (m) { "audio/mpeg" -> "DLNA.ORG_PN=MP3;"; "audio/l16" -> "DLNA.ORG_PN=LPCM;"; else -> "" }
+        if (pn.isEmpty()) return DLNA_HEADERS
+        return "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: ${pn}DLNA.ORG_OP=01;DLNA.ORG_CI=0;" +
+            "DLNA.ORG_FLAGS=01700000000000000000000000000000\r\nCache-Control: no-store\r\n"
+    }
 
     sealed class RangeResult {
         object Whole : RangeResult()

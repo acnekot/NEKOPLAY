@@ -76,7 +76,7 @@ internal object LanRelay {
     ): Boolean {
         val (range, ok) = upstreamRange(rangeHeader, r.size)
         if (!ok) return status(416, "Range Not Satisfiable", "Content-Range: bytes */${r.size}\r\n")
-        val tail = LanServer.DLNA_HEADERS + (if (keep) "" else "Connection: close\r\n") + "\r\n"
+        val tail = LanServer.dlnaHeaders(mime) + (if (keep) "" else "Connection: close\r\n") + "\r\n"
         if (head) {
             val len = if (r.size >= 0) "Content-Length: ${r.size}\r\n" else ""
             out.write("HTTP/1.1 200 OK\r\nContent-Type: $mime\r\n${len}Accept-Ranges: bytes\r\n$tail".toByteArray()); out.flush()
@@ -94,7 +94,7 @@ internal object LanRelay {
             sb.append("Content-Type: $mime\r\nAccept-Ranges: bytes\r\n")
             if (len >= 0) sb.append("Content-Length: $len\r\n")
             if (it.code == 206) it.header("Content-Range")?.takeIf { cr -> Regex("bytes \\d+-\\d+/(\\d+|\\*)").matches(cr) }?.let { cr -> sb.append("Content-Range: $cr\r\n") }
-            sb.append(LanServer.DLNA_HEADERS).append(if (reuse) "" else "Connection: close\r\n").append("\r\n")
+            sb.append(LanServer.dlnaHeaders(mime)).append(if (reuse) "" else "Connection: close\r\n").append("\r\n")
             out.write(sb.toString().toByteArray())
             body.byteStream().use { ins ->
                 val b = ByteArray(64 * 1024)

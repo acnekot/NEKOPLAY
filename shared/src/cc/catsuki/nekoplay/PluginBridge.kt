@@ -83,6 +83,11 @@ object PluginBridge {
             o.optLong("duration"), o.optString("cover").ifEmpty { null })
     }
 
+    private val REF_KINDS = setOf("plugin", "webdav", "local")
+    /** nk.lan.serve 的曲目：远端命令里带的曲目引用（{kind, …}，#143 投放时点歌）也认 */
+    private fun lanTrack(s: JsSource, o: JSONObject): Track =
+        if (o.optString("kind") in REF_KINDS) TrackRefs.lazyTrack(s, o) ?: throw SourceError("找不到这首歌", ErrCode.NOT_FOUND) else trackFrom(s, o)
+
     private fun playerState(): String {
         val st = Engine.state.value
         return JSONObject().put("playing", st.playing).put("loading", st.loading).put("index", st.index).put("mode", st.mode.name.lowercase())
@@ -175,8 +180,13 @@ object PluginBridge {
                 need(s, if (op == "discover") "lan" else "lan.serve")
                 val host = Plat.impl.lan ?: throw SourceError("这个平台不支持局域网投放", ErrCode.UNSUPPORTED)
                 when (op) {
-                    "serve" -> LanCast.serve(s, host, trackFrom(s, JSONObject(a.ifEmpty { "{}" })), JSONObject(b.ifEmpty { "{}" }).optString("peer").ifEmpty { null }).toString()
+                    "serve" -> {
+                        val o = JSONObject(b.ifEmpty { "{}" })
+                        val accept = o.optJSONArray("accept")?.let { l -> (0 until minOf(l.length(), 200)).map { l.optString(it).take(200) } }
+                        LanCast.serve(s, host, lanTrack(s, JSONObject(a.ifEmpty { "{}" })), o.optString("peer").ifEmpty { null }, accept).toString()
+                    }
                     "stop" -> host.stop(s.id, a.ifEmpty { null })
+                    "stats" -> LanCast.statsJson(host, s.id, a)
                     "discover" -> {
                         val o = JSONObject(b.ifEmpty { "{}" })
                         val st = o.optString("st").filter { it.code in 0x21..0x7e }
@@ -240,6 +250,7 @@ object PluginBridge {
           // 局域网投放（#46，桌面端）：serve 给一首本地 / 已下载的歌开局域网地址，stop 收回，discover 用 SSDP 找设备
           nk.lan = { serve: (track, o) => JSON.parse(__nk3.lan('serve', JSON.stringify(track || {}), JSON.stringify(o || {}))),
             stop: (url) => __nk3.lan('stop', url ? String(url) : '', ''),
+            stats: (url) => { const r = __nk3.lan('stats', String(url || ''), ''); return r ? JSON.parse(r) : null; },
             discover: (o) => { const [c, ctl] = __ctl(o || {}); return __later(id => __nk3.lan('discover', String(id), JSON.stringify(c)), ctl).then(JSON.parse); } };
           const __origInvoke = globalThis.__invoke;
           globalThis.__invoke = async (fn, args) => {
