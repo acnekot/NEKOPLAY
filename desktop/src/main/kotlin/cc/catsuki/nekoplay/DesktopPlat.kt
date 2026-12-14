@@ -61,6 +61,11 @@ class DesktopPlat : PlatImpl {
     override val mic: Mic get() = DesktopMic
     override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = MpvDecode.decode(url, sr, maxMs)
     override val lan: LanHost get() = LanServer
+    override fun storageStats(): StorageStats? = runCatching {
+        val total = filesDir.totalSpace
+        val avail = filesDir.usableSpace
+        if (total > 0L) StorageStats(total, avail.coerceIn(0L, total)) else null
+    }.getOrNull()
 
     override fun decodeImage(path: String, maxSide: Int): ImageBitmap? {
         val img = org.jetbrains.skia.Image.makeFromEncoded(File(path).readBytes()).toComposeImageBitmap()

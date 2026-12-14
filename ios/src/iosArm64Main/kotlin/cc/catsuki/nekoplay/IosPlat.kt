@@ -53,6 +53,12 @@ class IosPlat : PlatImpl {
     override val supportsFx: Boolean = false
     override val filesDir: File = File(support, "files").apply { mkdirs() }
     override val cacheDir: File = File(caches, "nekoplay").apply { mkdirs() }
+    override fun storageStats(): StorageStats? = runCatching {
+        val attrs = NSFileManager.defaultManager.attributesOfFileSystemForPath(filesDir.absolutePath, null) ?: return null
+        val total = (attrs[NSFileSystemSize] as? NSNumber)?.longLongValue ?: return null
+        val avail = (attrs[NSFileSystemFreeSize] as? NSNumber)?.longLongValue ?: 0L
+        if (total > 0L) StorageStats(total, avail.coerceIn(0L, total)) else null
+    }.getOrNull()
     private val kvs = HashMap<String, KV>()
     override fun prefs(name: String): KV = kvs.getOrPut(name) { JsonKV(File(File(support, "prefs").apply { mkdirs() }, "$name.json")) }
 

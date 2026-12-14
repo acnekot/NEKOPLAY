@@ -223,16 +223,20 @@ import kotlin.math.roundToInt
     val recentEntries by Store.recentEntries.collectAsState()
     val dayGroups = remember(isRecent, recentEntries) { if (isRecent) Store.groupRecentByDay(recentEntries) else emptyList() }
     var collapsedDays by remember(p.id) { mutableStateOf(emptySet<String>()) }
-    val list = if (isRecent) remember(dayGroups) { dayGroups.flatMap { g -> g.entries.map { it.track } } } else (tracks ?: emptyList())
-    // 歌单内搜索：只影响显示，点歌仍按整张列表播放
-    var filterOn by remember(p.id) { mutableStateOf(false) }
-    var fq by remember(p.id) { mutableStateOf("") }
+    val orderRev by PlaylistOrder.rev.collectAsState()
+    val rawList = if (isRecent) remember(dayGroups) { dayGroups.flatMap { g -> g.entries.map { it.track } } } else (tracks ?: emptyList())
+    val list = remember(p.id, p.kind, rawList, orderRev) { if (isRecent || p.kind == "lpl" || p.kind == "llike") rawList else PlaylistOrder.apply(p.id, rawList) }
+    var managing by remember(p.id) { mutableStateOf(false) }
+    // 歌单内自适应搜索：由顶栏搜索按钮开关，只影响显示，点歌仍按整张列表播放
+    val filterOn = nav.pageFilterOn && nav.stack.lastOrNull() == p
+    val fq = if (filterOn) nav.pageFilterQuery else ""
     val filtering = filterOn && fq.isNotBlank()
     val hitIdx = remember(list, fq, filtering) { if (filtering) TrackFilter.indices(list, fq) else null }
     val dls = rememberLazyListState()
+    LaunchedEffect(filterOn) { if (filterOn && dls.firstVisibleItemIndex > 0) dls.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
-    // 底部留出右下角两个悬浮按钮（搜索 + 定位）的高度，翻到底时最后一行不被压住
-    LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = LOCATE_CLEARANCE + FAB_STEP)) {
+    // 底部留出右下角定位按钮的高度，翻到底时最后一行不被压住
+    LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 if (p.kind == "daily") { DailyTabs(nav, 0); Spacer(Modifier.height(18.dp)) }
@@ -267,6 +271,10 @@ import kotlin.math.roundToInt
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
                     Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
+                    if (!isRecent && list.isNotEmpty()) {
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.size(48.dp).press(.96f, true) { managing = true }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 20.dp) }
+                    }
                     if (!isRecent && list.isNotEmpty() && Features.on("dl")) {
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.size(48.dp).press(.96f, true) {
@@ -283,7 +291,10 @@ import kotlin.math.roundToInt
                         FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subscribePlaylist(p.id, on); Store.refreshPlaylists(); PluginStore.refresh() }
                     }
                 }
-                if (filterOn) { Spacer(Modifier.height(12.dp)); TrackFilterBar(fq, hitIdx?.size ?: list.size, list.size) { fq = it } }
+                if (filterOn) {
+                    Spacer(Modifier.height(12.dp))
+                    TrackFilterBar(fq, hitIdx?.size ?: list.size, list.size, p.searchPlaceholder(), onGlobalSearch = { nav.push(Page.Search) }) { nav.pageFilterQuery = it }
+                }
                 Spacer(Modifier.height(12.dp)); Rule()
                 if (err != null) T("加载失败：$err", 13, c.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
                 else if (!isRecent && tracks == null) T("LOADING", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
@@ -321,7 +332,9 @@ import kotlin.math.roundToInt
             val rows = hitIdx ?: list.indices.toList()
             items(rows, key = { i -> "$i-${list[i].id}" }, contentType = { "track" }) { i ->
                 val t = list[i]
-                TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t, if (mine) p.id else null) }) { Ctl.playList(list, i) }
+                TrackRow(t, st.current?.id == t.id, onLong = {
+                    trackActions(nav, t, if (mine) p.id else null) { playlistPinTop(nav, p, t, list) }
+                }) { Ctl.playList(list, i) }
             }
         }
     }
@@ -344,24 +357,12 @@ import kotlin.math.roundToInt
             found
         }
     }
-    // 搜索按钮在右下角，定位按钮叠在它上面一格
-    val fabScope = rememberCoroutineScope()
-    if (list.isNotEmpty() || filterOn) {
-        FilterFab(dls, filterOn) {
-            if (filterOn) { filterOn = false; fq = "" }
-            else fabScope.launch {
-                // 搜索框在列表顶部的按钮行下面：先回到顶部再展开，展开后输入框自动聚焦
-                if (dls.firstVisibleItemIndex > 0) dls.scrollToItem(0)
-                filterOn = true
-            }
-        }
+    LocateBtn(dls, targetIdx)
+    if (managing) {
+        PlaylistManageView(list, mine || p.kind == "llike", { playlistReorder(p, it) }, { playlistRemoveMany(nav, p, it) }) { managing = false }
     }
-    LocateBtn(dls, targetIdx, bottom = if (list.isNotEmpty() || filterOn) 16.dp + FAB_STEP else 16.dp)
     }
 }
-
-/** 右下角悬浮按钮上下叠放时一格的高度：按钮 44 + 间距 10 */
-private val FAB_STEP = 54.dp
 
 @Composable private fun RecentDayHeader(grp: RecentDayGroup, collapsed: Boolean, onToggle: () -> Unit, onPlayDay: () -> Unit) {
     val label = remember(grp.day) { Store.dayLabel(grp.day) }
