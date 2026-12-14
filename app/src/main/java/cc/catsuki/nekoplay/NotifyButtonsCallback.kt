@@ -3,8 +3,10 @@ package cc.catsuki.nekoplay
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
@@ -33,6 +35,24 @@ class NotifyButtonsCallback(private val ctx: Context) : MediaSession.Callback {
         if (id == NotifyButtons.DESK) toggleDesk() else NotifyButtons.run(id)
         session.setMediaButtonPreferences(buttons())
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+    }
+
+    override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+        val ev = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+        }
+        if (ev != null && ev.action == KeyEvent.ACTION_DOWN && ev.repeatCount == 0) {
+            when (ev.keyCode) {
+                KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
+                    if (HeadsetControl.handleButtonPress()) return true
+                KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS ->
+                    if (!HeadsetControl.isEnabled) return true
+            }
+        }
+        return super.onMediaButtonEvent(session, controllerInfo, intent)
     }
 
     /** 打开桌面歌词要悬浮窗权限：没有就提示，并尽量打开授权页（有的系统不让后台开页面，那就只提示） */
