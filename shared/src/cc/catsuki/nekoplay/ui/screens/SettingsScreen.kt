@@ -148,6 +148,13 @@ import kotlinx.coroutines.withContext
        }
        "desktop" -> {
         if (UiPref.isMac) item { SwitchRow("窗口圆角", "使用 macOS 原生不透明圆角窗口与系统阴影（关掉后为直角无边框窗口，重启后生效）", UiPref.round) { UiPref.round = it; UiPref.save(); nav.toast = "重启后生效" } }
+        if (UiPref.isMac) {
+            item {
+                SwitchRow("红绿灯窗口按钮", "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）", UiPref.macTrafficLights) {
+                    UiPref.macTrafficLights = it; UiPref.save()
+                }
+            }
+        }
         item { SwitchRow("后台留存", "关闭窗口时缩到系统托盘继续播放；托盘图标可以播放 / 暂停、切歌、退出", UiPref.tray) { UiPref.tray = it; UiPref.save() } }
         if (Features.on("side")) item { NavRow("侧拉模式", "窗口变成手机宽度贴在屏幕边上，鼠标离开就收起；也可以右键左上角 NEKOPLAY 进入", if (SidePref.active != 0) "使用中" else null) { SidePref.menu(nav) } }
         if (Features.on("side")) item {

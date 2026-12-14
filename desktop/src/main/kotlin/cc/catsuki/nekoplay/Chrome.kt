@@ -95,8 +95,13 @@ import java.awt.MouseInfo
             if (moved) WinFrame.drop(window, MouseInfo.getPointerInfo().location)
         }
     }) {
-        Row(Modifier.fillMaxSize().padding(start = 26.dp, end = 8.dp),
+        val traffic = UiPref.isMac && UiPref.macTrafficLights
+        Row(Modifier.fillMaxSize().padding(start = if (traffic) 16.dp else 26.dp, end = if (traffic) 16.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            if (traffic) {
+                MacTrafficLights(side = side, onClose = onClose, onMin = { state.isMinimized = true }, onMax = { toggleMax() })
+                Spacer(Modifier.width(16.dp))
+            }
             // 右键 NEKOPLAY：侧拉模式菜单
             T("NEKOPLAY", Fs.HEAD + 2, w = 900, ls = .01f, modifier = Modifier.pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -108,17 +113,73 @@ import java.awt.MouseInfo
             }.press { nav.player = false; nav.stack.clear(); nav.tab = 0 })
             Spacer(Modifier.weight(1f))
             TopActions(40.dp, 20.dp, 28.dp)
-            Spacer(Modifier.width(10.dp))
-            if (!side) CaptionClick(onClick = { state.isMinimized = true }) { col -> line(col, -8f, 0f, 8f, 0f) }
-            // 侧拉模式：这个位置换成「退出侧拉」（两个方框 → 一个箭头）
-            if (side) CaptionClick(onClick = { SidePref.exit?.invoke() }) { col -> if (SidePref.active < 0) { line(col, -4f, -7f, 4f, 0f); line(col, 4f, 0f, -4f, 7f) } else { line(col, 4f, -7f, -4f, 0f); line(col, -4f, 0f, 4f, 7f) } }
-            else CaptionClick(onClick = { toggleMax() }) { col ->
-                if (!max) square(col, 0f, 0f, 14f)
-                else { square(col, -2f, 2f, 11f); line(col, -3f, -6f, 6f, -6f); line(col, 6f, -6f, 6f, 3f) }
+            if (traffic) {
+                if (side) {
+                    Spacer(Modifier.width(10.dp))
+                    CaptionClick(onClick = { SidePref.exit?.invoke() }) { col ->
+                        if (SidePref.active < 0) { line(col, -4f, -7f, 4f, 0f); line(col, 4f, 0f, -4f, 7f) }
+                        else { line(col, 4f, -7f, -4f, 0f); line(col, -4f, 0f, 4f, 7f) }
+                    }
+                }
+            } else {
+                Spacer(Modifier.width(10.dp))
+                if (!side) CaptionClick(onClick = { state.isMinimized = true }) { col -> line(col, -8f, 0f, 8f, 0f) }
+                // 侧拉模式：这个位置换成「退出侧拉」（两个方框 → 一个箭头）
+                if (side) CaptionClick(onClick = { SidePref.exit?.invoke() }) { col -> if (SidePref.active < 0) { line(col, -4f, -7f, 4f, 0f); line(col, 4f, 0f, -4f, 7f) } else { line(col, 4f, -7f, -4f, 0f); line(col, -4f, 0f, 4f, 7f) } }
+                else CaptionClick(onClick = { toggleMax() }) { col ->
+                    if (!max) square(col, 0f, 0f, 14f)
+                    else { square(col, -2f, 2f, 11f); line(col, -3f, -6f, 6f, -6f); line(col, 6f, -6f, 6f, 3f) }
+                }
+                CaptionClick(hoverFg = Color(0xFFE81123), onClick = onClose) { col -> line(col, -8f, -8f, 8f, 8f); line(col, 8f, -8f, -8f, 8f) }
             }
-            CaptionClick(hoverFg = Color(0xFFE81123), onClick = onClose) { col -> line(col, -8f, -8f, 8f, 8f); line(col, 8f, -8f, -8f, 8f) }
         }
     }
+}
+
+/** macOS 风格左上角红黄绿三键：悬停任意一颗时三颗同时显出符号，即时响应开关 */
+@Composable private fun MacTrafficLights(side: Boolean, onClose: () -> Unit, onMin: () -> Unit, onMax: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val hover by src.collectIsHoveredAsState()
+    val closeClick by rememberUpdatedState(onClose)
+    val minClick by rememberUpdatedState(onMin)
+    val maxClick by rememberUpdatedState(onMax)
+    val disabledBg = Color(0x44808080)
+    Row(Modifier.hoverable(src).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TrafficDot(Color(0xFFFF5F57), Color(0xFF4D0000), hover, enabled = true, onClick = { closeClick() }) { col ->
+            val r = 2.6f * 1.dp.toPx(); val cx = size.width / 2; val cy = size.height / 2; val sw = 1.25f * 1.dp.toPx()
+            drawLine(col, Offset(cx - r, cy - r), Offset(cx + r, cy + r), sw)
+            drawLine(col, Offset(cx + r, cy - r), Offset(cx - r, cy + r), sw)
+        }
+        TrafficDot(if (side) disabledBg else Color(0xFFFEBC2E), Color(0xFF995700), hover, enabled = !side, onClick = { minClick() }) { col ->
+            val r = 3.2f * 1.dp.toPx(); val cx = size.width / 2; val cy = size.height / 2
+            drawLine(col, Offset(cx - r, cy), Offset(cx + r, cy), 1.3f * 1.dp.toPx())
+        }
+        TrafficDot(if (side) disabledBg else Color(0xFF28C840), Color(0xFF006500), hover, enabled = !side, onClick = { maxClick() }) { col ->
+            val r = 2.8f * 1.dp.toPx(); val cx = size.width / 2; val cy = size.height / 2; val sw = 1.25f * 1.dp.toPx()
+            drawLine(col, Offset(cx - r, cy), Offset(cx + r, cy), sw)
+            drawLine(col, Offset(cx, cy - r), Offset(cx, cy + r), sw)
+        }
+    }
+}
+
+@Composable private fun TrafficDot(
+    fill: Color,
+    glyphColor: Color,
+    showGlyph: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    glyph: DrawScope.(Color) -> Unit,
+) {
+    Box(
+        Modifier.size(12.dp)
+            .then(if (enabled) Modifier.pointerInput(Unit) { detectTapGestures { onClick() } } else Modifier)
+            .drawBehind {
+                val r = size.minDimension / 2f
+                drawCircle(fill, r)
+                drawCircle(Color(0x26000000), r - 0.3f.dp.toPx(), style = Stroke(0.6f.dp.toPx()))
+                if (showGlyph && enabled) glyph(glyphColor)
+            },
+    )
 }
 
 /** 标题栏按钮：48 宽，悬停变色；图标以按钮中心为原点、单位 dp 画线 */
