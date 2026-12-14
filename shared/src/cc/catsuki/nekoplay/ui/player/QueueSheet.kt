@@ -87,6 +87,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
         }
     }) { if (st.queue.size > 1) { LinkBtn("清空待播") { Ctl.clearUpcoming() }; Spacer(Modifier.width(10.dp)) } }
     val rec by Heartbeat.recommended.collectAsState()
+    val info by Engine.info.collectAsState()
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
     if (st.queue.isEmpty()) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { StatusText("EMPTY") }
@@ -98,7 +99,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
             itemsIndexed(st.queue, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "queue" }) { i, t ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val cur = i == st.index
-                    val tag = st.format.uppercase().takeIf { cur && it.isNotEmpty() } ?: (if (hbOn && t.id in rec) tr("荐") else null)
+                    val tag = (if (cur && st.format.isNotEmpty()) AudioQuality.shortLabel(st, info, Engine.quality) else null) ?: (if (hbOn && t.id in rec) tr("荐") else null)
                     Box(Modifier.weight(1f)) { TrackRow(t, cur, tag) { Ctl.playAt(i) } }
                     IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Ctl.removeAt(i) }
                 }

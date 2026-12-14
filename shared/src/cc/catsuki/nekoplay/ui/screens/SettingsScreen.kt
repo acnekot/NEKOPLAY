@@ -104,8 +104,8 @@ import kotlinx.coroutines.withContext
        "lyric" -> settingsLyricSection(nav, p)
        "desklyric" -> deskLyricSettings(p)
        "play" -> {
-        item { NavRow(if (Plat.isDesktop) "音质" else "Wi-Fi 音质", "在线播放的档位，拿不到时自动降一档", SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, 4)]) { qualitySheet(nav) } }
-        if (!Plat.isDesktop) item { NavRow("流量音质", "用手机流量时换成这个档位", if (Engine.qualityCell < 0) "同 Wi-Fi" else SourceApi.LEVEL_LABELS[Engine.qualityCell]) { cellQualitySheet(nav) } }
+        item { NavRow(if (Plat.isDesktop) "音质" else "Wi-Fi 音质", "在线播放的档位，拿不到时自动降一档", AudioQuality.name(Engine.quality)) { qualitySheet(nav) } }
+        if (!Plat.isDesktop) item { NavRow("流量音质", "用手机流量时换成这个档位", if (Engine.qualityCell < 0) "同 Wi-Fi" else AudioQuality.name(Engine.qualityCell)) { cellQualitySheet(nav) } }
         if (Features.on("fx")) item { NavRow("效果器", "10 段均衡器、低音增强、环绕、响度", if (FxStore.fx.on) FxStore.fx.preset else "关") { nav.push(Page.Effects) } }
         item { NavRow("音量均衡", "播放不同歌曲与播客时自动平衡响度", if (VolumeNorm.anyOn) "开" else "关") { nav.push(Page.VolumeNorm) } }
         if (Features.on("vst")) Plat.impl.vst?.let { v ->

@@ -23,6 +23,7 @@ import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.TrackRow
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.pagePadding
+import cc.catsuki.nekoplay.rememberFileQuality
 import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.trKnown
 import cc.catsuki.nekoplay.two
@@ -56,7 +57,7 @@ import kotlinx.coroutines.launch
             }
         }
         itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
-            TrackRow(t, st.current?.id == t.id, t.src?.substringAfterLast('.')?.uppercase()?.take(4)) { Ctl.playList(list, i) }
+            TrackRow(t, st.current?.id == t.id, rememberFileQuality(t.src, t.durationMs)) { Ctl.playList(list, i) }
         }
     }
 }

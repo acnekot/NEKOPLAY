@@ -35,6 +35,7 @@ import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.fieldBox
 import cc.catsuki.nekoplay.nbf
 import cc.catsuki.nekoplay.pagePadding
+import cc.catsuki.nekoplay.rememberFileQuality
 
 /** 曲库 → WebDAV 音乐：没配置时先填地址；配好后逐级浏览文件夹 */
 @Composable fun DavMusicPage() {
@@ -106,7 +107,7 @@ import cc.catsuki.nekoplay.pagePadding
                     items(l.filter { it.dir }, key = { "d" + it.path }) { e -> ListRow({ IconCover(NIcons.disc, 56.dp) }, e.name, "文件夹") { path = e.path } }
                     items(songs.indices.toList(), key = { songs[it].id }) { i ->
                         val t = songs[i]
-                        TrackRow(t, st.current?.id == t.id, t.src?.substringAfterLast('.')?.uppercase()?.take(4)) { Ctl.playList(songs, i) }
+                        TrackRow(t, st.current?.id == t.id, rememberFileQuality(t.src, t.durationMs)) { Ctl.playList(songs, i) }
                     }
                 }
             }

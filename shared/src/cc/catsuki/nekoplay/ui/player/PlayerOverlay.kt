@@ -239,8 +239,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                             modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) })
                         // 点音质这一行可以换音质
                         val ainfo by Engine.info.collectAsState()
-                        T(if (st.format.isEmpty()) SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, 4)] + " ▾"
-                          else (ainfo?.let { if (it.kbps == 0 && st.kbps > 0) it.copy(kbps = st.kbps) else it }?.line() ?: "${st.format.uppercase()}  ${if (st.format == "flac") "无损" else "有损"}${if (st.kbps > 0) " · ${st.kbps} kbps" else ""}") + "${if (st.cached) " · 缓存" else ""} ▾",
+                        T(AudioQuality.playerLine(st, ainfo, Engine.quality) + " ▾",
                             11, p.s, mono = true, ls = .06f, modifier = Modifier.padding(top = 6.dp).press { qualitySheet(nav) })
                     }
                     if (showSmallTitle) Column(Modifier.width(with(d) { (w - 96 * dp).coerceAtLeast(40 * dp).toDp() }).graphicsLayer {
@@ -303,8 +302,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         T(playbackArtist(t.artist, st.playbackBadge), 15, p.s, lh = 1.3f, lines = 2,
                             modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) })
                         val ainfo by Engine.info.collectAsState()
-                        T(if (st.format.isEmpty()) SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, 4)] + " ▾"
-                          else (ainfo?.let { if (it.kbps == 0 && st.kbps > 0) it.copy(kbps = st.kbps) else it }?.line() ?: "${st.format.uppercase()}  ${if (st.format == "flac") "无损" else "有损"}${if (st.kbps > 0) " · ${st.kbps} kbps" else ""}") + "${if (st.cached) " · 缓存" else ""} ▾",
+                        T(AudioQuality.playerLine(st, ainfo, Engine.quality) + " ▾",
                             11, p.s, mono = true, ls = .06f, modifier = Modifier.padding(top = 6.dp).press { qualitySheet(nav) })
                     }
                     // 右侧一列：歌名右侧槽位（默认 喜欢 / 译 / 播放模式），和封面右边缘对齐

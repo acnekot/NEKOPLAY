@@ -300,11 +300,15 @@ private fun resolveSkinText(tpl: String, st: PlayState, info: AudioInfo?): Strin
     val t = st.current
     val fmt = (info?.codec?.takeIf { it.isNotEmpty() } ?: st.format).uppercase().ifEmpty { "AUDIO" }
     val kbps = (info?.kbps?.takeIf { it > 0 } ?: st.kbps).let { if (it > 0) "${it}kbps" else "" }
+    // 统一的音质档位（标准 / 较高 / 极高 / 无损 / Hi-Res）和档位后面的参数，内置样式只用这两个，不显示文件格式
+    val quality = AudioQuality.current(st, info)?.let { AudioQuality.name(it) } ?: ""
     return tpl
         .replace("{{track.title}}", t?.title ?: "NEKOPLAY")
         .replace("{{track.artist}}", t?.artist ?: "")
         .replace("{{track.album}}", t?.album ?: "")
         .replace("{{audio.format}}", fmt)
         .replace("{{audio.kbps}}", kbps)
+        .replace("{{audio.quality}}", quality)
+        .replace("{{audio.detail}}", AudioQuality.detail(info?.takeIf { it.codec.isNotEmpty() }, st.kbps))
         .trim(' ', '·')
 }
