@@ -168,6 +168,13 @@ internal object I18nSettingsDict {
         "部分受限歌曲不支持保存。" to "Some restricted tracks cannot be saved.",
         "开启仅存常听歌曲后，将根据听歌行为下载常听歌曲，节约存储空间。" to
             "When Frequent Tracks Only is enabled, only frequently played tracks are saved to conserve space.",
+        // VolumeNormPage.kt
+        "音量均衡" to "Volume Normalization",
+        "播放不同歌曲与播客时自动平衡响度" to "Automatically balance loudness across tracks and podcasts",
+        "歌曲" to "Songs",
+        "播客" to "Podcasts",
+        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
+            "Volume normalization automatically balances loudness across songs and podcasts so volume stays consistent",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -336,5 +343,12 @@ internal object I18nSettingsDict {
         "部分受限歌曲不支持保存。" to "一部の制限付き楽曲は保存できません。",
         "开启仅存常听歌曲后，将根据听歌行为下载常听歌曲，节约存储空间。" to
             "「よく聴く曲のみ保存」を有効にすると、よく再生する曲だけを保存して容量を節約します。",
+        // VolumeNormPage.kt
+        "音量均衡" to "音量ノーマライズ",
+        "播放不同歌曲与播客时自动平衡响度" to "楽曲やポッドキャスト間の音量を自動で均一化します",
+        "歌曲" to "楽曲",
+        "播客" to "ポッドキャスト",
+        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
+            "楽曲やポッドキャストの再生時に音量を自動で調整し、曲ごとの音量差を抑えます",
     )
 }

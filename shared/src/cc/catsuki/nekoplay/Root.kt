@@ -64,6 +64,7 @@ sealed interface Page {
     data object Background : Page
     data object HomeLayout : Page
     data object Effects : Page
+    data object VolumeNorm : Page
     data object Vst : Page
     data object Fm : Page
     data object Tuning : Page
