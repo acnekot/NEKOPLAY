@@ -63,3 +63,24 @@ object StorageCalc {
         return "$intPart.$fracPart"
     }
 }
+
+/** 存储空间管理页进入动效的纯数学部分（错峰进度、数字滚动插值），供 StoragePage 与单测共用 */
+object StorageReveal {
+    /**
+     * 把整条时间线 t ∈ [0, 1] 映射成第 [index] 个元素（共 [count] 个）自己的 0..1 进度。
+     * 每个元素占时间线的 [span]，起点按 index 均匀错开，相邻元素互相重叠；第一个从 0 开始，最后一个在 1 结束。
+     */
+    fun stagger(t: Float, index: Int, count: Int, span: Float): Float {
+        if (count <= 1) return t.coerceIn(0f, 1f)
+        val s = span.coerceIn(0.05f, 1f)
+        val start = (1f - s) * index.coerceIn(0, count - 1) / (count - 1)
+        return ((t - start) / s).coerceIn(0f, 1f)
+    }
+
+    /** 数字滚动：从 [from] 按进度 [p] 走到 [to]；p ≥ 1 时精确落在 to，不会因为浮点误差停在差一点的地方 */
+    fun lerpLong(from: Long, to: Long, p: Float): Long {
+        if (p >= 1f) return to
+        if (p <= 0f) return from
+        return (from + (to - from).toDouble() * p).roundToLong().coerceAtLeast(0L)
+    }
+}
