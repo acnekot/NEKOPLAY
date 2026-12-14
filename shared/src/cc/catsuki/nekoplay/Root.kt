@@ -75,6 +75,7 @@ sealed interface Page {
     data object Local : Page
     data object Dav : Page
     data object Backup : Page
+    data object CrossResume : Page
     data object DebugLog : Page
     data class ArtistAlbums(val id: String, val name: String) : Page
     data object Stats : Page
@@ -292,6 +293,8 @@ object Boot {
             PluginConsentDialog()
             HostAskDialog()
             UpdateDialog(wide)
+            LaunchedEffect(Unit) { if (CrossResume.configured) CrossResume.syncNow() }
+            cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
             AnimatedVisibility(nav.toast != null, Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 150.dp else 90.dp, start = 24.dp, end = 24.dp).navigationBarsPadding(),
                 enter = fadeIn(Motion.standard()) + slideInVertically(Motion.standard()) { it / 2 } + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .95f else 1f),
                 exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.quick()) { it / 3 }) {

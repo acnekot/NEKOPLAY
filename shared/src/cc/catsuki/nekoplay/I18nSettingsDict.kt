@@ -179,6 +179,22 @@ internal object I18nSettingsDict {
         "耳机线控切歌" to "Headset Button Track Skip",
         "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to
             "Single-click play/pause, double-click next, triple-click previous (wired & Bluetooth)",
+        // CrossResumePage.kt
+        "跨端续播" to "Cross-Device Resume",
+        "在不同设备间同步播放进度并一键续播" to "Sync playback progress across devices and resume with one tap",
+        "跨端续播复用 WebDAV 同步通道，请先在「备份 / 导入」中配置 WebDAV 地址。" to
+            "Cross-device resume uses your WebDAV sync channel. Configure WebDAV in Backup / Import first.",
+        "前往配置 WebDAV" to "Configure WebDAV",
+        "立即同步" to "Sync Now",
+        "同步中…" to "Syncing…",
+        "已同步跨端设备状态" to "Cross-device state synced",
+        "移动端" to "Mobile",
+        "桌面端" to "Desktop",
+        "暂无其他设备记录，在另一台设备配置同一 WebDAV 后会自动出现" to
+            "No other devices yet. Sign in to the same WebDAV on another device to appear here.",
+        "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
+            "Sync current track and position across devices so you can resume anytime",
+        "续播" to "Resume",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -358,5 +374,21 @@ internal object I18nSettingsDict {
         "耳机线控切歌" to "イヤホンリモコン曲送り",
         "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to
             "1 回押しで再生/一時停止、2 回押しで次の曲、3 回押しで前の曲（有線・Bluetooth 対応）",
+        // CrossResumePage.kt
+        "跨端续播" to "クロスデバイス続行再生",
+        "在不同设备间同步播放进度并一键续播" to "複数端末間で再生位置を同期して続きから再生します",
+        "跨端续播复用 WebDAV 同步通道，请先在「备份 / 导入」中配置 WebDAV 地址。" to
+            "WebDAV 同期チャンネルを使用します。先に「バックアップ / インポート」で WebDAV を設定してください。",
+        "前往配置 WebDAV" to "WebDAV を設定",
+        "立即同步" to "今すぐ同期",
+        "同步中…" to "同期中…",
+        "已同步跨端设备状态" to "端末状態を同期しました",
+        "移动端" to "モバイル",
+        "桌面端" to "デスクトップ",
+        "暂无其他设备记录，在另一台设备配置同一 WebDAV 后会自动出现" to
+            "他の端末はまだありません。別端末で同じ WebDAV を設定すると表示されます。",
+        "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
+            "端末間で再生中の曲と位置を同期し、いつでもワンタップで続きから再生できます",
+        "续播" to "続きから再生",
     )
 }
