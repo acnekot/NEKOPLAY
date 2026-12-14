@@ -94,6 +94,7 @@ private object WinTaskbarProbe {
         @JvmField var bottom: Int = 0
     }
 
+    @Suppress("FunctionName")
     private interface User32 : StdCallLibrary {
         fun FindWindowW(cls: String?, title: String?): Pointer?
         fun FindWindowExW(parent: Pointer?, after: Pointer?, cls: String?, title: String?): Pointer?
