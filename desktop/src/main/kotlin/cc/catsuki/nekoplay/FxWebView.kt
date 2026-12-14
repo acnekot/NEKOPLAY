@@ -6,7 +6,7 @@ import androidx.compose.ui.awt.SwingPanel
 
 /**
  * Linux 的内嵌网页：JavaFX WebView 放进 JFXPanel。
- * - Windows 与 macOS 均禁用内嵌 WebView，QQ 音乐等插件统一使用原生「QQ 扫码 / 微信扫码」或粘贴 Cookie，秒开且无 WebView 兼容问题。
+ * - Windows 用系统 WebView2（DesktopWebView），macOS 用系统 WKWebView（MacWebView），都不走 JavaFX；macOS 不打包 JavaFX。
  */
 object FxWebView {
     val available: Boolean by lazy {
