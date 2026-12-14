@@ -270,7 +270,7 @@ internal object MacWindowMove {
         if (queued.compareAndSet(false, true)) pump()
     }
 
-    private fun pump() = MacObjC.main {
+    private fun pump(): Unit = MacObjC.main {
         target.getAndSet(null)?.let { t ->
             val ns = (if (cachedWin === t.w && t.w.isDisplayable) cachedNs else null) ?: MacObjC.nsWindow(t.w)?.also { cachedWin = t.w; cachedNs = it }
             if (ns != null) MacObjC.msgVoid(ns, "setFrameTopLeftPoint:", NSPoint(t.x.toDouble(), (t.primaryH - t.y).toDouble()))
