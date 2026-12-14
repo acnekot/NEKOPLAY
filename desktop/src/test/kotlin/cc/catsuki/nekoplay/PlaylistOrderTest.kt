@@ -63,4 +63,29 @@ class PlaylistOrderTest {
 
         LocalLib.delete(pl.id)
     }
+
+    @Test
+    fun dragStepHandlesMultiRowSwapsAndRetainsRemainder() {
+        val list = listOf(track("a"), track("b"), track("c"), track("d"))
+        // 超过 2.1 行高度：一次连续下移两格，余量保持平滑
+        val down = PlaylistOrder.dragStep(list, 0, 210f, 100f)
+        assertEquals(listOf("b", "c", "a", "d"), down.list.map { it.id })
+        assertEquals(2, down.index)
+        assertEquals(10f, down.offsetY)
+        assertEquals(true, down.moved)
+
+        // 不足半行不换位
+        val stay = PlaylistOrder.dragStep(list, 1, 40f, 100f)
+        assertEquals(listOf("a", "b", "c", "d"), stay.list.map { it.id })
+        assertEquals(1, stay.index)
+        assertEquals(40f, stay.offsetY)
+        assertEquals(false, stay.moved)
+
+        // 向上跨越两格
+        val up = PlaylistOrder.dragStep(list, 3, -170f, 100f)
+        assertEquals(listOf("a", "d", "b", "c"), up.list.map { it.id })
+        assertEquals(1, up.index)
+        assertEquals(30f, up.offsetY)
+        assertEquals(true, up.moved)
+    }
 }
