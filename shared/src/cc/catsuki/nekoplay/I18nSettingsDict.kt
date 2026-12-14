@@ -123,6 +123,17 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "Keep Plugin Windows on Top",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "Keep spectrum or meter plugin windows always on top for easy monitoring",
+        // PlaylistManage.kt / Sheets.kt
+        "置顶" to "Pin to Top",
+        "已置顶" to "Pinned to top",
+        "已选择" to "Selected",
+        "全选" to "Select All",
+        "取消全选" to "Deselect All",
+        "收藏到歌单" to "Add to Playlist",
+        // 自适应页内搜索
+        "搜索歌手的歌曲、专辑或 MV" to "Search artist's songs, albums, or MVs",
+        "搜索专辑内歌曲" to "Search songs in this album",
+        "全站" to "Global",
         // StoragePage.kt
         "存储空间管理" to "Storage Management",
         "查看缓存与下载占用的空间，一键清理" to "Inspect cache and download usage and clear cache",
@@ -266,6 +277,17 @@ internal object I18nSettingsDict {
         "插件窗口置顶悬浮" to "プラグインウィンドウを最前面表示",
         "打开 MiniMeters 等频谱/示波器插件界面时保持置顶，方便贴边实时观察" to
             "スペクトラムやメーターのウィンドウを常に手前に固定します",
+        // PlaylistManage.kt / Sheets.kt
+        "置顶" to "先頭に固定",
+        "已置顶" to "先頭に固定しました",
+        "已选择" to "選択中",
+        "全选" to "すべて選択",
+        "取消全选" to "選択解除",
+        "收藏到歌单" to "プレイリストに追加",
+        // 自适应页内搜索
+        "搜索歌手的歌曲、专辑或 MV" to "アーティストの曲・アルバム・MV を検索",
+        "搜索专辑内歌曲" to "アルバム内の曲を検索",
+        "全站" to "全体検索",
         // StoragePage.kt
         "存储空间管理" to "ストレージ管理",
         "查看缓存与下载占用的空间，一键清理" to "キャッシュとダウンロードの容量を確認・整理します",
