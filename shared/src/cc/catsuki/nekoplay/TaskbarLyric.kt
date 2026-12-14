@@ -106,15 +106,16 @@ object TaskbarLyric {
     ): Pair<String, String> {
         if (track == null) return "" to ""
         val fb = if (useFallback) formatTrackFallback(track) else ""
-        if (lines.isEmpty()) return fb to ""
+        if (lines.isEmpty() || posMs < lines.first().t) return fb to ""
         val idx = Lrc.indexAt(lines, posMs)
         if (idx < 0) return fb to ""
         val cur = lines.getOrNull(idx) ?: return fb to ""
         if (cur.text.isBlank()) return fb to ""
-        return if (preferTr && !cur.tr.isNullOrBlank()) {
-            cur.tr!! to cur.text
+        val trText = cur.tr
+        return if (preferTr && !trText.isNullOrBlank()) {
+            trText to cur.text
         } else {
-            cur.text to (cur.tr.orEmpty())
+            cur.text to trText.orEmpty()
         }
     }
 
