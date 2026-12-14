@@ -65,7 +65,15 @@ compose.desktop {
             "-Djna.encoding=UTF-8",
             "-Dskiko.vsync.enabled=true", "-Dskiko.buffering=TRIPLE",
             "-Dskiko.gpu.resourceCacheLimit=67108864",
-        ) + if (mac) listOf("-Dskiko.rendering.macos.waitForPreviousFrameVsyncOnRedrawImmediately=false") else emptyList()
+        ) + if (mac) {
+            listOf(
+                "-Dskiko.rendering.macos.waitForPreviousFrameVsyncOnRedrawImmediately=false",
+                // MacObjC.nsWindow 从 AWT 的 peer 里读 NSWindow 指针（桌面歌词点击穿透、拖窗口等要用）
+                "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+                "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+                "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
+            )
+        } else emptyList()
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb) // AppImage 和 dmg 共用输出目录会冲突；免安装版另外打 zip
             packageName = "NEKOPLAY"

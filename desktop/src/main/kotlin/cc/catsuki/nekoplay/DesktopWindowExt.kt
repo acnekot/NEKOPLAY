@@ -62,7 +62,7 @@ object MacWindow {
     }
 }
 
-/** Windows：点击穿透、隐藏辅助窗口任务栏图标（WS_EX_TOOLWINDOW）与绑定进程 AppUserModelID */
+/** 点击穿透（Windows：WS_EX_TRANSPARENT；macOS：NSWindow.ignoresMouseEvents）、隐藏辅助窗口任务栏图标（WS_EX_TOOLWINDOW）与绑定进程 AppUserModelID */
 object ClickThrough {
     private interface U32 : com.sun.jna.Library {
         fun GetWindowLongW(h: com.sun.jna.Pointer, i: Int): Int
@@ -88,12 +88,39 @@ object ClickThrough {
         }
     }
     fun set(w: java.awt.Window, on: Boolean) {
+        if (MacObjC.isMac) { MacClickThrough.set(w, on); return }
         if (!isWin) return
         runCatching {
             val h = com.sun.jna.Native.getWindowPointer(w) ?: return
             val u = u32 ?: return
             val ex = u.GetWindowLongW(h, -20)
             u.SetWindowLongW(h, -20, if (on) ex or 0x20 or 0x80000 else ex and 0x20.inv())
+        }
+    }
+}
+
+/**
+ * macOS 的点击穿透：锁定时让桌面歌词窗口 ignoresMouseEvents，鼠标点击、滚轮直接落到下面的窗口；解锁时恢复，可以拖动。
+ * 窗口刚建出来时 NSWindow 可能还没就绪，读不到就每 100ms 重试，最多 3 秒。
+ * 悬停解锁靠定时读鼠标位置（MouseInfo），不依赖窗口收到鼠标事件，穿透时照样能用。
+ */
+internal object MacClickThrough {
+    // 每个窗口最后一次要的状态：重试时按最新值来，免得先锁后解时旧的重试把穿透又打开
+    private val want = java.util.Collections.synchronizedMap(java.util.WeakHashMap<java.awt.Window, Boolean>())
+
+    fun set(w: java.awt.Window, on: Boolean) { want[w] = on; apply(w, 30) }
+
+    private fun apply(w: java.awt.Window, tries: Int) {
+        MacObjC.main {
+            if (!w.isDisplayable) return@main
+            val on = want[w] ?: return@main
+            val ns = MacObjC.nsWindow(w)
+            if (ns == null) {
+                if (tries > 0) java.util.Timer(true).schedule(object : java.util.TimerTask() { override fun run() { apply(w, tries - 1) } }, 100)
+                else Debug.log("clickthrough", 0, 0, "mac", "NSWindow not found: ${(w as? java.awt.Frame)?.title}")
+                return@main
+            }
+            MacObjC.msgVoid(ns, "setIgnoresMouseEvents:", if (on) 1 else 0)
         }
     }
 }
