@@ -37,7 +37,8 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         AndroidPlat.attachFrameMetrics(window, this)
         if (s == null) Perf.start()
-        if (s == null) Store.refreshAll()
+        // 进程被回收后界面带着保存的状态重建时 s 不为空，但内存里的歌单、日推已经没了，也要刷新
+        if (Store.needsRefreshOnCreate(restored = s != null)) Store.refreshAll()
         setContent { NekoTheme { Root() } }
         handleIntent(intent)
         updateShortcuts()

@@ -168,8 +168,23 @@ object Store {
         }.also { writeJobs[name] = it }
     }
 
+    /** 这个进程里有没有跑过 [refreshAll]：歌单、日推只放在内存里，新进程不跑一次就一直是空的 */
+    @Volatile var refreshedThisProcess = false
+        internal set
+
+    /**
+     * 界面创建时要不要刷新：新开的界面要；系统回收进程后从最近任务、通知或别的应用切回来，
+     * 界面是带着保存的状态重建的（[restored]），这时内存里什么都没有，也要刷新（否则日推一直 LOADING、曲库没有在线歌单）
+     */
+    fun needsRefreshOnCreate(restored: Boolean) = !restored || !refreshedThisProcess
+
     /** 启动后调用：读缓存 → 联网刷新账号、歌单、每日推荐 */
-    fun refreshAll() = io.launch {
+    fun refreshAll(): Job {
+        refreshedThisProcess = true
+        return refreshAllNow()
+    }
+
+    private fun refreshAllNow() = io.launch {
         readTracks("daily")?.let { daily.value = it }
         File(dir, "playlists.json").takeIf { it.exists() }?.let { f ->
             runCatching {
