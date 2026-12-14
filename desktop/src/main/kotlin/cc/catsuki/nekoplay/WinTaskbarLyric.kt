@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
@@ -29,6 +30,8 @@ import com.sun.jna.Pointer
 import com.sun.jna.Structure
 import com.sun.jna.win32.StdCallLibrary
 import kotlinx.coroutines.delay
+import java.awt.GraphicsEnvironment
+import kotlin.math.roundToInt
 
 /** 任务栏几何矩形（屏幕物理像素，纯数据便于跨平台单测） */
 data class RectI(val left: Int, val top: Int, val right: Int, val bottom: Int) {
@@ -66,6 +69,18 @@ internal object WinTaskbarGeo {
         return fg.left <= screen.left && fg.top <= screen.top &&
             fg.right >= screen.right && fg.bottom >= screen.bottom
     }
+
+    /** 将 Win32 物理像素矩形换算为 Compose 逻辑 dp 矩形（适配 125% / 150% / 200% 高分屏缩放） */
+    fun toLogicalDp(rect: RectI, scaleX: Double, scaleY: Double): RectI {
+        val sx = scaleX.takeIf { it > 0.1 } ?: 1.0
+        val sy = scaleY.takeIf { it > 0.1 } ?: 1.0
+        return RectI(
+            (rect.left / sx).roundToInt(),
+            (rect.top / sy).roundToInt(),
+            (rect.right / sx).roundToInt(),
+            (rect.bottom / sy).roundToInt(),
+        )
+    }
 }
 
 private object WinTaskbarProbe {
@@ -99,20 +114,43 @@ private object WinTaskbarProbe {
         return RectI(r.left, r.top, r.right, r.bottom)
     }
 
-    fun probe(desiredWidth: Int, userOffsetX: Int): Pair<RectI?, Boolean> {
+    private fun dpiScale(): Pair<Double, Double> = runCatching {
+        val tx = GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.defaultTransform
+        tx.scaleX to tx.scaleY
+    }.getOrDefault(1.0 to 1.0)
+
+    /** 读取 Windows 任务栏浅色/深色主题（SystemUsesLightTheme=1 为浅色任务栏），避免与应用主题相反时看不清文字 */
+    fun isLightTaskbar(): Boolean = runCatching {
+        val p = ProcessBuilder(
+            "reg",
+            "query",
+            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            "/v",
+            "SystemUsesLightTheme",
+        ).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText()
+        p.waitFor()
+        Regex("SystemUsesLightTheme\\s+REG_DWORD\\s+0x([0-9a-fA-F]+)").find(out)?.groupValues?.get(1)?.toIntOrNull(16) == 1
+    }.getOrDefault(false)
+
+    fun probe(desiredWidthDp: Int, userOffsetX: Int): Pair<RectI?, Boolean> {
         val api = u32 ?: return null to false
         val barHwnd = api.FindWindowW("Shell_TrayWnd", null) ?: return null to false
         val bar = rectOf(barHwnd) ?: return null to false
         val tray = rectOf(api.FindWindowExW(barHwnd, null, "TrayNotifyWnd", null))
         val rebar = api.FindWindowExW(barHwnd, null, "ReBarWindow32", null)
         val tasks = rectOf(if (rebar != null) api.FindWindowExW(rebar, null, "MSTaskSwWClass", null) else null)
-        val slot = WinTaskbarGeo.computeSlot(bar, tray, tasks, desiredWidth, userOffsetX)
+        val (sx, sy) = dpiScale()
+        val desiredPx = (desiredWidthDp * sx).roundToInt()
+        val offsetPx = (userOffsetX * sx).roundToInt()
+        val slotPx = WinTaskbarGeo.computeSlot(bar, tray, tasks, desiredPx, offsetPx)
+        val slotDp = slotPx?.let { WinTaskbarGeo.toLogicalDp(it, sx, sy) }
 
         val fgHwnd = api.GetForegroundWindow()
         val screen = RectI(0, 0, api.GetSystemMetrics(0), api.GetSystemMetrics(1))
         val fgRect = if (fgHwnd != null && fgHwnd != barHwnd) rectOf(fgHwnd) else null
         val hidden = WinTaskbarGeo.isFullscreenCovering(fgRect, screen)
-        return slot to hidden
+        return slotDp to hidden
     }
 }
 
@@ -132,11 +170,13 @@ fun ApplicationScope.WinTaskbarLyricWindow() {
 
     var slot by remember { mutableStateOf<RectI?>(null) }
     var hidden by remember { mutableStateOf(false) }
-    val widthPx = TaskbarLyric.maxWidth
+    var lightBar by remember { mutableStateOf(false) }
+    val widthDp = TaskbarLyric.maxWidth
     val offsetX = TaskbarLyric.winOffsetX
-    LaunchedEffect(widthPx, offsetX) {
+    LaunchedEffect(widthDp, offsetX) {
+        lightBar = WinTaskbarProbe.isLightTaskbar()
         while (true) {
-            val (s, h) = WinTaskbarProbe.probe(widthPx, offsetX)
+            val (s, h) = WinTaskbarProbe.probe(widthDp, offsetX)
             slot = s
             hidden = h
             delay(1000L)
@@ -184,7 +224,7 @@ fun ApplicationScope.WinTaskbarLyricWindow() {
         }
         val hoverSrc = remember { MutableInteractionSource() }
         val isHovered by hoverSrc.collectIsHoveredAsState()
-        val p = c
+        val fg = if (lightBar) Color(0xFF1A1A1A) else Color(0xFFF3F6FA)
         val playing = Now.isPlaying
         val liked = track.id in likedIds
         Box(
@@ -196,29 +236,29 @@ fun ApplicationScope.WinTaskbarLyricWindow() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TaskbarCtrlBtn(NIcons.prevFill) { TaskbarLyric.runAction(TaskbarLyric.HoverBtn.PREV) }
-                    TaskbarCtrlBtn(if (playing) NIcons.pauseFill else NIcons.play) {
+                    TaskbarCtrlBtn(NIcons.prevFill, fg) { TaskbarLyric.runAction(TaskbarLyric.HoverBtn.PREV) }
+                    TaskbarCtrlBtn(if (playing) NIcons.pauseFill else NIcons.play, fg) {
                         TaskbarLyric.runAction(TaskbarLyric.HoverBtn.TOGGLE)
                     }
-                    TaskbarCtrlBtn(NIcons.nextFill) { TaskbarLyric.runAction(TaskbarLyric.HoverBtn.NEXT) }
-                    TaskbarCtrlBtn(if (liked) NIcons.heart else NIcons.heartLine, liked) {
+                    TaskbarCtrlBtn(NIcons.nextFill, fg) { TaskbarLyric.runAction(TaskbarLyric.HoverBtn.NEXT) }
+                    TaskbarCtrlBtn(if (liked) NIcons.heart else NIcons.heartLine, fg, liked) {
                         TaskbarLyric.runAction(TaskbarLyric.HoverBtn.LIKE)
                     }
                 }
             } else {
-                T(shown, 13, p.k, w = 600, lines = 1)
+                T(shown, 13, fg, w = 600, lines = 1)
             }
         }
     }
 }
 
 @Composable
-private fun TaskbarCtrlBtn(icon: String, accent: Boolean = false, onClick: () -> Unit) {
+private fun TaskbarCtrlBtn(icon: String, fg: Color, accent: Boolean = false, onClick: () -> Unit) {
     val p = c
     Box(
         Modifier.size(28.dp).press(.9f, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        NIcon(icon, 15.dp, if (accent) p.p else p.k)
+        NIcon(icon, 15.dp, if (accent) p.p else fg)
     }
 }

@@ -50,4 +50,11 @@ class WinTaskbarLyricTest {
         assertFalse(WinTaskbarGeo.isFullscreenCovering(RectI(100, 100, 1200, 800), screen))
         assertFalse(WinTaskbarGeo.isFullscreenCovering(null, screen))
     }
+
+    @Test
+    fun convertsPhysicalPixelsToLogicalDpForHiDpiScaling() {
+        val physical = RectI(24, 1548, 414, 1620)
+        val logical = WinTaskbarGeo.toLogicalDp(physical, 1.5, 1.5)
+        assertEquals(RectI(16, 1032, 276, 1080), logical)
+    }
 }
