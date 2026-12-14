@@ -70,7 +70,8 @@ object SourceApi {
 
     /** 音质档位（从低到高），选中的拿不到时依次往下降 */
     val LEVELS = listOf("standard", "higher", "exhigh", "lossless", "hires")
-    val LEVEL_LABELS = listOf("标准 128k", "较高 192k", "极高 320k", "无损 FLAC", "Hi-Res")
+    /** 选择音质时显示的档位名 + 说明（统一按音质分档，不写文件格式，见 AudioQuality） */
+    val LEVEL_LABELS: List<String> get() = AudioQuality.NAMES.indices.map { AudioQuality.label(it) }
     fun pic(u: String?): String? = if (u.isNullOrEmpty()) null else u.replace("http:", "https:").substringBefore('?')
 
     /** 有没有可用的在线插件 */

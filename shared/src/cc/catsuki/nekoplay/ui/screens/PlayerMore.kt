@@ -56,7 +56,7 @@ fun playerMore(nav: Nav, t: Track) {
 /** 只在播放页「更多」里有的项：音质、播放器样式、定时关闭、播放设置；歌手行加「关注」 */
 private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = buildList {
     if (!t.local) {
-        val q = SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, SourceApi.LEVEL_LABELS.lastIndex)].substringBefore(' ')
+        val q = AudioQuality.name(Engine.quality)
         add("quality" to SheetItem("音质：$q", icon = NIcons.cloud) { qualitySheet(nav) })
     }
     add("style" to SheetItem("播放器样式", icon = NIcons.phone) { nav.player = false; nav.push(Page.BtnLayout) })

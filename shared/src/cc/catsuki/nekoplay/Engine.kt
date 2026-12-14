@@ -53,7 +53,7 @@ object Engine {
     var gapless by androidx.compose.runtime.mutableStateOf(true)
     fun changeGapless(v: Boolean) { gapless = v; prefs?.edit()?.putBoolean("gapless", v)?.apply(); if (!v) dropNext() }
     private var queuedIndex = -1
-    private var queuedFmt = ""
+    private var queuedFmt = ""; private var queuedLevel = ""
     private var queuedTrial: String? = null
     private var queuing = false
     /** 每次撤掉排队都 +1：取地址途中队列 / 模式变了，回来时作废，不把过期的下一首排进去 */
@@ -76,14 +76,14 @@ object Engine {
                 val dl = Downloads.file(nt.id)
                 val hit = cachedLevel(nt.id)
                 when {
-                    nt.src != null -> { audio.queueNext(srcUrl(nt.src), "loc_${nt.id}", nt); queuedFmt = nt.src.substringAfterLast('.', "").lowercase() }
-                    dl != null -> { audio.queueNext(dl.toURI().toString(), "dl_${nt.id}", nt); queuedFmt = dl.extension.lowercase() }
-                    hit != null && !Plat.isDesktop -> { audio.queueNext(null, cacheKey(nt.id, hit.first), nt); queuedFmt = hit.second }
+                    nt.src != null -> { audio.queueNext(srcUrl(nt.src), "loc_${nt.id}", nt); queuedFmt = nt.src.substringAfterLast('.', "").lowercase(); queuedLevel = "" }
+                    dl != null -> { audio.queueNext(dl.toURI().toString(), "dl_${nt.id}", nt); queuedFmt = dl.extension.lowercase(); queuedLevel = "" }
+                    hit != null && !Plat.isDesktop -> { audio.queueNext(null, cacheKey(nt.id, hit.first), nt); queuedFmt = hit.second; queuedLevel = hit.first }
                     else -> {
                         val next = SourcePlayback.resolve(nt.id, q, MediaPurpose.PRELOAD)
                         if (gen != queueGen || state.value.current?.id != cur.id) return@launch
                         val stream = EngineOnline.queue(audio, prefs, nt, next) ?: return@launch
-                        queuedFmt = stream.format; queuedTrial = stream.trial
+                        queuedFmt = stream.format; queuedLevel = stream.level; queuedTrial = stream.trial
                     }
                 }
                 if (gen == queueGen && state.value.current?.id == cur.id) queuedIndex = ni else audio.clearNext()
@@ -102,7 +102,7 @@ object Engine {
         reportId = t.id
         if (SourceApi.loggedIn) scope.launch { SourceApi.scrobbleStart(t.id) }
         borrowed = null; retryOnline = false
-        state.value = s.copy(index = ni, loading = false, format = queuedFmt, kbps = 0, cached = false, playbackBadge = null)
+        state.value = s.copy(index = ni, loading = false, format = queuedFmt, kbps = 0, cached = false, level = queuedLevel, playbackBadge = null)
         position.value = 0; info.value = null; localKbps = 0
         Store.addRecent(t); Store.saveQueue(s.queue, ni, 0)
         queuedTrial?.let { error.value = it }; queuedTrial = null
@@ -217,7 +217,7 @@ object Engine {
         val safeStart = startMs.coerceAtLeast(0L)
         if (borrowed != null) audio.clearOnline() else audio.pause()
         borrowed = null; retryOnline = false
-        state.value = state.value.copy(index = i, loading = true, format = "", kbps = 0, want = autoplay, playbackBadge = null)
+        state.value = state.value.copy(index = i, loading = true, format = "", kbps = 0, level = "", want = autoplay, playbackBadge = null)
         opened = false
         pendingStartMs = safeStart
         info.value = null; localKbps = 0
@@ -241,7 +241,7 @@ object Engine {
                     state.value = state.value.copy(loading = false, format = dl.extension.lowercase(), kbps = 0, cached = true)
                 } else if (hit != null) {
                     audio.open(null, cacheKey(t.id, hit.first), startAt, state.value.want, t); opened = true
-                    state.value = state.value.copy(loading = false, format = hit.second, kbps = 0, cached = true)
+                    state.value = state.value.copy(loading = false, format = hit.second, kbps = 0, cached = true, level = hit.first)
                 } else {
                     val purpose = if (autoplay) MediaPurpose.PLAYBACK else MediaPurpose.PRELOAD
                     val result = SourcePlayback.resolve(t.id, q, purpose)
@@ -250,7 +250,7 @@ object Engine {
                     val stream = active.requireStream()
                     stream.trial?.let { error.value = it }
                     borrowed = active.borrowed; opened = true
-                    state.value = state.value.copy(loading = false, format = stream.format, kbps = stream.kbps, cached = false, playbackBadge = borrowed?.badge)
+                    state.value = state.value.copy(loading = false, format = stream.format, kbps = stream.kbps, cached = false, level = stream.level, playbackBadge = borrowed?.badge)
                 }
                 position.value = startAt
                 Plugins.emitEvent("onTrackChange", PluginBridge.trackJson(t))

@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ActionRow
+import cc.catsuki.nekoplay.AudioQuality
 import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.DlPref
 import cc.catsuki.nekoplay.Downloads
@@ -40,6 +41,7 @@ import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.press
+import cc.catsuki.nekoplay.rememberFileQuality
 import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.trKnown
 import cc.catsuki.nekoplay.trackActions
@@ -51,7 +53,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
     if (todo.isEmpty()) { nav.toast = "都已经下载过了"; return }
     val cur = Downloads.lastQuality
     nav.sheet = SheetSpec(if (todo.size == 1) "下载「${todo[0].title}」" else "下载 ${todo.size} 首", "选择音质；拿不到时自动降一档",
-        listOf(SheetItem((if (cur < 0) "✓  " else "    ") + "跟随播放音质（${SourceApi.LEVEL_LABELS[Engine.quality.coerceIn(0, 4)]}）") {
+        listOf(SheetItem((if (cur < 0) "✓  " else "    ") + "跟随播放音质（${AudioQuality.name(Engine.quality)}）") {
             Downloads.lastQuality = -1; Downloads.downloadAll(todo, Engine.quality); nav.toast = "已加入下载：${todo.size} 首"
         }) + SourceApi.LEVEL_LABELS.indices.reversed().map { q ->
             SheetItem((if (cur == q) "✓  " else "    ") + SourceApi.LEVEL_LABELS[q]) { Downloads.lastQuality = q; Downloads.downloadAll(todo, q); nav.toast = "已加入下载：${todo.size} 首" }
@@ -96,7 +98,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
                 val (t, q) = jobs[i]; val pr = act[t.id] ?: -1f
                 Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T("${t.artist} · ${SourceApi.LEVEL_LABELS[q.coerceIn(0, 4)]}", 12, p.s) }
+                        Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T("${t.artist} · ${AudioQuality.name(q)}", 12, p.s) }
                         T(if (pr < 0) "等待中" else "${(pr * 100f + 0.5f).toInt()}%", 12, if (pr < 0) p.s else p.p, 700, mono = true)
                         IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Downloads.cancel(t.id) }
                     }
@@ -124,7 +126,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
         }
         if (items.isNotEmpty() && (jobs.isNotEmpty() || failed.isNotEmpty())) item { Box(Modifier.padding(top = 16.dp, bottom = 4.dp)) { Tag("DOWNLOADED · ${items.size}") } }
         itemsIndexed(list, key = { _, t -> "dl" + t.id }) { i, t ->
-            TrackRow(t, st.current?.id == t.id, items[i].format, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
+            TrackRow(t, st.current?.id == t.id, rememberFileQuality(items[i].path, t.durationMs), onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
         }
     }
 }

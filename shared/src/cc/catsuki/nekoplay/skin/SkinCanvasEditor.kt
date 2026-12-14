@@ -190,7 +190,7 @@ private val PLAYER_CANVAS_NODES = listOf(
                     page = "player", type = "text",
                     anchor = SkinAnchor.TopEnd, x = SkinDim.DpVal(-18f), y = SkinDim.DpVal(14f),
                     zIndex = 350f, hitTest = false,
-                    text = "{{audio.format}} · {{audio.kbps}}",
+                    text = "{{audio.quality}} · {{audio.detail}}",
                     textSize = 11f, textColor = "\$accent@75",
                 )
                 onUpdate(editing.copy(layers = editing.layers + next))

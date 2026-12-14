@@ -61,7 +61,7 @@ internal object SkinBuiltins {
                 SkinLayer(
                     id = "cyber_hud_tag", page = "player", type = "text",
                     anchor = SkinAnchor.TopEnd, x = SkinDim.DpVal(-18f), y = SkinDim.DpVal(14f),
-                    zIndex = 340f, hitTest = false, text = "{{audio.format}} · {{audio.kbps}}",
+                    zIndex = 340f, hitTest = false, text = "{{audio.quality}} · {{audio.detail}}",
                     textSize = 10f, textColor = "\$accent@65", mono = true,
                 ),
             ),

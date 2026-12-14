@@ -7,6 +7,7 @@ data class PlayState(
     val index: Int = -1, val playing: Boolean = false, val loading: Boolean = false,
     val mode: Mode = Mode.LOOP_ALL,
     val format: String = "", val kbps: Int = 0, val cached: Boolean = false,
+    val level: String = "", // 插件 / 缓存给的音质档位名（SourceApi.LEVELS），解码器参数读到前用来定档
     val playbackBadge: String? = null,
     val fm: Boolean = false, // 私人 FM：播到最后自动再要几首
     val want: Boolean = false, // 加载完要不要自动播放（加载中点暂停会改成 false）
