@@ -72,7 +72,8 @@ class NotifyButtonsCallback(private val ctx: Context) : MediaSession.Callback {
         private const val PREFIX = "cc.catsuki.nekoplay.notify."
         private fun command(id: String) = SessionCommand(PREFIX + id, Bundle.EMPTY)
 
-        /** 按用户选的顺序生成按钮；状态（收藏、桌面歌词、播放模式）决定图标和文字 */
+        /** 按用户选的顺序生成按钮；状态（收藏、桌面歌词、播放模式）决定图标和文字。
+         *  已收藏用自带的红心图（颜色在图里），系统不给按钮重新上色时就显示红色 */
         fun buttons(): List<CommandButton> = NotifyButtons.chosen.value.map { id ->
             val (icon, name) = when (id) {
                 NotifyButtons.LIKE -> if (NotifyButtons.liked()) CommandButton.ICON_HEART_FILLED to "取消收藏" else CommandButton.ICON_HEART_UNFILLED to "收藏"
@@ -85,6 +86,7 @@ class NotifyButtonsCallback(private val ctx: Context) : MediaSession.Callback {
                 } to Now.state.value.mode.label()
             }
             CommandButton.Builder(icon).setDisplayName(tr(name)).setSessionCommand(command(id))
+                .apply { if (icon == CommandButton.ICON_HEART_FILLED) setCustomIconResId(R.drawable.notify_heart_red) }
                 .setSlots(CommandButton.SLOT_OVERFLOW).build()
         }
     }

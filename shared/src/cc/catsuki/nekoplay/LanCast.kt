@@ -35,6 +35,8 @@ interface LanHost {
     fun transcode(src: String, target: String): File? = null
     /** [owner] 开出去的 [url] 被接收端请求了几次（含 HEAD）、送出了多少字节；不是它开的或已收回返回 null */
     fun stats(owner: String, url: String): Pair<Int, Long>? = null
+    /** 试探直链能否不带自定义请求头直接拉取；成功返回内容长度（未知为 -1），失败返回 null */
+    fun probeDirect(url: String): Long? = null
     /** 局域网里发 SSDP M-SEARCH，等 [timeoutMs] 收回应 */
     fun discover(st: String, timeoutMs: Long): List<Found>
 }
@@ -78,10 +80,18 @@ internal object LanCast {
      * [accept] 是接收端收的类型（DLNA 的 GetProtocolInfo Sink 里的第三段）；原格式不在里面时转码成设备收的 MP3 / WAV / L16，
      * 返回里多 transcoded（转成了什么）和 from（原来的扩展名）。null 或空 = 不知道，原样给
      */
-    fun serve(s: JsSource, host: LanHost, t: Track, peer: String?, accept: List<String>? = null): JSONObject {
+    fun serve(
+        s: JsSource,
+        host: LanHost,
+        t: Track,
+        peer: String?,
+        accept: List<String>? = null,
+        direct: Boolean = false,
+        allowHttps: Boolean = false,
+    ): JSONObject {
         if (peer != null && (peer.isBlank() || !NetAddr.isPrivate(peer))) throw SourceError("接收端要是局域网地址：$peer", ErrCode.INVALID)
         if (t.src?.startsWith("dav:") == true) throw SourceError("WebDAV 上的歌暂不支持投放，先下载到本机", ErrCode.UNSUPPORTED)
-        val f = fileOf(t) ?: return serveOnline(s, host, t, peer, accept)
+        val f = fileOf(t) ?: return serveOnline(s, host, t, peer, accept, direct, allowHttps)
         val ext = f.extension.lowercase()
         val mime = MIME[ext]
         if (needsTranscode(accept, mime)) return transcoded(s, host, t, f.toURI().toString(), ext, peer, accept!!)
@@ -139,8 +149,16 @@ internal object LanCast {
     /** 在线歌一次取地址最多等多久 */
     const val RESOLVE_MS = 20_000L
 
-    /** 没下载的在线歌：用音源插件按当前音质取地址，交给平台转发 */
-    private fun serveOnline(s: JsSource, host: LanHost, t: Track, peer: String?, accept: List<String>?): JSONObject {
+    /** 没下载的在线歌：优先尝试直链（需无需自定义请求头且设备支持该格式），不可用时再走本机代理转发 */
+    private fun serveOnline(
+        s: JsSource,
+        host: LanHost,
+        t: Track,
+        peer: String?,
+        accept: List<String>?,
+        direct: Boolean = false,
+        allowHttps: Boolean = false,
+    ): JSONObject {
         if (t.local || !Plugins.isPlugin(t.id)) throw SourceError("只能投放本地歌、已下载的歌或在线音源里的歌", ErrCode.UNSUPPORTED)
         val src = Plugins.ofOrNull(t.id) ?: throw SourceError("要先打开「${Plugins.nameOf(Plugins.pidOf(t.id))}」音源插件才能投放这首歌", ErrCode.NOT_FOUND)
         // 音源插件投自己的歌：取地址要再进同一个插件，会卡住
@@ -150,9 +168,34 @@ internal object LanCast {
         // 转码时由本机播放内核直接去取音源地址（带上音源要的请求头），接收端拿到的是转好的文件
         if (needsTranscode(accept, MIME[ext])) return transcoded(s, host, t, st.url, ext, peer, accept!!)
         val mime = MIME[ext] ?: throw SourceError("接收端多半放不了这种格式：.$ext，换个音质再试", ErrCode.UNSUPPORTED)
+        if (direct) {
+            tryDirect(host, st.url, allowHttps)?.let { (directUrl, size) ->
+                remember(s.id, directUrl, t)
+                return PluginBridge.trackJson(t).put("url", directUrl).put("mime", mime).put("size", size).put("ext", ext).put("direct", true)
+            }
+        }
         val r = host.serveRemote(s.id, st.url, safeName(t.title, ext), mime, peer) { onlineStream(t.id, fresh = true).url }
         remember(s.id, r.url, t)
         return PluginBridge.trackJson(t).put("url", r.url).put("mime", mime).put("size", r.size).put("ext", ext)
+    }
+
+    /** 直链可用性探测：不带自定义请求头/Cookie 且能拉通才走直链；https 直链在设备不支持 https 时尝试同 CDN 的 http 版本 */
+    internal fun tryDirect(host: LanHost, url: String, allowHttps: Boolean): Pair<String, Long>? {
+        if (MediaHeaders.forUrl(url).isNotEmpty()) return null
+        if (url.startsWith("http://", ignoreCase = true)) {
+            val size = host.probeDirect(url) ?: return null
+            return url to size
+        }
+        if (url.startsWith("https://", ignoreCase = true)) {
+            if (!allowHttps) {
+                val httpUrl = "http://" + url.substring(8)
+                val size = host.probeDirect(httpUrl) ?: return null
+                return httpUrl to size
+            }
+            val size = host.probeDirect(url) ?: return null
+            return url to size
+        }
+        return null
     }
 
     /** 在线歌的音频地址；试听片段、拿不到地址都报清楚 */

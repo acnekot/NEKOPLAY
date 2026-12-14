@@ -58,7 +58,8 @@ internal object LanServer : LanHost {
 
     @Synchronized private fun ensureServer(): Int {
         server?.let { return it.localPort }
-        val ss = ServerSocket(0, 50)
+        // 明确绑定 0.0.0.0，避免部分 macOS 环境默认绑在回环或单栈导致音响连不上
+        val ss = ServerSocket(0, 50, InetAddress.getByName("0.0.0.0"))
         server = ss
         thread(name = "lan-serve", isDaemon = true) {
             while (!ss.isClosed) {
@@ -84,6 +85,26 @@ internal object LanServer : LanHost {
     override fun stats(owner: String, url: String): Pair<Int, Long>? =
         entries.values.firstOrNull { it.owner == owner && url.contains("/${it.token}/") }?.let { it.hits.get() to it.bytes.get() }
 
+    override fun probeDirect(url: String): Long? = LanRelay.probeDirect(url)
+
+    private val macLanProbed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** macOS 首次投放时主动发一个局域网 UDP 探测包，触发系统「本地网络」权限弹窗 */
+    private fun triggerMacLocalNetwork(peer: String?) {
+        if (peer == null || !System.getProperty("os.name").orEmpty().contains("mac", ignoreCase = true)) return
+        if (!macLanProbed.compareAndSet(false, true)) return
+        thread(name = "mac-lan-perm", isDaemon = true) {
+            runCatching {
+                val target = InetAddress.getByName(peer)
+                if (target.isLoopbackAddress) return@runCatching
+                DatagramSocket().use { s ->
+                    val b = byteArrayOf(0)
+                    s.send(DatagramPacket(b, b.size, target, 1900))
+                }
+            }
+        }
+    }
+
     /** 在线歌（#114）：先试拉一下音源地址拿到大小、确认能取，再开局域网地址；之后每次请求由本机代取 */
     override fun serveRemote(owner: String, upstream: String, name: String, mime: String, peer: String?, refresh: (() -> String)?): LanHost.Served {
         val r = LanRelay.probe(upstream, refresh)
@@ -99,6 +120,7 @@ internal object LanServer : LanHost {
         val e = make(token)
         entries[token] = e
         val p = ensureServer()
+        triggerMacLocalNetwork(peer)
         val ip = localAddressFor(peer)
         val host = if (ip is Inet4Address) ip.hostAddress else "[" + ip.hostAddress.substringBefore('%') + "]"
         return "http://$host:$p/$token/" + URLEncoder.encode(e.name, "UTF-8").replace("+", "%20") to e
@@ -124,20 +146,67 @@ internal object LanServer : LanHost {
         closeIfIdle()
     }
 
-    /** 对着 [peer] 的那块网卡的地址；不知道接收端就挑一块像局域网的 */
+    /**
+     * 按音响 IP 匹配同网段物理网卡（彻底绕开 macOS VPN / utun / bridge 虚拟网卡）；
+     * 找不到同网段网卡时才退回路由探测与局域网地址列表。
+     */
     fun localAddressFor(peer: String?): InetAddress {
-        if (peer != null) runCatching {
-            DatagramSocket().use { s -> s.connect(InetAddress.getByName(peer), 1900); s.localAddress }
-        }.getOrNull()?.takeIf { !it.isAnyLocalAddress }?.let { return it }
+        if (peer != null) {
+            val peerAddr = runCatching { InetAddress.getByName(peer) }.getOrNull()
+            if (peerAddr != null) {
+                if (peerAddr.isLoopbackAddress) return peerAddr
+                if (peerAddr is Inet4Address) matchSubnet(peerAddr)?.let { return it }
+                runCatching {
+                    DatagramSocket().use { s -> s.connect(peerAddr, 1900); s.localAddress }
+                }.getOrNull()?.takeIf { cand ->
+                    !cand.isAnyLocalAddress && !cand.isLoopbackAddress && !isVirtualAddress(cand)
+                }?.let { return it }
+            }
+        }
         return lanAddresses().firstOrNull() ?: InetAddress.getLocalHost()
     }
 
-    private val VIRTUAL = Regex("(?i)vethernet|virtualbox|vmware|vmnet|docker|veth|br-|hyper-v|wsl|tailscale|zerotier|utun|tun|tap")
+    private val VIRTUAL = Regex(
+        "(?i)vethernet|virtualbox|vmware|vmnet|docker|veth|br-|bridge|hyper-v|wsl|tailscale|zerotier|" +
+            "utun|tun|tap|awdl|llw|anpi|ap\\d+|feth|gif|stf|clash|mihomo|surge|wireguard|wg\\d*",
+    )
+
+    internal fun isVirtualInterface(name: String, displayName: String = ""): Boolean =
+        VIRTUAL.containsMatchIn("$name $displayName")
+
+    private fun isVirtualAddress(addr: InetAddress): Boolean = runCatching {
+        val ni = NetworkInterface.getByInetAddress(addr) ?: return@runCatching false
+        isVirtualInterface(ni.name.orEmpty(), ni.displayName.orEmpty())
+    }.getOrDefault(false)
+
+    internal fun sameSubnet(localIp: ByteArray, prefixLen: Int, peerIp: ByteArray): Boolean {
+        if (localIp.size != 4 || peerIp.size != 4 || prefixLen !in 1..32) return false
+        val mask = (-1L shl (32 - prefixLen)) and 0xFFFFFFFFL
+        fun toU32(b: ByteArray): Long =
+            ((b[0].toLong() and 0xFF) shl 24) or ((b[1].toLong() and 0xFF) shl 16) or
+                ((b[2].toLong() and 0xFF) shl 8) or (b[3].toLong() and 0xFF)
+        return (toU32(localIp) and mask) == (toU32(peerIp) and mask)
+    }
+
+    private fun matchSubnet(peer: Inet4Address): InetAddress? = runCatching {
+        val peerBytes = peer.address
+        val nics = NetworkInterface.getNetworkInterfaces().toList()
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .filterNot { isVirtualInterface(it.name.orEmpty(), it.displayName.orEmpty()) }
+        for (ni in nics) {
+            for (ia in ni.interfaceAddresses) {
+                val a = ia.address as? Inet4Address ?: continue
+                if (sameSubnet(a.address, ia.networkPrefixLength.toInt(), peerBytes)) return@runCatching a
+            }
+        }
+        null
+    }.getOrNull()
+
     /** 本机的局域网 IPv4 地址，虚拟网卡排后面 */
     fun lanAddresses(): List<InetAddress> = runCatching {
         NetworkInterface.getNetworkInterfaces().toList()
             .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
-            .sortedBy { VIRTUAL.containsMatchIn(it.name + " " + it.displayName) }
+            .sortedBy { isVirtualInterface(it.name.orEmpty(), it.displayName.orEmpty()) }
             .flatMap { ni -> ni.inetAddresses.toList().filter { it is Inet4Address && (it.isSiteLocalAddress || NetAddr.isPrivate(it.hostAddress)) } }
     }.getOrDefault(emptyList())
 
@@ -182,10 +251,19 @@ internal object LanServer : LanHost {
         val e = entries[token] ?: return status(404, "Not Found")
         e.lastHit = now()
         e.hits.incrementAndGet()
+        val peerIp = s.inetAddress.hostAddress
+        val started = now()
         e.remote?.let { r ->
             e.socks += s
-            try { return LanRelay.respond(r, method == "HEAD", hs["range"], keep, e.mime, out, { entries[token] === e }, ::status) }
-            finally { e.socks -= s; e.lastHit = now() }
+            try {
+                return LanRelay.respond(r, method == "HEAD", hs["range"], keep, e.mime, out, { entries[token] === e }, ::status) { n ->
+                    e.bytes.addAndGet(n)
+                }
+            } finally {
+                e.socks -= s
+                e.lastHit = now()
+                Debug.log("lan/$method", 200, (now() - started).coerceAtLeast(0L), e.mime, "relay from=$peerIp hits=${e.hits.get()} bytes=${e.bytes.get()}")
+            }
         }
         val file = e.file?.takeIf { it.isFile } ?: return status(404, "Not Found")
         val size = file.length()
@@ -218,6 +296,7 @@ internal object LanServer : LanHost {
             out.flush()
         } finally { e.socks -= s }
         e.lastHit = now()
+        Debug.log("lan/$method", if (range != null) 206 else 200, (now() - started).coerceAtLeast(0L), e.mime, "file from=$peerIp hits=${e.hits.get()} bytes=${e.bytes.get()}")
         return keep
     }
 
