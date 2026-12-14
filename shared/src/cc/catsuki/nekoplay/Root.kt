@@ -70,6 +70,7 @@ sealed interface Page {
     data object Tuning : Page
     data object KeyMap : Page
     data object DlList : Page
+    data object TaskbarLyric : Page
     data object StorageMgr : Page
     data object ListenSave : Page
     data object Local : Page
