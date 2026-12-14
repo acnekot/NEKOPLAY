@@ -22,44 +22,93 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 
-/** macOS：在 AppKit 主线程上移除原生红黄绿三键（保留自绘 TitleBar + 零开销硬件圆角与阴影） */
+/**
+ * macOS 窗口辅助：
+ * - 用 setHidden:YES 隐藏原生红黄绿三键（避免 removeFromSuperview 破坏 NSThemeFrame）
+ * - 最小化前截取 SkiaLayer 当前帧并写入 NSWindow.miniwindowImage，修复 Dock 缩略图空白问题
+ */
 object MacWindow {
-    private interface ObjC : com.sun.jna.Library {
-        fun objc_getClass(name: String): com.sun.jna.Pointer?
-        fun sel_registerName(name: String): com.sun.jna.Pointer?
-        fun objc_msgSend(receiver: com.sun.jna.Pointer?, sel: com.sun.jna.Pointer?): com.sun.jna.Pointer?
-    }
-    private interface ObjCLong : com.sun.jna.Library {
-        fun objc_msgSend(receiver: com.sun.jna.Pointer?, sel: com.sun.jna.Pointer?, arg: Long): com.sun.jna.Pointer?
-    }
-    private interface ObjCCount : com.sun.jna.Library {
-        fun objc_msgSend(receiver: com.sun.jna.Pointer?, sel: com.sun.jna.Pointer?): Long
-    }
-    private interface ObjCMain : com.sun.jna.Library {
-        fun objc_msgSend(receiver: com.sun.jna.Pointer?, sel: com.sun.jna.Pointer?, action: com.sun.jna.Pointer?, obj: com.sun.jna.Pointer?, wait: Boolean)
-    }
     fun hideTrafficLights() {
-        if (!UiPref.isMac) return
-        runCatching {
-            val o0 = com.sun.jna.Native.load("objc", ObjC::class.java)
-            val oL = com.sun.jna.Native.load("objc", ObjCLong::class.java)
-            val oC = com.sun.jna.Native.load("objc", ObjCCount::class.java)
-            val oM = com.sun.jna.Native.load("objc", ObjCMain::class.java)
-            val app = o0.objc_msgSend(o0.objc_getClass("NSApplication"), o0.sel_registerName("sharedApplication")) ?: return@runCatching
-            val wins = o0.objc_msgSend(app, o0.sel_registerName("windows")) ?: return@runCatching
-            val n = oC.objc_msgSend(wins, o0.sel_registerName("count"))
-            val selAt = o0.sel_registerName("objectAtIndex:")
-            val selBtn = o0.sel_registerName("standardWindowButton:")
-            val selMain = o0.sel_registerName("performSelectorOnMainThread:withObject:waitUntilDone:")
-            val selRemove = o0.sel_registerName("removeFromSuperview")
-            for (i in 0 until n) {
-                val w = oL.objc_msgSend(wins, selAt, i) ?: continue
-                for (btn in 0L..2L) {
-                    oL.objc_msgSend(w, selBtn, btn)?.let { oM.objc_msgSend(it, selMain, selRemove, null, false) }
+        if (!UiPref.isMac || !MacObjC.ok || !MacObjC.canMain) return
+        MacObjC.main {
+            runCatching {
+                val app = MacObjC.msg(MacObjC.cls("NSApplication"), "sharedApplication") ?: return@runCatching
+                val wins = MacObjC.msg(app, "windows") ?: return@runCatching
+                val n = MacObjC.msgLong(wins, "count")
+                for (i in 0L until n) {
+                    val w = MacObjC.msg(wins, "objectAtIndex:", i) ?: continue
+                    for (btn in 0L..2L) {
+                        MacObjC.msg(w, "standardWindowButton:", btn)?.let { MacObjC.msgVoid(it, "setHidden:", 1) }
+                    }
                 }
             }
         }
     }
+
+    /** 计算 Dock 缩略图目标尺寸（保持宽高比且不放大） */
+    internal fun thumbnailSize(srcW: Int, srcH: Int, maxSide: Int = 256): Pair<Int, Int> {
+        if (srcW <= 0 || srcH <= 0 || maxSide <= 0) return 0 to 0
+        val longest = maxOf(srcW, srcH)
+        if (longest <= maxSide) return srcW to srcH
+        val scale = maxSide.toDouble() / longest.toDouble()
+        return (srcW * scale).toInt().coerceAtLeast(1) to (srcH * scale).toInt().coerceAtLeast(1)
+    }
+
+    /** 最小化前先刷新 Dock 缩略图再最小化（非 macOS 直接执行 fallback） */
+    fun minimize(window: java.awt.Window, fallback: () -> Unit) {
+        if (!UiPref.isMac || !MacObjC.ok || !MacObjC.canMain) {
+            fallback()
+            return
+        }
+        val png = captureWindowPng(window) ?: fallbackIconPng()
+        if (png != null && png.isNotEmpty()) {
+            MacObjC.main {
+                runCatching {
+                    val nsWin = MacObjC.nsWindow(window) ?: return@runCatching
+                    val mem = com.sun.jna.Memory(png.size.toLong()).apply { write(0, png, 0, png.size) }
+                    val data = MacObjC.msg(MacObjC.cls("NSData"), "dataWithBytes:length:", mem, png.size.toLong()) ?: return@runCatching
+                    val alloc = MacObjC.msg(MacObjC.cls("NSImage"), "alloc") ?: return@runCatching
+                    val img = MacObjC.msg(alloc, "initWithData:", data) ?: return@runCatching
+                    MacObjC.msgVoid(nsWin, "setMiniwindowImage:", img)
+                    MacObjC.msgVoid(img, "release")
+                }
+            }
+        }
+        fallback()
+    }
+
+    private fun captureWindowPng(root: java.awt.Component): ByteArray? = runCatching {
+        val layer = findSkiaLayer(root) ?: return null
+        val shot = layer.javaClass.getMethod("screenshot").invoke(layer) as? org.jetbrains.skia.Bitmap ?: return null
+        if (shot.width <= 0 || shot.height <= 0) return null
+        val (tw, th) = thumbnailSize(shot.width, shot.height, 256)
+        if (tw <= 0 || th <= 0) return null
+        val img = org.jetbrains.skia.Image.makeFromBitmap(shot)
+        val surf = org.jetbrains.skia.Surface.makeRasterN32Premul(tw, th)
+        surf.canvas.drawImageRect(
+            img,
+            org.jetbrains.skia.Rect.makeWH(img.width.toFloat(), img.height.toFloat()),
+            org.jetbrains.skia.Rect.makeWH(tw.toFloat(), th.toFloat()),
+            org.jetbrains.skia.SamplingMode.LINEAR,
+            null,
+            true,
+        )
+        surf.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
+    }.getOrNull()
+
+    private fun findSkiaLayer(c: java.awt.Component): java.awt.Component? {
+        if (c.javaClass.name.endsWith("SkiaLayer")) return c
+        if (c is java.awt.Container) {
+            for (child in c.components) {
+                findSkiaLayer(child)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun fallbackIconPng(): ByteArray? = runCatching {
+        Thread.currentThread().contextClassLoader?.getResourceAsStream("icon.png")?.use { it.readBytes() }
+    }.getOrNull()
 }
 
 /** 点击穿透（Windows：WS_EX_TRANSPARENT；macOS：NSWindow.ignoresMouseEvents）、隐藏辅助窗口任务栏图标（WS_EX_TOOLWINDOW）与绑定进程 AppUserModelID */
