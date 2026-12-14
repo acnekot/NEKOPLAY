@@ -55,6 +55,9 @@ internal object MacObjC {
     private val mainQ: Pointer? by lazy { runCatching { proc?.getGlobalVariableAddress("_dispatch_main_q") }.getOrNull() }
     private val asyncF: Function? by lazy { runCatching { proc?.getFunction("dispatch_async_f") }.getOrNull() }
 
+    /** 能派发到主线程（拿到了 GCD 主队列） */
+    val canMain get() = mainQ != null && asyncF != null
+
     /** 在主线程上异步执行（dispatch_async_f 到主队列）；不是 macOS 或拿不到主队列时什么都不做 */
     fun main(block: () -> Unit) {
         val q = mainQ ?: return
