@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -106,7 +107,15 @@ class Nav {
     var queue by mutableStateOf(false)
     /** 播放设备面板（#107） */
     var devices by mutableStateOf(false)
-    var toast by mutableStateOf<String?>(null)
+    private var toastState by mutableStateOf<String?>(null)
+    /** 全局提示：设成文字就弹出，2.2 秒后自动收起；设成 null 立刻收起 */
+    var toast: String?
+        get() = toastState
+        set(v) { toastState = v; if (v != null) { lastToast = v; toastSeq++ } }
+    /** 最后一条提示文字：退场动画期间继续显示它，避免弹窗先缩成空块 */
+    var lastToast by mutableStateOf(""); private set
+    /** 每弹一次 +1：同一句话连弹也会重新计时、重新闪烁 */
+    var toastSeq by mutableIntStateOf(0); private set
     var menu by mutableStateOf(false)
     var sheet by mutableStateOf<SheetSpec?>(null)
     var comments by mutableStateOf<Track?>(null)
@@ -192,7 +201,7 @@ object Boot {
     LaunchedEffect(err) { if (err != null) { nav.toast = err; Engine.error.value = null } }
     val remoteNote by Remote.notice.collectAsState()
     LaunchedEffect(remoteNote) { remoteNote?.let { nav.toast = it; Remote.notice.value = null } }
-    LaunchedEffect(nav.toast) { if (nav.toast != null) { delay(2200); nav.toast = null } }
+    LaunchedEffect(nav.toastSeq) { if (nav.toast != null) { delay(2200); nav.toast = null } }
     Plat.impl.BackHandler(Updater.dialog != null || nav.input != null || nav.sheet != null || nav.devices || nav.comments != null ||
         nav.menu || nav.queue || nav.player || nav.stack.isNotEmpty() || nav.tab == 1) {
         if (Updater.dialog != null) Updater.dialog = null else nav.back()
@@ -296,13 +305,40 @@ object Boot {
             UpdateDialog(wide)
             LaunchedEffect(Unit) { if (CrossResume.configured) CrossResume.syncNow() }
             cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
-            AnimatedVisibility(nav.toast != null, Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 150.dp else 90.dp, start = 24.dp, end = 24.dp).navigationBarsPadding(),
-                enter = fadeIn(Motion.standard()) + slideInVertically(Motion.standard()) { it / 2 } + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .95f else 1f),
-                exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.quick()) { it / 3 }) {
-                Box(Modifier.background(c.k).padding(horizontal = 16.dp, vertical = 11.dp)) { T(trKnown(nav.toast ?: ""), 14, c.tagFg, lines = 3, lh = 1.4f, align = TextAlign.Center) }
-            }
+            ToastHost(Modifier.align(Alignment.BottomCenter), hasTrack)
             PerfOverlay(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 6.dp, bottom = 140.dp))
             if (showSplash) MobileLaunchCover(splashReveal) { showSplash = false }
+        }
+    }
+}
+
+/** 全局提示弹窗：出现后闪两下，到时间缩小淡出；连弹时文字平滑切换并重新计时，底部高度随迷你播放条平滑移动 */
+@Composable
+private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
+    val nav = LocalNav.current
+    val bottom by animateDpAsState(if (hasTrack) 150.dp else 90.dp, Motion.standard(), label = "toastBottom")
+    val flash = remember { Animatable(1f) }
+    // 每弹一次（含同一句话连弹）都闪两下；关闭动效时不闪
+    LaunchedEffect(nav.toastSeq) {
+        if (nav.toast == null) return@LaunchedEffect
+        flash.snapTo(1f)
+        if (AnimStyle.off) return@LaunchedEffect
+        delay(Motion.standardMs.toLong()) // 等入场（或文字切换）走完再闪，避免和淡入叠在一起
+        val step = Motion.quickMs.coerceIn(60, 200)
+        repeat(2) {
+            flash.animateTo(.35f, tween(step))
+            flash.animateTo(1f, tween(step))
+        }
+    }
+    AnimatedVisibility(nav.toast != null, modifier.padding(bottom = bottom, start = 24.dp, end = 24.dp).navigationBarsPadding(),
+        enter = fadeIn(Motion.standard()) + slideInVertically(Motion.standard()) { it / 2 } + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .95f else 1f),
+        exit = fadeOut(Motion.standard()) + scaleOut(Motion.standard(), targetScale = .6f)) {
+        Box(Modifier.graphicsLayer { alpha = flash.value }.background(c.k)) {
+            AnimatedContent(nav.lastToast, contentAlignment = Alignment.Center,
+                transitionSpec = { (fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick())) using SizeTransform(clip = false) { _, _ -> Motion.standard() } },
+                label = "toastText") { text ->
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 11.dp)) { T(trKnown(text), 14, c.tagFg, lines = 3, lh = 1.4f, align = TextAlign.Center) }
+            }
         }
     }
 }
