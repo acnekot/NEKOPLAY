@@ -159,6 +159,76 @@ object TaskbarLyric {
         return sb.toString()
     }
 
+    /** 菜单栏一帧：要显示的文字片段，以及片段里从开头起已唱到的字数（[karaoke] 为 false 时整行都算已唱） */
+    data class BarFrame(val text: String, val lit: Int, val karaoke: Boolean)
+
+    /**
+     * 逐字时间轴上已唱到的字数（按 UTF-16 字符计，和 [LyricLine.text] 的下标对齐）。
+     * 一个字唱过一半就算亮，菜单栏只能整字上色，这样亮起的时机和应用内扫光的中点对得上。
+     */
+    fun sungChars(words: List<Word>, posMs: Long): Int {
+        var sung = 0f
+        for (w in words) {
+            val len = w.s.length
+            if (len <= 0) continue
+            val f = when {
+                posMs <= w.t -> 0f
+                w.d <= 0L || posMs >= w.t + w.d -> 1f
+                else -> ((posMs - w.t).toFloat() / w.d.toFloat()).coerceIn(0f, 1f)
+            }
+            sung += len * f
+            if (f < 1f) break
+        }
+        return (sung + 0.5f).toInt()
+    }
+
+    /**
+     * 菜单栏歌词的显示片段。
+     * - [sung] 为 null：没有逐字时间轴，退回整行（超长句按时间跑马灯或截断，同 [marqueeWindow]）
+     * - 有逐字：超长句的可见窗口跟着唱到的位置走，让正在唱的字保持在中间附近；关闭滚动时从头截断加省略号
+     */
+    fun barFrame(
+        text: String,
+        maxUnits: Int,
+        sung: Int?,
+        elapsedMs: Long,
+        lineDurationMs: Long,
+        marquee: Boolean,
+    ): BarFrame {
+        if (sung == null) {
+            val shown = marqueeWindow(text, maxUnits, elapsedMs, lineDurationMs, marquee)
+            return BarFrame(shown, shown.length, false)
+        }
+        val s = sung.coerceIn(0, text.length)
+        if (text.isEmpty() || maxUnits <= 4) return BarFrame(text, s, true)
+        val widths = IntArray(text.length) { i -> if (text[i].code > 0x7F) 2 else 1 }
+        val totalUnits = widths.sum()
+        if (totalUnits <= maxUnits) return BarFrame(text, s, true)
+        if (!marquee) {
+            val cut = truncateUnits(text, widths, maxUnits)
+            val kept = if (cut.endsWith('…')) cut.length - 1 else cut.length
+            return BarFrame(cut, s.coerceAtMost(kept), true)
+        }
+        var focus = 0
+        for (i in 0 until s) focus += widths[i]
+        val target = (focus - maxUnits / 2).coerceIn(0, totalUnits - maxUnits)
+        var acc = 0
+        var start = 0
+        while (start < text.length && acc < target) {
+            acc += widths[start]
+            start++
+        }
+        val sb = StringBuilder()
+        var used = 0
+        var i = start
+        while (i < text.length && used + widths[i] <= maxUnits) {
+            sb.append(text[i])
+            used += widths[i]
+            i++
+        }
+        return BarFrame(sb.toString(), (s - start).coerceIn(0, sb.length), true)
+    }
+
     private fun truncateUnits(text: String, widths: IntArray, maxUnits: Int): String {
         val sb = StringBuilder()
         var used = 0

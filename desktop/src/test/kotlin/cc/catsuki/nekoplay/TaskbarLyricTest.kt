@@ -56,4 +56,47 @@ class TaskbarLyricTest {
         val truncated = TaskbarLyric.marqueeWindow(longLine, 16, 3000L, 6000L, enabled = false)
         assertTrue(truncated.endsWith("…"))
     }
+
+    @Test
+    fun sungCharsFollowsWordTimeline() {
+        val words = listOf(Word(1_000L, 400L, "是"), Word(1_400L, 400L, "难"), Word(1_800L, 400L, "过"))
+        assertEquals(0, TaskbarLyric.sungChars(words, 900L))
+        // 唱过一半才亮
+        assertEquals(0, TaskbarLyric.sungChars(words, 1_100L))
+        assertEquals(1, TaskbarLyric.sungChars(words, 1_250L))
+        assertEquals(2, TaskbarLyric.sungChars(words, 1_800L))
+        assertEquals(3, TaskbarLyric.sungChars(words, 5_000L))
+    }
+
+    @Test
+    fun barFrameHighlightsWordsAndKeepsSungPartInView() {
+        // 没有逐字：整行都算亮
+        val plain = TaskbarLyric.barFrame("短句歌词", 20, null, 0L, 4000L, marquee = true)
+        assertEquals("短句歌词", plain.text)
+        assertEquals(4, plain.lit)
+        assertTrue(!plain.karaoke)
+
+        // 短句逐字：文字不变，亮的字数就是已唱字数
+        val short = TaskbarLyric.barFrame("短句歌词", 20, 2, 0L, 4000L, marquee = true)
+        assertEquals("短句歌词", short.text)
+        assertEquals(2, short.lit)
+        assertTrue(short.karaoke)
+
+        // 超长句逐字：开头从头显示，唱到后面时窗口跟着走，正在唱的字仍在可见范围里
+        val longLine = "「版权所有未经许可 不得商业翻唱或使用」"
+        val head = TaskbarLyric.barFrame(longLine, 16, 0, 0L, 6000L, marquee = true)
+        assertTrue(head.text.startsWith("「版权"))
+        assertEquals(0, head.lit)
+        val mid = TaskbarLyric.barFrame(longLine, 16, 14, 0L, 6000L, marquee = true)
+        assertTrue(mid.lit in 1 until mid.text.length)
+        assertTrue(longLine.substring(0, 14).endsWith(mid.text.substring(0, mid.lit)))
+        val tail = TaskbarLyric.barFrame(longLine, 16, longLine.length, 0L, 6000L, marquee = true)
+        assertTrue(tail.text.endsWith("使用」"))
+        assertEquals(tail.text.length, tail.lit)
+
+        // 关闭滚动：截断加省略号，亮的字数不超过保留的字
+        val cut = TaskbarLyric.barFrame(longLine, 16, longLine.length, 0L, 6000L, marquee = false)
+        assertTrue(cut.text.endsWith("…"))
+        assertEquals(cut.text.length - 1, cut.lit)
+    }
 }

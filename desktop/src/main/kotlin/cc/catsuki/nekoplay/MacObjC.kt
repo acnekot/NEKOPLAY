@@ -31,6 +31,12 @@ internal object MacObjC {
     fun msgLong(recv: Pointer?, sel: String, vararg args: Any?): Long = if (recv == null) 0L else send?.invokeLong(arrayOf(recv, sel(sel), *args)) ?: 0L
     /** 返回 double 的方法（arm64 和 x86_64 都走普通 objc_msgSend） */
     fun msgDouble(recv: Pointer?, sel: String, vararg args: Any?): Double = if (recv == null) 0.0 else send?.invokeDouble(arrayOf(recv, sel(sel), *args)) ?: 0.0
+    /** 返回小结构体（NSSize / NSPoint 这类 16 字节以内、两个 CGFloat 的）方法；32 字节的 NSRect 在 x86_64 要走 _stret，别用这个 */
+    fun <T : com.sun.jna.Structure> msgStruct(recv: Pointer?, sel: String, type: Class<T>, vararg args: Any?): T? =
+        if (recv == null) null else runCatching { type.cast(send?.invoke(type, arrayOf(recv, sel(sel), *args))) }.getOrNull()
+    /** AppKit 导出的 NSString 常量（NSFontAttributeName 等），读不到时用 [fallback] 现造一个同值的 NSString */
+    fun constStr(symbol: String, fallback: String): Pointer? =
+        runCatching { proc?.getGlobalVariableAddress(symbol)?.getPointer(0) }.getOrNull() ?: str(fallback)
     fun msgVoid(recv: Pointer?, sel: String, vararg args: Any?) { if (recv != null) send?.invokeVoid(arrayOf(recv, sel(sel), *args)) }
 
     /** Kotlin 字符串 → NSString（autorelease，只在当次主线程任务里用） */
