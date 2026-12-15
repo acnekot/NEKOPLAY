@@ -102,6 +102,14 @@ internal fun coverSlots(title: List<String>, left: List<String>, right: List<Str
 /** 封面沉浸布局里封面相对居中位置往上提的最大距离 */
 internal val COVER_LIFT = 24.dp
 
+/**
+ * 封面沉浸布局的歌名：太长时跑马灯滚动，长按复制。
+ * 长按挂在跑马灯外层：press 按下时会往自己的修饰链里插一层 graphicsLayer，
+ * 以前 press 挂在 basicMarquee 里面，按下（长按复制）时整个进程栈溢出闪退（桌面测试里复现过：Linux SIGSEGV、Windows 0xC00000FD）。
+ */
+@Composable internal fun CoverMarqueeTitle(title: String, onCopy: () -> Unit) =
+    Box(Modifier.press(onLong = onCopy) {}) { T(title, 21, c.k, 800, modifier = Modifier.basicMarquee()) }
+
 @Composable fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val p = c
@@ -136,7 +144,7 @@ internal val COVER_LIFT = 24.dp
         // 歌名 + 歌手，右边喜欢 / 评论
         Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                T(t.title, 21, p.k, 800, modifier = Modifier.basicMarquee().press(onLong = { copy(t.title, "歌名") }) {})
+                CoverMarqueeTitle(t.title) { copy(t.title, "歌名") }
                 Row(Modifier.padding(top = 4.dp).press { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
                     T(playbackArtist(t.artist, st.playbackBadge), 15, p.s, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 14.dp, p.s)
