@@ -10,20 +10,20 @@ import kotlin.test.assertTrue
 class DevInfoTest {
     @Test fun unlockNeedsSevenQuickTaps() {
         TestEnv.init()
-        Debug.setDev(false)
+        Debug.saveDev(false)
         var t = 1_000_000L
         val left = (1..Debug.UNLOCK_TAPS).map { Debug.unlockTap(t).also { t += 200 } }
         assertEquals((Debug.UNLOCK_TAPS - 1 downTo 0).toList(), left)
         assertTrue(Debug.dev)
         assertEquals(-1, Debug.unlockTap(t))
         assertTrue(Plat.prefs("ui").getBoolean("dev", false), "解锁要记住，重启后入口还在")
-        Debug.setDev(false)
+        Debug.saveDev(false)
         assertFalse(Plat.prefs("ui").getBoolean("dev", true))
     }
 
     @Test fun slowTapsStartOver() {
         TestEnv.init()
-        Debug.setDev(false)
+        Debug.saveDev(false)
         var t = 5_000_000L
         repeat(Debug.UNLOCK_TAPS - 1) { Debug.unlockTap(t); t += 200 }
         // 停太久再点：重新数

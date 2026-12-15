@@ -17,7 +17,7 @@ object Debug {
         on = kv.getBoolean("debug", false); dev = kv.getBoolean("dev", false)
     }
     fun set(v: Boolean) { on = v; Plat.prefs("ui").edit().putBoolean("debug", v).apply() }
-    fun setDev(v: Boolean) { dev = v; taps = 0; lastTap = 0L; Plat.prefs("ui").edit().putBoolean("dev", v).apply() }
+    fun saveDev(v: Boolean) { dev = v; taps = 0; lastTap = 0L; Plat.prefs("ui").edit().putBoolean("dev", v).apply() }
 
     const val UNLOCK_TAPS = 7
     /** 两次点击间隔超过这么久就重新数 */
@@ -30,7 +30,7 @@ object Debug {
         taps = if (now - lastTap !in 0..TAP_GAP_MS) 1 else taps + 1
         lastTap = now
         if (taps < UNLOCK_TAPS) return UNLOCK_TAPS - taps
-        setDev(true)
+        saveDev(true)
         return 0
     }
     fun log(path: String, code: Int, ms: Long, type: String, body: String) {
