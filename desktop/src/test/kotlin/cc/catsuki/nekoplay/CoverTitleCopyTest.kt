@@ -38,7 +38,8 @@ class CoverTitleCopyTest {
 
     @Test fun longPressShortTitle() = runComposeUiTest {
         var copied = 0
-        setContent { Box(Modifier.width(300.dp).testTag("t")) { CoverMarqueeTitle("短歌名") { copied++ } } }
+        // 短歌名不滚动，可按区域就是文字本身那么宽：外层不给固定宽度，长按点在文字中间
+        setContent { Box(Modifier.testTag("t")) { CoverMarqueeTitle("短歌名") { copied++ } } }
         onNodeWithTag("t").performTouchInput { longClick() }
         waitForIdle()
         assertEquals(1, copied)
