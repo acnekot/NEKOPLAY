@@ -79,6 +79,8 @@ sealed interface Page {
     data object Backup : Page
     data object CrossResume : Page
     data object DebugLog : Page
+    /** 开发者选项（关于页连点版本号解锁） */
+    data object DevTools : Page
     data class ArtistAlbums(val id: String, val name: String) : Page
     data object Stats : Page
     data object Recognize : Page
