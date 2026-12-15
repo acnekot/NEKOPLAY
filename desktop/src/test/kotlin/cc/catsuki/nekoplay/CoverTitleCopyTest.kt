@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 
 /**
  * 封面沉浸布局长按歌名复制会闪退：长按挂在 basicMarquee 里面时，按下那一刻插入的 graphicsLayer
- * 让跑马灯的图层递归画自己，测试进程直接栈溢出（Linux SIGSEGV / Windows 0xC00000FD）。
+ * 让测试进程直接栈溢出（Linux SIGSEGV / Windows 0xC00000FD）。
  * 现在长按挂在跑马灯外层，长按、轻点都不应崩，长按要正好复制一次。
  */
 @OptIn(ExperimentalTestApi::class)

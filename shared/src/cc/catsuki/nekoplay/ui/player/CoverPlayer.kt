@@ -105,7 +105,7 @@ internal val COVER_LIFT = 24.dp
 /**
  * 封面沉浸布局的歌名：太长时跑马灯滚动，长按复制。
  * 长按挂在跑马灯外层：press 按下时会往自己的修饰链里插一层 graphicsLayer，
- * 以前 press 挂在 basicMarquee 里面，按下（长按复制）时跑马灯的图层跟着重建，会无限递归画自己直到栈溢出闪退。
+ * 以前 press 挂在 basicMarquee 里面，按下（长按复制）时整个进程栈溢出闪退（桌面测试里复现过：Linux SIGSEGV、Windows 0xC00000FD）。
  */
 @Composable internal fun CoverMarqueeTitle(title: String, onCopy: () -> Unit) =
     Box(Modifier.press(onLong = onCopy) {}) { T(title, 21, c.k, 800, modifier = Modifier.basicMarquee()) }
