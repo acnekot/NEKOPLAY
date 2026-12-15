@@ -312,7 +312,7 @@ object Boot {
     }
 }
 
-/** 全局提示弹窗：出现后闪两下，到时间缩小淡出；连弹时文字平滑切换并重新计时，底部高度随迷你播放条平滑移动 */
+/** 全局提示弹窗：闪两下进场、常亮停留，到时间缩小淡出；连弹时文字平滑切换并重新计时，底部高度随迷你播放条平滑移动 */
 @Composable
 private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
     val nav = LocalNav.current
@@ -323,15 +323,15 @@ private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
         if (nav.toast == null) return@LaunchedEffect
         flash.snapTo(1f)
         if (AnimStyle.off) return@LaunchedEffect
-        delay(Motion.standardMs.toLong()) // 等入场（或文字切换）走完再闪，避免和淡入叠在一起
-        // 科技感闪动：明暗硬切、不做渐变，两下短促的信号闪烁（暗 40ms → 亮 55ms → 暗 35ms → 亮）
-        flash.snapTo(.15f); delay(40)
-        flash.snapTo(1f); delay(55)
-        flash.snapTo(.25f); delay(35)
+        // 入场就是闪两下：明暗硬切、不做渐变（亮 50ms → 灭 40ms → 亮 50ms → 灭 35ms → 常亮），之后一直亮到时间再缩小消失
+        delay(50)
+        flash.snapTo(0f); delay(40)
+        flash.snapTo(1f); delay(50)
+        flash.snapTo(0f); delay(35)
         flash.snapTo(1f)
     }
     AnimatedVisibility(nav.toast != null, modifier.padding(bottom = bottom, start = 24.dp, end = 24.dp).navigationBarsPadding(),
-        enter = fadeIn(Motion.standard()) + slideInVertically(Motion.standard()) { it / 2 } + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .95f else 1f),
+        enter = EnterTransition.None, // 入场靠上面的硬切闪烁，不再淡入 / 滑入
         exit = fadeOut(Motion.standard()) + scaleOut(Motion.standard(), targetScale = .6f)) {
         Box(Modifier.graphicsLayer { alpha = flash.value }.background(c.k)) {
             AnimatedContent(nav.lastToast, contentAlignment = Alignment.Center,
