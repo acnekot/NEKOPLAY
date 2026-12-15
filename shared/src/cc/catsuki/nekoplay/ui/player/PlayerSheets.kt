@@ -63,8 +63,10 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** 评论内容（手机是全屏弹层；PC 宽屏放在右栏替换歌词） */
-@Composable fun CommentsBody(t: Track, onClose: () -> Unit) {
+/** 评论内容（手机是全屏弹层；PC 宽屏放在右栏替换歌词）；背景按设置里的「评论区背景」套 */
+@Composable fun CommentsBody(t: Track, onClose: () -> Unit) = CommentSurface(t) { CommentsInner(t, onClose) }
+
+@Composable private fun CommentsInner(t: Track, onClose: () -> Unit) {
     val nav = LocalNav.current
     val p = c
     val me = Store.profile.collectAsState().value
@@ -110,7 +112,8 @@ import kotlinx.coroutines.launch
             sending = false
         }
     }
-    Column(Modifier.fillMaxSize().background(p.sheet).statusBarsPadding().drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }) {
+    val onImage = CommentBg.image // 自定义背景图模式：底色交给 CommentSurface，输入栏跟其它栏位一样半透明
+    Column(Modifier.fillMaxSize().background(if (onImage) Color.Transparent else p.sheet).statusBarsPadding().drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TagRow("COMMENTS" + if (total > 0) " · $total" else "", 8.dp) }
             IconHit(NIcons.close) { fm.clearFocus(); onClose() }
@@ -134,7 +137,7 @@ import kotlinx.coroutines.launch
             }
         }
         // 聊天式输入栏：贴在键盘上
-        Column(Modifier.fillMaxWidth().background(p.bar).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 2.dp.toPx())) }) {
+        Column(Modifier.fillMaxWidth().background(if (onImage) p.bar.copy(alpha = UiPref.barAlpha) else p.bar).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 2.dp.toPx())) }) {
             replyTo?.let { r ->
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(3.dp).height(30.dp).background(p.p)); Spacer(Modifier.width(8.dp))
