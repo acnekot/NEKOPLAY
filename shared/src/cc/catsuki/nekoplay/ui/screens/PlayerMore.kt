@@ -118,6 +118,7 @@ internal fun followChip(nav: Nav, t: Track, id: String, name: String): SheetChip
     val col = if (it.danger) p.bad else p.k
     Row(Modifier.fillMaxWidth().height(height).press(onClick = onClick).padding(horizontal = Sz.PAGE).topLine(p.l1, 1.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icons) { Box(Modifier.width(32.dp)) { if (it.icon != null) NIcon(it.icon, 20.dp, col) } }
+        it.lead?.let { l -> l(height * .66f); Spacer(Modifier.width(12.dp)) }
         T(trKnown(it.label), font, col, modifier = Modifier.weight(1f))
         it.chip?.let { ch -> SmallBtn(ch.label, on = true) { ch.run() } }
     }

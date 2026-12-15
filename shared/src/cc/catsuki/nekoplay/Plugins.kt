@@ -300,6 +300,7 @@ object Plugins {
         liked = o.optBoolean("liked"), mine = o.optBoolean("mine", false), desc = o.optString("desc"))
     fun album(pid: String, o: JSONObject) = Album(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty { null }, o.optInt("count"), o.optString("year"), o.optString("artist"))
     fun artistOf(pid: String, o: JSONObject) = Artist(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty { null }, o.optString("desc"), o.optInt("songs"), o.optInt("albums"), emptyList(), o.optBoolean("followed"))
+        .also { ArtistPics.note(it.id, it.pic) }
     fun userOf(pid: String, o: JSONObject) = User(wrap(pid, o.opt("uid")), o.optString("name"), o.optString("avatar").ifEmpty { null }, o.optString("bg").ifEmpty { null }, o.optString("signature"),
         o.optInt("level"), o.optInt("listened"), o.optInt("follows"), o.optInt("fans"), o.optBoolean("followed"))
     fun userBriefOf(pid: String, o: JSONObject) = UserBrief(wrap(pid, o.opt("uid")), o.optString("name"), o.optString("avatar").ifEmpty { null }, o.optString("signature"))
@@ -349,7 +350,7 @@ object Plugins {
         val pid = pidOf(id); val r = of(id).call("artist", raw(id)) as? JSONObject ?: JSONObject()
         val tracks = tracksOf(pid, r)
         return Artist(id, r.optString("name").ifEmpty { tracks.firstOrNull()?.artist ?: "" }, r.optString("cover").ifEmpty { null }, r.optString("desc"),
-            r.optInt("songs", tracks.size), r.optInt("albums"), tracks, r.optBoolean("followed"))
+            r.optInt("songs", tracks.size), r.optInt("albums"), tracks, r.optBoolean("followed")).also { ArtistPics.note(id, it.pic) }
     }
     suspend fun toplists(pid: String): List<Playlist> = arr(get(pid)?.call("toplists")).map { playlist(pid, it) }
     suspend fun newAlbums(pid: String): List<Album> = arr(get(pid)?.call("newAlbums", 0, 0).let { if (it is JSONObject) it.opt("albums") ?: it.opt("items") else it }).map { album(pid, it) }

@@ -27,13 +27,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.settings.downloadSheet
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 // ======================= 操作菜单（底部弹出） =======================
-data class SheetItem(val label: String, val danger: Boolean = false, val icon: String? = null, val chip: SheetChip? = null, val run: () -> Unit)
+/** lead：行首的小图（比如歌手头像），参数是图的边长 */
+data class SheetItem(val label: String, val danger: Boolean = false, val icon: String? = null, val chip: SheetChip? = null,
+    val lead: (@Composable (Dp) -> Unit)? = null, val run: () -> Unit)
 /** head 不为空时用播放页「更多」那种分区面板：封面头部 + 大按钮 + 带图标的列表（见 PlayerMore.kt） */
 data class SheetSpec(val title: String, val sub: String?, val items: List<SheetItem>, val head: SheetHead? = null)
 
@@ -202,7 +205,9 @@ fun openArtists(nav: Nav, t: Track) {
     when (t.artists.size) {
         0 -> nav.toast = "没有歌手信息"
         1 -> { nav.player = false; nav.push(Page.Artist(t.artists[0].first, t.artists[0].second)) }
-        else -> nav.sheet = SheetSpec("选择歌手", t.title, t.artists.map { (id, n) -> SheetItem(n) { nav.player = false; nav.push(Page.Artist(id, n)) } })
+        else -> nav.sheet = SheetSpec("选择歌手", t.title, t.artists.map { (id, n) ->
+            SheetItem(n, lead = { sz -> ArtistAvatar(id, sz) }) { nav.player = false; nav.push(Page.Artist(id, n)) }
+        })
     }
 }
 
