@@ -291,6 +291,28 @@ val LocalCompactAction = compositionLocalOf { false }
     }
 }
 
+/**
+ * 歌手小头像（选择歌手弹窗等）：外框和封面一样跟随皮肤；底下垫一个人形占位图标，
+ * 头像还在加载、插件没给头像、或者加载失败时都显示它。地址从 [ArtistPics] 取，有缓存
+ */
+@Composable fun ArtistAvatar(id: String, size: Dp, modifier: Modifier = Modifier) {
+    val known = remember(id) { ArtistPics.peek(id) }
+    val url by produceState(known, id) { if (value == null) value = ArtistPics.get(id) }
+    val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1).let { if (it <= 160) 160 else 256 }
+    val ctx = coil3.compose.LocalPlatformContext.current
+    val sk = SkinStore.active()
+    val frame = if (sk != null) Modifier.skinSurface(null, sk.coverBorder ?: sk.defaultBorder, sk.coverShape ?: sk.defaultShape, c, fallbackBg = c.ph)
+        else Modifier.background(c.ph).nb(1.dp, c.k)
+    Box(modifier.size(size).then(frame), contentAlignment = Alignment.Center) {
+        NIcon(NIcons.user, size * .56f, c.s)
+        val u = url
+        if (!u.isNullOrEmpty()) {
+            val req = remember(u, px) { coil3.request.ImageRequest.Builder(ctx).data(img(u, px)).size(px).build() }
+            AsyncImage(req, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
 /** 填满宽度的 1:1 方形封面（替代网格卡片中的 BoxWithConstraints，零 SubcomposeLayout 开销） */
 @Composable fun CoverFill(url: String?, title: String = "", border: Boolean = true, decodeSize: Dp = 256.dp, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { decodeSize.roundToPx() }.coerceAtLeast(1)
