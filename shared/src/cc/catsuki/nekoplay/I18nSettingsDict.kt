@@ -218,6 +218,12 @@ internal object I18nSettingsDict {
         "红绿灯窗口按钮" to "Traffic Light Window Controls",
         "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to
             "Replace top-right minimize/maximize/close buttons with macOS-style top-left traffic lights (takes effect immediately)",
+        // CommentBg.kt（评论区背景）
+        "评论区背景" to "Comments Background",
+        "评论区用默认底色、自定义背景图，或者跟着当前歌曲封面的主色变" to
+            "Use the default color, your custom background image, or the current song's cover color behind comments",
+        "封面主色" to "Cover Color",
+        "还没有设置自定义背景图，评论区先用默认样式" to "No custom background image yet, so comments use the default style for now",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -436,5 +442,11 @@ internal object I18nSettingsDict {
         "红绿灯窗口按钮" to "信号機ウィンドウボタン",
         "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to
             "右上の最小化・最大化・閉じるボタンを macOS 風の左上の信号機ボタンに切り替えます（即時反映）",
+        // CommentBg.kt（评论区背景）
+        "评论区背景" to "コメント欄の背景",
+        "评论区用默认底色、自定义背景图，或者跟着当前歌曲封面的主色变" to
+            "コメント欄を標準の色、カスタム背景画像、または再生中の曲のジャケットの色にします",
+        "封面主色" to "ジャケットの色",
+        "还没有设置自定义背景图，评论区先用默认样式" to "カスタム背景画像が未設定のため、コメント欄は標準のスタイルで表示します",
     )
 }
