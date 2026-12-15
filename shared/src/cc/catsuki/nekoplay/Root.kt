@@ -324,11 +324,11 @@ private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
         flash.snapTo(1f)
         if (AnimStyle.off) return@LaunchedEffect
         delay(Motion.standardMs.toLong()) // 等入场（或文字切换）走完再闪，避免和淡入叠在一起
-        val step = Motion.quickMs.coerceIn(60, 200)
-        repeat(2) {
-            flash.animateTo(.35f, tween(step))
-            flash.animateTo(1f, tween(step))
-        }
+        // 科技感闪动：明暗硬切、不做渐变，两下短促的信号闪烁（暗 40ms → 亮 55ms → 暗 35ms → 亮）
+        flash.snapTo(.15f); delay(40)
+        flash.snapTo(1f); delay(55)
+        flash.snapTo(.25f); delay(35)
+        flash.snapTo(1f)
     }
     AnimatedVisibility(nav.toast != null, modifier.padding(bottom = bottom, start = 24.dp, end = 24.dp).navigationBarsPadding(),
         enter = fadeIn(Motion.standard()) + slideInVertically(Motion.standard()) { it / 2 } + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .95f else 1f),
