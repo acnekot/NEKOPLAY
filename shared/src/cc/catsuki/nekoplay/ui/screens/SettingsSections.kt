@@ -217,6 +217,7 @@ internal fun LazyListScope.settingsAdvSection(
     item { Group("DEBUG") }
     item { SwitchRow("调试模式", "出错时显示接口的真实返回（状态码、内容开头），并记录最近的请求", Debug.on) { Debug.set(it) } }
     if (Debug.on) item { NavRow("请求记录", "最近的接口请求和返回内容", "${Debug.reqs.collectAsState().value.size} 条") { nav.push(Page.DebugLog) } }
+    if (Debug.dev) item { NavRow("开发者选项", "构建、设备、播放、插件信息和排查工具", null) { nav.push(Page.DevTools) } }
 }
 
 private const val HOMEPAGE_URL = "https://nekoplay.catsuki.cc"
@@ -233,6 +234,14 @@ private const val LICENSE_URL = "https://github.com/acnekot/NEKOPLAY/blob/main/L
         if (trailing != null) T(tr(trailing), 13, c.s)
         Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 16.dp, c.s)
     }
+
+private fun devTap(nav: Nav) {
+    when (val left = Debug.unlockTap()) {
+        -1 -> nav.toast = tr("开发者选项已经打开了，在 设置 → 高级 里")
+        0 -> nav.toast = tr("已打开开发者选项，在 设置 → 高级 里")
+        in 1..3 -> nav.toast = tr("再点 %d 下打开开发者选项").replace("%d", "$left")
+    }
+}
 
 private fun buildText() = "${Updater.current} / ${if (Edition.store) "Store" else if (Updater.nightly) "Beta" else "Direct"}"
 
@@ -251,7 +260,8 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
             NekoAboutIcon(96.dp, onLongPress = { CatWidget.dock() })
             Spacer(Modifier.height(12.dp))
             T("NEKOPLAY", 22, p.k, 900)
-            T(Updater.current, 12, p.s, mono = true, ls = .1f)
+            // 连点版本号解锁开发者选项（和安卓系统「关于手机」一样）；最后几下提示还差几下
+            T(Updater.current, 12, p.s, mono = true, ls = .1f, modifier = Modifier.press(scale = 1f) { devTap(nav) }.padding(horizontal = 12.dp, vertical = 4.dp))
         }
     }
 

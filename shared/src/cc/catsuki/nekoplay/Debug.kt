@@ -10,8 +10,29 @@ object Debug {
     data class Req(val at: Long, val path: String, val code: Int, val ms: Long, val type: String, val body: String)
     var on by mutableStateOf(false)
     val reqs = MutableStateFlow<List<Req>>(emptyList())
-    fun load() { on = Plat.prefs("ui").getBoolean("debug", false) }
+    /** 开发者选项已解锁（关于页连点版本号 [UNLOCK_TAPS] 下）：设置 → 高级里多出「开发者选项」入口 */
+    var dev by mutableStateOf(false); private set
+    fun load() {
+        val kv = Plat.prefs("ui")
+        on = kv.getBoolean("debug", false); dev = kv.getBoolean("dev", false)
+    }
     fun set(v: Boolean) { on = v; Plat.prefs("ui").edit().putBoolean("debug", v).apply() }
+    fun setDev(v: Boolean) { dev = v; taps = 0; lastTap = 0L; Plat.prefs("ui").edit().putBoolean("dev", v).apply() }
+
+    const val UNLOCK_TAPS = 7
+    /** 两次点击间隔超过这么久就重新数 */
+    const val TAP_GAP_MS = 1500L
+    private var taps = 0
+    private var lastTap = 0L
+    /** 关于页点一下版本号：返回还差几下（0 = 这一下刚解锁，-1 = 早就解锁了） */
+    fun unlockTap(now: Long = System.currentTimeMillis()): Int {
+        if (dev) return -1
+        taps = if (now - lastTap !in 0..TAP_GAP_MS) 1 else taps + 1
+        lastTap = now
+        if (taps < UNLOCK_TAPS) return UNLOCK_TAPS - taps
+        setDev(true)
+        return 0
+    }
     fun log(path: String, code: Int, ms: Long, type: String, body: String) {
         if (!on) return
         reqs.value = (listOf(Req(System.currentTimeMillis(), path, code, ms, type, redact(body.take(4000)).take(2000))) + reqs.value).take(80)
