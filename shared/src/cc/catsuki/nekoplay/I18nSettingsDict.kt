@@ -213,6 +213,11 @@ internal object I18nSettingsDict {
         "超长句横向滚动" to "Marquee Long Lines",
         "歌词超出最大宽度时随播放进度平滑滚动" to "Scroll lyrics smoothly when they exceed the max width",
         "最大宽度" to "Max Width",
+        "鼠标在歌词上停一下，就在同一块位置换成上一首 / 播放暂停 / 下一首 / 喜欢，移开恢复歌词，宽度不变" to
+            "Rest the pointer on the lyrics to swap them for Previous / Play-Pause / Next / Like in the same space; move away to bring the lyrics back. The width stays the same",
+        "歌词宽度" to "Lyrics Width",
+        "菜单栏歌词固定占用的宽度（160–480），不随歌词长短变化；超长歌词按上面的开关滚动或截断" to
+            "Fixed width of the menu bar lyrics (160–480); it doesn't change with line length. Long lines scroll or are cut off per the switch above",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "Maximum horizontal width for menu bar / taskbar lyrics (160–480)",
         // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
         "红绿灯窗口按钮" to "Traffic Light Window Controls",
@@ -437,6 +442,11 @@ internal object I18nSettingsDict {
         "超长句横向滚动" to "長い行を横スクロール",
         "歌词超出最大宽度时随播放进度平滑滚动" to "最大幅を超える歌詞を再生に合わせて滑らかにスクロールします",
         "最大宽度" to "最大幅",
+        "鼠标在歌词上停一下，就在同一块位置换成上一首 / 播放暂停 / 下一首 / 喜欢，移开恢复歌词，宽度不变" to
+            "歌詞の上にカーソルを少し置くと、同じ場所で前へ / 再生・一時停止 / 次へ / お気に入りに切り替わり、離すと歌詞に戻ります。幅は変わりません",
+        "歌词宽度" to "歌詞の幅",
+        "菜单栏歌词固定占用的宽度（160–480），不随歌词长短变化；超长歌词按上面的开关滚动或截断" to
+            "メニューバー歌詞の固定幅（160–480）。歌詞の長さで変わりません。長い行は上のスイッチに従ってスクロールまたは省略します",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "メニューバー / タスクバー歌詞の最大横幅（160–480）",
         // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
         "红绿灯窗口按钮" to "信号機ウィンドウボタン",

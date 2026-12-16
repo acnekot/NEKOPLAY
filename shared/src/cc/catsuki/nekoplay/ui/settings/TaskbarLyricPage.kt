@@ -44,7 +44,8 @@ fun TaskbarLyricPage() {
         item {
             SwitchRow(
                 "悬停显示播控按钮",
-                "鼠标移入歌词区域时就地切换为上一首 / 播放暂停 / 下一首 / 喜欢",
+                if (UiPref.isMac) "鼠标在歌词上停一下，就在同一块位置换成上一首 / 播放暂停 / 下一首 / 喜欢，移开恢复歌词，宽度不变"
+                else "鼠标移入歌词区域时就地切换为上一首 / 播放暂停 / 下一首 / 喜欢",
                 TaskbarLyric.hoverControls,
             ) {
                 TaskbarLyric.updateHoverControls(it)
@@ -78,7 +79,11 @@ fun TaskbarLyricPage() {
             }
         }
         item {
-            SetLine("最大宽度", "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）") {
+            SetLine(
+                if (UiPref.isMac) "歌词宽度" else "最大宽度",
+                if (UiPref.isMac) "菜单栏歌词固定占用的宽度（160–480），不随歌词长短变化；超长歌词按上面的开关滚动或截断"
+                else "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）",
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         NSlider(
