@@ -182,7 +182,7 @@ private class DeskLyricWindow(private val ctx: Context) {
     fun show(): Boolean {
         // 别在 ComposeView.apply 里调叫 Content() 的函数：会解析成 ComposeView.Content()，自己调自己直到栈溢出
         val compose = ComposeView(ctx).apply { setContent { NekoTheme { LyricBar() } } }
-        val v = DragFrame(ctx, { base }, ::moveTo, { DeskLyric.y = base; DeskLyric.save() }, ::place).apply {
+        val v = DragFrame(ctx, ::screenW, { base }, ::moveTo, { DeskLyric.y = base; DeskLyric.save() }, ::place).apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner)
             addView(compose)
         }
@@ -213,7 +213,8 @@ private class DeskLyricWindow(private val ctx: Context) {
         owner.stop()
     }
 
-    /** 整块屏幕的高度（含状态栏和导航栏）；displayMetrics 在有的机型上不算状态栏 */
+    /** 整块屏幕的宽高（含状态栏和导航栏）；displayMetrics 在有的机型上不算状态栏 */
+    private fun screenW() = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.width() else ctx.resources.displayMetrics.widthPixels
     private fun screenH() = if (Build.VERSION.SDK_INT >= 30) wm.maximumWindowMetrics.bounds.height() else ctx.resources.displayMetrics.heightPixels
     private fun defaultY() = (screenH() * .62f).toInt()
     @android.annotation.SuppressLint("DiscouragedApi", "InternalInsetResource")
@@ -231,16 +232,19 @@ private class DeskLyricWindow(private val ctx: Context) {
         val r = hit.value
         val pad = (DESK_HIT_PAD_DP * ctx.resources.displayMetrics.density).toInt()
         v.full = r == null || v.fullW <= 0 || c.measuredHeight <= 0
+        val nw: Int; val nh: Int; val nx: Int; val ny: Int
         if (v.full || r == null) {
-            lp.width = WindowManager.LayoutParams.MATCH_PARENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT; lp.x = 0; lp.y = base
-            c.translationX = 0f; c.translationY = 0f
+            nw = WindowManager.LayoutParams.MATCH_PARENT; nh = WindowManager.LayoutParams.WRAP_CONTENT; nx = 0; ny = base
         } else {
             val l = (r.left.toInt() - pad).coerceIn(0, v.fullW - 1); val t = (r.top.toInt() - pad).coerceIn(0, c.measuredHeight - 1)
             val rt = (r.right.toInt() + pad).coerceIn(l + 1, v.fullW); val b = (r.bottom.toInt() + pad).coerceIn(t + 1, c.measuredHeight)
-            lp.width = rt - l; lp.height = b - t; lp.x = l; lp.y = base + t
-            c.translationX = -l.toFloat(); c.translationY = -t.toFloat()
+            nw = rt - l; nh = b - t; nx = l; ny = base + t
         }
-        update()
+        v.syncTranslation()
+        if (lp.width != nw || lp.height != nh || lp.x != nx || lp.y != ny) {
+            lp.width = nw; lp.height = nh; lp.x = nx; lp.y = ny
+            update()
+        }
     }
     private fun update() { view?.let { runCatching { wm.updateViewLayout(it, lp) } } }
 
@@ -293,27 +297,48 @@ private class DeskLyricWindow(private val ctx: Context) {
  * 手指上下移动超过系统的判定距离才算拖动，点按照常交给里面的歌词和按钮。
  */
 private class DragFrame(
-    ctx: Context, private val startOf: () -> Int, private val onMove: (Int) -> Unit, private val onEnd: () -> Unit, private val onReset: () -> Unit,
+    ctx: Context, private val screenWidthOf: () -> Int, private val startOf: () -> Int,
+    private val onMove: (Int) -> Unit, private val onEnd: () -> Unit, private val onReset: () -> Unit,
 ) : FrameLayout(ctx) {
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private var downY = 0f
     private var startY = 0
     private var dragging = false
+    private val loc = IntArray(2)
     /** 窗口是不是横向铺满的一整条；铺满时记下宽度，缩小后里面的界面仍按这个宽度排版 */
     var full = true
-    var fullW = 0
+    var fullW = screenWidthOf()
+
+    private val preDraw = android.view.ViewTreeObserver.OnPreDrawListener { syncTranslation(); true }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnPreDrawListener(preDraw) }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnPreDrawListener(preDraw); super.onDetachedFromWindow() }
+
+    /** 按窗口当前真实的屏幕坐标抵消偏移，避免 updateViewLayout 异步生效前文字先跳走一两帧 */
+    fun syncTranslation() {
+        val c = getChildAt(0) ?: return
+        if (!isAttachedToWindow) return
+        getLocationOnScreen(loc)
+        val tx = -loc[0].toFloat()
+        val ty = (startOf() - loc[1]).toFloat()
+        if (c.translationX != tx) c.translationX = tx
+        if (c.translationY != ty) c.translationY = ty
+    }
 
     override fun onMeasure(ws: Int, hs: Int) {
         val c = getChildAt(0) ?: return super.onMeasure(ws, hs)
-        if (full || fullW <= 0) fullW = MeasureSpec.getSize(ws)
+        val sw = screenWidthOf()
+        if (sw > 0) fullW = sw else if (fullW <= 0) fullW = MeasureSpec.getSize(ws)
         c.measure(MeasureSpec.makeMeasureSpec(fullW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         val h = if (MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY) MeasureSpec.getSize(hs) else minOf(c.measuredHeight, MeasureSpec.getSize(hs))
         setMeasuredDimension(if (full) fullW else MeasureSpec.getSize(ws), h)
     }
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { getChildAt(0)?.let { it.layout(0, 0, it.measuredWidth, it.measuredHeight) } }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        getChildAt(0)?.let { it.layout(0, 0, it.measuredWidth, it.measuredHeight) }
+        syncTranslation()
+    }
 
     /** 转屏：先变回整条，量出新宽度后歌词会报新的区域 */
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) { super.onConfigurationChanged(newConfig); full = true; onReset() }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) { super.onConfigurationChanged(newConfig); full = true; fullW = screenWidthOf(); onReset() }
 
     /** 按下和移动都先在这里看一眼：里面的歌词没接按下事件时，后续事件不会再经过拦截 */
     private fun track(e: MotionEvent) {
