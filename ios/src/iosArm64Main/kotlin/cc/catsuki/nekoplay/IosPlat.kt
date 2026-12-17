@@ -38,7 +38,7 @@ class IosPlat : PlatImpl {
         val lowEnd: Boolean = NSProcessInfo.processInfo.physicalMemory < 2_600_000_000uL
 
         val docs: File = File(NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String)
-        private val support: File = File(NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String)
+        val support: File = File(NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String)
         private val caches: File = File(NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).first() as String)
 
         fun topController(): UIViewController? {

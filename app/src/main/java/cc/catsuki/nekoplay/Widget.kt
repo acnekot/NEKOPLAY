@@ -21,10 +21,12 @@ import kotlinx.coroutines.flow.map
 
 /** 桌面小部件：封面 + 歌名歌手 + 上一首 / 播放暂停 / 下一首 */
 class NekoWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { WidgetSync.push(ctx) }
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { if (!SafeMode.active) WidgetSync.push(ctx) }
 
     override fun onReceive(ctx: Context, i: Intent) {
         super.onReceive(ctx, i)
+        // 安全模式里播放器还没初始化，小部件的按钮先不响应
+        if (SafeMode.active) return
         when (i.action) {
             A_PREV -> Ctl.prev()
             A_NEXT -> Ctl.next()

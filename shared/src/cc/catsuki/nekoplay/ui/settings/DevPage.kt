@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.CrashLog
 import cc.catsuki.nekoplay.Debug
 import cc.catsuki.nekoplay.DevInfo
 import cc.catsuki.nekoplay.Engine
@@ -61,6 +62,8 @@ import kotlinx.coroutines.withContext
     val saver = Plat.impl.fileSaver { where -> if (where != null) nav.toast = tr("已导出：") + where }
     val reqs by Debug.reqs.collectAsState()
     val plugins by Plugins.list.collectAsState()
+    val crashRev by CrashLog.rev.collectAsState()
+    val crashes = remember(crashRev) { CrashLog.list() }
     val st by Engine.state.collectAsState()
     // 播放进度、缓冲每秒刷新一次；离开页面就停
     var tick by remember { mutableIntStateOf(0) }
@@ -89,6 +92,7 @@ import kotlinx.coroutines.withContext
                 }
             }
         }
+        item { NavRow("崩溃记录", "闪退时记下的出错信息，可以查看、复制和导出", "${crashes.size}") { nav.push(Page.Crashes) } }
         item { NavRow("存储空间管理", "查看缓存与下载占用的空间，一键清理", null) { nav.push(Page.StorageMgr) } }
 
         item { Group("SWITCHES") }

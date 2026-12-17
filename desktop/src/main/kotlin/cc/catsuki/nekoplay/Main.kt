@@ -15,6 +15,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -27,6 +28,8 @@ import okio.Path.Companion.toOkioPath
 
 fun main() {
     if (!SingleInstance.acquire()) kotlin.system.exitProcess(0)
+    // 崩溃记录最先装：后面任何一步闪退都能记下来
+    DesktopCrash.install()
     ClickThrough.setAppId()
     Perf.markLaunch()
     FreezeWatch.start()
@@ -34,6 +37,31 @@ fun main() {
     DesktopNet.start()
     PluginExtV4.deskSurface = DeskLyric.pluginSurface
     if (Plat.prefs("ui").getString("render", "gpu") == "soft" && System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "SOFTWARE_FAST")
+    CrashLog.uiStart()
+    // 连续几次打不开：设置、插件、播放队列先不加载，先开安全模式窗口，用户选好再 boot()
+    if (CrashLog.safe) SafeMode.active = true else boot()
+    val w = (System.getenv("NEKOPLAY_W") ?: System.getProperty("nekoplay.width"))?.toIntOrNull() ?: 1280
+    val h = (System.getenv("NEKOPLAY_H") ?: System.getProperty("nekoplay.height"))?.toIntOrNull() ?: 800
+    application {
+        if (SafeMode.active) SafeModeWindow() else MainWindows(w, h)
+    }
+}
+
+/** 安全模式窗口：只有安全模式页，不加载主题、插件、播放器 */
+@Composable private fun ApplicationScope.SafeModeWindow() {
+    val close = { CrashLog.left(); SingleInstance.release(); exitApplication() }
+    Window(onCloseRequest = close, state = rememberWindowState(size = DpSize(720.dp, 780.dp)), title = "NEKOPLAY") {
+        window.minimumSize = java.awt.Dimension(360, 480)
+        cc.catsuki.nekoplay.ui.SafeModePage { boot() }
+    }
+}
+
+private var booted = false
+
+/** 正常初始化（安全模式里选了启动方式后也走这里） */
+private fun boot() {
+    if (booted) return
+    booted = true
     Boot.initFast()
     Perf.start()
     Thread {
@@ -67,101 +95,100 @@ fun main() {
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
             .build()
     }
-    val w = (System.getenv("NEKOPLAY_W") ?: System.getProperty("nekoplay.width"))?.toIntOrNull() ?: 1280
-    val h = (System.getenv("NEKOPLAY_H") ?: System.getProperty("nekoplay.height"))?.toIntOrNull() ?: 800
     DiscordRpc.start()
-    application {
-        val state = rememberWindowState(size = DpSize(w.dp, h.dp), position = if (System.getenv("NEKOPLAY_W") != null) androidx.compose.ui.window.WindowPosition(0.dp, 0.dp) else androidx.compose.ui.window.WindowPosition.PlatformDefault)
-        val quit = { Engine.savePosition(); Stats.flushSync(); (Plat.impl.vst as? DesktopVstHost)?.shutdown(); SingleInstance.release(); exitApplication() }
-        var visible by remember { mutableStateOf(true) }
-        val appIcon = remember {
-            val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png")!!.readBytes()
-            androidx.compose.ui.graphics.painter.BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
-        }
-        val trayOk = remember { runCatching { java.awt.SystemTray.isSupported() }.getOrDefault(false) }
-        val winRef = remember { arrayOfNulls<java.awt.Window>(1) }
-        val show = {
-            visible = true
-            state.isMinimized = false
-            runCatching { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().requestForeground(true) }
-            java.awt.EventQueue.invokeLater {
-                winRef[0]?.let { win ->
-                    if (!win.isVisible) win.isVisible = true
-                    (win as? java.awt.Frame)?.let { it.extendedState = it.extendedState and java.awt.Frame.ICONIFIED.inv() }
-                    win.toFront()
-                    win.requestFocus()
-                    if (System.getProperty("os.name").orEmpty().lowercase().contains("win")) {
-                        win.isAlwaysOnTop = true
-                        win.isAlwaysOnTop = false
-                    }
+}
+
+@Composable private fun ApplicationScope.MainWindows(w: Int, h: Int) {
+    val state = rememberWindowState(size = DpSize(w.dp, h.dp), position = if (System.getenv("NEKOPLAY_W") != null) androidx.compose.ui.window.WindowPosition(0.dp, 0.dp) else androidx.compose.ui.window.WindowPosition.PlatformDefault)
+    val quit = { CrashLog.left(); Engine.savePosition(); Stats.flushSync(); (Plat.impl.vst as? DesktopVstHost)?.shutdown(); SingleInstance.release(); exitApplication() }
+    var visible by remember { mutableStateOf(true) }
+    val appIcon = remember {
+        val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png")!!.readBytes()
+        androidx.compose.ui.graphics.painter.BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
+    }
+    val trayOk = remember { runCatching { java.awt.SystemTray.isSupported() }.getOrDefault(false) }
+    val winRef = remember { arrayOfNulls<java.awt.Window>(1) }
+    val show = {
+        visible = true
+        state.isMinimized = false
+        runCatching { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().requestForeground(true) }
+        java.awt.EventQueue.invokeLater {
+            winRef[0]?.let { win ->
+                if (!win.isVisible) win.isVisible = true
+                (win as? java.awt.Frame)?.let { it.extendedState = it.extendedState and java.awt.Frame.ICONIFIED.inv() }
+                win.toFront()
+                win.requestFocus()
+                if (System.getProperty("os.name").orEmpty().lowercase().contains("win")) {
+                    win.isAlwaysOnTop = true
+                    win.isAlwaysOnTop = false
                 }
-            }
-            Unit
-        }
-        val showRef by rememberUpdatedState(show)
-        DisposableEffect(Unit) {
-            SingleInstance.onWake = { java.awt.EventQueue.invokeLater { showRef() } }
-            val reopen = java.awt.desktop.AppReopenedListener { java.awt.EventQueue.invokeLater { showRef() } }
-            runCatching { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().addAppEventListener(reopen) }
-            onDispose {
-                SingleInstance.onWake = null
-                runCatching { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().removeAppEventListener(reopen) }
             }
         }
-        if (UiPref.tray && trayOk) NekoTrayHost(appIcon, show, quit)
-        val close = { if (UiPref.tray && trayOk) { visible = false; if (UiPref.lowMem) Thread { Thread.sleep(1500); System.gc(); WinMem.trim() }.apply { isDaemon = true }.start() } else quit() }
-        if (DeskLyric.on && Features.on("desk")) UnifiedDeskLyricWindow(appIcon)
-        if (TaskbarLyric.on) WinTaskbarLyricWindow()
-        PluginOverlayWindows(appIcon)
-        BindPluginGlobalHotkeys()
-        remember { MeterBar.load() }
-        if (MeterBar.visible && Plugins.enabledMeters.isNotEmpty()) MeterBarWindow(appIcon)
-        val macNativeRound = remember { UiPref.isMac && UiPref.round }
-        Window(onCloseRequest = close, state = state, visible = visible, title = "NEKOPLAY", icon = appIcon, undecorated = !macNativeRound, transparent = false,
-            onPreviewKeyEvent = { e ->
-                if (e.type != KeyEventType.KeyDown) false
-                else if (e.key == Key.Escape) DesktopPlat.back()
-                else if (e.key == Key.Q && (e.isCtrlPressed || e.isMetaPressed)) { quit(); true }
-                else if (Debug.on && e.key == Key.T && e.isCtrlPressed && e.isShiftPressed) { TrayState.menuAt = java.awt.MouseInfo.getPointerInfo().location; true }
-                else Keys.handleCtrl(e.key, e.isCtrlPressed || e.isMetaPressed)
-            },
-            onKeyEvent = { e -> e.type == KeyEventType.KeyDown && !e.isCtrlPressed && !e.isAltPressed && Keys.handlePlain(e.key) }) {
-            window.minimumSize = java.awt.Dimension(360, 560)
-            winRef[0] = window
-            DisposableEffect(window) {
-                val detachMediaSession = WinMediaSession.attach(window)
-                val detachNowPlaying = MacNowPlaying.attach()
-                val detachMenuBarLyric = MacMenuBarLyric.attach()
-                onDispose { detachMediaSession(); detachNowPlaying(); detachMenuBarLyric() }
+        Unit
+    }
+    val showRef by rememberUpdatedState(show)
+    DisposableEffect(Unit) {
+        SingleInstance.onWake = { java.awt.EventQueue.invokeLater { showRef() } }
+        val reopen = java.awt.desktop.AppReopenedListener { java.awt.EventQueue.invokeLater { showRef() } }
+        runCatching { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().addAppEventListener(reopen) }
+        onDispose {
+            SingleInstance.onWake = null
+            runCatching { if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().removeAppEventListener(reopen) }
+        }
+    }
+    if (UiPref.tray && trayOk) NekoTrayHost(appIcon, show, quit)
+    val close = { if (UiPref.tray && trayOk) { visible = false; if (UiPref.lowMem) Thread { Thread.sleep(1500); System.gc(); WinMem.trim() }.apply { isDaemon = true }.start() } else quit() }
+    if (DeskLyric.on && Features.on("desk")) UnifiedDeskLyricWindow(appIcon)
+    if (TaskbarLyric.on) WinTaskbarLyricWindow()
+    PluginOverlayWindows(appIcon)
+    BindPluginGlobalHotkeys()
+    remember { MeterBar.load() }
+    if (MeterBar.visible && Plugins.enabledMeters.isNotEmpty()) MeterBarWindow(appIcon)
+    val macNativeRound = remember { UiPref.isMac && UiPref.round }
+    Window(onCloseRequest = close, state = state, visible = visible, title = "NEKOPLAY", icon = appIcon, undecorated = !macNativeRound, transparent = false,
+        onPreviewKeyEvent = { e ->
+            if (e.type != KeyEventType.KeyDown) false
+            else if (e.key == Key.Escape) DesktopPlat.back()
+            else if (e.key == Key.Q && (e.isCtrlPressed || e.isMetaPressed)) { quit(); true }
+            else if (Debug.on && e.key == Key.T && e.isCtrlPressed && e.isShiftPressed) { TrayState.menuAt = java.awt.MouseInfo.getPointerInfo().location; true }
+            else Keys.handleCtrl(e.key, e.isCtrlPressed || e.isMetaPressed)
+        },
+        onKeyEvent = { e -> e.type == KeyEventType.KeyDown && !e.isCtrlPressed && !e.isAltPressed && Keys.handlePlain(e.key) }) {
+        window.minimumSize = java.awt.Dimension(360, 560)
+        winRef[0] = window
+        DisposableEffect(window) {
+            val detachMediaSession = WinMediaSession.attach(window)
+            val detachNowPlaying = MacNowPlaying.attach()
+            val detachMenuBarLyric = MacMenuBarLyric.attach()
+            onDispose { detachMediaSession(); detachNowPlaying(); detachMenuBarLyric() }
+        }
+        if (macNativeRound) LaunchedEffect(Unit) {
+            window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
+            window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+            window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+            kotlinx.coroutines.delay(120)
+            MacWindow.hideTrafficLights()
+            kotlinx.coroutines.delay(400)
+            MacWindow.hideTrafficLights()
+        }
+        LaunchedEffect(state.isMinimized) {
+            if (state.isMinimized && UiPref.lowMem) {
+                SingletonImageLoader.get(coil3.PlatformContext.INSTANCE).memoryCache?.clear(); System.gc()
+                kotlinx.coroutines.delay(1500); WinMem.trim()
             }
-            if (macNativeRound) LaunchedEffect(Unit) {
-                window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
-                window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
-                window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
-                kotlinx.coroutines.delay(120)
-                MacWindow.hideTrafficLights()
-                kotlinx.coroutines.delay(400)
-                MacWindow.hideTrafficLights()
+        }
+        NekoTheme {
+            val winBg = c.page
+            LaunchedEffect(winBg) {
+                val awtBg = java.awt.Color((winBg.red * 255f + 0.5f).toInt().coerceIn(0, 255), (winBg.green * 255f + 0.5f).toInt().coerceIn(0, 255), (winBg.blue * 255f + 0.5f).toInt().coerceIn(0, 255))
+                window.background = awtBg
+                window.contentPane?.background = awtBg
             }
-            LaunchedEffect(state.isMinimized) {
-                if (state.isMinimized && UiPref.lowMem) {
-                    SingletonImageLoader.get(coil3.PlatformContext.INSTANCE).memoryCache?.clear(); System.gc()
-                    kotlinx.coroutines.delay(1500); WinMem.trim()
-                }
-            }
-            NekoTheme {
-                val winBg = c.page
-                LaunchedEffect(winBg) {
-                    val awtBg = java.awt.Color((winBg.red * 255f + 0.5f).toInt().coerceIn(0, 255), (winBg.green * 255f + 0.5f).toInt().coerceIn(0, 255), (winBg.blue * 255f + 0.5f).toInt().coerceIn(0, 255))
-                    window.background = awtBg
-                    window.contentPane?.background = awtBg
-                }
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                    Root(chrome = { TitleBar(state, close) })
-                    if (!macNativeRound) ResizeEdges(state)
-                    SideTracker()
-                    FolderPickHost()
-                }
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                Root(chrome = { TitleBar(state, close) })
+                if (!macNativeRound) ResizeEdges(state)
+                SideTracker()
+                FolderPickHost()
             }
         }
     }

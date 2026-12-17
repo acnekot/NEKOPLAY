@@ -59,6 +59,11 @@ object Plugins {
         off = prefs.getStringSet("off", null) ?: emptySet()
         val previous = list.value
         list.value = (dir.listFiles() ?: emptyArray()).filter { it.extension == "js" }.sortedBy { it.name }.map { JsSource(it) }
+        // 安全模式里选了「停用全部插件后启动」：这次加载时全部关掉，之后在插件管理里逐个打开
+        if (prefs.getBoolean(SafeMode.DISABLE_ALL, false)) {
+            off = off + list.value.map { it.id }
+            prefs.edit().putStringSet("off", off).remove(SafeMode.DISABLE_ALL).apply()
+        }
         loaded = true; bump()
         previous.forEach(SourceSessions::invalidate)
         PlayerSnapshot.start()

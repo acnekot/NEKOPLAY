@@ -25,6 +25,8 @@ class DesktopPlat : PlatImpl {
         private var backStack = ArrayList<Pair<() -> Boolean, () -> Unit>>()
         /** Esc：交给当前启用的返回处理 */
         fun back(): Boolean { val h = backStack.lastOrNull { it.first() } ?: return false; h.second(); return true }
+        /** 数据根目录（设置、文件、缓存都在这下面）；崩溃记录在 DesktopPlat 创建之前就要用 */
+        fun homeDir(): File = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY" else ".nekoplay")
     }
 
     override val name = "desktop"
@@ -33,7 +35,7 @@ class DesktopPlat : PlatImpl {
         ?: runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrDefault("desktop")
     override fun qrText(png: ByteArray): String? = DesktopNet.qrText(png)
     override fun systemLang(): String = java.util.Locale.getDefault().toLanguageTag()
-    private val home: File = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY" else ".nekoplay").apply { mkdirs() }
+    private val home: File = homeDir().apply { mkdirs() }
     override val filesDir: File = File(home, "files").apply { mkdirs() }
     override val cacheDir: File = File(home, "cache").apply { mkdirs() }
     private val kvs = HashMap<String, KV>()
