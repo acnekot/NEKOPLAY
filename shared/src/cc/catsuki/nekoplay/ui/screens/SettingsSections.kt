@@ -299,6 +299,15 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
             ChipRow(listOf("正式版", "测试版").map { tr(it) }, if (Updater.nightly) 1 else 0) { Updater.useNightly(it == 1) }
         }
     }
+    if (Edition.selfUpdate && UpdateDownload.supported) item {
+        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).bottomLine().padding(bottom = 12.dp)) {
+            T(tr("下载线路"), 16); T(tr("自动：先连 GitHub，下不动再换加速镜像；镜像下的包同样核对官方 SHA-256"), 13, p.s, lines = 3, lh = 1.4f)
+            Spacer(Modifier.height(10.dp))
+            val keys = listOf(UpdateMirror.AUTO, UpdateMirror.DIRECT) + UpdateMirror.all.map { it.host }
+            val labels = listOf(tr("自动"), tr("仅直连")) + UpdateMirror.all.map { it.host }
+            ChipRow(labels, keys.indexOf(UpdateMirror.choice).coerceAtLeast(0)) { UpdateMirror.choose(keys[it]) }
+        }
+    }
     if (Edition.selfUpdate) item {
         val uri = androidx.compose.ui.platform.LocalUriHandler.current
         val info = Updater.latest

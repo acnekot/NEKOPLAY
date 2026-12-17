@@ -37,6 +37,7 @@ object Updater {
         nightly = prefs.getBoolean("nightly", false)
         autoOn = prefs.getBoolean("auto", true)
         skipped = prefs.getString("skip", "") ?: ""
+        UpdateMirror.load()
     }
     fun setAuto(v: Boolean) { autoOn = v; prefs.edit().putBoolean("auto", v).apply() }
     fun skip(title: String) { skipped = title; dialog = null; prefs.edit().putString("skip", title).apply() }

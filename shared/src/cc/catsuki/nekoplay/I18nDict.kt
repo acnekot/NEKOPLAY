@@ -162,6 +162,8 @@ internal object I18nDict {
         "立即下载更新" to "Download Update", "查看详情" to "Release Notes", "跳过此版本" to "Skip Version", "稍后再说" to "Later",
         "取消下载" to "Cancel Download", "安装更新" to "Install Update", "重新下载" to "Download Again",
         "正在校验安装包…" to "Verifying package…", "已下载并通过校验，正在打开安装" to "Downloaded and verified, opening installer",
+        "下载线路" to "Download Route", "仅直连" to "Direct Only", "镜像" to "Mirror",
+        "自动：先连 GitHub，下不动再换加速镜像；镜像下的包同样核对官方 SHA-256" to "Auto: GitHub first, then mirrors if it fails. Mirror downloads are still checked against GitHub's SHA-256",
         "打不开浏览器" to "Unable to open browser", "选择语言" to "Select Language",
         // 插件、托盘与二级页补全
         "音源插件" to "Sources", "功能插件" to "Extensions", "已安装" to "Installed", "安装" to "Install", "安装中…" to "Installing…",
@@ -337,6 +339,8 @@ internal object I18nDict {
         "立即下载更新" to "今すぐダウンロード", "查看详情" to "詳細を見る", "跳过此版本" to "スキップ", "稍后再说" to "あとで",
         "取消下载" to "ダウンロードを中止", "安装更新" to "アップデートをインストール", "重新下载" to "再ダウンロード",
         "正在校验安装包…" to "パッケージを検証中…", "已下载并通过校验，正在打开安装" to "ダウンロードと検証が完了しました。インストーラーを開いています",
+        "下载线路" to "ダウンロード経路", "仅直连" to "直接接続のみ", "镜像" to "ミラー",
+        "自动：先连 GitHub，下不动再换加速镜像；镜像下的包同样核对官方 SHA-256" to "自動：まず GitHub、失敗したらミラーに切り替えます。ミラーから取得したパッケージも公式の SHA-256 で検証します",
         "打不开浏览器" to "ブラウザを開けませんでした", "选择语言" to "言語を選択",
         // プラグイン・トレイ・サブページ
         "音源插件" to "音源プラグイン", "功能插件" to "機能プラグイン", "已安装" to "導入済み", "安装" to "導入", "安装中…" to "導入中…",

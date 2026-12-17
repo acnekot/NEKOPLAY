@@ -18,7 +18,7 @@ import java.io.FileOutputStream
 
 /**
  * 应用内下载更新（安卓、桌面）：
- * - 下到缓存目录的 .part，网络断了自动续传（Range），最多试 3 次，还不行就停下等用户点「重新下载」
+ * - 下到缓存目录的 .part，网络断了自动续传（Range）；每条线路试 2 次，直连不行按 UpdateMirror 换镜像，都不行就停下等用户点「重新下载」
  * - 下完核对大小（GitHub 记录的字节数），资产带 digest 时再核对 SHA-256；对不上就删掉，提示重新下载
  * - 校验通过后交给平台安装：安卓调起系统安装界面，桌面打开安装包（见各平台的 installUpdate）
  * 浏览器下到一半的 apk 装上就闪退，这里保证交给系统的一定是完整的包。
@@ -26,8 +26,8 @@ import java.io.FileOutputStream
 object UpdateDownload {
     sealed interface State {
         val tag: String
-        /** 正在下：got / total 字节（total 0 = 不知道总大小） */
-        data class Running(override val tag: String, val got: Long, val total: Long) : State
+        /** 正在下：got / total 字节（total 0 = 不知道总大小）；via：走的镜像，null = GitHub 直连 */
+        data class Running(override val tag: String, val got: Long, val total: Long, val via: String? = null) : State
         data class Verifying(override val tag: String) : State
         /** 下好并校验过；hint：交给安装时的提示（如去允许安装未知应用），null 表示已交给系统 */
         data class Ready(override val tag: String, val file: File, val hint: String? = null) : State
@@ -42,7 +42,7 @@ object UpdateDownload {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    private const val TRIES = 3
+    private const val TRIES = 2
 
     private val dir: File get() = File(Plat.impl.cacheDir, "update")
 
@@ -88,16 +88,22 @@ object UpdateDownload {
             if (!out.exists() || verify(out, asset) != null) {
                 out.delete()
                 var lastErr: String? = null
-                for (attempt in 1..TRIES) {
-                    currentCoroutineContext().ensureActive()
-                    lastErr = runCatching { fetch(tag, asset, part) }.fold({ null }, { e ->
-                        if (e is CancellationException) throw e
-                        e.message ?: "网络错误"
-                    })
-                    if (lastErr == null) break
-                    if (attempt < TRIES) delay(1500L * attempt)
+                val routes = UpdateMirror.routes(asset.url, asset.sha256 != null)
+                route@ for (route in routes) {
+                    for (attempt in 1..TRIES) {
+                        currentCoroutineContext().ensureActive()
+                        lastErr = runCatching { fetch(tag, asset, part, route) }.fold({ null }, { e ->
+                            if (e is CancellationException) throw e
+                            e.message ?: "网络错误"
+                        })
+                        if (lastErr == null) break@route
+                        if (attempt < TRIES) delay(1500L * attempt)
+                    }
                 }
-                if (lastErr != null) { state = State.Failed(tag, "下载失败：$lastErr"); return }
+                if (lastErr != null) {
+                    val tried = if (routes.size > 1) "（直连和 ${routes.size - 1} 个镜像都试过了）" else ""
+                    state = State.Failed(tag, "下载失败$tried：$lastErr"); return
+                }
                 state = State.Verifying(tag)
                 verify(part, asset)?.let { why -> part.delete(); state = State.Failed(tag, why); return }
                 if (!part.renameTo(out)) { part.copyTo(out, true); part.delete() }
@@ -111,24 +117,31 @@ object UpdateDownload {
         }
     }
 
-    /** 下到 part 里；part 已有一截就带 Range 续传，服务器不认就从头下 */
-    private suspend fun fetch(tag: String, asset: Updater.Asset, part: File) {
+    /**
+     * 下到 part 里；part 已有一截就带 Range 续传，服务器不认就从头下。
+     * 换线路时也接着续传：各线路给的是同一个文件，最后整包再对一次官方 SHA-256，拼错了也装不上。
+     */
+    private suspend fun fetch(tag: String, asset: Updater.Asset, part: File, route: UpdateMirror.Route) {
         var have = if (part.exists()) part.length() else 0L
         if (asset.size > 0 && have > asset.size) { part.delete(); have = 0 }
         if (asset.size > 0 && have == asset.size) return
-        val req = Request.Builder().url(asset.url).header("User-Agent", "NEKOPLAY/$APP_VERSION")
+        val req = Request.Builder().url(route.url).header("User-Agent", "NEKOPLAY/$APP_VERSION")
             .header("Accept", "application/octet-stream")
             .apply { if (have > 0) header("Range", "bytes=$have-") }.build()
         SourceApi.http.newCall(req).execute().use { r ->
             if (r.code == 416) { part.delete(); throw SourceError("续传位置不对，已清掉重下", ErrCode.NETWORK) }
-            if (!r.isSuccessful) throw SourceError("HTTP ${r.code}", ErrCode.NETWORK)
+            val via = route.label
+            val where = via ?: "GitHub"
+            if (!r.isSuccessful) throw SourceError("$where HTTP ${r.code}", ErrCode.NETWORK)
+            // 镜像挂掉时常常回一个 200 的网页，别把网页当安装包往下写
+            if (r.header("Content-Type").orEmpty().startsWith("text/html")) throw SourceError("$where 返回的是网页，没有安装包", ErrCode.NETWORK)
             val body = r.body ?: throw SourceError("空响应", ErrCode.NETWORK)
             val append = have > 0 && r.code == 206
             if (!append) have = 0
             val len = body.contentLength()
             val total = asset.size.takeIf { it > 0 } ?: if (len > 0) have + len else 0L
             var got = have; var lastMs = 0L
-            state = State.Running(tag, got, total)
+            state = State.Running(tag, got, total, via)
             body.byteStream().use { inp ->
                 FileOutputStream(part, append).use { o ->
                     val buf = ByteArray(64 * 1024)
@@ -138,11 +151,11 @@ object UpdateDownload {
                         if (n < 0) break
                         o.write(buf, 0, n); got += n
                         val now = System.currentTimeMillis()
-                        if (now - lastMs >= 100L) { lastMs = now; state = State.Running(tag, got, total) }
+                        if (now - lastMs >= 100L) { lastMs = now; state = State.Running(tag, got, total, via) }
                     }
                 }
             }
-            state = State.Running(tag, got, total)
+            state = State.Running(tag, got, total, via)
             if (len > 0 && got - have < len) throw SourceError("连接中断（${fmtSize(got)} / ${fmtSize(total)}）", ErrCode.NETWORK)
             if (asset.size > 0 && got < asset.size) throw SourceError("连接中断（${fmtSize(got)} / ${fmtSize(asset.size)}）", ErrCode.NETWORK)
         }

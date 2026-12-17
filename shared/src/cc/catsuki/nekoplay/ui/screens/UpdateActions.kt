@@ -44,8 +44,8 @@ import androidx.compose.ui.unit.dp
     val shown by animateFloatAsState(frac, if (AnimStyle.off) snap<Float>() else tween<Float>(160))
     val text = when (s) {
         is UpdateDownload.State.Running ->
-            if (s.total > 0) "${(frac * 100).toInt()}%  ·  ${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}"
-            else UpdateDownload.fmtSize(s.got)
+            (if (s.total > 0) "${(frac * 100).toInt()}%  ·  ${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}"
+            else UpdateDownload.fmtSize(s.got)) + (s.via?.let { "  ·  " + tr("镜像") + " " + it } ?: "")
         is UpdateDownload.State.Verifying -> tr("正在校验安装包…")
         is UpdateDownload.State.Ready -> s.hint ?: tr("已下载并通过校验，正在打开安装")
         is UpdateDownload.State.Failed -> s.msg

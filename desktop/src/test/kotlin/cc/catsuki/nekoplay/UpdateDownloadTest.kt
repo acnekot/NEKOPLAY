@@ -77,4 +77,17 @@ class UpdateDownloadTest {
         assertEquals("v1_a_b_.apk", UpdateDownload.fileName("v1", "a/b?.apk"))
         assertEquals("80.0 MB", UpdateDownload.fmtSize(80L * 1024 * 1024))
     }
+
+    @Test fun mirrorRoutesFollowChoice() {
+        val u = "https://github.com/acnekot/NEKOPLAY/releases/download/v1/a.apk"
+        val hosts = { pick: String, digest: Boolean -> UpdateMirror.routes(u, digest, pick).map { it.label ?: "direct" } }
+        assertEquals(listOf("direct", "gh-proxy.com", "ghfast.top", "ghproxy.net"), hosts(UpdateMirror.AUTO, true))
+        assertEquals(listOf("direct"), hosts(UpdateMirror.DIRECT, true))
+        assertEquals(listOf("ghfast.top", "direct", "gh-proxy.com", "ghproxy.net"), hosts("ghfast.top", true))
+        // 官方没给 SHA-256：只走直连
+        assertEquals(listOf("direct"), hosts(UpdateMirror.AUTO, false))
+        assertEquals("https://ghfast.top/$u", UpdateMirror.routes(u, true, "ghfast.top").first().url)
+        // 不是 github.com 的地址不套镜像
+        assertEquals(listOf("direct"), UpdateMirror.routes("https://example.com/a.apk", true, UpdateMirror.AUTO).map { it.label ?: "direct" })
+    }
 }
