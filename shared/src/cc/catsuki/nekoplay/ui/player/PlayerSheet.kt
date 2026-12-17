@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -35,7 +36,60 @@ object PlayerSheet {
     val exit: ExitTransition get() = if (AnimStyle.off) ExitTransition.None else slideOutVertically(Motion.standard()) { it }
 
     fun shouldClose(dragPx: Float, heightPx: Float, vy: Float) = dragPx > heightPx * CLOSE_RATIO || vy > FLING
+
+    /** 上滑打开评论区的门槛：往上划过这么多 dp，或向上甩的速度超过 [FLING]（px/s） */
+    const val OPEN_DP = 80f
+    /** [upPx] 是从按下到松手往上走的距离（往上为正），[vy] 是松手时的竖直速度（往上为负） */
+    fun shouldOpenComments(upPx: Float, openPx: Float, vy: Float) = upPx > 0f && (upPx > openPx || vy < -FLING)
 }
+
+/**
+ * 封面页往上划打开评论区（设置 → 布局 → 上滑打开评论区）。手指动过一小段、方向明显朝上才接管，
+ * 之后这次触摸的移动都归它，松手时划得够远或甩得够快就调 [onOpen]；横着划、往下划、点按钮都原样交给子控件。
+ *
+ * 两种挂法：
+ * - 挂在播放页最外层（和 [pullToClose] 一样在 Final 阶段看）：子控件自己接走的移动不算，进度条、按钮、横滑仪表带照常用。
+ * - [catchAll] 为 true：挂在封面页时透明的那层歌词上。这层本来就要在 Initial 阶段吞掉所有触摸，不让看不见的歌词被滚动、被点，
+ *   外层在 Final 阶段看到的都是已消费的事件，所以由它自己顺带认上划；[enabled] 为 false 时只吞事件。
+ * 只认第一根手指；歌词页不挂（歌词要上下滚动）。手势挂在整块区域上，不挂在跑马灯之类会插 graphicsLayer 的控件里。
+ */
+internal fun Modifier.swipeUpOpen(enabled: Boolean, catchAll: Boolean = false, onOpen: () -> Unit): Modifier =
+    if (!enabled && !catchAll) this else pointerInput(enabled, catchAll) {
+        val pass = if (catchAll) PointerEventPass.Initial else PointerEventPass.Final
+        val openPx = PlayerSheet.OPEN_DP * density
+        awaitPointerEventScope {
+            var id: PointerId? = null
+            var start = Offset.Zero
+            var taken = false; var dead = false
+            val vt = VelocityTracker()
+            while (true) {
+                val ev = awaitPointerEvent(pass)
+                if (enabled) {
+                    if (id == null) ev.changes.firstOrNull { it.pressed && !it.previousPressed }?.let {
+                        id = it.id; start = it.position; taken = false; dead = false
+                        vt.resetTracking(); vt.addPosition(it.uptimeMillis, it.position)
+                    }
+                    val ch = ev.changes.firstOrNull { it.id == id }
+                    if (ch == null) id = null else {
+                        if (!taken && !dead) {
+                            val d = ch.position - start
+                            if (d.getDistance() > viewConfiguration.touchSlop) {
+                                // 子控件接走了，或者不是明显朝上：这次触摸不管了
+                                if ((!catchAll && ch.isConsumed) || -d.y <= abs(d.x) * 1.5f) dead = true else taken = true
+                            }
+                        }
+                        if (taken) { vt.addPosition(ch.uptimeMillis, ch.position); ch.consume() }
+                        if (!ch.pressed) {
+                            val vy = runCatching { vt.calculateVelocity().y }.getOrDefault(0f)
+                            if (taken && PlayerSheet.shouldOpenComments(start.y - ch.position.y, openPx, vy)) onOpen()
+                            id = null
+                        }
+                    }
+                }
+                if (catchAll) ev.changes.forEach { it.consume() }
+            }
+        }
+    }
 
 /**
  * 往下拖收起：手指动过一小段、方向明显朝下、又没被子控件（进度条、歌词、横滑封面）接走时就接管，

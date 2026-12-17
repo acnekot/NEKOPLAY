@@ -126,6 +126,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         val barDrag = remember { RootDrag() }; val coverDrag = remember { RootDrag() }
         fun release(vy: Float) { scope.launch { if (PlayerSheet.shouldClose(drag.value, rootH, vy)) nav.player = false else drag.animateTo(0f, Motion.hero()) } }
         val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP
+        // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动
+        val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics
+        val openCm: () -> Unit = { Now.state.value.current?.let { nav.comments = it } }
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
         Box(Modifier.fillMaxSize().onSizeChanged { rootH = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
             val dv = drag.value
@@ -137,7 +140,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             }
         }) {
         // 下拉收起的手势挂在平移层外面，手指坐标不跟着页面挪
-        Box(Modifier.fillMaxSize().pullToClose(sheet && !wideP && !nav.lyrics,
+        Box(Modifier.fillMaxSize().swipeUpOpen(swipeCm, onOpen = openCm).pullToClose(sheet && !wideP && !nav.lyrics,
             { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) })
             .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
             val dv = drag.value
@@ -194,7 +197,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     // 歌词一直挂着（封面页时透明、不接收点击）：切到歌词页时已经排好版、停在当前句，不会先闪一下再跳
                     Box(Modifier.fillMaxWidth().height(with(d) { (free - 68 * dp).coerceAtLeast(0f).toDp() }).offset(y = 68.dp).skinNode("player.lyrics")
                         .graphicsLayer { alpha = ((ltState.value - .7f) / .3f).coerceIn(0f, 1f).let { it * it } }
-                        .then(if (nav.lyrics) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } } })) {
+                        .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(swipeCm, catchAll = true, onOpen = openCm))) {
                         Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false }
                     }
                     // 封面：始终按大尺寸解码，切换封面/歌词全程仅在 graphicsLayer 做位移与缩放，0 重组；接入 heroAnchor 支持开合直飞
@@ -205,19 +208,23 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         translationX = lerp((w - coverNow) / 2, 18 * dp, lt)
                         translationY = lerp(nowTop, 8 * dp, lt)
                         scaleX = cs / coverNow; scaleY = cs / coverNow
-                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true).then(coverDrag.modifier).pointerInput(nav.lyrics) {
+                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true).then(coverDrag.modifier).pointerInput(nav.lyrics, swipeCm) {
                         // 封面视图下往下拖封面或快速向下甩动 = 收起播放页；歌词模式不拦，留给歌词滚动
+                        // 这里竖直拖动整个被接走，外层认不到上划，所以往上划打开评论区也在这里一起认
                         if (!nav.lyrics && !sheet) {
                             val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                            var net = 0f
                             detectVerticalDragGestures(
-                                onDragStart = { vt.resetTracking(); coverDrag.reset() },
+                                onDragStart = { vt.resetTracking(); coverDrag.reset(); net = 0f },
                                 onDragEnd = {
                                     val vy = vt.calculateVelocity().y
-                                    release(vy)
+                                    if (swipeCm && drag.value < 1f && PlayerSheet.shouldOpenComments(-net, PlayerSheet.OPEN_DP * density, vy)) openCm()
+                                    else release(vy)
                                 },
                                 onDragCancel = { scope.launch { drag.animateTo(0f, Motion.hero()) } },
                             ) { ch, dy ->
-                                ch.consume(); val d = coverDrag.delta(ch.position, dy); vt.addPosition(ch.uptimeMillis, Offset(0f, coverDrag.rootY(ch.position)))
+                                ch.consume(); val d = coverDrag.delta(ch.position, dy); net += d
+                                vt.addPosition(ch.uptimeMillis, Offset(0f, coverDrag.rootY(ch.position)))
                                 scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) }
                             }
                         }
