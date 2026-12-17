@@ -178,6 +178,11 @@ private class DeskLyricWindow(private val ctx: Context) {
         // 按整块屏幕定位：默认会躲开系统栏，别的应用全屏收起状态栏时原点跟着上移，歌词就往上跳一截
         if (Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0
     }
+    /**
+     * 系统默认给悬浮窗的挪位做一段滑动动画，而里面的界面是立刻挪的：换句时窗口跟着歌词宽度变，歌词就先跳开再滑回来（抖），拖动也会跟不上手指。
+     * 关掉挪位动画后，位置和大小一起变时系统会等新画面画好再一起生效；关不掉（系统不让反射）时窗口横向保持整条，只按高度裁。
+     */
+    private val noMoveAnim = noMoveAnimation(lp)
 
     fun show(): Boolean {
         // 别在 ComposeView.apply 里调叫 Content() 的函数：会解析成 ComposeView.Content()，自己调自己直到栈溢出
@@ -231,15 +236,21 @@ private class DeskLyricWindow(private val ctx: Context) {
         val r = hit.value
         val pad = (DESK_HIT_PAD_DP * ctx.resources.displayMetrics.density).toInt()
         v.full = r == null || v.fullW <= 0 || c.measuredHeight <= 0
+        val w: Int; val h: Int; val x: Int; val y: Int; val tx: Float; val ty: Float
         if (v.full || r == null) {
-            lp.width = WindowManager.LayoutParams.MATCH_PARENT; lp.height = WindowManager.LayoutParams.WRAP_CONTENT; lp.x = 0; lp.y = base
-            c.translationX = 0f; c.translationY = 0f
+            w = WindowManager.LayoutParams.MATCH_PARENT; h = WindowManager.LayoutParams.WRAP_CONTENT; x = 0; y = base; tx = 0f; ty = 0f
         } else {
-            val l = (r.left.toInt() - pad).coerceIn(0, v.fullW - 1); val t = (r.top.toInt() - pad).coerceIn(0, c.measuredHeight - 1)
-            val rt = (r.right.toInt() + pad).coerceIn(l + 1, v.fullW); val b = (r.bottom.toInt() + pad).coerceIn(t + 1, c.measuredHeight)
-            lp.width = rt - l; lp.height = b - t; lp.x = l; lp.y = base + t
-            c.translationX = -l.toFloat(); c.translationY = -t.toFloat()
+            val t = (r.top.toInt() - pad).coerceIn(0, c.measuredHeight - 1); val b = (r.bottom.toInt() + pad).coerceIn(t + 1, c.measuredHeight)
+            if (noMoveAnim) {
+                val l = (r.left.toInt() - pad).coerceIn(0, v.fullW - 1); val rt = (r.right.toInt() + pad).coerceIn(l + 1, v.fullW)
+                w = rt - l; x = l; tx = -l.toFloat()
+            } else { w = v.fullW; x = 0; tx = 0f }
+            h = b - t; y = base + t; ty = -t.toFloat()
         }
+        // 没变就别动窗口：每次 updateViewLayout 都会让系统重新摆一次窗口
+        if (lp.width == w && lp.height == h && lp.x == x && lp.y == y && c.translationX == tx && c.translationY == ty) return
+        lp.width = w; lp.height = h; lp.x = x; lp.y = y
+        c.translationX = tx; c.translationY = ty
         update()
     }
     private fun update() { view?.let { runCatching { wm.updateViewLayout(it, lp) } } }
@@ -287,6 +298,13 @@ private class DeskLyricWindow(private val ctx: Context) {
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
     }
 }
+
+/** 打开系统隐藏的 PRIVATE_FLAG_NO_MOVE_ANIMATION（0x40）；系统不让改时返回 false */
+private fun noMoveAnimation(lp: WindowManager.LayoutParams): Boolean = runCatching {
+    val f = WindowManager.LayoutParams::class.java.getField("privateFlags")
+    f.setInt(lp, f.getInt(lp) or 0x40)
+    f.getInt(lp) and 0x40 != 0
+}.getOrDefault(false)
 
 /**
  * 拖动用屏幕坐标算：窗口跟着手指走时，用窗口内坐标会互相抵消。
