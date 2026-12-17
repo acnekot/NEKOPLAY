@@ -321,31 +321,6 @@ fun qualitySheet(nav: Nav) {
     Box(Modifier.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(Color.White, androidx.compose.foundation.shape.CircleShape))
 }
 
-/** 更新弹窗里的下载进度：进度条 + 一行说明（百分比和大小、校验中、出错原因或安装提示） */
-@Composable private fun UpdateProgress(s: UpdateDownload.State) {
-    val p = c
-    val frac = when (s) {
-        is UpdateDownload.State.Running -> if (s.total > 0) (s.got.toFloat() / s.total).coerceIn(0f, 1f) else 0f
-        is UpdateDownload.State.Verifying, is UpdateDownload.State.Ready -> 1f
-        is UpdateDownload.State.Failed -> 0f
-    }
-    val shown by androidx.compose.animation.core.animateFloatAsState(frac, if (AnimStyle.off) androidx.compose.animation.core.snap<Float>() else tween<Float>(160))
-    val text = when (s) {
-        is UpdateDownload.State.Running ->
-            if (s.total > 0) "${(frac * 100).toInt()}%  ·  ${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}"
-            else UpdateDownload.fmtSize(s.got)
-        is UpdateDownload.State.Verifying -> tr("正在校验安装包…")
-        is UpdateDownload.State.Ready -> s.hint ?: tr("已下载并通过校验，正在打开安装")
-        is UpdateDownload.State.Failed -> s.msg
-    }
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(4.dp).background(p.l2).drawBehind {
-            drawRect(p.p, size = androidx.compose.ui.geometry.Size(size.width * shown, size.height))
-        })
-        T(text, 12, p.s, mono = s is UpdateDownload.State.Running, lines = 3, modifier = Modifier.padding(top = 6.dp))
-    }
-}
-
 @Composable fun UpdateDialog(wide: Boolean) {
     val nav = LocalNav.current
     val p = c
@@ -394,21 +369,7 @@ fun qualitySheet(nav: Nav) {
                     }
                     if (Updater.nightly) T(tr("当前为预发布测试通道，直接下载对应平台安装包覆盖安装即可。"), 11, p.s, modifier = Modifier.padding(top = 6.dp).graphicsLayer { alpha = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f) })
                     Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3; translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // 安卓 / 桌面：在应用里下载、核对大小和 SHA-256 后调起安装；iOS 或拿不到安装包时照旧打开浏览器
-                        val inApp = UpdateDownload.supported && info.asset != null
-                        val dl = if (inApp) UpdateDownload.stateFor(info) else null
-                        if (dl != null) UpdateProgress(dl)
-                        when {
-                            !inApp -> PrimaryBar("立即下载更新", NIcons.download, Modifier.fillMaxWidth()) {
-                                val target = info.url ?: info.page; Updater.dialog = null
-                                runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" }
-                            }
-                            dl == null -> PrimaryBar("立即下载更新", NIcons.download, Modifier.fillMaxWidth()) { UpdateDownload.start(info) }
-                            dl is UpdateDownload.State.Running || dl is UpdateDownload.State.Verifying ->
-                                OutlineBtn("取消下载", Btn.L, modifier = Modifier.fillMaxWidth()) { UpdateDownload.cancel() }
-                            dl is UpdateDownload.State.Ready -> PrimaryBar("安装更新", NIcons.download, Modifier.fillMaxWidth()) { UpdateDownload.install() }
-                            else -> PrimaryBar("重新下载", NIcons.download, Modifier.fillMaxWidth()) { UpdateDownload.start(info) }
-                        }
+                        UpdateActions(info) { target -> Updater.dialog = null; runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" } }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlineBtn("查看详情", Btn.M, modifier = Modifier.weight(1f)) { Updater.dialog = null; runCatching { uri.openUri(info.page) } }
                             OutlineBtn("跳过此版本", Btn.M, modifier = Modifier.weight(1f)) { Updater.skip(info.title); nav.toast = "已跳过 ${info.title}" }
