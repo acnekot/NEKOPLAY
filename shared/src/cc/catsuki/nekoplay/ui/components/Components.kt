@@ -190,6 +190,19 @@ object NIcons {
     const val doc = "s|M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6"
     const val shield = "s|M12 3l7 3v5c0 4.6-3 8.5-7 10-4-1.5-7-5.4-7-10V6l7-3z"
     const val mic = "s|M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1 -6 0zM5 11a7 7 0 0 0 14 0M12 18v3"
+    // 设置首页分类入口：同一套 2px 方头线条
+    const val palette = "s|M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1.1.9-2 2-2h2a4 4 0 0 0 4-4c0-4.1-4-7.5-9-7.5z" +
+        "M7.5 11.5h.01M9.5 7.5h.01M14.5 7.5h.01"
+    const val layout = "s|M4 4h16v16H4zM4 9h16M10 9v11"
+    const val lyric = "s|M3 6h11M3 11h9M3 16h6M19 5v12M19 5l2.5 1.5M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+    const val headphones = "s|M4 17v-4a8 8 0 0 1 16 0v4M4 14h3v6H4zM17 14h3v6h-3z"
+    const val drive = "s|M3 13l3-8h12l3 8v6H3zM3 13h18M16 16h2"
+    const val puzzle = "s|M3 8h5a2.5 2.5 0 1 1 5 0h5v5a2.5 2.5 0 1 1 0 5v3H3z"
+    const val sliders = "s|M4 7h10M18 7h2M4 17h2M10 17h10M14 5h4v4h-4zM6 15h4v4H6z"
+    const val monitor = "s|M3 4h18v12H3zM8 20h8M12 16v4"
+    const val database = "s|M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"
+    const val chip = "s|M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"
+    const val info = "s|M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v6M12 7v1"
 }
 private val iconCache = HashMap<String, ImageVector>()
 /** 图标路径解析失败（皮肤 / 插件给了坏数据）时退回默认图标，不让界面崩掉 */
