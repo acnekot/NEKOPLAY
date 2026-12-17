@@ -65,12 +65,12 @@ import kotlinx.coroutines.withContext
                 }
             }
         }
-        // 分类入口只显示标题，不放说明小字；数量和状态放右边
+        // 分类入口：左边一个线条图标 + 标题，不放说明小字；数量和状态放右边
         item { Group("INTERFACE") }
-        item { SecRow("外观") { nav.push(Page.SetSub("look")) } }
+        item { SecRow("外观", NIcons.palette) { nav.push(Page.SetSub("look")) } }
         // 语言单独一行，右边显示当前语言
         item {
-            NavRow("语言", null, I18n.currentLabel) {
+            NavRow("语言", null, I18n.currentLabel, icon = NIcons.globe) {
                 nav.sheet = SheetSpec("选择语言", "立即生效，无需重启应用", I18n.options.map { opt ->
                     SheetItem((if (opt.code == I18n.code) "✓  " else "    ") + I18n.optionLabel(opt)) {
                         I18n.set(opt.code)
@@ -79,25 +79,28 @@ import kotlinx.coroutines.withContext
                 })
             }
         }
-        item { SecRow("布局") { nav.push(Page.SetSub("layout")) } }
-        item { SecRow("歌词") { nav.push(Page.SetSub("lyric")) } }
+        item { SecRow("布局", NIcons.layout) { nav.push(Page.SetSub("layout")) } }
+        item { SecRow("歌词", NIcons.lyric) { nav.push(Page.SetSub("lyric")) } }
         item { Group("PLAYBACK") }
-        item { SecRow("播放") { nav.push(Page.SetSub("play")) } }
-        item { SecRow("存储") { nav.push(Page.SetSub("storage")) } }
+        item { SecRow("播放", NIcons.headphones) { nav.push(Page.SetSub("play")) } }
+        item { SecRow("存储", NIcons.drive) { nav.push(Page.SetSub("storage")) } }
         item { Group("EXTENSIONS") }
-        item { val pl by Plugins.list.collectAsState(); NavRow("插件", null, if (pl.isEmpty()) null else "${pl.count { Plugins.on(it.id) }}/${pl.size}") { nav.push(Page.PluginMgr) } }
+        item {
+            val pl by Plugins.list.collectAsState()
+            NavRow("插件", null, if (pl.isEmpty()) null else "${pl.count { Plugins.on(it.id) }}/${pl.size}", icon = NIcons.puzzle) { nav.push(Page.PluginMgr) }
+        }
         item {
             val allPlugs by Plugins.list.collectAsState()
             val rev = Plugins.rev
             val extAll = remember(allPlugs, rev) { Plugins.features }
             val on = Features.list.count { Features.on(it.id) } + extAll.count { Plugins.on(it.id) }
-            NavRow("功能管理", null, "$on/${Features.list.size + extAll.size}") { nav.push(Page.Feats) }
+            NavRow("功能管理", null, "$on/${Features.list.size + extAll.size}", icon = NIcons.sliders) { nav.push(Page.Feats) }
         }
         item { Group("SYSTEM") }
-        if (Plat.isDesktop) item { SecRow("桌面") { nav.push(Page.SetSub("desktop")) } }
-        item { SecRow("数据") { nav.push(Page.SetSub("data")) } }
-        item { SecRow("高级") { nav.push(Page.SetSub("adv")) } }
-        item { NavRow("关于", null, APP_VERSION) { nav.push(Page.SetSub("about")) } }
+        if (Plat.isDesktop) item { SecRow("桌面", NIcons.monitor) { nav.push(Page.SetSub("desktop")) } }
+        item { SecRow("数据", NIcons.database) { nav.push(Page.SetSub("data")) } }
+        item { SecRow("高级", NIcons.chip) { nav.push(Page.SetSub("adv")) } }
+        item { NavRow("关于", null, APP_VERSION, icon = NIcons.info) { nav.push(Page.SetSub("about")) } }
        }
        "look" -> settingsLookSection(nav, p, sysDark)
        "layout" -> settingsLayoutSection(nav, p)
@@ -189,7 +192,7 @@ import kotlinx.coroutines.withContext
 }
 
 /** 设置首页的分类入口 */
-@Composable internal fun SecRow(title: String, onClick: () -> Unit) = NavRow(title, null, null, onClick = onClick)
+@Composable internal fun SecRow(title: String, icon: String, onClick: () -> Unit) = NavRow(title, null, null, icon = icon, onClick = onClick)
 
 @Composable internal fun Group(tag: String) = Box(Modifier.padding(top = 22.dp, bottom = 8.dp)) { Tag(tag) }
 
@@ -201,8 +204,10 @@ import kotlinx.coroutines.withContext
 
 private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
 
-@Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, onClick: () -> Unit) =
+@Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).cascadeEnter().originRippleItem().then(if (clickable) Modifier.press(onClick = onClick) else Modifier).bottomLine().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 图标跟标题同色，跟着深浅色主题和皮肤的文字色走
+        if (icon != null) { NIcon(icon, 20.dp, c.k); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) { T(tr(title), 16); if (sub != null) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
         if (value != null) T(trKnown(value), 13, c.s)
         if (clickable) { Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 16.dp, c.s) }
