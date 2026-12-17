@@ -96,7 +96,10 @@ private class SafePal(val bg: Color, val fg: Color, val sub: Color, val line: Co
             if (Edition.selfUpdate) Action(tr("下载最新版"), tr("在浏览器里打开发布页；安装包没下完整也会打不开，重新下载安装试试"), p) {
                 runCatching { uri.openUri(RELEASES) }.onFailure { note = tr("打不开浏览器") }
             }
-            note?.let { Spacer(Modifier.height(10.dp)); Txt(it, 13, p.fg, 700) }
+            note?.let { msg ->
+                Spacer(Modifier.height(10.dp))
+                Txt(msg, 13, p.fg, 700)
+            }
 
             Section("CRASH LOG", p)
             if (entries.isEmpty()) Txt(tr("没有记下出错信息。原生代码崩溃或被系统结束时可能记不到"), 13, p.sub)
@@ -138,7 +141,8 @@ private const val RELEASES = "https://github.com/acnekot/NEKOPLAY/releases"
     Line(p, 1)
 }
 
-@Composable private fun Txt(text: String, size: Int, color: Color, w: Int = 400, mono: Boolean = false, lines: Int = 4, modifier: Modifier = Modifier) =
+@Composable private fun Txt(text: String, size: Int, color: Color, w: Int = 400, mono: Boolean = false, lines: Int = 4, modifier: Modifier = Modifier) {
     val family = if (mono) FontFamily.Monospace else FontFamily.Default
     BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontWeight = FontWeight(w), fontFamily = family, lineHeight = (size * 1.4f).sp),
         maxLines = lines)
+}
