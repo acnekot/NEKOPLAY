@@ -120,6 +120,12 @@ interface PlatImpl {
     fun dirPresets(): List<Pair<String, String>> = emptyList()
     /** 弹出系统的选文件夹窗口；不支持的平台直接回调 null */
     fun pickFolder(start: String?, done: (String?) -> Unit) { done(null) }
+    /** 本机支持的 CPU 架构，首选在前（安卓挑 arm64 / armv7 安装包用），其它平台空 */
+    fun cpuAbis(): List<String> = emptyList()
+    /** 能不能在应用里下载更新并调起安装（安卓、桌面）；不能的平台（iOS）仍然打开下载网页 */
+    val canInstallUpdate: Boolean get() = false
+    /** 打开下载好、校验过的安装包：返回 null 表示已交给系统安装，否则是给人看的提示（如去允许安装未知应用） */
+    fun installUpdate(f: File): String? = "此平台不支持应用内安装"
     /** 下载完通知系统媒体库（Android 让其它播放器也能看到） */
     fun mediaScan(f: File) {}
     /** 系统壁纸取出的主色（Android 12+），其它平台 null */

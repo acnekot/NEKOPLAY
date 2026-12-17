@@ -101,6 +101,7 @@ private fun boot() {
 @Composable private fun ApplicationScope.MainWindows(w: Int, h: Int) {
     val state = rememberWindowState(size = DpSize(w.dp, h.dp), position = if (System.getenv("NEKOPLAY_W") != null) androidx.compose.ui.window.WindowPosition(0.dp, 0.dp) else androidx.compose.ui.window.WindowPosition.PlatformDefault)
     val quit = { CrashLog.left(); Engine.savePosition(); Stats.flushSync(); (Plat.impl.vst as? DesktopVstHost)?.shutdown(); SingleInstance.release(); exitApplication() }
+    DesktopPlat.quitApp = quit
     var visible by remember { mutableStateOf(true) }
     val appIcon = remember {
         val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png")!!.readBytes()

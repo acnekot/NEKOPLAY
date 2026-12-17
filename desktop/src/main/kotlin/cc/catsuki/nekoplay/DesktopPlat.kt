@@ -25,8 +25,45 @@ class DesktopPlat : PlatImpl {
         private var backStack = ArrayList<Pair<() -> Boolean, () -> Unit>>()
         /** Esc：交给当前启用的返回处理 */
         fun back(): Boolean { val h = backStack.lastOrNull { it.first() } ?: return false; h.second(); return true }
+        /** 正常退出（保存进度、释放单实例锁）；Main 里设置，应用内更新交给 Windows 安装程序后用 */
+        @Volatile var quitApp: (() -> Unit)? = null
         /** 数据根目录（设置、文件、缓存都在这下面）；崩溃记录在 DesktopPlat 创建之前就要用 */
         fun homeDir(): File = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY" else ".nekoplay")
+    }
+
+    override val canInstallUpdate: Boolean get() = true
+    /**
+     * 应用内更新：
+     * - Windows：msi 交给 msiexec（exe 直接运行），安装程序要替换正在用的文件，所以随后退出本应用
+     * - macOS：打开 dmg（系统挂载并弹出 Finder 窗口），把 NEKOPLAY 拖进「应用程序」替换
+     * - Linux：用 xdg-open 交给系统的软件安装器
+     * 打不开时退一步打开安装包所在的文件夹。
+     */
+    override fun installUpdate(f: File): String? {
+        val os = System.getProperty("os.name").orEmpty().lowercase()
+        val n = f.name.lowercase()
+        val win = "win" in os; val mac = "mac" in os
+        val ok = runCatching {
+            when {
+                win && n.endsWith(".msi") -> ProcessBuilder("msiexec", "/i", f.absolutePath).start()
+                win -> ProcessBuilder(f.absolutePath).start()
+                mac -> ProcessBuilder("open", f.absolutePath).start()
+                else -> ProcessBuilder("xdg-open", f.absolutePath).start()
+            }
+        }.isSuccess
+        if (!ok) {
+            val shown = runCatching { java.awt.Desktop.getDesktop().open(f.parentFile) }.isSuccess
+            return if (shown) "没能自动打开安装包，已打开它所在的文件夹，双击安装即可" else "没能打开安装包，请手动安装：${f.absolutePath}"
+        }
+        return when {
+            win -> {
+                // 给安装程序一点时间弹出窗口，再正常退出，免得它提示文件被占用
+                Thread { Thread.sleep(1500); java.awt.EventQueue.invokeLater { quitApp?.invoke() } }.apply { isDaemon = true }.start()
+                null
+            }
+            mac -> "已打开安装包：把 NEKOPLAY 拖进「应用程序」替换旧版，再重新打开"
+            else -> "已交给系统安装器，装好后重新打开 NEKOPLAY"
+        }
     }
 
     override val name = "desktop"

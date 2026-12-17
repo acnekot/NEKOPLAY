@@ -14,7 +14,7 @@ object Sha {
     private fun out(h: IntArray) = ByteArray(h.size * 4) { (h[it / 4] ushr (24 - 8 * (it % 4))).toByte() }
 
     /** 前 64 个质数立方根的小数部分（SHA-256 标准常量，算出来避免手抄出错） */
-    private val K256: IntArray = run {
+    internal val K256: IntArray = run {
         val primes = generateSequence(2) { it + 1 }.filter { n -> (2 until n).none { n % it == 0 } }.take(64).toList()
         IntArray(64) { val r = kotlin.math.cbrt(primes[it].toDouble()); ((r - kotlin.math.floor(r)) * 4294967296.0).toLong().toInt() }
     }
@@ -72,4 +72,61 @@ object Sha {
         return hash(alg, opad + hash(alg, ipad + data))
     }
     fun hex(b: ByteArray) = b.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+}
+
+/**
+ * 边读边算的 SHA-256（应用内更新校验几十到两百 MB 的安装包用，不用整个读进内存）。
+ * 用法：update(...) 多次，最后 digest() 一次。
+ */
+class Sha256Stream {
+    private val h = intArrayOf(0x6a09e667, -0x4498517b, 0x3c6ef372, -0x5ab00ac6, 0x510e527f, -0x64fa9774, 0x1f83d9ab, 0x5be0cd19)
+    private val block = ByteArray(64)
+    private val w = IntArray(64)
+    private var fill = 0
+    private var total = 0L
+    private var done = false
+
+    fun update(b: ByteArray, off: Int = 0, len: Int = b.size - off) {
+        check(!done) { "digest() 之后不能再 update" }
+        var i = off; val end = off + len
+        total += len
+        while (i < end) {
+            val n = minOf(64 - fill, end - i)
+            b.copyInto(block, fill, i, i + n)
+            fill += n; i += n
+            if (fill == 64) { compress(); fill = 0 }
+        }
+    }
+
+    fun digest(): ByteArray {
+        check(!done) { "digest() 只能调一次" }
+        done = true
+        val bits = total * 8
+        block[fill++] = 0x80.toByte()
+        if (fill > 56) { while (fill < 64) block[fill++] = 0; compress(); fill = 0 }
+        while (fill < 56) block[fill++] = 0
+        for (i in 0 until 8) block[63 - i] = (bits ushr (8 * i)).toByte()
+        compress()
+        return ByteArray(32) { (h[it / 4] ushr (24 - 8 * (it % 4))).toByte() }
+    }
+
+    private fun compress() {
+        val k = Sha.K256
+        for (i in 0 until 16) {
+            val at = i * 4
+            w[i] = ((block[at].toInt() and 0xff) shl 24) or ((block[at + 1].toInt() and 0xff) shl 16) or ((block[at + 2].toInt() and 0xff) shl 8) or (block[at + 3].toInt() and 0xff)
+        }
+        for (i in 16 until 64) {
+            val s0 = w[i - 15].rotateRight(7) xor w[i - 15].rotateRight(18) xor (w[i - 15] ushr 3)
+            val s1 = w[i - 2].rotateRight(17) xor w[i - 2].rotateRight(19) xor (w[i - 2] ushr 10)
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1
+        }
+        var a = h[0]; var b = h[1]; var c = h[2]; var d = h[3]; var e = h[4]; var f = h[5]; var g = h[6]; var hh = h[7]
+        for (i in 0 until 64) {
+            val t1 = hh + (e.rotateRight(6) xor e.rotateRight(11) xor e.rotateRight(25)) + ((e and f) xor (e.inv() and g)) + k[i] + w[i]
+            val t2 = (a.rotateRight(2) xor a.rotateRight(13) xor a.rotateRight(22)) + ((a and b) xor (a and c) xor (b and c))
+            hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh
+    }
 }

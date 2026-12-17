@@ -369,10 +369,7 @@ fun qualitySheet(nav: Nav) {
                     }
                     if (Updater.nightly) T(tr("当前为预发布测试通道，直接下载对应平台安装包覆盖安装即可。"), 11, p.s, modifier = Modifier.padding(top = 6.dp).graphicsLayer { alpha = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f) })
                     Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3; translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PrimaryBar("立即下载更新", NIcons.download, Modifier.fillMaxWidth()) {
-                            val target = info.url ?: info.page; Updater.dialog = null
-                            runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" }
-                        }
+                        UpdateActions(info) { target -> Updater.dialog = null; runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" } }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlineBtn("查看详情", Btn.M, modifier = Modifier.weight(1f)) { Updater.dialog = null; runCatching { uri.openUri(info.page) } }
                             OutlineBtn("跳过此版本", Btn.M, modifier = Modifier.weight(1f)) { Updater.skip(info.title); nav.toast = "已跳过 ${info.title}" }
