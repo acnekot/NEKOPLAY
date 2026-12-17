@@ -65,12 +65,12 @@ import kotlinx.coroutines.withContext
                 }
             }
         }
-        // 分类入口：小字统一是「这一页里有什么」的名词列表（用顿号隔开），数量和状态放右边
+        // 分类入口只显示标题，不放说明小字；数量和状态放右边
         item { Group("INTERFACE") }
-        item { SecRow("外观", "主题、深色、字体、取色、背景、缩放、动效") { nav.push(Page.SetSub("look")) } }
-        // 语言单独一行、小字用各语言自己的写法：看不懂当前语言的人也能找到
+        item { SecRow("外观") { nav.push(Page.SetSub("look")) } }
+        // 语言单独一行，右边显示当前语言
         item {
-            NavRow("语言", I18n.options.drop(1).joinToString(" · ") { it.nativeName }, I18n.currentLabel) {
+            NavRow("语言", null, I18n.currentLabel) {
                 nav.sheet = SheetSpec("选择语言", "立即生效，无需重启应用", I18n.options.map { opt ->
                     SheetItem((if (opt.code == I18n.code) "✓  " else "    ") + I18n.optionLabel(opt)) {
                         I18n.set(opt.code)
@@ -79,25 +79,25 @@ import kotlinx.coroutines.withContext
                 })
             }
         }
-        item { SecRow("布局", "主题布局、播放页布局、歌词布局、其他布局") { nav.push(Page.SetSub("layout")) } }
-        item { SecRow("歌词", if (Plat.isDesktop) "字号、滚动样式、逐字高亮、桌面歌词" else "字号、滚动样式、逐字高亮、通知栏歌词") { nav.push(Page.SetSub("lyric")) } }
+        item { SecRow("布局") { nav.push(Page.SetSub("layout")) } }
+        item { SecRow("歌词") { nav.push(Page.SetSub("lyric")) } }
         item { Group("PLAYBACK") }
-        item { SecRow("播放", "音质、效果器、淡入淡出、无缝播放") { nav.push(Page.SetSub("play")) } }
-        item { SecRow("存储", "下载、本地音乐、播放缓存、图片缓存") { nav.push(Page.SetSub("storage")) } }
+        item { SecRow("播放") { nav.push(Page.SetSub("play")) } }
+        item { SecRow("存储") { nav.push(Page.SetSub("storage")) } }
         item { Group("EXTENSIONS") }
-        item { val pl by Plugins.list.collectAsState(); NavRow("插件", "音源、歌词、动效、仪表插件", if (pl.isEmpty()) null else "${pl.count { Plugins.on(it.id) }}/${pl.size}") { nav.push(Page.PluginMgr) } }
+        item { val pl by Plugins.list.collectAsState(); NavRow("插件", null, if (pl.isEmpty()) null else "${pl.count { Plugins.on(it.id) }}/${pl.size}") { nav.push(Page.PluginMgr) } }
         item {
             val allPlugs by Plugins.list.collectAsState()
             val rev = Plugins.rev
             val extAll = remember(allPlugs, rev) { Plugins.features }
             val on = Features.list.count { Features.on(it.id) } + extAll.count { Plugins.on(it.id) }
-            NavRow("功能管理", "内置模块、外置功能", "$on/${Features.list.size + extAll.size}") { nav.push(Page.Feats) }
+            NavRow("功能管理", null, "$on/${Features.list.size + extAll.size}") { nav.push(Page.Feats) }
         }
         item { Group("SYSTEM") }
-        if (Plat.isDesktop) item { SecRow("桌面", "托盘、侧拉模式、Discord、快捷键") { nav.push(Page.SetSub("desktop")) } }
-        item { SecRow("数据", "备份、导入、WebDAV、听歌统计") { nav.push(Page.SetSub("data")) } }
-        item { SecRow("高级", "性能、内存、调试") { nav.push(Page.SetSub("adv")) } }
-        item { NavRow("关于", "版本、更新、链接", APP_VERSION) { nav.push(Page.SetSub("about")) } }
+        if (Plat.isDesktop) item { SecRow("桌面") { nav.push(Page.SetSub("desktop")) } }
+        item { SecRow("数据") { nav.push(Page.SetSub("data")) } }
+        item { SecRow("高级") { nav.push(Page.SetSub("adv")) } }
+        item { NavRow("关于", null, APP_VERSION) { nav.push(Page.SetSub("about")) } }
        }
        "look" -> settingsLookSection(nav, p, sysDark)
        "layout" -> settingsLayoutSection(nav, p)
@@ -189,7 +189,7 @@ import kotlinx.coroutines.withContext
 }
 
 /** 设置首页的分类入口 */
-@Composable internal fun SecRow(title: String, sub: String, onClick: () -> Unit) = NavRow(title, sub, null, onClick = onClick)
+@Composable internal fun SecRow(title: String, onClick: () -> Unit) = NavRow(title, null, null, onClick = onClick)
 
 @Composable internal fun Group(tag: String) = Box(Modifier.padding(top = 22.dp, bottom = 8.dp)) { Tag(tag) }
 
