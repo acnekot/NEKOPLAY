@@ -233,6 +233,10 @@ internal object I18nSettingsDict {
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "Comments fade in one after another when you open them, switch between Hot and Latest, or load more",
         "评论" to "Comment",
+        // SettingsLayout.kt（上滑打开评论区）
+        "上滑打开评论区" to "Swipe Up for Comments",
+        "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to
+            "On the phone player's cover page, swipe up to open comments. The lyrics page ignores it so lyrics can still scroll",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -466,5 +470,9 @@ internal object I18nSettingsDict {
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "コメント欄を開いたとき、人気 / 新着を切り替えたとき、続きを読み込んだときに、コメントが一件ずつ浮かび上がります",
         "评论" to "コメント",
+        // SettingsLayout.kt（上滑打开评论区）
+        "上滑打开评论区" to "上スワイプでコメントを開く",
+        "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to
+            "スマホの再生画面でジャケット表示中に上へスワイプするとコメント欄が開きます。歌詞表示中は歌詞のスクロールを優先して反応しません",
     )
 }

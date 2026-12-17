@@ -36,11 +36,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         AndroidPlat.attachFrameMetrics(window, this)
-        if (s == null) Perf.start()
-        // 进程被回收后界面带着保存的状态重建时 s 不为空，但内存里的歌单、日推已经没了，也要刷新
-        if (Store.needsRefreshOnCreate(restored = s != null)) Store.refreshAll()
-        setContent { NekoTheme { Root() } }
+        if (s == null) { Perf.start(); CrashLog.uiStart() }
+        val restored = s != null
+        if (!SafeMode.active) afterBoot(restored)
+        setContent {
+            if (SafeMode.active) cc.catsuki.nekoplay.ui.SafeModePage { (application as App).boot(); afterBoot(restored); connect() }
+            else NekoTheme { Root() }
+        }
         handleIntent(intent)
+    }
+
+    /** 初始化完成后主界面要做的（安全模式里要等用户选了启动方式） */
+    private fun afterBoot(restored: Boolean) {
+        // 进程被回收后界面带着保存的状态重建时 s 不为空，但内存里的歌单、日推已经没了，也要刷新
+        if (Store.needsRefreshOnCreate(restored)) Store.refreshAll()
         updateShortcuts()
     }
 
@@ -70,12 +79,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // 连上播放服务：通知栏、锁屏和耳机按键靠它
+        if (!SafeMode.active) connect()
+    }
+
+    /** 连上播放服务：通知栏、锁屏和耳机按键靠它（安全模式里播放器还没初始化，等启动后再连） */
+    private fun connect() {
+        if (controller != null) return
         controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
     }
 
     override fun onStop() {
-        Engine.savePosition()
+        // 用户自己离开界面：还没撑到「启动成功」也不算打不开
+        CrashLog.left()
+        if (!SafeMode.active) Engine.savePosition()
         controller?.let { MediaController.releaseFuture(it) }
         controller = null
         super.onStop()

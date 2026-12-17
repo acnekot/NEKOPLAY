@@ -19,7 +19,19 @@ import okio.Path.Companion.toOkioPath
 class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
+        // 崩溃记录最先装：后面任何一步闪退都能记下来
+        AndroidCrash.install(this)
         Plat.impl = AndroidPlat(this)
+        // 连续几次打不开：设置、插件、播放队列先不加载，主界面换成安全模式页，用户选好再调 boot()
+        if (CrashLog.safe) SafeMode.active = true else boot()
+    }
+
+    private var booted = false
+
+    /** 正常初始化（安全模式里选了启动方式后也走这里） */
+    fun boot() {
+        if (booted) return
+        booted = true
         Boot.init()
         // 插件的桌面歌词样式（surface: 'desklyric'）开关、锁定都落到悬浮歌词这一个窗口（#112）
         PluginExtV4.deskSurface = DeskLyric.pluginSurface
@@ -60,6 +72,8 @@ class PlaybackService : MediaSessionService() {
     private var remotePlayer: RemoteSessionPlayer? = null
     override fun onCreate() {
         super.onCreate()
+        // 安全模式里播放器还没初始化：系统来拉起播放服务（耳机键、媒体续播）时先不建会话
+        if (SafeMode.active) { stopSelf(); return }
         session = MediaSession.Builder(this, AndroidPlat.lead.player)
             .setSessionActivity(MainActivity.openPlayerPendingIntent(this, 100))
             .setCallback(NotifyButtonsCallback(this))
@@ -84,6 +98,7 @@ class PlaybackService : MediaSessionService() {
     }
     override fun onGetSession(info: MediaSession.ControllerInfo) = session
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (SafeMode.active) { stopSelf(); return }
         Engine.savePosition()
         if (!Engine.isPlaying) stopSelf()
     }

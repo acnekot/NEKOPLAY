@@ -86,7 +86,16 @@ object DevInfo {
         }
         append("\n[DEBUG]\n").append(tr("调试模式")).append(": ").append(if (Debug.on) "on" else "off")
             .append(" · ").append(Debug.reqs.value.size).append(" req\n")
+        // 崩溃记录（已经打过码）：最近几条带完整堆栈，再早的只列标题
+        val crashes = CrashLog.list()
+        append("\n[CRASHES]\n")
+        if (crashes.isEmpty()) append("-\n")
+        crashes.drop(REPORT_CRASHES).forEach { append(CrashLog.stamp(it.at)).append("  ").append(it.head).append('\n') }
+        if (crashes.isNotEmpty()) append('\n').append(CrashLog.report(crashes.take(REPORT_CRASHES)))
     }
+
+    /** 诊断信息里带完整堆栈的崩溃记录条数 */
+    const val REPORT_CRASHES = 3
 
     fun pluginLine(p: PluginRow): String = "${p.id} ${p.version} · api ${p.api} · ${p.kind} · " +
         (if (p.on) "on" else "off") + (if (p.running) " · running" else "") + (if (p.errors > 0) " · ${p.errors} err" else "")

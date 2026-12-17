@@ -15,8 +15,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -135,8 +133,9 @@ internal val COVER_LIFT = 24.dp
             }
             // 歌词一直挂着，封面状态下透明且不接收点击
             Box(Modifier.fillMaxSize().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
-                .then(if (nav.lyrics) Modifier else Modifier.pointerInput(Unit) {
-                    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+                .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(UiPref.swipeComments, catchAll = true) {
+                    // 封面页往上划打开评论区：这层吞掉了落在歌词上的触摸，所以由它自己认上划（PlayerSheet.kt）
+                    Now.state.value.current?.let { nav.comments = it }
                 })) {
                 Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false }
             }

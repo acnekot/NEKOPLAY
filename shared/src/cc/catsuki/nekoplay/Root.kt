@@ -81,6 +81,8 @@ sealed interface Page {
     data object DebugLog : Page
     /** 开发者选项（关于页连点版本号解锁） */
     data object DevTools : Page
+    /** 崩溃记录（开发者选项里，或上次闪退后的提示直接进） */
+    data object Crashes : Page
     data class ArtistAlbums(val id: String, val name: String) : Page
     data object Stats : Page
     data object Recognize : Page
@@ -178,6 +180,8 @@ object Boot {
     LaunchedEffect(Unit) { if (Edition.selfUpdate) { delay(2500); Updater.autoCheck() } }
     SideEffect { Keys.nav = nav }
     LaunchedEffect(Unit) { withFrameNanos { Perf.markHomeReady() } }
+    // 上次闪退过就提示一次；界面撑过 STABLE_MS 算启动成功，「连续打不开」清零（见 CrashLog）
+    LaunchedEffect(Unit) { cc.catsuki.nekoplay.ui.settings.crashNotice(nav); delay(CrashLog.STABLE_MS); CrashLog.stable() }
     // 只关心「有没有歌」：播放 / 暂停 / 缓冲切换不再让整个 Root 重组
     val hasTrack by remember { Now.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Now.state.value.current != null)
     val err by Engine.error.collectAsState()

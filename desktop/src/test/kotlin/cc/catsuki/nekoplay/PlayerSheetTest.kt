@@ -248,4 +248,84 @@ class PlayerSheetTest {
             } finally { s.close(); Engine.state.value = keep }
         }
     }
+
+    @Test fun openCommentsThreshold() {
+        assertTrue(PlayerSheet.shouldOpenComments(100f, 80f, 0f))
+        assertFalse(PlayerSheet.shouldOpenComments(40f, 80f, 0f))
+        assertTrue(PlayerSheet.shouldOpenComments(20f, 80f, -1200f), "往上甩得快也算")
+        assertFalse(PlayerSheet.shouldOpenComments(-100f, 80f, -1200f), "最后往下了不算")
+    }
+
+    /** 上滑手势本身：往上划打开，往下、横着划不管；子控件自己接走竖划时不抢；catchAll 那层吞掉触摸也能认上划 */
+    @Test fun swipeUpOpensOnlyOnUpSwipe() {
+        var n = 0
+        val s = ImageComposeScene(400, 800, Density(1f)) { Box(Modifier.fillMaxSize().swipeUpOpen(true) { n++ }) }
+        try {
+            s.pump(0, 16)
+            s.swipe(Offset(200f, 600f), Offset(0f, -30f), 5, 20)
+            assertEquals(1, n, "往上划 150px 打开")
+            s.swipe(Offset(200f, 300f), Offset(0f, 30f), 5, 300)
+            s.swipe(Offset(100f, 300f), Offset(40f, -10f), 5, 600)
+            assertEquals(1, n, "往下、横着划不打开")
+        } finally { s.close() }
+
+        n = 0
+        var childDy = 0f
+        val s2 = ImageComposeScene(400, 800, Density(1f)) {
+            Box(Modifier.fillMaxSize().swipeUpOpen(true) { n++ }) {
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectVerticalDragGestures { ch, dy -> ch.consume(); childDy += dy } })
+            }
+        }
+        try {
+            s2.pump(0, 16)
+            s2.swipe(Offset(200f, 600f), Offset(0f, -30f), 5, 20)
+            assertEquals(0, n, "子控件接走的竖划不打开评论区"); assertTrue(childDy < 0f)
+        } finally { s2.close() }
+
+        n = 0; childDy = 0f
+        val s3 = ImageComposeScene(400, 800, Density(1f)) {
+            Box(Modifier.fillMaxSize().swipeUpOpen(true, catchAll = true) { n++ }) {
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectVerticalDragGestures { ch, dy -> ch.consume(); childDy += dy } })
+            }
+        }
+        try {
+            s3.pump(0, 16)
+            s3.swipe(Offset(200f, 600f), Offset(0f, -30f), 5, 20)
+            assertEquals(1, n, "吞事件的那层自己认上划"); assertEquals(0f, childDy, "里面的控件收不到触摸")
+        } finally { s3.close() }
+    }
+
+    /**
+     * 真的播放页：经典 / 封面沉浸两种样式，在封面上和封面旁边（落在透明歌词层上）往上划都打开评论区；
+     * 歌词页上划不打开；设置里关掉后也不打开
+     */
+    @Test fun swipeUpOnPlayerOpensComments() {
+        TestEnv.init()
+        val keepStyle = PlayerLayout.style; val keepOn = UiPref.swipeComments
+        val keep = Engine.state.value
+        val t = Track("1", "Lament Rain", "Ashrount", "A", 165_000, null)
+        Engine.state.value = PlayState(queue = listOf(t), index = 0, playing = true, format = "mp3", kbps = 192)
+        try {
+            for (style in listOf(0, 1)) for (x in listOf(206f, 8f)) {
+                PlayerLayout.setStyle(style)
+                for ((lyrics, on) in listOf(false to true, true to true, false to false)) {
+                    UiPref.swipeComments = on
+                    val nav = Nav().apply { player = true; this.lyrics = lyrics }
+                    val s = ImageComposeScene(412, 860, Density(1f)) {
+                        CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                            Box(Modifier.fillMaxSize().background(Light.page)) { PlayerOverlay() }
+                        }
+                    }
+                    try {
+                        s.pump(0, 400)
+                        s.swipe(Offset(x, 400f), Offset(0f, -30f), 5, 420)
+                        s.pump(600, 700)
+                        val want = !lyrics && on
+                        assertEquals(want, nav.comments != null, "样式 $style、x=$x、歌词页 $lyrics、开关 $on")
+                        assertTrue(nav.player, "上划不该收起播放页")
+                    } finally { s.close() }
+                }
+            }
+        } finally { PlayerLayout.setStyle(keepStyle); UiPref.swipeComments = keepOn; Engine.state.value = keep }
+    }
 }
