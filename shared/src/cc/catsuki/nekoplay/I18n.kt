@@ -92,6 +92,8 @@ object I18n {
     private val rxCount = Regex("""^(\d+)\s*个$""")
     private val rxAlbums = Regex("""^(\d+)\s*张$""")
     private val rxItems = Regex("""^(\d+)\s*条$""")
+    /** 听歌排行：播放次数 */
+    private val rxPlays = Regex("""^(\d+)\s*次$""")
     private val rxPlTracks = Regex("""^歌单\s*·\s*(\d+)\s*首$""")
     private val rxLocalPl = Regex("""^本地歌单\s*·\s*(\d+)\s*首$""")
     private val rxViewAll = Regex("""^查看全部\s*(\d+)\s*首$""")
@@ -140,6 +142,10 @@ object I18n {
         rxItems.matchEntire(s)?.let { m ->
             val n = m.groupValues[1]
             return when (lang) { EN -> "$n items"; JA -> "$n 件"; else -> "$n 條" }
+        }
+        rxPlays.matchEntire(s)?.let { m ->
+            val n = m.groupValues[1]
+            return when (lang) { EN -> if (n == "1") "1 play" else "$n plays"; JA -> "$n 回"; else -> "$n 次" }
         }
         rxPlTracks.matchEntire(s)?.let { m ->
             val n = m.groupValues[1]
