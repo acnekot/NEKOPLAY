@@ -38,7 +38,7 @@ object CommentBg {
         enter = Plat.prefs("ui").getBoolean("commentEnter", true)
     }
     fun set(m: Int) { mode = m; Plat.prefs("ui").edit().putInt("commentBg", m).apply() }
-    fun setEnter(on: Boolean) { enter = on; Plat.prefs("ui").edit().putBoolean("commentEnter", on).apply() }
+    fun saveEnter(on: Boolean) { enter = on; Plat.prefs("ui").edit().putBoolean("commentEnter", on).apply() }
 }
 
 /** 封面主色配色：深色主题沿用封面沉浸播放页的压暗底 + 白字；浅色主题用同色相的浅底 + 深字，文字对比度都够 */
@@ -93,7 +93,7 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color {
 
 /** 设置里的评论区动效开关 */
 @Composable fun CommentEnterSettings() =
-    SwitchRow("评论区动效", "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来", CommentBg.enter) { CommentBg.setEnter(it) }
+    SwitchRow("评论区动效", "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来", CommentBg.enter) { CommentBg.saveEnter(it) }
 
 /**
  * 评论逐条进场的记账：同一批出现的评论（打开评论区、切换热门 / 最新、翻到下一页）按先后错开浮现，

@@ -164,7 +164,10 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable private fun CommentRow(x: Comment, songId: String, modifier: Modifier = Modifier, nested: Boolean = false, parentUser: String? = null, onReply: () -> Unit, onUserOf: (Comment) -> Unit = {}, onReplyOf: (Comment) -> Unit = {}, onUser: () -> Unit) {
+@Composable private fun CommentRow(
+    x: Comment, songId: String, modifier: Modifier = Modifier, nested: Boolean = false, parentUser: String? = null,
+    onReply: () -> Unit, onUserOf: (Comment) -> Unit = {}, onReplyOf: (Comment) -> Unit = {}, onUser: () -> Unit,
+) {
     val p = c
     val nav = LocalNav.current
     val copy = rememberCopy()
@@ -230,7 +233,10 @@ val LikeRed = Color(0xFFE5484D)
     }
     Column(Modifier.padding(top = 6.dp)) {
         if (open) Column(Modifier.fillMaxWidth().drawBehind { drawRect(p.l2, size = Size(2.dp.toPx(), size.height)) }.padding(start = 10.dp)) {
-            list.forEach { r -> CommentRow(r, songId, Modifier.commentEnter(r.id, enterFx), nested = true, parentUser = x.user, onReply = { onReplyOf(r) }, onUser = { onUserOf(r) }, onUserOf = onUserOf) }
+            list.forEach { r ->
+                CommentRow(r, songId, Modifier.commentEnter(r.id, enterFx), nested = true, parentUser = x.user,
+                    onReply = { onReplyOf(r) }, onUser = { onUserOf(r) }, onUserOf = onUserOf)
+            }
             if (busy) StatusText("LOADING", Modifier.padding(vertical = 8.dp))
             else if (cursor != -1L) T("加载更多回复", 12, p.s, 600, modifier = Modifier.press { more() }.padding(vertical = 8.dp))
         }
