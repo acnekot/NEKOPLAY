@@ -85,7 +85,10 @@ import kotlinx.coroutines.withContext
         item { SecRow("播放", NIcons.headphones) { nav.push(Page.SetSub("play")) } }
         item { SecRow("存储", NIcons.drive) { nav.push(Page.SetSub("storage")) } }
         item { Group("EXTENSIONS") }
-        item { val pl by Plugins.list.collectAsState(); NavRow("插件", null, if (pl.isEmpty()) null else "${pl.count { Plugins.on(it.id) }}/${pl.size}", icon = NIcons.puzzle) { nav.push(Page.PluginMgr) } }
+        item {
+            val pl by Plugins.list.collectAsState()
+            NavRow("插件", null, if (pl.isEmpty()) null else "${pl.count { Plugins.on(it.id) }}/${pl.size}", icon = NIcons.puzzle) { nav.push(Page.PluginMgr) }
+        }
         item {
             val allPlugs by Plugins.list.collectAsState()
             val rev = Plugins.rev
