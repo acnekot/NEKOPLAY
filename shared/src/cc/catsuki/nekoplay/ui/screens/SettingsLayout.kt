@@ -23,6 +23,11 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
         }
     }
     item { NavRow("播放页按钮", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
+    if (!Plat.isDesktop) item {
+        SwitchRow("上滑打开评论区", "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动", UiPref.swipeComments) {
+            UiPref.swipeComments = it; UiPref.save()
+        }
+    }
     if (MeterBar.available && !Plat.isDesktop) item { SwitchRow("播放页仪表带", "封面下面一条，左右滑切换仪表，点一下打开全屏仪表", MeterBar.strip) { MeterBar.showStrip(it) } }
     item {
         if (Plat.isDesktop) SwitchRow("PC 按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }
