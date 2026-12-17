@@ -229,6 +229,10 @@ internal object I18nSettingsDict {
             "Use the default color, your custom background image, or the current song's cover color behind comments",
         "封面主色" to "Cover Color",
         "还没有设置自定义背景图，评论区先用默认样式" to "No custom background image yet, so comments use the default style for now",
+        "评论区动效" to "Comments Animation",
+        "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
+            "Comments fade in one after another when you open them, switch between Hot and Latest, or load more",
+        "评论" to "Comment",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -458,5 +462,9 @@ internal object I18nSettingsDict {
             "コメント欄を標準の色、カスタム背景画像、または再生中の曲のジャケットの色にします",
         "封面主色" to "ジャケットの色",
         "还没有设置自定义背景图，评论区先用默认样式" to "カスタム背景画像が未設定のため、コメント欄は標準のスタイルで表示します",
+        "评论区动效" to "コメント欄のアニメーション",
+        "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
+            "コメント欄を開いたとき、人気 / 新着を切り替えたとき、続きを読み込んだときに、コメントが一件ずつ浮かび上がります",
+        "评论" to "コメント",
     )
 }

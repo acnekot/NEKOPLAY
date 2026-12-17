@@ -95,6 +95,7 @@ import kotlinx.coroutines.launch
     }
     LaunchedEffect(t.id, hot) { more() }
     val ls = remember(t.id, hot) { androidx.compose.foundation.lazy.LazyListState() }
+    val enterFx = remember(t.id, hot) { CommentEnterState() }
     val nearEnd by remember(ls) { derivedStateOf { (ls.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= ls.layoutInfo.totalItemsCount - 4 } }
     LaunchedEffect(nearEnd, list.size) { if (nearEnd && list.isNotEmpty()) more() }
     fun send() {
@@ -129,7 +130,7 @@ import kotlinx.coroutines.launch
             itemsIndexed(list, key = { _, x -> x.id }, contentType = { _, _ -> "comment" }) { _, x ->
                 val replyOf: (Comment) -> Unit = { r -> if (me == null) nav.toast = "登录后才能回复" else { replyTo = r; fr.requestFocus() } }
                 val userOf: (Comment) -> Unit = { r -> fm.clearFocus(); nav.comments = null; nav.player = false; nav.push(Page.User(r.uid, r.user)) }
-                CommentRow(x, t.id, onReply = { replyOf(x) }, onUserOf = userOf, onReplyOf = replyOf) { userOf(x) }
+                CommentRow(x, t.id, Modifier.commentEnter(x.id, enterFx), onReply = { replyOf(x) }, onUserOf = userOf, onReplyOf = replyOf) { userOf(x) }
             }
             item {
                 T(when { err != null -> "加载失败：$err"; busy -> "LOADING"; list.isEmpty() -> "NO COMMENTS"; end -> "END"; else -> "" },
@@ -163,12 +164,13 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable private fun CommentRow(x: Comment, songId: String, nested: Boolean = false, parentUser: String? = null, onReply: () -> Unit, onUserOf: (Comment) -> Unit = {}, onReplyOf: (Comment) -> Unit = {}, onUser: () -> Unit) {
+@Composable private fun CommentRow(x: Comment, songId: String, modifier: Modifier = Modifier, nested: Boolean = false, parentUser: String? = null, onReply: () -> Unit, onUserOf: (Comment) -> Unit = {}, onReplyOf: (Comment) -> Unit = {}, onUser: () -> Unit) {
     val p = c
     val nav = LocalNav.current
+    val copy = rememberCopy()
     var liked by remember(x.id) { mutableStateOf(x.likedByMe) }
     val n = x.liked + (if (liked) 1 else 0) - (if (x.likedByMe) 1 else 0)
-    Row(Modifier.fillMaxWidth().drawBehind { if (!Look.flat) drawRect(p.l1, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(vertical = 14.dp)) {
+    Row(modifier.fillMaxWidth().drawBehind { if (!Look.flat) drawRect(p.l1, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(vertical = 14.dp)) {
         Box(Modifier.size(36.dp).background(p.ph).nb(1.dp, p.k).press(onClick = onUser)) {
             if (x.avatar != null) coil3.compose.AsyncImage(img(x.avatar, 96), null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
@@ -187,7 +189,8 @@ import kotlinx.coroutines.launch
                 }
             }
             Spacer(Modifier.height(4.dp))
-            T(x.content, 15, p.k, lines = 40, lh = 1.5f, modifier = Modifier.press(onClick = onReply))
+            // 轻点回复，长按复制这条评论（跟歌名、歌词的长按复制一样）
+            T(x.content, 15, p.k, lines = 40, lh = 1.5f, modifier = Modifier.press(onLong = { copy(x.content, "评论") }, onClick = onReply))
             // 楼里的回复不再引用原文：回楼主的什么都不加，回楼里别人的只标一行「回复 @某人」
             if (x.reply != null) {
                 if (!nested) T(x.reply, 13, p.s, lines = 4, lh = 1.5f, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().background(p.hl).padding(8.dp))
@@ -215,6 +218,7 @@ val LikeRed = Color(0xFFE5484D)
     var cursor by remember(x.id) { mutableStateOf(-1L) }
     var busy by remember(x.id) { mutableStateOf(false) }
     var loadedOnce by remember(x.id) { mutableStateOf(false) }
+    val enterFx = remember(x.id) { CommentEnterState() }
     val scope = rememberCoroutineScope()
     fun more() {
         if (busy) return; busy = true
@@ -226,7 +230,7 @@ val LikeRed = Color(0xFFE5484D)
     }
     Column(Modifier.padding(top = 6.dp)) {
         if (open) Column(Modifier.fillMaxWidth().drawBehind { drawRect(p.l2, size = Size(2.dp.toPx(), size.height)) }.padding(start = 10.dp)) {
-            list.forEach { r -> CommentRow(r, songId, nested = true, parentUser = x.user, onReply = { onReplyOf(r) }, onUser = { onUserOf(r) }, onUserOf = onUserOf) }
+            list.forEach { r -> CommentRow(r, songId, Modifier.commentEnter(r.id, enterFx), nested = true, parentUser = x.user, onReply = { onReplyOf(r) }, onUser = { onUserOf(r) }, onUserOf = onUserOf) }
             if (busy) StatusText("LOADING", Modifier.padding(vertical = 8.dp))
             else if (cursor != -1L) T("加载更多回复", 12, p.s, 600, modifier = Modifier.press { more() }.padding(vertical = 8.dp))
         }

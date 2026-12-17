@@ -1,6 +1,7 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -9,8 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 /**
  * 评论区背景：默认底色 / 自定义背景图 / 当前歌曲封面主色。
@@ -26,8 +30,15 @@ object CommentBg {
     /** 现在真的在画自定义背景图（评论区底色要透明） */
     val image: Boolean get() = mode == 1 && Bg.on
 
-    fun load() { mode = Plat.prefs("ui").getInt("commentBg", 0).coerceIn(0, MODES.size - 1) }
+    /** 评论区动效：评论逐条浮现（设置 → 外观里的开关，默认开） */
+    var enter by mutableStateOf(true)
+
+    fun load() {
+        mode = Plat.prefs("ui").getInt("commentBg", 0).coerceIn(0, MODES.size - 1)
+        enter = Plat.prefs("ui").getBoolean("commentEnter", true)
+    }
     fun set(m: Int) { mode = m; Plat.prefs("ui").edit().putInt("commentBg", m).apply() }
+    fun setEnter(on: Boolean) { enter = on; Plat.prefs("ui").edit().putBoolean("commentEnter", on).apply() }
 }
 
 /** 封面主色配色：深色主题沿用封面沉浸播放页的压暗底 + 白字；浅色主题用同色相的浅底 + 深字，文字对比度都够 */
@@ -77,5 +88,61 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color {
         val modes = CommentBg.availableModes
         ChipRow(modes.map { tr(CommentBg.MODES[it]) }, modes.indexOf(CommentBg.mode).coerceAtLeast(0)) { CommentBg.set(modes[it]) }
         if (CommentBg.mode == 1 && !Bg.on) T(tr("还没有设置自定义背景图，评论区先用默认样式"), 13, p.s, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** 设置里的评论区动效开关 */
+@Composable fun CommentEnterSettings() =
+    SwitchRow("评论区动效", "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来", CommentBg.enter) { CommentBg.setEnter(it) }
+
+/**
+ * 评论逐条进场的记账：同一批出现的评论（打开评论区、切换热门 / 最新、翻到下一页）按先后错开浮现，
+ * 已经浮现过的评论滚出屏幕再滚回来不重播。每个列表（每首歌的热门 / 最新、每层楼的回复）各用一份。
+ */
+internal class CommentEnterState {
+    private val seen = HashSet<Long>()
+    private var batchAt = 0L
+    private var batchN = 0
+
+    /** 第一次见到这条评论返回 true（要播进场），见过的返回 false */
+    fun firstSeen(id: Long): Boolean = seen.add(id)
+
+    /** 这条评论在本批里该等多久再浮现：隔得近的算同一批，往后排；一批最多错开 [MAX_STEPS] 条，后面的一起出 */
+    fun delayFor(now: Long, stepMs: Long): Long {
+        if (now - batchAt > BATCH_GAP_MS) { batchAt = now; batchN = 0 }
+        return stepMs * minOf(batchN++, MAX_STEPS)
+    }
+
+    companion object {
+        const val STEP_MS = 38L
+        const val MAX_STEPS = 8
+        const val BATCH_GAP_MS = 250L
+        const val RISE_DP = 14f
+    }
+}
+
+/**
+ * 评论进场动效：淡入 + 从下面浮上来一点，时长和曲线跟应用的「页面」动效一致（动效速度、外置动效插件都生效）。
+ * 装了带列表瀑布入场的动效插件时，跟其它列表一样走插件的瀑布入场；关掉「评论区动效」或全局关动效时直接显示。
+ */
+@Composable internal fun Modifier.commentEnter(id: Long, st: CommentEnterState): Modifier {
+    val fresh = remember(st, id) { st.firstSeen(id) }
+    if (!CommentBg.enter || AnimStyle.off) return this
+    if (AnimStyle.pluginProfile != null && MotionEffects.listStaggerMs > 0) return cascadeEnter()
+    val prog = remember(st, id) { Animatable(if (fresh) 0f else 1f) }
+    LaunchedEffect(st, id) {
+        if (prog.value >= 1f) return@LaunchedEffect
+        val d = st.delayFor(System.currentTimeMillis(), (CommentEnterState.STEP_MS / Anim.f).toLong())
+        if (d > 0L) delay(d)
+        prog.animateTo(1f, Motion.page())
+    }
+    return graphicsLayer {
+        val v = prog.value
+        if (v < 1f) {
+            alpha = v
+            translationY = (1f - v) * CommentEnterState.RISE_DP.dp.toPx()
+            // 透明度乘到每一笔上，不开离屏图层：楼层回复左边的竖线、引用底色淡入时不会被裁掉
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }
     }
 }
