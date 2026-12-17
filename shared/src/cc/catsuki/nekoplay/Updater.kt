@@ -13,12 +13,16 @@ import org.json.JSONObject
  * 检查更新：
  * - 正式版（默认）：GitHub Release 的最新正式版，版本号比本机新就提示，下载对应平台的安装包
  * - 测试版 nightly：GitHub Pre-release 预发布包，直接下载对应平台的安装包（不再经由 Actions / nightly.link）
+ * 安卓和桌面在应用里直接下载、核对大小和 SHA-256 后调起安装（见 [UpdateDownload]），iOS 仍然打开网页。
  */
 object Updater {
     private const val REPO = "acnekot/NEKOPLAY"
 
-    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载） */
-    class Info(val found: Boolean, val title: String, val notes: String, val url: String?, val page: String)
+    /** 本平台的安装包：size 是 GitHub 记录的字节数（0 = 未知），sha256 来自资产的 digest（老的发布没有就是 null） */
+    class Asset(val name: String, val url: String, val size: Long, val sha256: String?)
+
+    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息 */
+    class Info(val found: Boolean, val title: String, val notes: String, val url: String?, val page: String, val asset: Asset? = null)
 
     private val prefs by lazy { Plat.prefs("update") }
     var nightly by mutableStateOf(false); private set
@@ -54,11 +58,25 @@ object Updater {
     private fun pick(names: List<String>): String? {
         val n = names.map { it.lowercase() }
         val i = when (Plat.impl.name) {
-            "android" -> n.indexOfFirst { it.endsWith(".apk") && "arm64" in it }.takeIf { it >= 0 } ?: n.indexOfFirst { it.endsWith(".apk") }
+            "android" -> return pickAndroid(names, Plat.impl.cpuAbis())
             "ios" -> n.indexOfFirst { it.endsWith(".ipa") }
             else -> return pickDesktop(names, System.getProperty("os.name").orEmpty(), System.getProperty("os.arch").orEmpty())
         }
         return i.takeIf { it >= 0 }?.let { names[it] }
+    }
+
+    /** 安卓按本机首选 ABI 挑 apk：64 位挑 arm64，只支持 32 位的旧手机挑 armv7；不知道 ABI 时照旧先挑 arm64 */
+    internal fun pickAndroid(names: List<String>, abis: List<String>): String? {
+        val n = names.map { it.lowercase() }
+        val apk = { tag: List<String> -> n.indexOfFirst { s -> s.endsWith(".apk") && tag.any { it in s } }.takeIf { it >= 0 } }
+        val arm64 = listOf("arm64", "aarch64"); val armv7 = listOf("armv7", "armeabi")
+        val first = abis.firstOrNull()?.lowercase().orEmpty()
+        val i = when {
+            "arm64" in first -> apk(arm64) ?: apk(armv7)
+            "armeabi" in first -> apk(armv7)
+            else -> apk(arm64)
+        } ?: n.indexOfFirst { it.endsWith(".apk") }.takeIf { it >= 0 }
+        return i?.let { names[it] }
     }
 
     /** 桌面端按系统挑包；macOS 再按本机架构挑 Intel（x64）或 Apple 芯片（arm64）的 dmg */
@@ -80,15 +98,22 @@ object Updater {
         return i.takeIf { it >= 0 }?.let { names[it] }
     }
 
-    private fun pickAsset(o: JSONObject): String? {
+    private fun pickAsset(o: JSONObject): String? = assetOf(o)?.url
+
+    /** 本平台的安装包（名字、下载地址、大小、SHA-256） */
+    private fun assetOf(o: JSONObject): Asset? {
         val assets = o.optJSONArray("assets") ?: JSONArray()
         val names = (0 until assets.length()).map { assets.getJSONObject(it).optString("name") }
-        return pick(names)?.let { n ->
-            (0 until assets.length()).map { assets.getJSONObject(it) }
-                .first { it.optString("name") == n }
-                .optString("browser_download_url")
-                .takeIf { it.isNotEmpty() }
-        }
+        val n = pick(names) ?: return null
+        return toAsset((0 until assets.length()).map { assets.getJSONObject(it) }.first { it.optString("name") == n })
+    }
+
+    /** GitHub 资产 → Asset；digest 形如 "sha256:<64 位十六进制>"，别的格式当没有 */
+    internal fun toAsset(a: JSONObject): Asset? {
+        val url = a.optString("browser_download_url").takeIf { it.isNotEmpty() } ?: return null
+        val sha = a.optString("digest").lowercase().takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
+            ?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+        return Asset(a.optString("name"), url, a.optLong("size", 0L).coerceAtLeast(0L), sha)
     }
 
     suspend fun check(): Info {
@@ -103,7 +128,8 @@ object Updater {
     private suspend fun checkRelease(): Info {
         val o = JSONObject(api("releases/latest"))
         val tag = o.optString("tag_name").removePrefix("v")
-        return Info(PluginSubs.newer(tag, APP_VERSION), "v$tag", o.optString("body").take(1500), pickAsset(o), o.optString("html_url"))
+        val asset = assetOf(o)
+        return Info(PluginSubs.newer(tag, APP_VERSION), "v$tag", o.optString("body").take(1500), asset?.url, o.optString("html_url"), asset)
     }
 
     private suspend fun checkNightly(): Info {
@@ -121,7 +147,8 @@ object Updater {
             baseVer == APP_VERSION -> BuildMeta.COMMIT_TIME == 0L || (pubTime > 0L && pubTime > BuildMeta.COMMIT_TIME + 120)
             else -> false
         }
-        return Info(found, "v$tag", o.optString("body").take(1500), pickAsset(o), o.optString("html_url"))
+        val asset = assetOf(o)
+        return Info(found, "v$tag", o.optString("body").take(1500), asset?.url, o.optString("html_url"), asset)
     }
 
     /**

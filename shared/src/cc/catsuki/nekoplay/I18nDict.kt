@@ -160,6 +160,8 @@ internal object I18nDict {
         "包含新功能与稳定性修复，建议更新体验。" to "Includes new features and stability improvements.",
         "当前为预发布测试通道，直接下载对应平台安装包覆盖安装即可。" to "Beta channel: download your platform package to update in place.",
         "立即下载更新" to "Download Update", "查看详情" to "Release Notes", "跳过此版本" to "Skip Version", "稍后再说" to "Later",
+        "取消下载" to "Cancel Download", "安装更新" to "Install Update", "重新下载" to "Download Again",
+        "正在校验安装包…" to "Verifying package…", "已下载并通过校验，正在打开安装" to "Downloaded and verified, opening installer",
         "打不开浏览器" to "Unable to open browser", "选择语言" to "Select Language",
         // 插件、托盘与二级页补全
         "音源插件" to "Sources", "功能插件" to "Extensions", "已安装" to "Installed", "安装" to "Install", "安装中…" to "Installing…",
@@ -333,6 +335,8 @@ internal object I18nDict {
         "包含新功能与稳定性修复，建议更新体验。" to "新機能と安定性の改善が含まれています。",
         "当前为预发布测试通道，直接下载对应平台安装包覆盖安装即可。" to "テスト版チャンネルです。対応パッケージをダウンロードして上書き更新できます。",
         "立即下载更新" to "今すぐダウンロード", "查看详情" to "詳細を見る", "跳过此版本" to "スキップ", "稍后再说" to "あとで",
+        "取消下载" to "ダウンロードを中止", "安装更新" to "アップデートをインストール", "重新下载" to "再ダウンロード",
+        "正在校验安装包…" to "パッケージを検証中…", "已下载并通过校验，正在打开安装" to "ダウンロードと検証が完了しました。インストーラーを開いています",
         "打不开浏览器" to "ブラウザを開けませんでした", "选择语言" to "言語を選択",
         // プラグイン・トレイ・サブページ
         "音源插件" to "音源プラグイン", "功能插件" to "機能プラグイン", "已安装" to "導入済み", "安装" to "導入", "安装中…" to "導入中…",

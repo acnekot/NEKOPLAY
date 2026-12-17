@@ -216,6 +216,24 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         runCatching { ctx.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .recoverCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+    override fun cpuAbis(): List<String> = Build.SUPPORTED_ABIS.toList()
+    override val canInstallUpdate: Boolean get() = true
+    /** 应用内更新：校验过的 apk 经 FileProvider 交给系统安装界面；安卓 8+ 先要「允许安装未知应用」 */
+    override fun installUpdate(f: File): String? {
+        val newTask = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+        if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    android.net.Uri.parse("package:" + ctx.packageName)).addFlags(newTask))
+            }
+            return "请在系统设置里允许 NEKOPLAY 安装应用，回来后点「安装更新」"
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", f)
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(newTask or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        return null
+    }
     override fun deviceName(): String = runCatching { android.provider.Settings.Global.getString(ctx.contentResolver, "device_name") }.getOrNull()
         ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
