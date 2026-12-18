@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -33,8 +35,8 @@ class YtmPillTest {
         waitForIdle()
         val pill = onNodeWithText("翻译").fetchSemanticsNode().boundsInRoot
         val text = onNodeWithText("翻译", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val msg = "pill=$pill text=$text density=$density"
-        assertTrue(pill.height <= with(density) { 44.dp.toPx() }, msg)
+        val msg = "pill=$pill text=$text density=$density tree=" + onRoot(useUnmergedTree = true).printToString(maxDepth = 40)
+        assertTrue(pill.height in with(density) { 36.dp.toPx() }..with(density) { 44.dp.toPx() }, msg)
         assertTrue(abs(pill.center.y - text.center.y) <= with(density) { 2.dp.toPx() }, msg)
     }
 
@@ -61,7 +63,7 @@ class YtmPillTest {
             val pills = onAllNodesWithText("翻译").fetchSemanticsNodes().map { it.boundsInRoot }
             val msg = "texts=$texts pills=$pills"
             assertTrue(texts.size == 1 && pills.size == 1, msg)
-            assertTrue(pills[0].height <= with(density) { 44.dp.toPx() }, msg)
+            assertTrue(pills[0].height in with(density) { 36.dp.toPx() }..with(density) { 44.dp.toPx() }, msg)
             assertTrue(abs(pills[0].center.y - texts[0].center.y) <= with(density) { 2.dp.toPx() }, msg)
         } finally { Engine.state.value = keep; PlayerLayout.setStyle(0) }
     }
