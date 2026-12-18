@@ -70,7 +70,6 @@ class YtmPlayerTest {
     @Test fun swipeOpensQueueAndPullCloses() {
         TestEnv.init()
         val keep = Engine.state.value
-        val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
         val q = listOf(Track("y1", "Lament Rain", "Ashrount", "A", 165_000, null), Track("y2", "雨后的街角", "林间", "雨季", 198_000, null))
         Engine.state.value = PlayState(queue = q, index = 0, playing = true, format = "mp3", kbps = 192)
         PlayerLayout.setStyle(3)
@@ -83,13 +82,11 @@ class YtmPlayerTest {
             }
             try {
                 s.pump(0, 400)
-                dir?.let { File(it, "ytm-player.png").writeBytes(s.render(400_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
                 // 封面上往上拉：拉开队列，不打开评论、不收起播放页
                 s.swipe(Offset(206f, 300f), Offset(0f, -30f), 8, 420)
                 s.pump(700, 1400)
                 assertTrue(YtmPanel.open, "上拉封面应拉开队列")
                 assertTrue(nav.player && nav.comments == null)
-                dir?.let { File(it, "ytm-queue.png").writeBytes(s.render(1_400_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
                 // 拉开后在封面上往下拉：收回队列
                 s.swipe(Offset(206f, 80f), Offset(0f, 30f), 8, 1420)
                 s.pump(1700, 2400)
@@ -98,7 +95,6 @@ class YtmPlayerTest {
                 // 歌词页
                 nav.lyrics = true
                 s.pump(2420, 3200)
-                dir?.let { File(it, "ytm-lyrics.png").writeBytes(s.render(3_200_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
                 nav.lyrics = false
                 s.pump(3220, 4000)
                 // 收起状态往下拉封面：收起播放页
@@ -137,6 +133,8 @@ class YtmPlayerTest {
             .mapIndexed { i, (a, b) -> LyricLine(i * 6_000L, a, b) }
         LyricCache::class.java.getDeclaredMethod("put", String::class.java, List::class.java).apply { isAccessible = true }.invoke(LyricCache, "ys0", lines)
         val keep = Engine.state.value; val keepPos = Engine.position.value
+        val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
         Engine.state.value = PlayState(queue = q, index = 0, playing = true, format = "flac")
         Engine.position.value = 13_000L
         PlayerLayout.setStyle(3)
@@ -152,9 +150,9 @@ class YtmPlayerTest {
                 try {
                     s.pump(0, 2_000)
                     val img = s.render(2_016_000_000)
-                    dir?.let { File(it, "ytm-$tag.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                    dir?.let { File(it, "ytm2x-$tag.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
                 } finally { s.close() }
             }
-        } finally { srv.stop(0); Engine.state.value = keep; Engine.position.value = keepPos }
+        } finally { srv.stop(0); I18n.set(keepLang); Engine.state.value = keep; Engine.position.value = keepPos }
     }
 }
