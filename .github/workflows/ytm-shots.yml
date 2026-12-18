@@ -17,6 +17,6 @@ jobs:
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
         run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.YtmPlayerTest' --no-daemon
-      - uses: actions/upload-artifact@v4
+      - name: 截图转成文本打进日志
         if: always()
-        with: { name: ytm-shots, path: shots }
+        run: for f in shots/*.png; do echo "==SHOT $(basename $f)"; base64 -w 100 "$f"; echo "==END"; done

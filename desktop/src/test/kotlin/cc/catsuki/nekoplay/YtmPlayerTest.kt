@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 /** YT Music 样式播放页：样式存得住、几何不出界；真的播放页上划拉开队列、下拉收起播放页；三个画面能画出来（设了 SHOT_DIR 时存图） */
 class YtmPlayerTest {
-    @AfterTest fun tearDown() { PlayerLayout.setStyle(0); YtmPanel.open = false }
+    @AfterTest fun tearDown() { TestEnv.init(); PlayerLayout.setStyle(0); YtmPanel.open = false }
 
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {
         var t = fromMs
