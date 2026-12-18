@@ -254,7 +254,7 @@ object Boot {
             Box(Modifier.weight(1f).fillMaxWidth()) {
             // 宽窄屏切换直接切树（取消双树并发 AnimatedContent 淡入淡出，避免拖窗越过 900dp 断点时同时渲染两套播放页/评论页导致卡顿与花屏）
             if (wide) WideLayout() else Column(Modifier.fillMaxSize()) {
-                val hideTop = (Screen.short && nav.player) || (Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow)
+                val hideTop = (Screen.short && nav.player) || (Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow) || (nav.player && YtmPanel.hidesTop())
                 if (chrome == null) androidx.compose.animation.AnimatedVisibility(!hideTop,
                     enter = androidx.compose.animation.expandVertically(Motion.hero()),
                     exit = androidx.compose.animation.shrinkVertically(Motion.hero())) { TopBar() }

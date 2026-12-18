@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.player.sleepSheet
 import cc.catsuki.nekoplay.ui.settings.downloadSheet
@@ -29,7 +30,7 @@ private val YtmDim = Color.White.copy(alpha = .6f)
 
 /** 顶栏中间的胶囊：左边「歌曲」（耳机），右边「歌词」；YT Music 这里是音乐 / 视频，没有视频就换成歌词 */
 @Composable internal fun YtmSwitch(lyrics: Boolean, onPick: (Boolean) -> Unit) {
-    Row(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color.Black.copy(alpha = .35f)).padding(4.dp)) {
+    Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = .35f)).padding(4.dp)) {
         for (ly in listOf(false, true)) {
             val sel = ly == lyrics
             Box(Modifier.size(56.dp, 36.dp).clip(RoundedCornerShape(18.dp)).background(if (sel) Color.White.copy(alpha = .18f) else Color.Transparent)
@@ -165,33 +166,43 @@ private val YtmDim = Color.White.copy(alpha = .6f)
 }
 
 /** 歌词页：顶部迷你播放条（封面由外层飞到左边那格）+ 抓手 + 大字歌词，底部「翻译」悬浮按钮（有译文才显示） */
-@Composable internal fun YtmLyricsPage(t: Track, st: PlayState, showTr: Boolean, toggleTr: () -> Unit) {
-    val nav = LocalNav.current
+/** 迷你播放条：左边留给飞过来的小封面，歌名歌手、播放设备、播放 / 暂停。歌词页和拉到顶的队列共用 */
+@Composable internal fun YtmMiniBar(t: Track, st: PlayState, top: Dp, modifier: Modifier = Modifier, onTap: () -> Unit) {
     val p = c
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(72.dp).background(Color.Black.copy(alpha = .28f)).press { nav.lyrics = false }
-            .pointerInput(Unit) {
-                // 往下划收回到封面页
-                var net = 0f
-                detectVerticalDragGestures(onDragStart = { net = 0f }, onDragEnd = { if (net > 40.dp.toPx()) nav.lyrics = false }) { ch, dy -> ch.consume(); net += dy }
-            }.padding(start = 78.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth().background(p.page).background(Color.Black.copy(alpha = .28f))) {
+        Spacer(Modifier.height(top))
+        Row(Modifier.fillMaxWidth().height(YTM_MINI.dp).press { onTap() }.padding(start = 78.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T(t.title, 16, p.k, 600); T(t.artist, 14, p.s) }
             DeviceBtn(44.dp)
             Box(Modifier.size(48.dp).press(.9f, true) { Ctl.toggle() }, contentAlignment = Alignment.Center) {
                 NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 26.dp, Color.White)
             }
         }
+    }
+}
+
+@Composable internal fun YtmLyricsPage(t: Track, st: PlayState, showTr: Boolean, top: Dp, toggleTr: () -> Unit) {
+    val nav = LocalNav.current
+    Column(Modifier.fillMaxSize()) {
+        YtmMiniBar(t, st, top, Modifier.pointerInput(Unit) {
+            // 往下划收回到封面页
+            var net = 0f
+            detectVerticalDragGestures(onDragStart = { net = 0f }, onDragEnd = { if (net > 40.dp.toPx()) nav.lyrics = false }) { ch, dy -> ch.consume(); net += dy }
+        }) { nav.lyrics = false }
         Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .3f)))
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Box(Modifier.fillMaxSize().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
             val lines by rememberLyricLines(t.id)
-            if (lines?.any { it.tr != null } == true) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).height(48.dp)
-                .clip(RoundedCornerShape(24.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
-                .padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                NIcon(NIcons.globe, 18.dp, if (showTr) Color.White else YtmDim); Spacer(Modifier.width(8.dp))
-                T(tr("翻译"), 15, if (showTr) Color.White else YtmDim, 600)
+            // 翻译按钮：胶囊固定高度，图标和字放在中间
+            if (lines?.any { it.tr != null } == true) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
+                .height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
+                .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NIcon(NIcons.globe, 18.dp, if (showTr) Color.White else YtmDim); Spacer(Modifier.width(8.dp))
+                    T(tr("翻译"), 15, if (showTr) Color.White else YtmDim, 600, lh = 1f)
+                }
             }
         }
     }
