@@ -282,6 +282,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
         AboutRow(NIcons.phone, "系统", devInfo, "复制") { copy("NEKOPLAY ${buildText()}\n$devInfo", "设备信息") }
     }
 
+    item { NavRow("新手向导", "重新走一遍首次打开时的设置向导", null, icon = NIcons.info) { Onboard.open() } }
     item { Group("LINKS") }
     listOf(
         Triple(NIcons.globe, "官网", HOMEPAGE_URL),

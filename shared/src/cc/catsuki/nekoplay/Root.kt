@@ -154,6 +154,7 @@ val LocalNav = staticCompositionLocalOf { Nav() }
 object Boot {
     /** 快速首屏初始化：只加载界面渲染必需的轻量偏好与本地队列 */
     fun initFast() {
+        Onboard.decide()
         AppGraph.current.playerConfig = PlayerConfig(preferredHomePlugin = { UiPref.homePlugin })
         AppGraph.current.initFast { Bg.init(); HomeLayout.init(); reloadPrefs() }
     }
@@ -163,7 +164,7 @@ object Boot {
     /** 重新读一遍设置（启动时、从备份恢复后） */
     fun reloadPrefs() {
         I18n.load(); ThemePref.load(); SkinStore.load(); Typo.load(); Look.load(); LayoutTheme.load(); LyricPref.load(); AnimStyle.load(); UiPref.load(); Vol.load(); Monet.load(); Sleep.load(); DeskLyric.load(); DiscordPref.load(); Debug.load(); Features.load(); PlayerLayout.load(); SidePref.load(); DlPref.load()
-        NotifyButtons.load()
+        NotifyButtons.load(); Onboard.onPrefsReloaded()
         Perf.overlay.value = Plat.prefs("ui").getBoolean("perf", false)
         Store.reloadLiked(); FxStore.init(); HomeLayout.init()
     }
@@ -295,6 +296,7 @@ object Boot {
             SharedHeroHost()
             CatWidgetLayer(hidden = (nav.player && !wide) || nav.queue, bottomGap = if (hasTrack) 150.dp else 90.dp)
             SkinLayersOverlay("global", 100f..399f)
+            OnboardLayer(if (chrome != null) 60.dp else 0.dp)
             if (nav.menu) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { nav.menu = false } })
             AnimatedVisibility(nav.menu, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = if (chrome != null) 54.dp else 59.dp, end = 12.dp),
                 enter = fadeIn(Motion.standard()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .92f else 1f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
