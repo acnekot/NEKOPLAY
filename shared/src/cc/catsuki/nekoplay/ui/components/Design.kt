@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -84,12 +85,16 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
 @Composable fun ChipBtn(label: String, on: Boolean, modifier: Modifier = Modifier, border: Boolean = true, onClick: () -> Unit) {
     val p = c
     val bg = androidx.compose.animation.animateColorAsState(if (on) p.k else Color.Transparent, Motion.standard(), label = "chip")
+    // 选中时文字轻放大 5%，和变色一起过渡（#101 统一风格时丢了，补回）
+    val selA = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "chipSel")
     val skinShape = SkinStore.active()?.defaultShape?.toComposeShape()
     Box(modifier.press(onClick = onClick).height(Sz.CHIP)
         .then(if (skinShape != null) Modifier.clip(skinShape) else Modifier)
         .drawBehind { drawRect(bg.value) }
         .then(if (border) Modifier.nbf(1.dp, p.k) else Modifier)
-        .padding(horizontal = Sz.CHIP_PAD), contentAlignment = Alignment.Center) { T(trKnown(label), Fs.SUB, if (on) p.tagFg else p.k, 700, lines = 1) }
+        .padding(horizontal = Sz.CHIP_PAD), contentAlignment = Alignment.Center) {
+        Box(Modifier.graphicsLayer { val sc = 1f + .05f * selA.value; scaleX = sc; scaleY = sc }) { T(trKnown(label), Fs.SUB, if (on) p.tagFg else p.k, 700, lines = 1) }
+    }
 }
 
 /** 图标按钮：44 的点击热区里放一个图标；关闭用 Sz.ICON_CLOSE，列表行尾的删除用 Sz.ICON_ROW */
