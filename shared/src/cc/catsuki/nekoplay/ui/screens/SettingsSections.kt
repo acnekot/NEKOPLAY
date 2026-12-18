@@ -76,8 +76,6 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             }
         }
     }
-    item { CommentBgSettings() }
-    item { CommentEnterSettings() }
     if (Features.on("motion")) item { NavRow("动效", "简单配置 / 高级曲线与外置动效插件", "${AnimStyle.activeLabel} · ${Anim.labels[Anim.level]}") { nav.push(Page.Tuning) } }
 }
 
@@ -98,6 +96,13 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
             }
         }
     }
+    item {
+        SetLine("当前句位置", "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中") {
+            ChipRow(LyricPref.ANCHORS.map { tr(it) }, LyricPref.anchor) { LyricPref.changeAnchor(it) }
+        }
+    }
+    item { SetLine("歌词对齐", "左对齐或居中排版") { ChipRow(LyricPref.ALIGNS.map { tr(it) }, LyricPref.align) { LyricPref.changeAlign(it) } } }
+    item { SwitchRow("当前句指示条", "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）", LyricPref.accentBar) { LyricPref.accentBar = it; LyricPref.save() } }
     item {
         SetLine("歌词字号", "歌词页、播放页右栏") {
             T("今も頭上を回って輝く", LyricPref.size.toFloat(), p.k, 800)

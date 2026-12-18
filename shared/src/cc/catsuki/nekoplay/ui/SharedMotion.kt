@@ -160,6 +160,25 @@ object SharedHero {
         flight = null
     }
 
+    /** 是否刚武装了同前缀的打开直飞，或正在执行同前缀直飞 */
+    fun hasPendingOrFlight(prefix: String): Boolean {
+        val p = pendingOpen
+        if (p != null && p.key.startsWith(prefix) && System.currentTimeMillis() - p.atMs <= 450L) return true
+        return flight?.key?.startsWith(prefix) == true
+    }
+
+    /** 当前是否满足回飞条件（存在同 key 的目标与源锚点且位置不同） */
+    fun canFlyBack(key: String): Boolean {
+        if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return false
+        val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return false
+        val fromRect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return false
+        return anchors.values.any { entry ->
+            entry.key == key && !entry.isTarget &&
+                entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && it.right > 0f && it.bottom > 0f }
+                    ?.let { isDistinct(fromRect, it) } == true
+        }
+    }
+
     /** 点击源条目或播放条打开目标前武装直飞；传 tag 可在同屏存在多个同 key 封面时精准定位被点击项 */
     fun capture(key: String, url: String? = null, title: String = "", border: Boolean = true, tag: String = "") {
         // 源点容器展开或点线面容器模式生效时由整块容器统一转场，避免再叠一层独立飞封面产生双影卡顿

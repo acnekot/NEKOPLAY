@@ -35,12 +35,15 @@ object PlayerLayout {
     private val PHONE_DEF = mapOf("top" to listOf("device", "tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
     private val PC_DEF = mapOf("info" to emptyList(), "side" to listOf("device", "tr", "like", "dl", "mode", "sleep", "comment", "queue", "more"), "bottom" to emptyList())
 
-    /** 手机竖屏的播放页样式：0 经典 / 1 封面沉浸 / 2 唱片（转动的黑胶 + 五键控制栏，见 DiscLayout.kt） */
-    val STYLES = listOf("经典", "封面沉浸", "唱片")
+    /** 手机竖屏的播放页样式：0 经典 / 1 封面沉浸 / 2 唱片（转动的黑胶 + 五键控制栏，见 DiscLayout.kt）/ 3 YT Music（见 YtmPlayer.kt） */
+    val STYLES = listOf("经典", "封面沉浸", "唱片", "YT Music")
     private var styleIdx by mutableIntStateOf(0)
     val style get() = styleIdx
     val cover get() = style == 1
     val disc get() = style == 2
+    val ytm get() = style == 3
+    /** 播放页用封面主色当背景（封面沉浸、YT Music），主界面顶栏跟着染色 */
+    val tinted get() = style == 1 || style == 3
     /** 旧版只存了 player_cover 开关，一起写上，降级回旧版本时仍是对的样式 */
     fun setStyle(v: Int) { styleIdx = v.coerceIn(0, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_style", styleIdx).putBoolean("player_cover", style == 1).apply() }
     fun useCover(v: Boolean) = setStyle(if (v) 1 else 0)

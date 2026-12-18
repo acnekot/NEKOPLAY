@@ -34,13 +34,14 @@ internal fun coverPal(bg: Color) = Dark.copy(
     bar = bg, tagBg = Color.White, tagFg = bg, hl = Color.White.copy(alpha = .12f), ph = Color.White.copy(alpha = .08f), page = bg, sheet = bg,
 )
 
-/** 播放页套一层封面主色配色（只在开了封面沉浸、并且是手机竖屏布局时） */
+/** 播放页套一层封面主色配色（只在开了封面沉浸 / YT Music、并且是手机竖屏布局时） */
 @Composable fun CoverTheme(content: @Composable () -> Unit) {
-    if (!PlayerLayout.cover || Screen.wide) { content(); return }
+    if (!PlayerLayout.tinted || Screen.wide) { content(); return }
     val url by remember { Now.state.map { it.current?.cover }.distinctUntilChanged() }.collectAsState(Now.state.value.current?.cover)
     var seed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(url) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
-    val bg by animateColorAsState(seed?.let { coverBg(it) } ?: Color(0xFF1C2030), tween(700), label = "coverBg")
+    val ytm = PlayerLayout.ytm
+    val bg by animateColorAsState(seed?.let { if (ytm) ytmBg(it) else coverBg(it) } ?: Color(if (ytm) 0xFF242424 else 0xFF1C2030), tween(700), label = "coverBg")
     SideEffect { CoverTint.bg = bg }
     CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
 }
@@ -52,7 +53,7 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
 @Composable fun CoverBarTint(content: @Composable (bg: Color) -> Unit) {
     val nav = LocalNav.current
     val tint = CoverTint.bg
-    val target = if (nav.player && PlayerLayout.cover && !Screen.wide && tint != null) 1f else 0f
+    val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && tint != null) 1f else 0f
     val f by androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint")
     val base = c; val bar = barBg()
     if (f <= 0f || tint == null) { content(bar); return }
@@ -124,6 +125,7 @@ internal val COVER_LIFT = 24.dp
             Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
                 val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
             }
+                .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true)
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
                 .drawWithContent {
                     drawContent()
