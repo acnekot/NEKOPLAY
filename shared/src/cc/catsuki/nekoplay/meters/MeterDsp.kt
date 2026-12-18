@@ -5,10 +5,9 @@ import kotlin.math.exp
 import kotlin.math.log10
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 import kotlin.math.tan
 
-/* 仪表用的信号处理小件：BS.1770 响度、二阶滤波、波形上色的三段分频、测试信号 */
+/* 仪表用的信号处理小件：BS.1770 响度、二阶滤波、波形上色的三段分频 */
 
 /** 二阶 IIR（直接 II 型转置） */
 internal class Biquad(val b0: Double, val b1: Double, val b2: Double, val a1: Double, val a2: Double) {
@@ -75,24 +74,5 @@ internal class Bands(sr: Int) {
         lp1 = (1 - aLo) * x + aLo * lp1
         lp2 = (1 - aHi) * x + aHi * lp2
         lo = lp1; mid = lp2 - lp1; hi = x - lp2
-    }
-}
-
-/** 截图 / 测试用的合成信号：底鼓 + 和弦 + 镲片噪声，左右声道略有差别 */
-class DemoSignal {
-    private var n = 0L
-    private var seed = 1234567
-    private fun noise(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 9) and 0xFFFF) / 32768f - 1f }
-    fun fill(out: FloatArray, frames: Int, sr: Int) {
-        for (i in 0 until frames) {
-            val t = (n + i).toDouble() / sr
-            val beat = t % 0.5
-            val kick = (sin(2 * PI * (50 + 90 * exp(-beat * 30)) * beat) * exp(-beat * 9)).toFloat() * 0.8f
-            val chord = listOf(220.0, 277.18, 329.63, 440.0, 659.25).sumOf { sin(2 * PI * it * t) }.toFloat() * 0.07f * (0.6f + 0.4f * sin(2 * PI * 0.25 * t).toFloat())
-            val hat = noise() * (exp(-((t + 0.25) % 0.25) * 40)).toFloat() * 0.18f
-            out[i * 2] = kick + chord * 1.1f + hat * 0.6f
-            out[i * 2 + 1] = kick + chord * 0.8f + hat
-        }
-        n += frames
     }
 }

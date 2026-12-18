@@ -28,10 +28,9 @@ import org.json.JSONObject
 object Remote {
     const val CMD_TIMEOUT_MS = 8_000L
     const val MAX_PER_PLUGIN = 8
-    const val MAX_QUEUE = 2000
     val OPS = listOf("play", "pause", "toggle", "next", "prev", "seek", "playItem", "add", "remove", "move", "clearUpcoming", "replace", "mode")
     /** 要在 ops 里写明才算支持的操作（省略 ops 时不包括）：volume = 调那台设备的音量（#107） */
-    val OPT_OPS = listOf("volume")
+    val OPT_OPS = listOf("volume", "replacePage")
     private fun opsOf(a: JSONArray) = (0 until a.length()).map { a.optString(it) }.filter { it in OPS || it in OPT_OPS }.toSet()
 
     class Session(
@@ -144,9 +143,11 @@ object Remote {
         var items = cur.items
         val queue: List<Track> = if (qa != null) {
             val ia = o.optJSONArray("items")
-            val n = minOf(qa.length(), MAX_QUEUE)
+            val n = qa.length()
             items = (0 until n).map { ia?.optString(it)?.takeIf { x -> x.isNotEmpty() } ?: "i$it" }
-            (0 until n).map { trackOf(s, qa.optJSONObject(it) ?: JSONObject(), items[it]) }
+            // 完整保留序号与队列项 ID，只有访问某一页时才解析该页曲目。
+            val keys = items
+            RemoteTracks(n) { i -> trackOf(s, qa.optJSONObject(i) ?: JSONObject(), keys[i]) }
         } else cur.state.queue
         val item = o.optString("itemId").takeIf { it.isNotEmpty() && it != "null" }
         var index = item?.let { items.indexOf(it) }?.takeIf { it >= 0 } ?: o.optInt("index", cur.state.index)
@@ -154,7 +155,7 @@ object Remote {
         // 只有当前曲目、没有队列（比如事件里的快照）：先把它当成一首的队列
         if (q.isEmpty()) o.optJSONObject("track")?.let { q = listOf(trackOf(s, it, item ?: "i0")); items = listOf(item ?: "i0"); index = 0 }
         val playing = o.optBoolean("playing", cur.state.playing)
-        val st = PlayState(queue = q, index = index.coerceIn(-1, q.lastIndex), playing = playing, loading = o.optBoolean("loading", false),
+        val st = PlayState(queue = q, index = index.takeIf { it in q.indices } ?: -1, playing = playing, loading = o.optBoolean("loading", false),
             mode = PlayerSnapshot.modeOf(o.optString("mode")) ?: cur.state.mode, want = playing)
         val dur = o.optLong("duration", st.current?.durationMs ?: 0L)
         val vol = o.optDouble("volume", Double.NaN).takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0f, 1f) ?: cur.volume
@@ -182,6 +183,7 @@ object Remote {
             val o = active.value; target = key?.takeIf { k -> sessions.value.any { it.key == k } }; refresh(); o to active.value
         }
         if (old?.key == new?.key) return
+        replacing?.cancel()
         old?.let { hook(it, "onSessionTarget", JSONObject().put("session", it.sid).put("selected", false)) }
         new?.let { hook(it, "onSessionTarget", JSONObject().put("session", it.sid).put("selected", true)) }
     }
@@ -190,6 +192,25 @@ object Remote {
     }
 
     /** 把命令转给发布这个会话的插件；断开时不发（也不落到本机），只提示 */
+    private var replacing: Job? = null
+
+    fun replace(a: Session, tracks: List<Track>, start: Int, shuffle: Boolean) {
+        replacing?.cancel()
+        replacing = scope.launch {
+            val queue = if (shuffle) tracks.shuffled() else tracks
+            val index = if (shuffle) 0 else start.coerceIn(0, queue.lastIndex)
+            val paged = "replacePage" in a.ops && queue.size > REMOTE_PAGE
+            for (cmd in remotePages(queue, index, shuffle, paged)) {
+                val target = active.value?.takeIf { it.key == a.key } ?: break
+                if (!isActive || !target.connected) {
+                    if (isActive) notice.value = tr("设备已断开，这次操作没有发出") + "：${a.name}"
+                    break
+                }
+                if (!deliver(target, cmd)) break
+            }
+        }
+    }
+
     fun send(a: Session, c: JSONObject) {
         val op = c.optString("op")
         if (!a.connected && op != "action") { notice.value = tr("设备已断开，这次操作没有发出") + "：${a.name}"; return }
@@ -203,19 +224,26 @@ object Remote {
             sessions.value = sessions.value.map { if (it.key == a.key) it.with(position = c.optLong("position"), posAt = System.currentTimeMillis()) else it }
             refresh()
         }
-        scope.launch {
-            val p = src(a.pid)
-            val r = if (p == null || !p.start() || !p.has("onRemoteCommand")) null
-                else withTimeoutOrNull(CMD_TIMEOUT_MS) {
-                    runCatching { p.call("onRemoteCommand", JSONObject(c.toString()).put("session", a.sid)) }.getOrElse { JSONObject().put("ok", false).put("message", it.message) }
-                }
-            val o = r as? JSONObject
-            when {
-                r == null -> notice.value = tr("设备没有回应") + "：${a.name}"
-                o?.optBoolean("ok", true) == false -> notice.value = o.optString("message").ifEmpty { tr("设备没有执行这个操作") + "：${a.name}" }
-            }
-            o?.optJSONObject("snapshot")?.let { snap -> p?.let { runCatching { update(it, a.sid, JSONObject().put("snapshot", snap)) } } }
+        scope.launch { deliver(a, c) }
+    }
+
+    private suspend fun deliver(a: Session, c: JSONObject): Boolean {
+        if (c.optString("op") !in a.ops && c.optString("op") != "action") {
+            notice.value = tr("这台设备不支持这个操作") + "：${a.name}"
+            return false
         }
+        val p = src(a.pid)
+        val r = if (p == null || !p.start() || !p.has("onRemoteCommand")) null
+            else withTimeoutOrNull(CMD_TIMEOUT_MS) {
+                runCatching { p.call("onRemoteCommand", c.put("session", a.sid)) }.getOrElse { JSONObject().put("ok", false).put("message", it.message) }
+            }
+        val o = r as? JSONObject
+        when {
+            r == null -> notice.value = tr("设备没有回应") + "：${a.name}"
+            o?.optBoolean("ok", true) == false -> notice.value = o.optString("message").ifEmpty { tr("设备没有执行这个操作") + "：${a.name}" }
+        }
+        o?.optJSONObject("snapshot")?.let { snap -> p?.let { runCatching { update(it, a.sid, JSONObject().put("snapshot", snap)) } } }
+        return r != null && o?.optBoolean("ok", true) != false
     }
 
     fun json(a: Session) = JSONObject().put("session", a.sid).put("name", a.name).put("connected", a.connected)
@@ -269,16 +297,13 @@ object Ctl {
     fun enqueueNext(t: Track) = route({ Engine.enqueueNext(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "current") }
     fun clearUpcoming() = route({ Engine.clearUpcoming() }) { op("clearUpcoming") }
     /** 整队替换；src 不给时按当前页面猜来源，记进「历史播放」（#106，远程控制时不记） */
-    fun playList(list: List<Track>, start: Int, shuffle: Boolean = false, src: QueueSrc? = null) = route({
+    fun playList(list: List<Track>, start: Int, shuffle: Boolean = false, src: QueueSrc? = null) {
+        if (list.isEmpty()) return
+        cur()?.let { Remote.replace(it, list, start, shuffle); return }
         val prev = Engine.state.value.index
         Engine.playList(list, start, shuffle)
         val st = Engine.state.value
         QueueHistory.record(src ?: QueueSrc.fromPage(QueueHistory.nav?.stack?.lastOrNull()), st.queue, st.index, prev, gen = st.queueGen)
-    }) {
-        if (list.isEmpty()) return@route null
-        val l = (if (shuffle) list.shuffled() else list).take(Remote.MAX_QUEUE)
-        op("replace").put("tracks", JSONArray(l.map { enc(it) })).put("index", if (shuffle) 0 else start.coerceIn(0, l.lastIndex))
-            .apply { if (shuffle) put("mode", "shuffle") }
     }
     fun startFm(onError: (String) -> Unit = {}) = route({ Engine.startFm(onError) }) { null }
     fun fmTrash() = route({ Engine.fmTrash() }) { null }

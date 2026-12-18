@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 /**
  * 队列从哪来（#106）：歌单、专辑、歌手、日推、搜索……
@@ -66,9 +64,6 @@ data class QueueEntry(val src: QueueSrc, val tracks: List<Track>, val index: Int
  */
 object QueueHistory {
     const val MAX = 20
-    /** 每条最多存多少首，防止几千首的歌单把文件撑太大 */
-    const val MAX_TRACKS = 1000
-
     val entries = MutableStateFlow<List<QueueEntry>>(emptyList())
     /** 当前队列的来源 */
     val current = MutableStateFlow<QueueSrc?>(null)
@@ -84,23 +79,17 @@ object QueueHistory {
     @Volatile var nav: Nav? = null
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val file by lazy { File(Plat.impl.filesDir, "queue_history.json") }
+    private val archive by lazy { QueueArchive(Plat.impl.filesDir) }
     private var loaded = false
 
     @Synchronized fun ensureLoaded() {
         if (loaded) return
         loaded = true
         runCatching {
-            if (!file.exists()) return
-            val o = JSONObject(file.readText())
-            current.value = o.optJSONObject("cur")?.let { QueueSrc.fromJson(it) }
-            entries.value = o.optJSONArray("list")?.let { a ->
-                (0 until a.length()).map { a.getJSONObject(it) }.map { e ->
-                    val ts = e.optJSONArray("t")?.let { t -> (0 until t.length()).map { Track.fromJson(t.getJSONObject(it)) } } ?: emptyList()
-                    QueueEntry(QueueSrc.fromJson(e.getJSONObject("s")), ts, e.optInt("i"), e.optLong("at"))
-                }
-            } ?: emptyList()
-        }
+            val (src, list) = archive.read()
+            current.value = src
+            entries.value = list
+        }.logFailure("QueueHistory.load")
     }
 
     /**
@@ -114,7 +103,7 @@ object QueueHistory {
         val prev = current.value
         var list = entries.value
         if (prev != null && prevIndex >= 0) list = list.map { if (it.src.key == prev.key) it.copy(index = prevIndex) else it }
-        val e = QueueEntry(src, q.take(MAX_TRACKS), index.coerceIn(0, minOf(q.size, MAX_TRACKS) - 1), now)
+        val e = QueueEntry(src, q, index.coerceIn(0, q.lastIndex), now)
         list = (listOf(e) + list.filter { it.src.key != src.key }).take(MAX)
         entries.value = list
         current.value = src
@@ -124,7 +113,8 @@ object QueueHistory {
     }
 
     private var syncing = false
-    private var pendingWrite = 0L
+    private var dirty = false
+    private var pending: kotlinx.coroutines.Job? = null
     /** 跟着播放同步当前那条（播到第几首、队列里加删的歌），停 3 秒后才落盘 */
     fun startSync() {
         if (syncing) return
@@ -140,7 +130,7 @@ object QueueHistory {
     @Synchronized internal fun flushSync() {
         if (!loaded) return
         sync(Engine.state.value)
-        if (pendingWrite != 0L) save(immediate = true)
+        if (dirty || pending?.isActive == true) save(immediate = true)
     }
 
     @Synchronized internal fun migrateLocalIds(ids: LocalIds) {
@@ -158,9 +148,9 @@ object QueueHistory {
         if (!owns(st) || st.fm || st.mode == Mode.HEARTBEAT || st.queue.isEmpty()) return false
         val list = entries.value
         val head = list.firstOrNull()?.takeIf { it.src.key == cur.key } ?: return false
-        val q = st.queue.take(MAX_TRACKS)
-        if (head.index == st.index.coerceIn(0, q.lastIndex) && head.tracks == q) return false
-        pendingWrite = nextWriteVersion()
+        val q = st.queue
+        if (head.index == st.index && head.tracks == q) return false
+        dirty = true
         entries.value = listOf(head.copy(tracks = q, index = st.index.coerceIn(0, q.lastIndex))) + list.drop(1)
         return true
     }
@@ -175,17 +165,16 @@ object QueueHistory {
     @Synchronized fun clear() { entries.value = emptyList(); current.value = null; save() }
 
     @Synchronized private fun save(immediate: Boolean = false) {
-        val o = JSONObject().put("cur", current.value?.toJson())
-            .put("list", JSONArray(entries.value.map { e -> JSONObject().put("s", e.src.toJson()).put("i", e.index).put("at", e.at).put("t", JSONArray(e.tracks.map { it.toJson() })) }))
-        val v = nextWriteVersion()
-        pendingWrite = v
+        val snapshot = entries.value
+        val src = current.value
+        val version = nextWriteVersion()
+        dirty = false
+        pending?.cancel()
         val write = {
-            runCatching {
-                if (file.writeTextAtomicIfNewer(v, o.toString())) synchronized(this) {
-                    if (pendingWrite == v) pendingWrite = 0L
-                }
+            runCatching { archive.write(version, src, snapshot) }.onFailure {
+                synchronized(this) { dirty = true }
             }.logFailure("QueueHistory.save")
         }
-        if (immediate) write() else io.launch { write() }
+        pending = if (immediate) { write(); null } else io.launch { write() }
     }
 }

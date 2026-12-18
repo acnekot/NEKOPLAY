@@ -9,15 +9,14 @@ import kotlinx.coroutines.launch
  */
 internal object EngineHistory {
     private val stack = ArrayDeque<Int>()
-    private const val MAX = 64
 
     fun clear() = stack.clear()
 
-    fun push(index: Int) {
+    fun push(index: Int, queueSize: Int = 64) {
         if (index < 0) return
         if (stack.lastOrNull() == index) return
         stack.addLast(index)
-        while (stack.size > MAX) stack.removeFirst()
+        while (stack.size > maxOf(64, queueSize)) stack.removeFirst()
     }
 
     fun popValid(size: Int, current: Int): Int? {
@@ -42,9 +41,16 @@ internal object EngineHistory {
 
     fun pickNextShuffle(size: Int, current: Int): Int {
         if (size <= 1) return 0
-        val recent = stack.takeLast(minOf(4, (size - 2).coerceAtLeast(0))).toSet() + current
-        val pool = (0 until size).filter { it !in recent }.ifEmpty { (0 until size).filter { it != current } }
-        return pool.random()
+        // 在可用序号中均匀抽样，再跳过至多五个禁用位置，无需构建整张候选表。
+        val excluded = mutableSetOf<Int>()
+        if (current in 0 until size) excluded += current
+        for (i in stack.lastIndex downTo maxOf(0, stack.size - 4)) {
+            if (excluded.size >= size - 1) break
+            if (stack[i] in 0 until size) excluded += stack[i]
+        }
+        var pick = kotlin.random.Random.nextInt(size - excluded.size)
+        for (skip in excluded.sorted()) if (pick >= skip) pick++
+        return pick
     }
 
     fun size(): Int = stack.size

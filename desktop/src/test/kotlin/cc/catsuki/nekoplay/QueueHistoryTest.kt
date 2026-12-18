@@ -61,9 +61,9 @@ class QueueHistoryTest {
         repeat(QueueHistory.MAX + 5) { QueueHistory.record(QueueSrc("album", "a$it", "A$it"), tracks("x$it", 1), 0) }
         assertEquals(QueueHistory.MAX, QueueHistory.entries.value.size)
         assertEquals("a${QueueHistory.MAX + 4}", QueueHistory.entries.value.first().src.id)
-        val big = QueueHistory.record(pl, tracks("b", QueueHistory.MAX_TRACKS + 50), QueueHistory.MAX_TRACKS + 10)
-        assertEquals(QueueHistory.MAX_TRACKS, big.first().tracks.size)
-        assertEquals(QueueHistory.MAX_TRACKS - 1, big.first().index)
+        val big = QueueHistory.record(pl, tracks("b", 3050), 3010)
+        assertEquals(3050, big.first().tracks.size)
+        assertEquals(3010, big.first().index)
         // 空队列不记
         assertEquals(big, QueueHistory.record(album, emptyList(), 0))
         QueueHistory.remove(pl.key)

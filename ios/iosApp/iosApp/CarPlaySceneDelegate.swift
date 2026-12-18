@@ -157,7 +157,9 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
         let q = CarPlayBridge.shared.queue()
         if q.isEmpty { return [] }
         let curIdx = Int(CarPlayBridge.shared.currentIndex())
-        let items = q.enumerated().map { (idx, t) -> CPListItem in
+        let base = Int(CarPlayBridge.shared.queueStart())
+        let items = q.enumerated().map { (offset, t) -> CPListItem in
+            let idx = base + offset
             let item = CPListItem(text: t.title, detailText: t.artist)
             item.isPlaying = (idx == curIdx)
             loadArtwork(urlString: t.coverUrl, into: item)
@@ -168,7 +170,7 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
             }
             return item
         }
-        return [CPListSection(items: items, header: "当前队列 · \(q.count) 首", sectionIndexTitle: nil)]
+        return [CPListSection(items: items, header: "当前队列 · \(CarPlayBridge.shared.queueSize()) 首", sectionIndexTitle: nil)]
     }
 
     // MARK: - 子页面：歌单曲目 / 每日推荐

@@ -92,6 +92,17 @@ class RemoteSessionTest {
         assertTrue(Remote.notice.value!!.contains(tr("远端会话已关闭，已切回本机")))
     }
 
+    @Test fun lateRemoteSelectionSurvivesSnapshotAndPaging() = runBlocking<Unit> {
+        val s = Plugins.importAll(plugin("player.remote"))
+        val queue = JSONArray(List(2501) { JSONObject().put("title", "Song$it") })
+        val snapshot = JSONObject().put("queue", queue).put("index", 2304)
+        Remote.register(s, JSONObject().put("name", "Test").put("snapshot", snapshot))
+        val remote = Remote.sessions.value.single()
+        assertEquals("Song2304", remote.state.current?.title)
+        assertEquals("i2304", remote.items[2304])
+        assertEquals(2501, remote.state.queue.size)
+    }
+
     @Test fun unregisterAndPermission() = runBlocking<Unit> {
         assertFailsWith<Exception> { Plugins.importAll(plugin("storage")).call("reg", JSONObject().put("name", "x")) }
         Plugins.delete("_r57")

@@ -67,7 +67,13 @@ object CarPlayBridge {
 
     fun recents(): List<CarPlayTrack> = Store.recents.value.take(50).map { it.toCp() }
 
-    fun queue(): List<CarPlayTrack> = Engine.state.value.queue.take(100).map { it.toCp() }
+    fun queueStart(): Int = Engine.state.value.let { queueWindowStart(it.queue.size, it.index, 100) }
+    fun queueSize(): Int = Engine.state.value.queue.size
+    fun queue(): List<CarPlayTrack> {
+        val st = Engine.state.value
+        val start = queueWindowStart(st.queue.size, st.index, 100)
+        return st.queue.subList(start, minOf(start + 100, st.queue.size)).map { it.toCp() }
+    }
 
     fun currentIndex(): Int = Engine.state.value.index
 

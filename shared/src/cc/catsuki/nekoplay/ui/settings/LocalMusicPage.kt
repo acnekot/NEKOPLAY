@@ -89,13 +89,27 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
             LocalSeg.SCAN -> {
                 item {
                     Column {
-                        T(tr(if (Plat.isDesktop) "扫描「音乐」文件夹里的歌（mp3 / flac / m4a / ogg / wav …）" else "读取手机媒体库里的歌，同名 .lrc 会当作歌词"), 13, p.s, lines = 2)
+                        if (Plat.isDesktop) {
+                            T(LocalMusic.folder.ifBlank { tr("音乐文件夹") }, 13, p.s, lines = 2)
+                            fun choose(path: String) {
+                                if (LocalMusic.scanning) return
+                                scope.launch {
+                                    runCatching { LocalMusic.changeFolder(path) }.onFailure { nav.toast = "扫描失败：${it.message}" }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlineBtn("选择目录") {
+                                    Plat.impl.pickFolder(LocalMusic.folder.ifBlank { null }) { it?.let(::choose) }
+                                }
+                                if (LocalMusic.folder.isNotBlank()) OutlineBtn("恢复默认") { choose("") }
+                            }
+                        } else T(tr("读取手机媒体库里的歌，同名 .lrc 会当作歌词"), 13, p.s, lines = 2)
                         Spacer(Modifier.height(14.dp))
                         ActionRow {
                             if (!granted) PrimaryBar("允许读取音乐", NIcons.chevronRight, Modifier.weight(1f)) { ask() }
                             else {
                                 if (scanned.isNotEmpty()) { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(scanned, 0) }; Spacer(Modifier.width(10.dp)) }
-                                OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }; nav.toast = "找到 ${LocalMusic.list.value.size} 首" } }
+                                OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }.onSuccess { nav.toast = "找到 ${LocalMusic.list.value.size} 首" } } }
                             }
                         }
                         Spacer(Modifier.height(12.dp)); Rule()

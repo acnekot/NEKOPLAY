@@ -83,7 +83,7 @@ import kotlin.math.roundToInt
         }
         val net = main != null
         if (net && liked != null) item { ListRow({ LikedCover(liked.cover, 56.dp, Modifier.heroAnchor("pl:${liked.id}", liked.cover, "我喜欢")) }, "我喜欢", "${two(liked.count)} 首") { SharedHero.capture("pl:${liked.id}", liked.cover, "我喜欢"); nav.push(Page.Detail("liked", liked.id, "我喜欢", liked.cover)) } }
-        item { ListRow({ RecentCover(rec.firstOrNull()?.cover, 56.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", listMeta(rec)) { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
+        item { ListRow({ RecentCover(rec.firstOrNull()?.cover, 56.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
         // 本地下载和本机扫到的歌合成一个入口，进去再分「全部 / 下载 / 本机」
         if (Features.on("dl") || Features.on("local")) item { ListRow({ IconCover(NIcons.disc, 56.dp) }, "本地音乐", localMeta()) { nav.push(Page.Local) } }
         if (Features.on("stats")) item { ListRow({ IconCover(NIcons.chart, 56.dp) }, "听歌统计", statsMeta()) { nav.push(Page.Stats) } }
@@ -228,7 +228,12 @@ import kotlin.math.roundToInt
         }
     }
     val isRecent = p.kind == "recent"
-    val recentEntries by Store.recentEntries.collectAsState()
+    val history by Store.recentEntries.collectAsState()
+    var visible by remember(p.id) { mutableIntStateOf(RecentPages.PAGE_SIZE) }
+    val searchAll = nav.pageFilterOn && nav.pageFilterQuery.isNotBlank()
+    val recentEntries by produceState<List<RecentEntry>>(emptyList(), isRecent, history, visible to searchAll) {
+        if (isRecent) value = withContext(Dispatchers.IO) { history.take(if (searchAll) history.size else visible) }
+    }
     val dayGroups = remember(isRecent, recentEntries) { if (isRecent) Store.groupRecentByDay(recentEntries) else emptyList() }
     var collapsedDays by remember(p.id) { mutableStateOf(emptySet<String>()) }
     val orderRev by PlaylistOrder.rev.collectAsState()
@@ -241,6 +246,21 @@ import kotlin.math.roundToInt
     val fq = if (filterOn) nav.pageFilterQuery else ""
     val filtering = filterOn && fq.isNotBlank()
     val hitIdx = remember(list, fq, filtering) { if (filtering) TrackFilter.indices(list, fq) else null }
+    // 分页只影响展示。播放整份历史、整天或指定行时按完整分组计算位置。
+    val playScope = rememberCoroutineScope()
+    var playJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun playHistory(day: String? = null, row: Int? = null, shuffle: Boolean = false) {
+        playJob?.cancel()
+        playJob = playScope.launch {
+            val (queue, start) = withContext(Dispatchers.IO) {
+                val groups = Store.groupRecentByDay(history)
+                val group = groups.firstOrNull { it.day == day }
+                if (group != null && row == null) group.entries.map { it.track } to 0
+                else groups.flatMap { g -> g.entries.map { it.track } } to ((group?.startIndex ?: 0) + (row ?: 0))
+            }
+            if (start in queue.indices) Ctl.playList(queue, start, shuffle)
+        }
+    }
     val dls = rememberLazyListState()
     LaunchedEffect(filterOn) { if (filterOn && dls.firstVisibleItemIndex > 0) dls.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
@@ -264,7 +284,7 @@ import kotlin.math.roundToInt
                         T(trKnown(p.title), 24, w = 800, lines = 2, lh = 1.25f)
                         Spacer(Modifier.height(4.dp))
                         val metaText = when {
-                            isRecent -> if (recentEntries.isEmpty()) "00 条" else "${two(recentEntries.size)} 条 · ${dayGroups.size} 天 · ${fmt(recentEntries.sumOf { it.track.durationMs })}"
+                            isRecent -> if (recentEntries.isEmpty()) "00 条" else "${two(history.size)} 条 · ${fmt((history as? RecentPages)?.duration ?: history.sumOf { it.track.durationMs })}"
                             tracks == null -> "LOADING"
                             else -> listMeta(list)
                         }
@@ -278,8 +298,9 @@ import kotlin.math.roundToInt
                 }
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
-                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
+                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { if (isRecent) playHistory() else Ctl.playList(list, 0) }
+                    Spacer(Modifier.width(10.dp))
+                    OutlineBtn("随机播放") { if (isRecent) playHistory(shuffle = true) else Ctl.playList(list, 0, shuffle = true) }
                     if (!isRecent && list.isNotEmpty() && Features.on("dl")) {
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.size(48.dp).press(.96f, true) {
@@ -318,7 +339,7 @@ import kotlin.math.roundToInt
                         grp = grp,
                         collapsed = collapsed,
                         onToggle = { collapsedDays = if (collapsed) collapsedDays - grp.day else collapsedDays + grp.day },
-                        onPlayDay = { Ctl.playList(grp.entries.map { it.track }, 0) },
+                        onPlayDay = { playHistory(grp.day) },
                     )
                 }
                 if (!collapsed) {
@@ -328,10 +349,13 @@ import kotlin.math.roundToInt
                         contentType = { "track" },
                     ) { (i, e) ->
                         TrackRow(e.track, st.current?.id == e.track.id, label = Store.timeLabel(e.playedAt), onLong = { trackActions(nav, e.track) }) {
-                            Ctl.playList(list, grp.startIndex + i)
+                            playHistory(grp.day, i)
                         }
                     }
                 }
+            }
+            if (!searchAll && recentEntries.size < history.size) item {
+                LaunchedEffect(recentEntries.size) { visible = recentEntries.size + RecentPages.PAGE_SIZE }
             }
         } else {
             val rows = hitIdx ?: list.indices.toList()

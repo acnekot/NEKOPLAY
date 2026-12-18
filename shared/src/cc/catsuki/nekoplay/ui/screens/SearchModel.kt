@@ -34,9 +34,9 @@ internal class SearchRes(
     fun stopped() = SearchRes(type, tracks, albums, artists, playlists, users, mine, page, false)
 }
 
-/** 本地已有的歌单（主账号 + 其它音源曲库）里按名字匹配，最多 20 个 */
-internal fun myPlaylists(k: String, all: List<Playlist> = Store.playlists.value): List<Playlist> {
+/** 本地已有的歌单（本地自建 + 主账号 + 其它音源曲库），离线也能搜索 */
+internal fun myPlaylists(k: String, all: List<Playlist> = LocalLib.asPlaylists() + Store.playlists.value + PluginStore.playlists.value.values.flatten()): List<Playlist> {
     val q = k.trim().lowercase()
     if (q.isEmpty()) return emptyList()
-    return all.filter { it.name.lowercase().contains(q) }.take(20)
+    return all.filter { it.name.lowercase().contains(q) }.distinctBy { it.id }
 }

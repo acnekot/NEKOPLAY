@@ -86,7 +86,7 @@ object Engine {
         val ni = queuedIndex; queuedIndex = -1
         val s = state.value
         if (ni !in s.queue.indices) return
-        if (s.mode == Mode.SHUFFLE && s.index >= 0) EngineHistory.push(s.index)
+        if (s.mode == Mode.SHUFFLE && s.index >= 0) EngineHistory.push(s.index, s.queue.size)
         reportPrev()
         val t = s.queue[ni]
         val media = checkNotNull(queuedMedia); queuedMedia = null
@@ -192,7 +192,7 @@ object Engine {
     fun playAt(i: Int) {
         val s = state.value
         if (i in s.queue.indices) {
-            if (s.mode == Mode.SHUFFLE && s.index >= 0 && s.index != i) EngineHistory.push(s.index)
+            if (s.mode == Mode.SHUFFLE && s.index >= 0 && s.index != i) EngineHistory.push(s.index, s.queue.size)
             errStreak = 0; load(i, true)
         }
     }
@@ -310,7 +310,7 @@ object Engine {
             return
         }
         val target = if (s.mode == Mode.SHUFFLE) {
-            if (s.index >= 0) EngineHistory.push(s.index)
+            if (s.index >= 0) EngineHistory.push(s.index, s.queue.size)
             EngineHistory.pickNextShuffle(s.queue.size, s.index)
         } else (s.index + 1) % s.queue.size
         load(target, true)
@@ -386,6 +386,7 @@ object Engine {
 
     fun savePosition() {
         QueueHistory.flushSync()
+        Store.flushRecentsSync()
         val s = state.value
         if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value)
     }
