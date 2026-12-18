@@ -92,12 +92,6 @@ object TaskbarLyric {
         kv.edit().putBoolean("tb_lyric_marquee", v).apply()
     }
 
-    fun updateWinOffsetX(v: Int) {
-        ensureLoaded()
-        winOffsetX = v
-        kv.edit().putInt("tb_lyric_wx", v).apply()
-    }
-
     /** 设已唱颜色；传空串恢复默认，非法的值忽略 */
     fun updateSungColor(hex: String) {
         ensureLoaded()

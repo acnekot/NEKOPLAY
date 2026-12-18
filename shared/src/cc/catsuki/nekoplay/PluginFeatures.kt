@@ -102,9 +102,6 @@ object PluginFeatures {
     /** 这台设备现在报给插件的能力 */
     fun current(): List<String> = BASE + CONDITIONAL.filter { it.on() }.map { it.name }
 
-    /** 某个平台最多会报出的能力（插件仓冒烟测试按桌面端跑） */
-    fun forPlatform(platform: String): List<String> = BASE + CONDITIONAL.filter { platform in it.platforms }.map { it.name }
-
     /** 导出成 docs/plugin-features.json 的内容：键的顺序固定，每个能力一行，方便看 diff */
     fun exportText(): String {
         fun q(v: String) = JSONObject.quote(v)

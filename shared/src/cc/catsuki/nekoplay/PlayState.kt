@@ -29,3 +29,7 @@ internal object EngineQueueOps {
         return s.copy(queue = q, index = cur)
     }
 }
+
+/** 给行数有限的显示设备保留当前曲目及其前后文。 */
+internal fun queueWindowStart(size: Int, index: Int, window: Int): Int =
+    (index - window / 2).coerceIn(0, (size - window).coerceAtLeast(0))

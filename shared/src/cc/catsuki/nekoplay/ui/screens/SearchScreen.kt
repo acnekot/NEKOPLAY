@@ -74,18 +74,21 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
     fun saveHistory(l: List<String>) { history = l; prefs.edit().putString("history", l.joinToString("\n")).apply() }
     fun run(k: String, t: Int) {
         SearchSource.fix()
-        if (SearchSource.options.isEmpty()) { nav.toast = "没有可用的音源：到 设置 → 插件 导入"; return }
-        busy = true; res = null; type = t
         job?.cancel()
+        val kind = if (SearchSource.options.isEmpty()) "playlist" else SEARCH_KINDS[t]
+        type = SEARCH_KINDS.indexOf(kind)
+        val initial = SearchRes(type, mine = if (kind == "playlist") myPlaylists(k) else emptyList())
+        res = initial
+        busy = false
+        val pid = SearchSource.plugin ?: return
+        if (kind !in Plugins.get(pid)?.searchTypes.orEmpty()) return
+        busy = true
         job = scope.launch {
             try {
-                val pid = SearchSource.plugin ?: throw SourceError("没有可用的音源", ErrCode.NOT_FOUND)
-                val kind = SEARCH_KINDS[t]
-                if (kind !in (Plugins.get(pid)?.searchTypes ?: emptySet())) { nav.toast = "${Plugins.nameOf(pid)}不支持搜${SEARCH_TYPES[t]}"; res = SearchRes(t); busy = false; return@launch }
                 @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind) as List<Any>
-                res = SearchRes(t, mine = if (kind == "playlist") myPlaylists(k) else emptyList()).plus(v, kind, 1)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { nav.toast = "搜索失败：${e.message}"; res = SearchRes(t) }
-            busy = false
+                if (isActive) res = initial.plus(v, kind, 1)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (isActive) nav.toast = "搜索失败：${e.message}" }
+            if (isActive) busy = false
         }
     }
     /** 滚到底时拉下一页 */
@@ -97,7 +100,7 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
             try { @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind, r.page + 1) as List<Any>; if (res === r) res = r.plus(v, kind, r.page + 1) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { if (res === r) res = r.stopped() }
-            busy = false
+            if (isActive) busy = false
         }
     }
     fun go(text: String = q) {
@@ -129,14 +132,14 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
             itemsIndexed(SearchSource.options) { _, (l, key) ->
                 val on = key == SearchSource.key
                 SmallBtn(l, on = on, color = p.s, hit = false) {
-                    if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), if (SEARCH_KINDS[type] !in (Plugins.get(key)?.searchTypes ?: emptySet())) 0 else type) }
+                    if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), if (SEARCH_KINDS[type] != "playlist" && SEARCH_KINDS[type] !in (Plugins.get(key)?.searchTypes ?: emptySet())) 0 else type) }
                 }
             }
         }
         LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // 只列出当前来源能搜的类型
+            // 歌单始终可以在本机搜索
             val kinds = SearchSource.plugin?.let { Plugins.get(it)?.searchTypes } ?: emptySet()
-            items(SEARCH_TYPES.indices.filter { SEARCH_KINDS[it] in kinds }) { i ->
+            items(SEARCH_TYPES.indices.filter { SEARCH_KINDS[it] == "playlist" || SEARCH_KINDS[it] in kinds }) { i ->
                 val l = SEARCH_TYPES[i]
                 val on = i == type
                 ChipBtn(tr(l), on) { if (!on) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i } }
@@ -174,7 +177,8 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
                     item { TagRow("MY PLAYLISTS", 12.dp) }
                     items(r.mine, key = { "m" + it.id }, contentType = { "row" }) { pl ->
                         val sub = "${two(pl.count)} 首 · ${Plugins.sourceName(pl.id) ?: tr("我的")}"
-                        ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, sub) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
+                        val route = if (pl.id.startsWith("lpl:")) "lpl" else "pl"
+                        ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, sub) { nav.push(Page.Detail(route, pl.id, pl.name, pl.cover)) }
                     }
                     if (r.playlists.isNotEmpty()) item { Box(Modifier.padding(top = 18.dp)) { TagRow("ONLINE", 12.dp) } }
                 }

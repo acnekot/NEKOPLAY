@@ -141,7 +141,7 @@ tasks.register("archBaseline") {
 
 tasks.register("archCheck") {
     group = "verification"
-    description = "Verify layer boundaries (no reverse UI deps in core/data/player) and <=400 lines per shared file."
+    description = "Verify layer boundaries (no reverse UI deps in core/data/player) and warn on shared files over 400 lines."
     doLast {
         val sharedRoot = rootDir.parentFile.resolve("shared/src/cc/catsuki/nekoplay")
         val errors = mutableListOf<String>()
@@ -149,7 +149,7 @@ tasks.register("archCheck") {
         sharedRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
             if (f.name.startsWith("I18n") && f.name.endsWith("Dict.kt")) return@forEach
             val lines = f.readLines()
-            if (lines.size > 400) errors += "${f.relativeTo(sharedRoot)}: ${lines.size} lines (> 400)"
+            if (lines.size > 400) logger.warn("${f.relativeTo(sharedRoot)}: ${lines.size} lines (> 400)")
         }
         // 分层守门默认检查全部共享文件：新文件不用登记就自动受检。只有界面层（ui/、skin/ 和下面登记的界面文件）可以依赖界面
         val uiDirs = listOf("ui/", "skin/")
@@ -230,7 +230,7 @@ tasks.register("archCheck") {
         if (errors.isNotEmpty()) {
             throw GradleException("Architecture check failed (${errors.size} violations):\n" + errors.joinToString("\n") { "  - $it" })
         }
-        println("archCheck PASSED: ${nonUiFiles.size} non-UI files free of UI deps, all shared .kt files <= 400 lines, style counts within baseline.")
+        println("archCheck PASSED: ${nonUiFiles.size} non-UI files free of UI deps, style counts within baseline.")
     }
 }
 

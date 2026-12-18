@@ -5,7 +5,7 @@
 NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（Desktop / Android / iOS）：
 
 ```
-            ┌──────────────── shared/src（共用代码，单文件 ≤ 400 行）────────┐
+            ┌──────────────── shared/src（共用代码，建议单文件 ≤ 400 行）────────┐
             │  ui ──► player ──► data ──► core                              │
             │  （页面）  （播放）   （数据 / 插件）  （平台接口与守门）          │
             └───────────────────────────▲───────────────────────────────────┘
@@ -17,7 +17,7 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
             └───────────────┴───────────────────┴──────────────────────────┘
 ```
 
-`shared/src` 以源码目录形式参与三端联合编译；iOS 缺失的最小 JVM 兼容层在 `ios/src/iosArm64Main` 补齐。每次提交均由 `./gradlew archCheck` 强制校验 **0 反向 UI 依赖** 与 **共享 `.kt` 单文件 ≤ 400 行**。
+`shared/src` 以源码目录形式参与三端联合编译；iOS 缺失的最小 JVM 兼容层在 `ios/src/iosArm64Main` 补齐。每次提交均由 `./gradlew archCheck` 强制校验 **0 反向 UI 依赖**，共享 `.kt` 文件超过 400 行时给出提示。
 
 ## 分层职责
 

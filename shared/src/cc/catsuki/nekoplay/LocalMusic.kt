@@ -18,10 +18,36 @@ object LocalMusic {
     private val kv by lazy { Plat.prefs("local") }
 
     fun load() {
+        folder = kv.getString("folder", "").orEmpty()
         list.value = runCatching { JSONArray(kv.getString("list", "[]")).let { a -> (0 until a.length()).map { Track.fromJson(a.getJSONObject(it)) } } }
             .logFailure("LocalMusic.load").getOrDefault(emptyList())
     }
-    fun byId(id: String) = list.value.firstOrNull { it.id == id }
+    private var indexed: List<Track>? = null
+    private var bySong = emptyMap<String, Track>()
+    @Synchronized fun byId(id: String): Track? {
+        val current = list.value
+        if (current !== indexed) {
+            bySong = current.asReversed().associateBy { it.id }
+            indexed = current
+        }
+        return bySong[id]
+    }
+
+    var folder by mutableStateOf("")
+        private set
+
+    suspend fun changeFolder(path: String) {
+        if (scanning) return
+        val previous = folder
+        folder = path
+        try {
+            scan()
+            kv.edit().putString("folder", path).apply()
+        } catch (e: Exception) {
+            folder = previous
+            throw e
+        }
+    }
 
     /** 扫描时没读到时长的歌，播放时由解码器补上并存下来（#94） */
     fun fillDuration(id: String, ms: Long) {
@@ -37,15 +63,16 @@ object LocalMusic {
     }
 
     suspend fun scan() {
+        if (scanning) return
         scanning = true
         try {
-            val songs = withContext(Dispatchers.IO) { Plat.impl.scanLocal() }
-            val tracks = songs.map { s ->
-                val uri = java.io.File(s.path).toURI().toString()
-                Track("local:" + Integer.toHexString(s.path.hashCode()), s.title, s.artist, s.album, s.durationMs, null, emptyList(), "", uri)
-            }.sortedBy { it.title.lowercase() }
+            val tracks = withContext(Dispatchers.IO) {
+                Plat.impl.scanLocal().map { s ->
+                    val uri = java.io.File(s.path).toURI().toString()
+                    Track("local:" + Integer.toHexString(s.path.hashCode()), s.title, s.artist, s.album, s.durationMs, null, emptyList(), "", uri)
+                }.sortedBy { it.title.lowercase() }.also { save(it) }
+            }
             list.value = tracks
-            save(tracks)
         } finally { scanning = false }
     }
 }

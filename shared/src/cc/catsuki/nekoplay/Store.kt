@@ -106,12 +106,17 @@ object Store {
     /** 在主线程跑一个联网操作（给菜单、按钮这类非 Compose 代码用） */
     fun run(block: suspend () -> Unit) = main.launch { block() }
 
-    fun init() {
+    @Synchronized fun init() {
+        if (::historyArchive.isInitialized) flushRecentsSync()
+        lastQueue = null
         dir = File(Plat.impl.filesDir, "cache").apply { mkdirs() }
         prefs = Plat.prefs("store")
         prefs.getString("profile", null)?.let { val o = JSONObject(it); profile.value = Profile(o.getString("u"), o.getString("n"), o.getString("a")) }
         likedIds.value = prefs.getStringSet("liked", emptySet())!!
-        setRecentEntries(readRecentEntries() ?: emptyList(), save = false)
+        historyArchive = RecentPages.Archive(File(dir, "recent-pages"))
+        val pages = runCatching { historyArchive.read() }.logFailure("Store.history").getOrNull()
+        val legacy = if (pages == null) readRecentEntries() else null
+        setRecentEntries(pages ?: legacy.orEmpty(), save = legacy != null)
         signedToday.value = prefs.getString("signDay", "") == today()
     }
 
@@ -125,33 +130,35 @@ object Store {
         if (!f.exists()) null else JSONArray(f.readText()).let { a -> (0 until a.length()).map { RecentEntry.fromJson(a.getJSONObject(it)) } }
     } catch (_: Exception) { null }
 
-    private fun setRecentEntries(list: List<RecentEntry>, save: Boolean) {
-        recentEntries.value = list
-        recents.value = list.map { it.track }
-        if (save) scheduleSaveRecents(list)
-    }
+    private lateinit var historyArchive: RecentPages.Archive
+    private var pendingHistory: RecentPages? = null
 
-    private fun scheduleSaveRecents(snapshot: List<RecentEntry>) {
+    @Synchronized private fun setRecentEntries(list: List<RecentEntry>, save: Boolean) {
+        val snapshot = RecentPages.of(list)
+        recentEntries.value = snapshot
+        recents.value = snapshot.tracks
         saveRecentsJob?.cancel()
-        val v = nextWriteVersion()
+        pendingHistory = if (save) snapshot else null
+        if (!save) return
+        val version = nextWriteVersion()
+        val archive = historyArchive
         saveRecentsJob = io.launch {
             delay(200L)
-            runCatching { File(dir, "recents.json").writeTextAtomicIfNewer(v, JSONArray(snapshot.map { it.toJson() }).toString()) }.logFailure("Store.recents")
+            runCatching { archive.save(snapshot, version) }.onSuccess {
+                synchronized(this@Store) { if (pendingHistory === snapshot) pendingHistory = null }
+            }.logFailure("Store.recents")
         }
     }
 
-    internal fun flushRecentsSync() {
+    @Synchronized internal fun flushRecentsSync() {
+        val snapshot = pendingHistory ?: return
         saveRecentsJob?.cancel()
-        val v = nextWriteVersion()
-        runCatching { File(dir, "recents.json").writeTextAtomicIfNewer(v, JSONArray(recentEntries.value.map { it.toJson() }).toString()) }.logFailure("Store.recents")
+        runCatching { historyArchive.save(snapshot, nextWriteVersion()) }.onSuccess { pendingHistory = null }.logFailure("Store.recents")
     }
 
     fun reloadLiked() { likedIds.value = prefs.getStringSet("liked", emptySet())!! + LocalLib.liked.value.map { it.id } }
-    /** 备份恢复用：直接替换播放历史（兼容无时间戳旧格式） */
-    fun restoreRecents(l: List<Track>) = restoreRecentEntries(l.map { RecentEntry(it) })
     fun restoreRecentEntries(l: List<RecentEntry>) = setRecentEntries(l, save = true)
     fun clearRecents() = setRecentEntries(emptyList(), save = true)
-    fun clearRecentDay(day: String) = setRecentEntries(recentEntries.value.filter { it.day != day }, save = true)
     /**
      * 列表文件保存：排队中的旧快照直接取消；已经在写的取消不了，靠版本号保证晚到的旧快照不会盖掉新的
      * （同一文件的写入在 writeTextAtomicIfNewer 里排队，不会并发写同一个临时文件）
@@ -164,7 +171,10 @@ object Store {
         writeJobs[name]?.cancel()
         val v = nextWriteVersion()
         io.launch {
-            runCatching { File(dir, "$name.json").writeTextAtomicIfNewer(v, JSONArray(l.map { it.toJson() }).toString()) }.logFailure("Store.$name")
+            val saved = runCatching {
+                File(dir, "$name.json").writeTextAtomicIfNewer(v, JSONArray(l.map { it.toJson() }).toString())
+            }.logFailure("Store.$name").getOrDefault(false)
+            if (!saved && name == "queue") synchronized(this@Store) { if (lastQueue === l) lastQueue = null }
         }.also { writeJobs[name] = it }
     }
 
@@ -253,20 +263,18 @@ object Store {
     }
 
     /** 写入一条播放历史：按本地日期分天保留、无条数上限；同日重复播放同一首歌置顶并刷新播放时间 */
-    fun addRecent(t: Track, nowMs: Long = System.currentTimeMillis()) {
-        val day = dayKey(nowMs)
-        val entry = RecentEntry(t, nowMs, day)
-        val cur = recentEntries.value
-        val next = ArrayList<RecentEntry>(cur.size + 1)
-        next.add(entry)
-        for (e in cur) {
-            if (!(e.day == day && e.track.id == t.id)) next.add(e)
-        }
-        setRecentEntries(next, save = true)
+    @Synchronized fun addRecent(t: Track, nowMs: Long = System.currentTimeMillis()) {
+        val entry = RecentEntry(t, nowMs, dayKey(nowMs))
+        setRecentEntries(RecentPages.of(recentEntries.value).prepend(entry), save = true)
     }
 
-    fun saveQueue(q: List<Track>, i: Int, pos: Long) {
-        writeTracks("queue", q)
+    private var lastQueue: List<Track>? = null
+    @Synchronized fun saveQueue(q: List<Track>, i: Int, pos: Long) {
+        // Engine 每次编辑队列都会换列表。切歌与拖进度只需保存游标。
+        if (lastQueue !== q) {
+            lastQueue = q
+            writeTracks("queue", q)
+        }
         prefs.edit().putInt("qi", i).putLong("qp", pos).apply()
     }
 

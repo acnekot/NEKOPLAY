@@ -96,7 +96,7 @@ object Engine {
         val ni = queuedIndex; queuedIndex = -1
         val s = state.value
         if (ni !in s.queue.indices) return
-        if (s.mode == Mode.SHUFFLE && s.index >= 0) EngineHistory.push(s.index)
+        if (s.mode == Mode.SHUFFLE && s.index >= 0) EngineHistory.push(s.index, s.queue.size)
         reportPrev()
         val t = s.queue[ni]
         reportId = t.id
@@ -190,7 +190,7 @@ object Engine {
     fun playAt(i: Int) {
         val s = state.value
         if (i in s.queue.indices) {
-            if (s.mode == Mode.SHUFFLE && s.index >= 0 && s.index != i) EngineHistory.push(s.index)
+            if (s.mode == Mode.SHUFFLE && s.index >= 0 && s.index != i) EngineHistory.push(s.index, s.queue.size)
             errStreak = 0; load(i, true)
         }
     }
@@ -327,7 +327,7 @@ object Engine {
             return
         }
         val target = if (s.mode == Mode.SHUFFLE) {
-            if (s.index >= 0) EngineHistory.push(s.index)
+            if (s.index >= 0) EngineHistory.push(s.index, s.queue.size)
             EngineHistory.pickNextShuffle(s.queue.size, s.index)
         } else (s.index + 1) % s.queue.size
         load(target, true)
@@ -392,5 +392,10 @@ object Engine {
     /** 插件按队列项改队列（#57）：正在放的那项在新队列的 newIndex 处，不重新加载 */
     fun editQueue(q: List<Track>, newIndex: Int) { dropNext(); EngineHistory.clear(); state.value = state.value.copy(queue = q, index = newIndex, fm = false) }
     fun clearUpcoming() { dropNext(); EngineHistory.clear(); val s = state.value; s.current?.let { state.value = s.copy(queue = listOf(it), index = 0) } }
-    fun savePosition() { val s = state.value; if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value) }
+    fun savePosition() {
+        QueueHistory.flushSync()
+        Store.flushRecentsSync()
+        val s = state.value
+        if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value)
+    }
 }

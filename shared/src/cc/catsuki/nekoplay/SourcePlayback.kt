@@ -1,6 +1,12 @@
 package cc.catsuki.nekoplay
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -26,21 +32,43 @@ internal object SourcePlayback {
     private val lock = Mutex()
     private const val TTL = 8 * 60_000L
 
-    suspend fun forget(id: String) = lock.withLock { cache.keys.removeAll { it.id == id } }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val pending = mutableMapOf<Key, Deferred<JSONObject>>()
+
+    suspend fun forget(id: String) = lock.withLock {
+        cache.keys.removeAll { it.id == id }
+        // 旧请求仍可交付给已有调用者，但不能再命中或回填缓存。
+        pending.keys.removeAll { it.id == id }
+    }
 
     private suspend fun primary(source: JsSource, id: String, quality: Int, purpose: MediaPurpose, slot: String?): JSONObject {
-        // Legacy plugins retain the shared address cache used by gapless playback.
         val key = Key(source, id, quality, purpose.takeIf { slot != null })
-        val now = System.currentTimeMillis()
-        lock.withLock { cache[key]?.takeIf { now - it.at < TTL } }?.let { return it.result }
-        val result = if (slot == null) source.call("stream", Plugins.raw(id), quality)
-            else source.call("stream", Plugins.raw(id), quality, JSONObject().put("purpose", purpose.name.lowercase()))
-        val json = result as? JSONObject ?: JSONObject()
-        if (json.optString("url").isNotEmpty() && json.optString("restriction").isEmpty()) lock.withLock {
-            cache.entries.removeAll { now - it.value.at >= TTL }
-            cache[key] = Cached(json, now)
+        val request = lock.withLock {
+            cache[key]?.takeIf { System.currentTimeMillis() - it.at < TTL }?.let { return it.result }
+            pending[key]?.let { return@withLock it }
+            // 单个等待者取消不应取消其他人共用的取址。独立会话借用仍在 primary 之后逐次校验。
+            lateinit var task: Deferred<JSONObject>
+            task = scope.async(start = CoroutineStart.LAZY) {
+                try {
+                    val result = if (slot == null) source.call("stream", Plugins.raw(id), quality)
+                        else source.call("stream", Plugins.raw(id), quality, JSONObject().put("purpose", purpose.name.lowercase()))
+                    val json = result as? JSONObject ?: JSONObject()
+                    if (json.optString("url").isNotEmpty() && json.optString("restriction").isEmpty()) lock.withLock {
+                        if (pending[key] === task) {
+                            val now = System.currentTimeMillis()
+                            cache.entries.removeAll { now - it.value.at >= TTL }
+                            cache[key] = Cached(json, now)
+                        }
+                    }
+                    json
+                } finally {
+                    lock.withLock { if (pending[key] === task) pending.remove(key) }
+                }
+            }
+            pending[key] = task
+            task
         }
-        return json
+        return request.await()
     }
 
     private fun stream(json: JSONObject): Stream? {

@@ -284,13 +284,6 @@ fun qualitySheet(nav: Nav) {
 
 // ======================= 歌单列表页（相关歌单 / 以后的歌单广场共用） =======================
 
-@Composable fun MultiChipRow(items: List<String>, on: (Int) -> Boolean, onToggle: (Int) -> Unit) {
-    val p = c
-    LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(items) { i, l -> ChipBtn(l, on(i)) { onToggle(i) } }
-    }
-}
-
 @Composable fun ChipRow(items: List<String>, sel: Int, onSel: (Int) -> Unit) {
     LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(items) { i, l -> ChipBtn(l, i == sel) { if (i != sel) onSel(i) } }

@@ -110,9 +110,6 @@ object SourceApi {
     /** 主插件账号下的歌单，第一个是「我喜欢」 */
     suspend fun playlists(): List<Playlist> { val m = Plugins.main() ?: throw SourceError("请先导入插件", ErrCode.NOT_FOUND); return Plugins.myPlaylists(m.id).sortedByDescending { it.liked } }
     suspend fun logout() { runCatching { mainCall("logout") }; Plugins.main()?.id?.let { PluginStore.drop(it).join() }; PluginStore.refresh().join() }
-    /** 粘贴 Cookie 登录（插件实现了 setCookie 才有） */
-    suspend fun saveCookie(text: String) { mainCall("setCookie", text) ?: throw SourceError("当前插件不支持粘贴 Cookie 登录", ErrCode.UNSUPPORTED); PluginStore.refresh() }
-
     // ---------- 歌单 / 专辑 / 歌手 / 用户 ----------
     suspend fun playlistTracks(id: String): List<Track> = Plugins.playlistTracks(id)
     suspend fun album(id: String): Pair<Album, List<Track>> = Plugins.album(id)

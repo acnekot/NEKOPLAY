@@ -58,8 +58,6 @@ object MixPlanner {
     fun savePairs(m: Map<Pair<String, String>, MixPair?>) {
         if (m.isEmpty()) return
         m.forEach { (k, p) -> val kk = key(k.first, k.second); pairs.remove(kk); if (p != null) pairs[kk] = p }
-        // 只留最近 1000 对，免得越存越多（整个歌单的混音一次就要存几十对）
-        while (pairs.size > 1000) pairs.remove(pairs.keys.first())
         prefs.edit().putString("pairs", JSONObject().apply { pairs.forEach { (k, v) -> put(k, v.json()) } }.toString()).apply()
         rev++
     }
