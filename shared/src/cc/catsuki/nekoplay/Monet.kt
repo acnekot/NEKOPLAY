@@ -44,7 +44,7 @@ object Monet {
     }
     fun save() { Plat.prefs("ui").edit().putInt("monet", mode).putInt("monetHue", hue.toInt()).putInt("monetStr", (strength * 100).toInt()).putInt("monetAlgo", algo).apply() }
     fun set(m: Int) { mode = m; save() }
-    fun setAlgo(a: Int) { algo = a; save() }
+    fun chooseAlgo(a: Int) { algo = a; save() }
 
     // ---------- 生成配色 ----------
     /** HSL → Color（h 0~360，s/l 0~1） */
@@ -192,7 +192,7 @@ object Monet {
         if (Monet.mode == 2 && !Bg.on) T("还没有设置自定义背景图", 13, p.s, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
         T(tr("取色算法"), 14, modifier = Modifier.padding(bottom = 8.dp))
-        ChipRow(Monet.ALGOS.map { tr(it) }, Monet.algo) { Monet.setAlgo(it) }
+        ChipRow(Monet.ALGOS.map { tr(it) }, Monet.algo) { Monet.chooseAlgo(it) }
         T(tr(if (Monet.algo == 1) "均衡：挑最能代表整张封面的颜色，不同颜色亮度一致，灰调封面保持中性；封面沉浸、YT Music 播放页和评论区封面主色也跟着换" else "莫奈：挑封面里最鲜艳的颜色，配色饱和、对比强"), 13, p.s, lines = 4, modifier = Modifier.padding(top = 8.dp))
         if (Monet.mode != 0) {
             Spacer(Modifier.height(12.dp))

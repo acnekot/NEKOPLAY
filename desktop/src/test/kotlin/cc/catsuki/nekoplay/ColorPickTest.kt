@@ -49,9 +49,9 @@ class ColorPickTest {
         TestEnv.init()
         val old = Monet.algo
         try {
-            Monet.setAlgo(1); Monet.algo = 0; Monet.load()
+            Monet.chooseAlgo(1); Monet.algo = 0; Monet.load()
             assertEquals(1, Monet.algo)
-        } finally { Monet.setAlgo(old) }
+        } finally { Monet.chooseAlgo(old) }
     }
 
     /**
