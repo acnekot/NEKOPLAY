@@ -259,8 +259,7 @@ object Boot {
                 if (chrome == null) androidx.compose.animation.AnimatedVisibility(!hideTop,
                     enter = androidx.compose.animation.expandVertically(Motion.hero()),
                     exit = androidx.compose.animation.shrinkVertically(Motion.hero())) {
-                    // 设置里关掉顶栏：只留状态栏高度的空白，内容不钻到状态栏底下；设置入口挪到曲库最底下
-                    if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding())
+                    if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding()) // 关掉顶栏：只留状态栏高度的空白，设置入口挪到曲库最底下
                 }
                 var subW by remember { mutableFloatStateOf(1f) }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { subW = it.width.toFloat().coerceAtLeast(1f) }) {
