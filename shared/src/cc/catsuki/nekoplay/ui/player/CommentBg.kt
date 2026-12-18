@@ -55,9 +55,7 @@ internal fun commentCoverPal(bg: Color, dark: Boolean): Pal {
 }
 
 /** 封面种子色 → 评论区底色（深色压暗、浅色提亮，色相跟封面一致） */
-internal fun commentCoverBg(argb: Int, dark: Boolean): Color {
-    return if (dark) coverBg(argb) else Monet.coverLight(argb)
-}
+internal fun commentCoverBg(argb: Int, dark: Boolean): Color = if (dark) coverBg(argb) else Monet.coverLight(argb)
 
 /** 给评论区套上背景：自定义背景图（叠一层底色保证文字可读）或封面主色配色 */
 @Composable fun CommentSurface(t: Track, content: @Composable () -> Unit) {
