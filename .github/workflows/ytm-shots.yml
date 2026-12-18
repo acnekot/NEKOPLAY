@@ -16,7 +16,7 @@ jobs:
       - name: 渲染截图
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.YtmPlayerTest' --no-daemon
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.YtmPlayerTest' --tests 'cc.catsuki.nekoplay.YtmPillTest' --no-daemon
       - name: 截图转成文本打进日志
         if: always()
         run: for f in shots/*.png; do echo "==SHOT $(basename $f)"; base64 -w 100 "$f"; echo "==END"; done
