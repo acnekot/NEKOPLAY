@@ -101,18 +101,34 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val originExp = !sheet && MotionEffects.originExpand
     val geomExp = !sheet && MotionEffects.geomContainer
     val customExp = originExp || geomExp
+    val curKey = Now.state.value.current?.let { "now:${it.id}" } ?: ""
+    val heroEnter = sheet && SharedHero.hasPendingOrFlight("now:")
+    val heroExit = sheet && !nav.lyrics && drag.value < 24f &&
+        (SharedHero.hasPendingOrFlight("now:") || SharedHero.canFlyBack(curKey))
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
     LaunchedEffect(nav.player, customExp) {
         if (wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
-        if (wasOpen && !nav.player && drag.value < 24f && !sheet) Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
+        if (wasOpen && !nav.player && drag.value < 24f && !nav.lyrics) {
+            Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
+        }
         wasOpen = nav.player
         if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
         else originProg.snapTo(if (nav.player) 1f else 0f)
     }
     val showOriginPlayer by remember { derivedStateOf { customExp && (nav.player || originProg.value > 0.002f) } }
-    AnimatedVisibility(if (customExp) showOriginPlayer else nav.player,
-        enter = if (sheet) PlayerSheet.enter else if (customExp) fadeIn(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f) else slideInVertically(sp) { it },
-        exit = if (sheet) PlayerSheet.exit else if (customExp) fadeOut(androidx.compose.animation.core.snap()) else if (MotionEffects.pageScale && !AnimStyle.off) slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f) else slideOutVertically(sp) { it }) { CoverTheme {
+    val enterAnim = when {
+        sheet -> if (heroEnter) PlayerSheet.heroEnter else PlayerSheet.enter
+        customExp -> fadeIn(androidx.compose.animation.core.snap())
+        MotionEffects.pageScale && !AnimStyle.off -> slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f)
+        else -> slideInVertically(sp) { it }
+    }
+    val exitAnim = when {
+        sheet -> if (heroExit) PlayerSheet.heroExit else PlayerSheet.exit
+        customExp -> fadeOut(androidx.compose.animation.core.snap())
+        MotionEffects.pageScale && !AnimStyle.off -> slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f)
+        else -> slideOutVertically(sp) { it }
+    }
+    AnimatedVisibility(if (customExp) showOriginPlayer else nav.player, enter = enterAnim, exit = exitAnim) { CoverTheme {
         LaunchedEffect(Unit) { drag.snapTo(0f) }
         val st by Now.state.collectAsState()
         val t = st.current
