@@ -143,9 +143,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         var rootH by remember { mutableFloatStateOf(1f) }
         val barDrag = remember { RootDrag() }; val coverDrag = remember { RootDrag() }
         fun release(vy: Float) { scope.launch { if (PlayerSheet.shouldClose(drag.value, rootH, vy)) nav.player = false else drag.animateTo(0f, Motion.hero()) } }
-        val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP
-        // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动
-        val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics
+        val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP; val ytmOn = PlayerLayout.ytm && !wideP
+        // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动；YT Music 样式上划是拉开播放队列
+        val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics && !ytmOn
         val openCm: () -> Unit = { Now.state.value.current?.let { nav.comments = it } }
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
         Box(Modifier.fillMaxSize().onSizeChanged { rootH = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
@@ -158,7 +158,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             }
         }) {
         // 下拉收起的手势挂在平移层外面，手指坐标不跟着页面挪
-        Box(Modifier.fillMaxSize().swipeUpOpen(swipeCm, onOpen = openCm).pullToClose(sheet && !wideP && !nav.lyrics,
+        Box(Modifier.fillMaxSize().swipeUpOpen(swipeCm, onOpen = openCm).pullToClose(sheet && !wideP && !nav.lyrics && !(ytmOn && YtmPanel.open),
             { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) })
             .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
             val dv = drag.value
@@ -168,11 +168,12 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 scaleX = sc; scaleY = sc
             }
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
-            if (!coverOn) BgLayer()
+            if (!coverOn && !ytmOn) BgLayer()
             // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
-                if (!wideP) Row(Modifier.fillMaxWidth().height(if (Screen.short) 40.dp else 48.dp).then(barDrag.modifier).pointerInput(Unit) {
+                // YT Music 样式自己画顶栏（拉开队列时封面要铺到顶栏后面）
+                if (!wideP && (!ytmOn || t == null)) Row(Modifier.fillMaxWidth().height(if (Screen.short) 40.dp else 48.dp).then(barDrag.modifier).pointerInput(Unit) {
                     val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectVerticalDragGestures(
                         onDragStart = { vt.resetTracking(); barDrag.reset() },
@@ -198,6 +199,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 // 宽窗口（PC / 平板横屏）：左边封面 + 信息 + 控制，右边歌词
                 if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }
                 if (coverOn) { Box(Modifier.weight(1f).fillMaxWidth()) { CoverPlayerBody(t, st, showTr, { ltState.value }) { showTr = !showTr } }; return@Column }
+                if (ytmOn) { Box(Modifier.weight(1f).fillMaxWidth()) { YtmPlayerBody(t, st, showTr, { ltState.value },
+                    { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) }) { showTr = !showTr } }; return@Column }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     val d = LocalDensity.current
                     val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f); val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
