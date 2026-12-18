@@ -32,25 +32,26 @@ import kotlin.math.abs
 
 // ======================= 私人 FM =======================
 // 背景从封面主色淡出；中间是一叠唱片卡：当前这首在最上面，后两首从右边露出一角。
-// 拖最上面这张：左滑下一首、上滑不喜欢、右滑回上一首；双击喜欢，单击打开播放页。
-// 手机竖屏把常用的三键（不喜欢 / 播放 / 下一首）做成底部大按钮，喜欢放在歌名右边，单手拇指够得着；
+// 拖最上面这张：左甩跳过、右甩喜欢（卡片弹回、冒心）、下拉不喜欢（5 秒内可撤销）；双击也是喜欢，单击打开播放页。
+// 往上推不做事，留给系统手势；上一首只放在按钮上，不跟系统返回手势（从左边缘右滑）抢。
+// 手机竖屏底部四个大按钮（上一首 / 不喜欢 / 播放 / 下一首），喜欢放在歌名右边，单手拇指够得着；
 // 宽屏（电脑、平板横屏）左边卡片、右边信息和控制，外加「接下来」三首。
 
 /** 松手后做什么 */
-internal enum class FmSwipe { NONE, NEXT, TRASH, PREV }
+internal enum class FmSwipe { NONE, NEXT, LIKE, TRASH }
 
 /**
  * 按拖动距离和松手速度判断手势（px）：
- * 上滑（竖向为主、超过卡片 22% 或快速上甩）= 不喜欢；左滑超过 28% 或快速左甩 = 下一首；
- * 右滑同样的量 = 上一首（没有上一首就弹回）；其余弹回。
+ * 左滑超过卡片 28% 或快速左甩 = 跳过；右滑同样的量 = 喜欢；
+ * 下拉（竖向为主、超过 22% 或快速下甩）= 不喜欢；往上和其余都弹回。
  */
-internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float, hasPrev: Boolean): FmSwipe {
+internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float): FmSwipe {
     val thrX = card * .28f; val thrY = card * .22f; val fling = card * 2.2f
     val vertical = abs(dy) > abs(dx) * 1.15f
     return when {
-        vertical && dy < 0 && (-dy > thrY || (-vy > fling && -dy > card * .06f)) -> FmSwipe.TRASH
+        vertical && dy > 0 && (dy > thrY || (vy > fling && dy > card * .06f)) -> FmSwipe.TRASH
         !vertical && dx < 0 && (-dx > thrX || (-vx > fling && -dx > card * .06f)) -> FmSwipe.NEXT
-        !vertical && dx > 0 && hasPrev && (dx > thrX || (vx > fling && dx > card * .06f)) -> FmSwipe.PREV
+        !vertical && dx > 0 && (dx > thrX || (vx > fling && dx > card * .06f)) -> FmSwipe.LIKE
         else -> FmSwipe.NONE
     }
 }
@@ -120,7 +121,7 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float, 
     val on = cur != null && cur.id in liked
     val acts = FmActs(
         next = { if (cur != null) deck.fly(cur.id, -1f, 0f) { Ctl.next() } },
-        trash = { if (cur != null) deck.fly(cur.id, 0f, -1f) { Ctl.fmTrash(); toast(tr("不再推荐这首")) } },
+        trash = { if (cur != null) deck.fly(cur.id, 0f, 1f) { FmTrash.trash(cur) } },
         prev = { if (cur != null && prev != null) deck.fly(cur.id, 1f, 0f) { Ctl.playAt(st.index - 1) } },
         like = { if (cur != null) Store.toggleLike(cur, toast) },
         play = { if (st.fm) Ctl.toggle() else Ctl.startFm(toast) },
@@ -134,7 +135,7 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float, 
         if (wide) {
             val big = minOf(maxHeight - 120.dp, maxWidth - 500.dp, 460.dp).coerceAtLeast(200.dp)
             Row(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { FmStack(st, cur, ahead, big, on, deck, prev != null, acts) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { FmStack(st, cur, ahead, big, on, deck, acts) }
                 Spacer(Modifier.width(36.dp))
                 Column(Modifier.width(380.dp).fillMaxHeight()) {
                     FmHeader(st, cur, nav)
@@ -143,7 +144,7 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float, 
                     Spacer(Modifier.height(14.dp))
                     FmProgress(cur)
                     Spacer(Modifier.height(18.dp))
-                    FmDock(st, cur, prev != null, acts, withPrev = true)
+                    FmDock(st, cur, prev != null, acts)
                     Spacer(Modifier.height(24.dp))
                     FmAhead(ahead, acts)
                     Spacer(Modifier.weight(1f))
@@ -159,26 +160,29 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float, 
                 // 封面和歌名进度贴成一组靠上，按钮压到底部拇指区，多出的高度都留在两组中间
                 Spacer(Modifier.height(20.dp))
                 Spacer(Modifier.weight(.35f))
-                FmStack(st, cur, ahead, big, on, deck, prev != null, acts)
+                FmStack(st, cur, ahead, big, on, deck, acts)
                 Spacer(Modifier.height(24.dp))
                 FmInfo(cur, on, acts, nav)
                 Spacer(Modifier.height(10.dp))
                 FmProgress(cur)
                 Spacer(Modifier.height(16.dp))
                 Spacer(Modifier.weight(1f))
-                FmDock(st, cur, prev != null, acts, withPrev = false)
+                FmDock(st, cur, prev != null, acts)
                 Spacer(Modifier.height(12.dp))
                 FmHint(cur, mouse = false)
                 Spacer(Modifier.height(Sz.PAGE))
             }
         }
+        // 下拉不喜欢后 5 秒内的撤销条：手机浮在底部按钮上方，宽屏贴右栏底部
+        if (wide) FmUndo(Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 28.dp).width(380.dp))
+        else FmUndo(Modifier.align(Alignment.BottomCenter).padding(start = Sz.PAGE, end = Sz.PAGE, bottom = Sz.PAGE + 102.dp).fillMaxWidth())
     }
 }
 
 internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () -> Unit, val like: () -> Unit, val play: () -> Unit, val open: () -> Unit)
 
 /** 一叠卡：当前这首在最上，后两首往右错开、缩小、压暗 */
-@Composable private fun FmStack(st: PlayState, cur: Track?, ahead: List<Track>, big: Dp, liked: Boolean, deck: FmDeck, hasPrev: Boolean, acts: FmActs) {
+@Composable private fun FmStack(st: PlayState, cur: Track?, ahead: List<Track>, big: Dp, liked: Boolean, deck: FmDeck, acts: FmActs) {
     val p = c
     val peek = 17.dp
     val d = LocalDensity.current
@@ -202,13 +206,13 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
             val t = cards[i]
             key(t.id) {
                 val depth by animateFloatAsState(i.toFloat(), if (AnimStyle.off) tween<Float>(0) else spring<Float>(.8f, 380f), label = "fmDepth")
-                if (i == 0) FmTopCard(t, big, liked, deck, hasPrev, acts)
+                if (i == 0) FmTopCard(t, big, liked, deck, acts)
                 else Box(Modifier.zIndex(-depth).graphicsLayer {
                     val sc = 1f - .085f * depth
                     scaleX = sc; scaleY = sc
                     translationX = peek.toPx() * depth + size.width * (1f - sc) / 2f
                     // 最上面那张被拖开时，后面这张慢慢往前补位
-                    val pull = (abs(deck.dx.value) / deck.card).coerceIn(0f, 1f) + (-deck.dy.value / deck.card).coerceIn(0f, 1f)
+                    val pull = (abs(deck.dx.value) / deck.card).coerceIn(0f, 1f) + (deck.dy.value / deck.card).coerceIn(0f, 1f)
                     if (i == 1) { val s2 = sc + .085f * pull.coerceAtMost(1f) * .6f; scaleX = s2; scaleY = s2 }
                 }) {
                     Cover(t.cover, big, t.title, decodeSize = 256.dp)
@@ -220,14 +224,17 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
 }
 
 /** 最上面那张：跟手拖动、按方向显示提示章，双击喜欢冒心 */
-@Composable private fun FmTopCard(t: Track, big: Dp, liked: Boolean, deck: FmDeck, hasPrev: Boolean, acts: FmActs) {
+@Composable private fun FmTopCard(t: Track, big: Dp, liked: Boolean, deck: FmDeck, acts: FmActs) {
     val p = c
     val h = LocalHapticFeedback.current
     val burst = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val curActs by rememberUpdatedState(acts)
-    val curPrev by rememberUpdatedState(hasPrev)
     val curLiked by rememberUpdatedState(liked)
+    val heart = {
+        h.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(if (AnimStyle.off) 0 else 620)) }
+    }
     // 手势挂在不动的外框上，跟手位移只画在里层，指针坐标不会跟着卡片一起跑
     Box(Modifier.size(big).zIndex(1f)
         .pointerInput(t.id) {
@@ -238,10 +245,11 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
                 onDragCancel = { deck.settle() },
                 onDragEnd = {
                     val v = vt.calculateVelocity()
-                    if (!deck.busy) when (fmSwipeOf(deck.dx.value, deck.dy.value, v.x, v.y, deck.card, curPrev)) {
+                    if (!deck.busy) when (fmSwipeOf(deck.dx.value, deck.dy.value, v.x, v.y, deck.card)) {
                         FmSwipe.NEXT -> curActs.next()
                         FmSwipe.TRASH -> curActs.trash()
-                        FmSwipe.PREV -> curActs.prev()
+                        // 喜欢：卡片弹回原位接着放，冒一颗心；已经喜欢的不会被取消
+                        FmSwipe.LIKE -> { if (!curLiked) curActs.like(); deck.settle(); heart() }
                         FmSwipe.NONE -> deck.settle()
                     }
                 },
@@ -251,17 +259,13 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
                 vt.addPosition(change.uptimeMillis, change.position)
                 deck.drag(amount.x, amount.y)
                 // 越过松手生效的位置时轻震一下
-                val now = fmSwipeOf(deck.dx.value + amount.x, deck.dy.value + amount.y, 0f, 0f, deck.card, curPrev)
+                val now = fmSwipeOf(deck.dx.value + amount.x, deck.dy.value + amount.y, 0f, 0f, deck.card)
                 if (now != armed) { if (now != FmSwipe.NONE) h.performHapticFeedback(HapticFeedbackType.TextHandleMove); armed = now }
             }
         }
         .pointerInput(t.id) {
             detectTapGestures(
-                onDoubleTap = {
-                    if (!curLiked) curActs.like()
-                    h.performHapticFeedback(HapticFeedbackType.LongPress)
-                    scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(if (AnimStyle.off) 0 else 620)) }
-                },
+                onDoubleTap = { if (!curLiked) curActs.like(); heart() },
                 onTap = { curActs.open() },
             )
         },
@@ -276,11 +280,11 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
         val dx = deck.dx.value; val dy = deck.dy.value
         val vertical = abs(dy) > abs(dx) * 1.15f
         val kNext = if (!vertical) (-dx / (deck.card * .28f)).coerceIn(0f, 1f) else 0f
-        val kPrev = if (!vertical && hasPrev) (dx / (deck.card * .28f)).coerceIn(0f, 1f) else 0f
-        val kTrash = if (vertical) (-dy / (deck.card * .22f)).coerceIn(0f, 1f) else 0f
-        if (kNext > 0f) Stamp(NIcons.next, tr("下一首"), p.p, kNext, Alignment.CenterEnd)
-        if (kPrev > 0f) Stamp(NIcons.prev, tr("上一首"), p.k, kPrev, Alignment.CenterStart, ink = p.page)
-        if (kTrash > 0f) Stamp(NIcons.trash, tr("不喜欢"), p.bad, kTrash, Alignment.BottomCenter)
+        val kLike = if (!vertical) (dx / (deck.card * .28f)).coerceIn(0f, 1f) else 0f
+        val kTrash = if (vertical) (dy / (deck.card * .22f)).coerceIn(0f, 1f) else 0f
+        if (kNext > 0f) Stamp(NIcons.next, tr("跳过"), p.k, kNext, Alignment.CenterEnd, ink = p.page)
+        if (kLike > 0f) Stamp(NIcons.heart, tr("喜欢"), p.p, kLike, Alignment.CenterStart)
+        if (kTrash > 0f) Stamp(NIcons.trash, tr("不喜欢"), p.bad, kTrash, Alignment.TopCenter)
         // 双击冒心
         val b = burst.value
         if (b in .001f..0.999f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {

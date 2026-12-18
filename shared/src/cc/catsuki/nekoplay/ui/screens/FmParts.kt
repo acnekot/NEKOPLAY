@@ -1,5 +1,7 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,6 +10,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -76,12 +82,12 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-/** 控制区：不喜欢 / 播放（加宽、主色）/ 下一首；宽屏前面再加上一首 */
-@Composable internal fun FmDock(st: PlayState, cur: Track?, hasPrev: Boolean, acts: FmActs, withPrev: Boolean) {
+/** 控制区：上一首（窄一点）/ 不喜欢 / 播放（加宽、主色）/ 下一首 */
+@Composable internal fun FmDock(st: PlayState, cur: Track?, hasPrev: Boolean, acts: FmActs) {
     val p = c
     val playing = st.fm && st.playing
     Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(Sz.GAP)) {
-        if (withPrev) DockBtn(NIcons.prev, tr("上一首"), hasPrev, Modifier.weight(1f), onClick = acts.prev)
+        DockBtn(NIcons.prev, tr("上一首"), hasPrev, Modifier.weight(.85f), onClick = acts.prev)
         DockBtn(NIcons.trash, tr("不喜欢"), cur != null, Modifier.weight(1f), onClick = acts.trash)
         Box(Modifier.weight(1.5f).fillMaxHeight().press(.96f, true) { acts.play() }.background(p.p), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,6 +134,29 @@ import androidx.compose.ui.unit.dp
 /** 手势提示：一行等宽小字 */
 @Composable internal fun FmHint(cur: Track?, mouse: Boolean) {
     if (cur == null) return
-    val txt = if (mouse) tr("拖动封面：左 下一首 · 上 不喜欢 · 右 上一首 · 双击 喜欢") else tr("左滑下一首 · 上滑不喜欢 · 右滑上一首 · 双击喜欢")
+    val txt = if (mouse) tr("拖动封面：← 跳过 · → 喜欢 · ↓ 不喜欢 · 双击 喜欢") else tr("← 跳过 · ↓ 不喜欢 · 喜欢 →")
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { T(txt, Fs.TAG, c.s, mono = true, ls = .04f) }
+}
+
+/** 不喜欢之后的撤销条：哪首、撤销键，底下一根细条倒数 5 秒 */
+@Composable internal fun FmUndo(modifier: Modifier) {
+    val t by FmTrash.pending.collectAsState()
+    var last by remember { mutableStateOf<Track?>(null) }
+    if (t != null) last = t
+    val left = remember { Animatable(1f) }
+    LaunchedEffect(t?.id) { if (t != null) { left.snapTo(1f); left.animateTo(0f, tween(FmTrash.WINDOW_MS.toInt(), easing = LinearEasing)) } }
+    val p = c
+    AnimatedVisibility(t != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+        Column(Modifier.fillMaxWidth().background(p.k)) {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                NIcon(NIcons.trash, 18.dp, p.page)
+                Spacer(Modifier.width(10.dp))
+                T(tr("已不喜欢") + "「${last?.title.orEmpty()}」", Fs.SUB, p.page, 700, lines = 1, modifier = Modifier.weight(1f))
+                Box(Modifier.fillMaxHeight().press(.94f, true) { FmTrash.undo() }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    T(tr("撤销"), Fs.BODY, p.p, 800, ls = .04f)
+                }
+            }
+            Box(Modifier.fillMaxWidth(left.value).height(3.dp).background(p.p))
+        }
+    }
 }

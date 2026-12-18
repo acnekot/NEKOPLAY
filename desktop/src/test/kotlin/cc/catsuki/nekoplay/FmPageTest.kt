@@ -22,18 +22,19 @@ import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** 私人 FM：松手手势判定；手机深浅色 / 线框主题 / 拖动中 / 未开播、宽屏几种画面能画出来（设了 SHOT_DIR 时存图） */
+/** 私人 FM：松手手势判定；手机深浅色 / 线框主题 / 拖动中 / 撤销条 / 未开播、宽屏几种画面能画出来（设了 SHOT_DIR 时存图） */
 class FmPageTest {
     @Test fun swipeDecision() {
         val card = 400f
-        assertEquals(FmSwipe.NEXT, fmSwipeOf(-130f, 10f, 0f, 0f, card, hasPrev = true), "左拖过 28% 是下一首")
-        assertEquals(FmSwipe.NONE, fmSwipeOf(-60f, 0f, 0f, 0f, card, hasPrev = true), "拖得不够弹回")
-        assertEquals(FmSwipe.NEXT, fmSwipeOf(-40f, 0f, -1500f, 0f, card, hasPrev = true), "快速左甩也算下一首")
-        assertEquals(FmSwipe.TRASH, fmSwipeOf(-20f, -100f, 0f, 0f, card, hasPrev = true), "上拖过 22% 是不喜欢")
-        assertEquals(FmSwipe.NONE, fmSwipeOf(0f, 200f, 0f, 0f, card, hasPrev = true), "往下拖不触发")
-        assertEquals(FmSwipe.PREV, fmSwipeOf(140f, 0f, 0f, 0f, card, hasPrev = true), "右拖回上一首")
-        assertEquals(FmSwipe.NONE, fmSwipeOf(140f, 0f, 0f, 0f, card, hasPrev = false), "没有上一首就弹回")
-        assertEquals(FmSwipe.NONE, fmSwipeOf(-5f, 0f, -3000f, 0f, card, hasPrev = true), "只是轻碰一下不算甩")
+        assertEquals(FmSwipe.NEXT, fmSwipeOf(-130f, 10f, 0f, 0f, card), "左拖过 28% 是跳过")
+        assertEquals(FmSwipe.NONE, fmSwipeOf(-60f, 0f, 0f, 0f, card), "拖得不够弹回")
+        assertEquals(FmSwipe.NEXT, fmSwipeOf(-40f, 0f, -1500f, 0f, card), "快速左甩也算跳过")
+        assertEquals(FmSwipe.LIKE, fmSwipeOf(140f, 0f, 0f, 0f, card), "右拖过 28% 是喜欢")
+        assertEquals(FmSwipe.LIKE, fmSwipeOf(40f, 5f, 1500f, 0f, card), "快速右甩也算喜欢")
+        assertEquals(FmSwipe.TRASH, fmSwipeOf(20f, 100f, 0f, 0f, card), "下拉过 22% 是不喜欢")
+        assertEquals(FmSwipe.TRASH, fmSwipeOf(0f, 40f, 0f, 1500f, card), "快速下甩也算不喜欢")
+        assertEquals(FmSwipe.NONE, fmSwipeOf(0f, -200f, 0f, -3000f, card), "往上推不触发")
+        assertEquals(FmSwipe.NONE, fmSwipeOf(-5f, 0f, -3000f, 0f, card), "只是轻碰一下不算甩")
     }
 
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {
@@ -73,13 +74,15 @@ class FmPageTest {
         val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
         Engine.position.value = 71_000L
-        data class Shot(val tag: String, val pal: Pal, val look: Int, val fm: Boolean, val w: Int, val h: Int, val dens: Float, val drag: Offset? = null, val liked: Boolean = false)
+        data class Shot(val tag: String, val pal: Pal, val look: Int, val fm: Boolean, val w: Int, val h: Int, val dens: Float, val drag: Offset? = null, val liked: Boolean = false, val undo: Boolean = false)
         val shots = listOf(
             Shot("phone-dark", Dark, 1, true, 412, 892, 2f),
             Shot("phone-light", Light, 1, true, 412, 892, 2f, liked = true),
             Shot("phone-benchlab", Light, 0, true, 412, 892, 2f),
             Shot("phone-swipe-next", Dark, 1, true, 412, 892, 2f, drag = Offset(-26f, -2f)),
-            Shot("phone-swipe-trash", Dark, 1, true, 412, 892, 2f, drag = Offset(-1f, -22f)),
+            Shot("phone-swipe-like", Light, 1, true, 412, 892, 2f, drag = Offset(26f, 2f)),
+            Shot("phone-swipe-trash", Dark, 1, true, 412, 892, 2f, drag = Offset(1f, 22f)),
+            Shot("phone-undo", Dark, 1, true, 412, 892, 2f, undo = true),
             Shot("phone-start", Light, 1, false, 412, 892, 2f),
             Shot("wide-dark", Dark, 1, true, 1280, 800, 1.5f),
         )
@@ -87,6 +90,8 @@ class FmPageTest {
             for (sh in shots) {
                 Look.style = sh.look
                 Store.likedIds.value = if (sh.liked) setOf("fm1") else emptySet()
+                // 撤销条：假装刚把上一首（index 0）标了不喜欢
+                FmTrash.pending.value = if (sh.undo) q[0] else null
                 Engine.state.value = if (sh.fm) PlayState(queue = q, index = 1, playing = true, fm = true, format = "flac") else PlayState()
                 val nav = Nav()
                 val s = ImageComposeScene((sh.w * sh.dens).toInt(), (sh.h * sh.dens).toInt(), Density(sh.dens)) {
@@ -109,7 +114,7 @@ class FmPageTest {
                 } finally { s.close() }
             }
         } finally {
-            srv.stop(0); TestEnv.init(); I18n.set(keepLang); Look.style = keepLook
+            srv.stop(0); FmTrash.pending.value = null; TestEnv.init(); I18n.set(keepLang); Look.style = keepLook
             Engine.state.value = keep; Engine.position.value = keepPos; Store.likedIds.value = keepLiked
         }
     }
