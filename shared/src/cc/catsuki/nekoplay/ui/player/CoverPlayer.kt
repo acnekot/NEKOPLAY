@@ -125,6 +125,7 @@ internal val COVER_LIFT = 24.dp
             Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
                 val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
             }
+                .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true)
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
                 .drawWithContent {
                     drawContent()
