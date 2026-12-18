@@ -177,6 +177,8 @@ class CoreStateTest {
             assertEquals("Beta", tr("测试版"))
             assertEquals("✓  Stable", trKnown("✓  正式版"))
             assertEquals("12 tracks", trKnown("12 首"))
+            assertEquals("164 plays", trKnown("164 次"))
+            assertEquals("1 play", trKnown("1 次"))
             assertEquals("Update available: v0.6.9", trKnown("有新版本：v0.6.9"))
             assertEquals("普通中文歌名", trKnown("普通中文歌名"))
 
@@ -184,6 +186,7 @@ class CoreStateTest {
             assertEquals("設定", tr("设置"))
             assertEquals("テスト版", tr("测试版"))
             assertEquals("12 曲", trKnown("12 首"))
+            assertEquals("164 回", trKnown("164 次"))
 
             I18n.set(I18n.ZH_TW)
             assertEquals("設定", tr("设置"))
