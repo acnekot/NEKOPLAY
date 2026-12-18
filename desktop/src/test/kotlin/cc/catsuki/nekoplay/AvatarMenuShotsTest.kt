@@ -48,7 +48,8 @@ class AvatarMenuShotsTest {
         try {
             for ((mode, tag) in listOf(2 to "dark", 1 to "light")) {
                 ThemePref.mode = mode
-                for (shot in listOf("menu", "library", "local", "offset")) {
+                for (shot in listOf("menu", "menu-guest", "library", "local", "offset")) {
+                    Store.profile.value = if (shot == "menu") Profile("10086", "好奇猫a", "") else null
                     val s = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) { NekoTheme { Root() } }
                     try {
                         s.pump(0, 200)
@@ -56,7 +57,7 @@ class AvatarMenuShotsTest {
                         Keys.nav?.let { nav ->
                             nav.stack.clear(); nav.tab = 1
                             when (shot) {
-                                "menu" -> nav.menu = true
+                                "menu", "menu-guest" -> nav.menu = true
                                 "local" -> nav.push(Page.Local)
                                 "offset" -> offsetSheet(nav, song)
                             }
@@ -68,7 +69,7 @@ class AvatarMenuShotsTest {
                 }
             }
         } finally {
-            Plat.impl = real; ThemePref.mode = keepMode; LyricOffset.set(song.id, 0)
+            Plat.impl = real; Store.profile.value = null; ThemePref.mode = keepMode; LyricOffset.set(song.id, 0)
             LocalMusic.list.value = emptyList(); Downloads.items.value = emptyList(); Engine.state.value = PlayState()
         }
     }
