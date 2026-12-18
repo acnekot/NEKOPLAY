@@ -61,11 +61,13 @@ object BgColor {
         val up = ds.maxOf { it }.coerceAtLeast(0.0); val down = -ds.minOf { it }.coerceAtMost(0.0)
         fun fit(d: Double): Double {
             val (need, room) = if (d > 0) up to .995 - l else down to l
-            return when {
+            val t = when {
                 need <= room -> l + d
                 room >= .02 -> l + d * room / need
                 else -> l - d
             }
+            // OKLab 在很暗的地方亮度差显示不出来（L 0.05 和纯黑在屏幕上是同一个色），纯黑、近黑底上比页面亮的层至少提到 L 0.18 往上
+            return if (t > l && t < .18) .18 + (t - l) else t
         }
         fun layer(c: Color, d: Double): Color = if (c == base.page) page else Color(ColorPick.fromLch(fit(d).coerceIn(0.0, 1.0), ch, h))
         return base.copy(
@@ -157,7 +159,7 @@ object BgColor {
 
 @Composable private fun SliderLine(label: String, v: Float, range: ClosedFloatingPointRange<Float>, text: String, on: (Float) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        T(tr(label), 14, modifier = Modifier.width(56.dp))
+        T(tr(label), 14, modifier = Modifier.width(80.dp))
         Box(Modifier.weight(1f)) { NSlider(v, range, onDone = { BgColor.save() }, onChange = on) }
         Spacer(Modifier.width(10.dp)); T(text, 13, c.s, mono = true, modifier = Modifier.width(44.dp))
     }

@@ -72,7 +72,8 @@ class BgColorTest {
         BgColor.dark = BgColor.parse("#000000")
         val b = BgColor.apply(Dark)
         assertNotEquals(b.page, b.ph, "纯黑底的占位块要看得出来")
-        assertTrue(lum(b.pop) > .03)
+        assertTrue((b.pop.toArgb() shr 16 and 255) >= 20, "纯黑底的弹窗要在屏幕上看得出来：${BgColor.hex(b.pop.toArgb())}")
+        assertTrue((b.ph.toArgb() shr 16 and 255) >= 20, "纯黑底的占位块要在屏幕上看得出来：${BgColor.hex(b.ph.toArgb())}")
     }
 
     @Test fun skinLayersKept() {
