@@ -154,6 +154,7 @@ val LocalNav = staticCompositionLocalOf { Nav() }
 object Boot {
     /** 快速首屏初始化：只加载界面渲染必需的轻量偏好与本地队列 */
     fun initFast() {
+        Onboard.decide()
         AppGraph.current.playerConfig = PlayerConfig(preferredHomePlugin = { UiPref.homePlugin })
         AppGraph.current.initFast { Bg.init(); HomeLayout.init(); reloadPrefs() }
     }
@@ -163,7 +164,7 @@ object Boot {
     /** 重新读一遍设置（启动时、从备份恢复后） */
     fun reloadPrefs() {
         I18n.load(); ThemePref.load(); SkinStore.load(); Typo.load(); Look.load(); LayoutTheme.load(); LyricPref.load(); AnimStyle.load(); UiPref.load(); Vol.load(); Monet.load(); Sleep.load(); DeskLyric.load(); DiscordPref.load(); Debug.load(); Features.load(); PlayerLayout.load(); SidePref.load(); DlPref.load()
-        NotifyButtons.load()
+        NotifyButtons.load(); Onboard.onPrefsReloaded()
         Perf.overlay.value = Plat.prefs("ui").getBoolean("perf", false)
         Store.reloadLiked(); FxStore.init(); HomeLayout.init()
     }
@@ -257,7 +258,9 @@ object Boot {
                 val hideTop = (Screen.short && nav.player) || (Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow)
                 if (chrome == null) androidx.compose.animation.AnimatedVisibility(!hideTop,
                     enter = androidx.compose.animation.expandVertically(Motion.hero()),
-                    exit = androidx.compose.animation.shrinkVertically(Motion.hero())) { TopBar() }
+                    exit = androidx.compose.animation.shrinkVertically(Motion.hero())) {
+                    if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding()) // 关掉顶栏：只留状态栏高度的空白，设置入口挪到曲库最底下
+                }
                 var subW by remember { mutableFloatStateOf(1f) }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { subW = it.width.toFloat().coerceAtLeast(1f) }) {
                     val sub = remember { Animatable(0f) }
@@ -295,6 +298,7 @@ object Boot {
             SharedHeroHost()
             CatWidgetLayer(hidden = (nav.player && !wide) || nav.queue, bottomGap = if (hasTrack) 150.dp else 90.dp)
             SkinLayersOverlay("global", 100f..399f)
+            OnboardLayer(if (chrome != null) 60.dp else 0.dp)
             if (nav.menu) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { nav.menu = false } })
             AnimatedVisibility(nav.menu, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = if (chrome != null) 54.dp else 59.dp, end = 12.dp),
                 enter = fadeIn(Motion.standard()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .92f else 1f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),

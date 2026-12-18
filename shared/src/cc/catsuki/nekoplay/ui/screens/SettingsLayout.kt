@@ -17,6 +17,12 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
             ChipRow(LayoutTheme.NAMES.map { tr(it) }, LayoutTheme.style) { LayoutTheme.set(it) }
         }
     }
+    // 电脑版顶上是自绘标题栏（带窗口按钮），不受这个开关影响
+    if (!Plat.isDesktop) item {
+        SwitchRow("显示顶栏", "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索", UiPref.showTopBar) {
+            UiPref.showTopBar = it; UiPref.save()
+        }
+    }
 
     item { Group(tr("播放页布局")) }
     item {
