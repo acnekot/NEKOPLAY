@@ -152,8 +152,8 @@ class SpotifyPlayerTest {
         PlayerLayout.setStyle(4)
         data class Shot(val tag: String, val pal: Pal, val scroll: Int = 0, val queue: Boolean = false, val lyrics: Boolean = false)
         try {
-            for (sh in listOf(Shot("dark", Dark), Shot("light", Light), Shot("scrolled", Dark, 1500), Shot("cards", Dark, 2500),
-                Shot("cards-light", Light, 2500), Shot("queue", Dark, queue = true), Shot("lyrics", Dark, lyrics = true))) {
+            for (sh in listOf(Shot("dark", Dark), Shot("light", Light), Shot("scrolled", Dark, 1500), Shot("cards", Dark, 99_999),
+                Shot("cards-light", Light, 99_999), Shot("queue", Dark, queue = true), Shot("lyrics", Dark, lyrics = true))) {
                 SpPanel.startScroll = sh.scroll; SpPanel.queue = sh.queue
                 val nav = Nav().apply { player = true; lyrics = sh.lyrics }
                 val s = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) {

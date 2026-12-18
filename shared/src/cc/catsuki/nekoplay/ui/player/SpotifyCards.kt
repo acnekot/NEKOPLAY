@@ -56,7 +56,7 @@ internal fun spCredits(t: Track, lines: List<LyricLine>?): List<SpCredit> {
     val l = lines?.filter { it.text.isNotBlank() && spCreditOf(it.text) == null }?.takeIf { it.isNotEmpty() } ?: return
     val i by spLyricIndex(t, l)
     val from = (i - 1).coerceAtLeast(0)
-    val later = if (sp.dark) Color.Black.copy(alpha = .62f) else p.k.copy(alpha = .4f)
+    val later = p.k.copy(alpha = if (sp.dark) .45f else .4f)
     SpCard(spLyricBg(sp), Modifier.press(1f) { nav.lyrics = true }) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             T(tr("歌词"), 16, p.k, 700, modifier = Modifier.weight(1f))

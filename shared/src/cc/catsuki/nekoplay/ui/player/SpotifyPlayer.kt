@@ -62,7 +62,7 @@ internal fun spPal(top: Color, dark: Boolean): Pal {
 internal fun spCard(sp: SpColors): Color = lerp(sp.base, if (sp.dark) Color.White else Color.Black, if (sp.dark) .08f else .05f)
 
 /** 歌词卡和全屏歌词的底色：封面主色再提亮 / 压暗一点 */
-internal fun spLyricBg(sp: SpColors): Color = lerp(sp.top, if (sp.dark) Color.White else Color.Black, if (sp.dark) .1f else .06f)
+internal fun spLyricBg(sp: SpColors): Color = lerp(sp.top, if (sp.dark) Color.White else Color.Black, if (sp.dark) .14f else .06f)
 
 /** 圆形播放键上图标的颜色：和键本身（前景色）反着来 */
 internal fun spOnK(sp: SpColors): Color = if (sp.dark) Color.Black else Color.White
@@ -114,7 +114,9 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
     val sp = LocalSp.current
     val p = c
     val scope = rememberCoroutineScope()
-    val scroll = rememberScrollState(SpPanel.startScroll)
+    val scroll = rememberScrollState()
+    // 测试截图用：卡片内容异步加载完、能滚的距离变长后再滚到指定位置
+    if (SpPanel.startScroll > 0) LaunchedEffect(scroll.maxValue) { scroll.scrollTo(SpPanel.startScroll) }
     DisposableEffect(Unit) { onDispose { SpPanel.queue = false } }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(sp.base)) {
         val d = LocalDensity.current
