@@ -288,7 +288,8 @@ object LyricPref {
     val ALIGNS = listOf("左对齐", "居中")
     var style by mutableIntStateOf(0)
     var size by mutableIntStateOf(24)
-    /** 当前句停在哪：0 顶部 / 1 第二行（上面保留上一句）/ 2 偏上三分之一 / 3 居中 */
+    /** 当前句停在哪：0 顶部 / 1 第二行（上面保留上一句）/ 2 偏上三分之一 / 3 居中。
+     *  独立设置：换滚动样式、导入样式 JSON 都不会改它（当前句指示条 accentBar 同样不随预设变） */
     var anchor by mutableIntStateOf(1)
     /** 对齐：0 左对齐 / 1 居中 */
     var align by mutableIntStateOf(0)
@@ -309,10 +310,10 @@ object LyricPref {
     fun applyPreset(idx: Int) {
         style = idx.coerceIn(0, STYLES.lastIndex); customName = ""
         when (style) {
-            1 -> { align = 0; gap = 28; scrollMs = 580; staggerMs = 0; activeScale = 1.06f; idleBackMs = 1000; accentBar = true; anchor = 2 }
-            2 -> { align = 1; gap = 22; scrollMs = 460; staggerMs = 0; activeScale = 1.08f; idleBackMs = 2000; accentBar = false; anchor = 3 }
-            3 -> { align = 0; gap = 30; scrollMs = 540; staggerMs = 50; activeScale = 1.04f; idleBackMs = 2600; accentBar = false; anchor = 2 }
-            else -> { align = 0; gap = 26; scrollMs = 520; staggerMs = 35; activeScale = 1.08f; idleBackMs = 3000; accentBar = false; anchor = 1 }
+            1 -> { align = 0; gap = 28; scrollMs = 580; staggerMs = 0; activeScale = 1.06f; idleBackMs = 1000 }
+            2 -> { align = 1; gap = 22; scrollMs = 460; staggerMs = 0; activeScale = 1.08f; idleBackMs = 2000 }
+            3 -> { align = 0; gap = 30; scrollMs = 540; staggerMs = 50; activeScale = 1.04f; idleBackMs = 2600 }
+            else -> { align = 0; gap = 26; scrollMs = 520; staggerMs = 35; activeScale = 1.08f; idleBackMs = 3000 }
         }
         save()
     }
@@ -343,7 +344,7 @@ object LyricPref {
     fun exportJson(): String = org.json.JSONObject()
         .put("format", "nekoplay-lyric-style-v1")
         .put("name", customName.ifBlank { STYLES.getOrElse(style) { "自定义" } })
-        .put("style", style).put("size", size).put("anchor", anchor).put("align", align)
+        .put("style", style).put("size", size).put("align", align)
         .put("gap", gap).put("scrollMs", scrollMs).put("staggerMs", staggerMs)
         .put("activeScale", activeScale.toDouble()).put("idleBackMs", idleBackMs)
         .put("accentBar", accentBar).put("trSize", trSize).put("karaoke", UiPref.karaoke).put("blur", UiPref.lyricBlur)
@@ -352,7 +353,7 @@ object LyricPref {
         val o = org.json.JSONObject(raw.trim())
         if (o.has("style")) style = o.optInt("style", style).coerceIn(0, STYLES.lastIndex)
         if (o.has("size")) size = o.optInt("size", size).coerceIn(16, 40)
-        if (o.has("anchor")) anchor = o.optInt("anchor", anchor).coerceIn(0, 3)
+        // 旧样式 JSON 里的 anchor 字段忽略：当前句位置是独立设置，不跟样式走
         if (o.has("align")) align = o.optInt("align", align).coerceIn(0, 1)
         if (o.has("gap")) gap = o.optInt("gap", gap).coerceIn(10, 60)
         if (o.has("scrollMs")) scrollMs = o.optInt("scrollMs", scrollMs).coerceIn(120, 1500)

@@ -66,8 +66,8 @@ internal object I18nSettingsDict {
         "歌词旁的按钮平时隐藏，鼠标靠近才显示" to "Hide buttons beside lyrics until the pointer moves nearby",
         "宽屏播放页左边封面占可用空间的比例" to "Share of available width used by the left cover in wide player view",
         "进度条上用深一点的颜色标出已经下载好的部分" to "Highlight already buffered audio on the progress bar in a darker shade",
-        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中" to
-            "Where the active lyric line rests: top, second line (keeping previous line), upper, or center",
+        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中。单独生效，换滚动样式不会改它" to
+            "Where the active lyric line rests: top, second line (keeping previous line), upper, or center. Set on its own; changing the scroll style leaves it as is",
         "左对齐或居中排版" to "Left-aligned or centered layout",
         "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）" to "Show an accent bar beside the active lyric line (on by default in Hydrogen style)",
         "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜" to
@@ -303,8 +303,8 @@ internal object I18nSettingsDict {
         "歌词旁的按钮平时隐藏，鼠标靠近才显示" to "歌詞横のボタンを普段は隠し、カーソルが近づいた時だけ表示します",
         "宽屏播放页左边封面占可用空间的比例" to "ワイド再生画面で左側のジャケットが占める幅の比率",
         "进度条上用深一点的颜色标出已经下载好的部分" to "シークバー上でバッファ済みの範囲を濃い色で表示します",
-        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中" to
-            "現在の歌詞行の停止位置：上部、2 行目（前の行を残す）、やや上、または中央",
+        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中。单独生效，换滚动样式不会改它" to
+            "現在の歌詞行の停止位置：上部、2 行目（前の行を残す）、やや上、または中央。単独で設定され、スクロールスタイルを変えても変わりません",
         "左对齐或居中排版" to "左揃えまたは中央揃え",
         "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）" to "現在の歌詞行の左側にアクセント色の縦線を表示します",
         "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜" to
