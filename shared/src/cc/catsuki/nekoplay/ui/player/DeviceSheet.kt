@@ -147,13 +147,11 @@ private fun localStatus(): String {
 @Composable private fun AirPlayTuneRow(r: AudioOut.Route) {
     val p = c
     val ms = AudioOut.tuneOf(r)
-    Column(Modifier.fillMaxWidth().padding(start = Sz.PAGE + Sz.HIT + 12.dp, end = Sz.PAGE)) {
-        T(tr("歌词同步") + " · " + if (ms == 0L) tr("按系统补偿") else "%+.1fs".format(ms / 1000f), Fs.META, p.s)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallBtn("提前 0.1 秒") { AudioOut.setTune(r, ms + AudioOut.STEP) }
-            SmallBtn("推后 0.1 秒") { AudioOut.setTune(r, ms - AudioOut.STEP) }
-            if (ms != 0L) SmallBtn("重置") { AudioOut.setTune(r, 0) }
-        }
+    // 和歌词偏移面板一个读法：[ − ] 读数 [ + ]，正数 = 歌词提前
+    Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE + Sz.HIT + 12.dp, end = Sz.PAGE, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        T(tr("歌词同步"), Fs.META, p.s, 700, modifier = Modifier.weight(1f))
+        OffsetStepper(ms, AudioOut.STEP, AudioOut.MAX, "按系统补偿") { AudioOut.setTune(r, it) }
+        if (ms != 0L) IconHit(NIcons.close, Sz.ICON_CLOSE, p.s) { AudioOut.setTune(r, 0) }
     }
 }
 

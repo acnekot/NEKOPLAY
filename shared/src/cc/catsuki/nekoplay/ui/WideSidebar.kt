@@ -109,11 +109,9 @@ import kotlinx.coroutines.launch
                             nav.push(Page.Detail("recent", "recent", "最近播放"))
                         }
                     }
-                    if (Features.on("local")) item {
-                        SideList(tr("本地音乐"), top == Page.Local, { IconCover(NIcons.disc, 32.dp, iconSize = 16.dp) }) { nav.stack.clear(); nav.push(Page.Local) }
-                    }
-                    if (Features.on("dl")) item {
-                        SideList(tr("本地下载"), top == Page.DlList, { IconCover(NIcons.download, 32.dp, iconSize = 16.dp) }) { nav.stack.clear(); nav.push(Page.DlList) }
+                    // 本地下载并进本地音乐（进去分「全部 / 下载 / 本机」）
+                    if (Features.on("local") || Features.on("dl")) item {
+                        SideList(tr("本地音乐"), top == Page.Local || top == Page.DlList, { IconCover(NIcons.disc, 32.dp, iconSize = 16.dp) }) { nav.stack.clear(); nav.push(Page.Local) }
                     }
                     items(pls.filter { !it.liked }, key = { "sp" + it.id }, contentType = { "pl" }) { pl ->
                         SideList(

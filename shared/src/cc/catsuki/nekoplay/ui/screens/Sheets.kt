@@ -37,8 +37,12 @@ import kotlinx.coroutines.launch
 /** lead：行首的小图（比如歌手头像），参数是图的边长 */
 data class SheetItem(val label: String, val danger: Boolean = false, val icon: String? = null, val chip: SheetChip? = null,
     val lead: (@Composable (Dp) -> Unit)? = null, val run: () -> Unit)
-/** head 不为空时用播放页「更多」那种分区面板：封面头部 + 大按钮 + 带图标的列表（见 PlayerMore.kt） */
-data class SheetSpec(val title: String, val sub: String?, val items: List<SheetItem>, val head: SheetHead? = null)
+/**
+ * head 不为空时用播放页「更多」那种分区面板：封面头部 + 大按钮 + 带图标的列表（见 PlayerMore.kt）。
+ * body 不为空时标题下面放这块自定义内容（比如歌词偏移面板），手机底部按钮换成「完成」。
+ */
+data class SheetSpec(val title: String, val sub: String?, val items: List<SheetItem>, val head: SheetHead? = null,
+    val body: (@Composable () -> Unit)? = null)
 
 /**
  * 曲目长按 / 播放页「更多」的菜单。每个内置项都有固定 id（PluginBridge.TRACK_MENU_IDS），
@@ -233,6 +237,7 @@ fun openArtists(nav: Nav, t: Track) {
                 else Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp)) {
                     T(trKnown(s.title), 16, w = 800, lines = 2); if (s.sub != null) T(trKnown(s.sub), 12, p.s, lines = 2)
                 }
+                s.body?.invoke()
                 s.items.forEach { it -> SheetRow(it, if (s.head != null) 44.dp else 42.dp, 14, s.head != null) { nav.sheet = null; it.run() } }
             }
         }
@@ -240,9 +245,10 @@ fun openArtists(nav: Nav, t: Track) {
     else AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         val s = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            // 普通菜单最多占半屏；分区面板默认 62%，在头部往上拖展开到 92%（用轻量 layout 限制高度）
+            // 普通菜单最多占半屏、带面板的 90%；分区面板默认 62%，在头部往上拖展开到 92%（用轻量 layout 限制高度）
             val drag = remember(s) { if (s.head != null) SheetDrag { nav.sheet = null } else null }
-            val frac = rememberSheetFrac(drag)
+            // 带自定义面板的（歌词偏移）要一屏放下，不卡半屏
+            val frac = rememberSheetFrac(drag, if (s.body != null) .9f else .5f)
             Column(Modifier.fillMaxWidth().layout { m, cs -> val p = m.measure(cs.copy(maxHeight = (cs.maxHeight * frac.value).toInt().coerceAtLeast(1))); layout(p.width, p.height) { p.place(0, 0) } }
                 .background(p.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(bottom = 8.dp)) {
                 if (s.head != null && drag != null) SheetHeadView(s.head, drag::drag, drag::end)
@@ -250,9 +256,12 @@ fun openArtists(nav: Nav, t: Track) {
                     T(trKnown(s.title), 17, w = 800); if (s.sub != null) T(trKnown(s.sub), 13, p.s)
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    s.body?.invoke()
                     s.items.forEach { it -> SheetRow(it, 52.dp, 16, s.head != null) { nav.sheet = null; it.run() } }
                 }
-                Box(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE, vertical = 8.dp)) { OutlineBtn("取消", Btn.M, modifier = Modifier.fillMaxWidth()) { nav.sheet = null } }
+                Box(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE, vertical = 8.dp)) {
+                    OutlineBtn(if (s.body != null) "完成" else "取消", Btn.M, modifier = Modifier.fillMaxWidth()) { nav.sheet = null }
+                }
             }
         }
     }
