@@ -21,7 +21,8 @@ import kotlin.math.ceil
  * - 通过 MacObjC（JNA 调 AppKit）创建 NSStatusItem，不依赖额外原生库
  * - 条目宽度固定为设置里的「歌词宽度」，换句、悬停、暂停都不改宽度，不会挤动旁边的菜单栏图标；
  *   超长句按设置平滑滚动或截断，文字用实际字体量过宽度，保证放得下
- * - 有逐字时间轴时逐字高亮（已唱的字用主文字色，没唱的用次要文字色）；没有逐字时整行显示
+ * - 有逐字时间轴时逐字高亮（已唱的字默认用主文字色，没唱的用次要文字色，两种颜色都能在设置里单独改，
+ *   改完下一帧就生效）；没有逐字时整行用已唱颜色
  * - 前奏 / 无歌词时显示「歌名 - 歌手」（关闭兜底时显示 ♪ 占位，条目不消失）
  * - 鼠标停留约 150ms 后，在同一块宽度里居中换成 4 个播控按钮（上一首 / 播放暂停 / 下一首 / 喜欢），
  *   移开约 200ms 后恢复歌词；播放 / 喜欢图标随时跟状态同步，不用等悬停
@@ -76,6 +77,8 @@ internal object MacMenuBarLyric {
         val width: Int,
         val playing: Boolean,
         val liked: Boolean,
+        val sungHex: String,
+        val unsungHex: String,
     )
 
     @Volatile private var snap: Snap? = null
@@ -94,6 +97,8 @@ internal object MacMenuBarLyric {
     private var lastKey: Any? = null
     private var btnPlaying: Boolean? = null
     private var btnLiked: Boolean? = null
+    /** 自定义颜色缓存（已 retain 的 NSColor），按 hex 取，避免每帧新建 */
+    private val colorCache = HashMap<String, Pointer>()
 
     private val onEnter = object : VoidEventCb {
         override fun invoke(self: Pointer?, sel: Pointer?, arg: Pointer?) {
@@ -302,12 +307,12 @@ internal object MacMenuBarLyric {
         val avail = (sn.width - TEXT_PAD).coerceAtLeast(40.0)
         var units = (avail / PT_PER_UNIT).toInt().coerceAtLeast(8)
         var frame = TaskbarLyric.barFrame(sn.text, units, sn.sung, sn.elapsedMs, sn.lineDurMs, sn.marquee)
-        val key = frame to sn.width
+        val key = listOf(frame, sn.width, sn.sungHex, sn.unsungHex)
         if (key == lastKey) return
         lastKey = key
         // 估算的字宽不准时（全大写英文、粗体等），用真实字体量一下，放不下就少放几个字
         for (attempt in 0 until 6) {
-            val attr = buildAttributed(frame) ?: return
+            val attr = buildAttributed(frame, sn.sungHex, sn.unsungHex) ?: return
             val w = MacObjC.msgStruct(attr, "size", NSSize::class.java)?.w
             val fits = w == null || w <= avail || units <= 5 || attempt == 5
             if (fits) {
@@ -321,8 +326,22 @@ internal object MacMenuBarLyric {
         }
     }
 
-    /** 已唱的字用 labelColor，没唱的用 secondaryLabelColor；两者都会跟随菜单栏深浅色自动变化 */
-    private fun buildAttributed(frame: TaskbarLyric.BarFrame): Pointer? {
+    /** 设置里填的 hex 转成 NSColor（sRGB），只在主线程调用；不合法返回 null 走默认色 */
+    private fun customColor(hex: String): Pointer? {
+        if (hex.isEmpty()) return null
+        colorCache[hex]?.let { return it }
+        val rgba = TaskbarLyric.hexToRgba(hex) ?: return null
+        val col = MacObjC.msg(MacObjC.cls("NSColor"), "colorWithSRGBRed:green:blue:alpha:", rgba[0], rgba[1], rgba[2], rgba[3]) ?: return null
+        MacObjC.msgVoid(col, "retain")
+        colorCache[hex] = col
+        return col
+    }
+
+    /**
+     * 默认已唱的字用 labelColor，没唱的用 secondaryLabelColor，两者都会跟随菜单栏深浅色自动变化；
+     * 设置里填了颜色就用填的颜色，固定不随深浅色变
+     */
+    private fun buildAttributed(frame: TaskbarLyric.BarFrame, sungHex: String, unsungHex: String): Pointer? {
         val ns = MacObjC.str(frame.text) ?: return null
         val attr = MacObjC.msg(MacObjC.msg(MacObjC.cls("NSMutableAttributedString"), "alloc"), "initWithString:", ns) ?: return null
         val len = frame.text.length.toLong()
@@ -330,8 +349,8 @@ internal object MacMenuBarLyric {
         val colorKey = MacObjC.constStr("NSForegroundColorAttributeName", "NSColor")
         val nsColor = MacObjC.cls("NSColor")
         val font = MacObjC.msg(MacObjC.cls("NSFont"), "menuBarFontOfSize:", 0.0)
-        val label = MacObjC.msg(nsColor, "labelColor")
-        val dim = MacObjC.msg(nsColor, "secondaryLabelColor") ?: label
+        val label = customColor(sungHex) ?: MacObjC.msg(nsColor, "labelColor")
+        val dim = customColor(unsungHex) ?: MacObjC.msg(nsColor, "secondaryLabelColor") ?: label
         if (font != null) MacObjC.msgVoid(attr, "addAttribute:value:range:", fontKey, font, NSRange(0L, len))
         if (frame.karaoke) {
             if (dim != null) MacObjC.msgVoid(attr, "addAttribute:value:range:", colorKey, dim, NSRange(0L, len))
@@ -399,6 +418,8 @@ internal object MacMenuBarLyric {
                     width = TaskbarLyric.maxWidth,
                     playing = playing,
                     liked = track.id in Store.likedIds.value,
+                    sungHex = TaskbarLyric.sungColor,
+                    unsungHex = TaskbarLyric.unsungColor,
                 )
                 hasItem = true
                 MacObjC.main {

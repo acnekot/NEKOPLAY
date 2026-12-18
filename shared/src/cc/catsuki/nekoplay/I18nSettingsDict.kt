@@ -219,6 +219,12 @@ internal object I18nSettingsDict {
         "菜单栏歌词固定占用的宽度（160–480），不随歌词长短变化；超长歌词按上面的开关滚动或截断" to
             "Fixed width of the menu bar lyrics (160–480); it doesn't change with line length. Long lines scroll or are cut off per the switch above",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "Maximum horizontal width for menu bar / taskbar lyrics (160–480)",
+        "已唱颜色" to "Sung Color",
+        "当前句已经唱到的字；没有逐字时间轴的歌整句用这个颜色。默认跟随菜单栏深浅色" to
+            "Words already sung in the current line; lines without word timing use this color throughout. Default follows the menu bar's light or dark look",
+        "未唱颜色" to "Unsung Color",
+        "当前句还没唱到的字。默认跟随菜单栏深浅色" to "Words not yet sung in the current line. Default follows the menu bar's light or dark look",
+        "恢复默认颜色" to "Reset Colors",
         // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
         "红绿灯窗口按钮" to "Traffic Light Window Controls",
         "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to
@@ -456,6 +462,12 @@ internal object I18nSettingsDict {
         "菜单栏歌词固定占用的宽度（160–480），不随歌词长短变化；超长歌词按上面的开关滚动或截断" to
             "メニューバー歌詞の固定幅（160–480）。歌詞の長さで変わりません。長い行は上のスイッチに従ってスクロールまたは省略します",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "メニューバー / タスクバー歌詞の最大横幅（160–480）",
+        "已唱颜色" to "歌唱済みの色",
+        "当前句已经唱到的字；没有逐字时间轴的歌整句用这个颜色。默认跟随菜单栏深浅色" to
+            "現在の行で歌い終えた文字。単語ごとのタイミングがない曲は行全体がこの色になります。標準ではメニューバーのライト/ダークに合わせます",
+        "未唱颜色" to "未歌唱の色",
+        "当前句还没唱到的字。默认跟随菜单栏深浅色" to "現在の行でまだ歌っていない文字。標準ではメニューバーのライト/ダークに合わせます",
+        "恢复默认颜色" to "色を標準に戻す",
         // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
         "红绿灯窗口按钮" to "信号機ウィンドウボタン",
         "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to

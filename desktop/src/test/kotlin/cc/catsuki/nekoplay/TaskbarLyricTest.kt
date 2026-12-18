@@ -3,6 +3,7 @@ package cc.catsuki.nekoplay
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TaskbarLyricTest {
@@ -98,5 +99,33 @@ class TaskbarLyricTest {
         val cut = TaskbarLyric.barFrame(longLine, 16, longLine.length, 0L, 6000L, marquee = false)
         assertTrue(cut.text.endsWith("…"))
         assertEquals(cut.text.length - 1, cut.lit)
+    }
+
+    @Test
+    fun menuBarColorsNormalizeAndResetToDefault() {
+        assertEquals("#AABBCC", TaskbarLyric.normalizeHex("abc"))
+        assertEquals("#12AB34", TaskbarLyric.normalizeHex(" #12ab34 "))
+        assertEquals("#8012AB34", TaskbarLyric.normalizeHex("8012ab34"))
+        assertNull(TaskbarLyric.normalizeHex("#12AB3"))
+        assertNull(TaskbarLyric.normalizeHex("#GGGGGG"))
+
+        val rgba = TaskbarLyric.hexToRgba("#80FF0000")!!
+        assertEquals(1.0, rgba[0])
+        assertEquals(0.0, rgba[1])
+        assertEquals(0.0, rgba[2])
+        assertEquals(128 / 255.0, rgba[3])
+        assertEquals(1.0, TaskbarLyric.hexToRgba("#00FF00")!![3])
+
+        TaskbarLyric.updateSungColor("#ff5c8a")
+        TaskbarLyric.updateUnsungColor("8e8e93")
+        assertEquals("#FF5C8A", TaskbarLyric.sungColor)
+        assertEquals("#8E8E93", TaskbarLyric.unsungColor)
+        // 非法值不改动已有设置
+        TaskbarLyric.updateSungColor("#12")
+        assertEquals("#FF5C8A", TaskbarLyric.sungColor)
+
+        TaskbarLyric.resetColors()
+        assertEquals("", TaskbarLyric.sungColor)
+        assertEquals("", TaskbarLyric.unsungColor)
     }
 }
