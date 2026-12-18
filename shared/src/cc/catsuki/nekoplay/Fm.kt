@@ -187,7 +187,8 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
     val peek = 17.dp
     val d = LocalDensity.current
     deck.card = with(d) { big.toPx() }
-    Box(Modifier.size(big + peek * 2, big), contentAlignment = Alignment.CenterStart) {
+    // 往下拉不喜欢时卡片会盖过歌名和进度，整叠卡画在同一列其他东西上面
+    Box(Modifier.size(big + peek * 2, big).zIndex(2f), contentAlignment = Alignment.CenterStart) {
         if (cur == null) {
             // 还没开播：一张主色大卡，点一下开始
             Box(Modifier.size(big).background(p.p).nbf(1.dp, p.k).press(.98f, true) { acts.play() }, contentAlignment = Alignment.Center) {
