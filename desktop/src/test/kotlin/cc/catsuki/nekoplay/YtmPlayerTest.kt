@@ -16,8 +16,6 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.sun.net.httpserver.HttpServer
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
-import org.jetbrains.skia.Point
-import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import java.io.File
 import java.net.InetSocketAddress
@@ -116,7 +114,12 @@ class YtmPlayerTest {
         TestEnv.init()
         val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
         val png = Surface.makeRasterN32Premul(600, 600).run {
-            canvas.drawPaint(Paint().apply { shader = Shader.makeLinearGradient(Point(0f, 0f), Point(600f, 600f), intArrayOf(0xFFE2556B.toInt(), 0xFF6A3FD0.toInt(), 0xFF1E8FD8.toInt())) })
+            // 从左上的玫红渐变到右下的蓝紫：一条条斜着画
+            for (k in 0 until 1200 step 6) {
+                val f = k / 1200f
+                val r = (226 + (30 - 226) * f).toInt(); val g = (85 + (143 - 85) * f).toInt(); val b = (107 + (216 - 107) * f).toInt()
+                canvas.drawLine(k.toFloat(), 0f, 0f, k.toFloat(), Paint().apply { color = (0xFF shl 24) or (r shl 16) or (g shl 8) or b; strokeWidth = 8f })
+            }
             canvas.drawCircle(420f, 200f, 120f, Paint().apply { color = 0x55FFFFFF })
             canvas.drawCircle(160f, 430f, 90f, Paint().apply { color = 0x33000000 })
             makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
