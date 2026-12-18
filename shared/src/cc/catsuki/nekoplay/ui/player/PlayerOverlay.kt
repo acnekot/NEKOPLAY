@@ -103,7 +103,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val customExp = originExp || geomExp
     val curKey = Now.state.value.current?.let { "now:${it.id}" } ?: ""
     val heroEnter = sheet && SharedHero.hasPendingOrFlight("now:")
-    val heroExit = sheet && !nav.lyrics && drag.value < 24f &&
+    // 拖动收起时 drag 每帧都在变，只关心有没有拖过 24px，免得整个播放页跟着每帧重组
+    val dragSmall by remember { derivedStateOf { drag.value < 24f } }
+    val heroExit = sheet && !nav.lyrics && dragSmall &&
         (SharedHero.hasPendingOrFlight("now:") || SharedHero.canFlyBack(curKey))
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
     LaunchedEffect(nav.player, customExp) {
