@@ -27,7 +27,7 @@ object ConfigSnapshot {
     /** 设置里这些组会进快照；账号（ncm / qq / plugin_*）、授权（plugin_perms）、备份地址（webdav）一律不进 */
     private val SETTING_SETS = listOf("ui", "fx", "lyricOffset")
     /** 只对本机有意义的设置：目录、渲染方式、低内存模式 */
-    private val DEVICE_KEYS = setOf("dlDir", "pickDir", "pickPins", "render", "lowMem")
+    private val DEVICE_KEYS = setOf("dlDir", "pickDir", "pickPins", "render", "lowMem", "desktopPhoneLayout")
     private fun deviceOnly(k: String, v: Any?) = k in DEVICE_KEYS ||
         (v as? String)?.let { it.startsWith("/") || it.startsWith("file:") || Regex("^[A-Za-z]:[\\\\/]").containsMatchIn(it) } == true
 

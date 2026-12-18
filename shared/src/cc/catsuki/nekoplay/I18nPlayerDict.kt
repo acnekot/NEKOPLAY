@@ -15,6 +15,8 @@ internal object I18nPlayerDict {
         "界面用浅色还是深色" to "Light or dark interface", "图片缓存" to "Image cache", "清空图片缓存" to "Clear image cache", "已用" to "Used",
         "封面、头像等图片存在本地，翻页时不用重新加载" to "Covers and avatars are kept locally so pages don't reload them",
         "下载、本地音乐、播放缓存、图片缓存" to "Downloads, local music, playback and image cache",
+        "始终使用手机布局" to "Always use phone layout",
+        "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局" to "Center the phone interface. Turn off to switch layouts automatically based on window width.",
         "唱片" to "Vinyl", "主题布局" to "App Layout", "歌词布局" to "Lyrics Layout", "其他布局" to "Other Layout", "播放页按钮" to "Player buttons",
         "主题布局、播放页布局、歌词布局、其他布局" to "App, player, lyrics and other layouts", "迷你播放条和底栏" to "Mini player and tab bar",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to
@@ -55,6 +57,8 @@ internal object I18nPlayerDict {
         "界面用浅色还是深色" to "ライトかダークか", "图片缓存" to "画像キャッシュ", "清空图片缓存" to "画像キャッシュを削除", "已用" to "使用量",
         "封面、头像等图片存在本地，翻页时不用重新加载" to "ジャケットやアイコンを端末に保存し、ページを開き直しても再読み込みしません",
         "下载、本地音乐、播放缓存、图片缓存" to "ダウンロード、ローカル音楽、再生・画像キャッシュ",
+        "始终使用手机布局" to "常にスマホレイアウトを使用",
+        "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局" to "スマホ画面を中央に表示します。オフにするとウィンドウ幅に応じて自動で切り替わります。",
         "唱片" to "レコード", "主题布局" to "アプリのレイアウト", "歌词布局" to "歌詞のレイアウト", "其他布局" to "その他のレイアウト", "播放页按钮" to "再生画面のボタン",
         "主题布局、播放页布局、歌词布局、其他布局" to "アプリ・再生画面・歌詞・その他のレイアウト", "迷你播放条和底栏" to "ミニプレーヤーとタブバー",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to

@@ -12,6 +12,12 @@ import androidx.compose.ui.unit.dp
  */
 internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
     item { Group(tr("主题布局")) }
+    if (Plat.isDesktop) item {
+        SwitchRow("始终使用手机布局", "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局", UiPref.desktopPhoneLayout) {
+            UiPref.desktopPhoneLayout = it
+            UiPref.save()
+        }
+    }
     item {
         SetLine("迷你播放条和底栏", "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色") {
             ChipRow(LayoutTheme.NAMES.map { tr(it) }, LayoutTheme.style) { LayoutTheme.set(it) }

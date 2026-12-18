@@ -219,19 +219,20 @@ object Boot {
         var showSplash by remember { mutableStateOf(LaunchSplashState.shouldPlay()) }
         val splashReveal = remember { Animatable(if (showSplash) 0f else 1f) }
         var rootPx by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+        val phoneOnly = Plat.isDesktop && UiPref.desktopPhoneLayout
         fun updateBreakpoints(sz: androidx.compose.ui.unit.IntSize, d: Float) {
             if (sz.width <= 0 || sz.height <= 0 || UiScalePreview.freezeBreakpoint) return
             val wDp = sz.width / d
             val hDp = sz.height / d
             // 900dp 宽窄屏切换迟滞区间（868dp / 900dp）：拖窗掠过临界线时不再反复销毁重建布局树
-            val w = if (Screen.wide) wDp >= 868f else wDp >= 900f
+            val w = Screen.useWide(wDp, Screen.wide, phoneOnly)
             val sh = hDp < 720f; val nr = wDp < 360f; val ls = !Plat.isDesktop && wDp > hDp && hDp < 560f
             if (Screen.wide != w) Screen.wide = w
             if (Screen.short != sh) Screen.short = sh
             if (Screen.narrow != nr) Screen.narrow = nr
             if (Screen.landscape != ls) Screen.landscape = ls
         }
-        LaunchedEffect(dens.density, UiScalePreview.freezeBreakpoint) { updateBreakpoints(rootPx, dens.density) }
+        LaunchedEffect(dens.density, UiScalePreview.freezeBreakpoint, phoneOnly) { updateBreakpoints(rootPx, dens.density) }
         LaunchedEffect(nav.stack.size, nav.stack.lastOrNull(), MotionEffects.originActive) { OriginBus.syncStack(nav.stack.toList()) }
         // 用普通 Box + onSizeChanged + liveScaleContainer 代替顶层 BoxWithConstraints：
         // 拖动缩放滑块或窗口时全程纯 GPU 实时响应、0 Subcompose、0 整树重组
@@ -254,7 +255,8 @@ object Boot {
             chrome?.invoke()
             Box(Modifier.weight(1f).fillMaxWidth()) {
             // 宽窄屏切换直接切树（取消双树并发 AnimatedContent 淡入淡出，避免拖窗越过 900dp 断点时同时渲染两套播放页/评论页导致卡顿与花屏）
-            if (wide) WideLayout() else Column(Modifier.fillMaxSize()) {
+            val phonePane = if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp).clipToBounds() else Modifier
+            if (wide) WideLayout() else Column(phonePane.fillMaxSize()) {
                 val hideTop = (Screen.short && nav.player) || (Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow) || (nav.player && YtmPanel.hidesTop())
                 if (chrome == null) androidx.compose.animation.AnimatedVisibility(!hideTop,
                     enter = androidx.compose.animation.expandVertically(Motion.hero()),
