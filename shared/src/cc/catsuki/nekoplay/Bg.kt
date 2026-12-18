@@ -16,20 +16,26 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * 自定义背景：一张图片铺满屏幕（裁切填充），可调模糊、透明度、缩放和位置。
@@ -135,6 +141,10 @@ object Bg {
 @Composable fun BgLayer(base: Color? = null, draft: BgDraft? = null) {
     val img = (if (draft != null) draft.shown ?: draft.src else if (Features.on("bg")) Bg.image else null) ?: return
     val sc = draft?.scale ?: Bg.scale; val x = draft?.ox ?: Bg.ox; val y = draft?.oy ?: Bg.oy; val a = draft?.alpha ?: Bg.alpha
+    if (Plat.isDesktop && Screen.wide && !UiPref.lowMem && draft == null && a > 0f) {
+        DesktopBackdrop(img, base, sc, x, y, a)
+        return
+    }
     Box(Modifier.fillMaxSize().then(if (base != null) Modifier.background(base) else Modifier).clipToBounds()) {
         Image(img, null, Modifier.fillMaxSize().graphicsLayer {
             scaleX = sc; scaleY = sc
@@ -142,6 +152,38 @@ object Bg {
             alpha = a
         }, contentScale = ContentScale.Crop)
     }
+}
+
+/** 桌面大窗静止后只做一次裁切、缩放与透明度预乘，拖窗时直接画原图。 */
+@Composable internal fun DesktopBackdrop(img: ImageBitmap, base: Color?, scale: Float, x: Float, y: Float, alpha: Float) {
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+    val cached = remember(img, viewport, scale, x, y, alpha) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(cached) {
+        val size = viewport
+        // 每个背景最多缓存 32 MiB。更大的窗口沿用原图，避免挤占显存。
+        if (size.width.toLong() * size.height !in 1L..8_388_608L) return@LaunchedEffect
+        kotlinx.coroutines.delay(180)
+        cached.value = withContext(Dispatchers.Default) { rasterBackdrop(img, size, scale, x, y, alpha) }
+    }
+    Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }.then(if (base != null) Modifier.background(base) else Modifier).clipToBounds()) {
+        val bitmap = cached.value
+        if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.None)
+        else Image(img, null, Modifier.fillMaxSize().graphicsLayer {
+            scaleX = scale; scaleY = scale
+            translationX = x * size.width; translationY = y * size.height
+            this.alpha = alpha
+        }, contentScale = ContentScale.Crop)
+    }
+}
+
+internal fun rasterBackdrop(img: ImageBitmap, size: IntSize, scale: Float, x: Float, y: Float, alpha: Float): ImageBitmap {
+    val out = ImageBitmap(size.width, size.height)
+    val k = maxOf(size.width.toFloat() / img.width, size.height.toFloat() / img.height) * scale
+    val w = (img.width * k).roundToInt()
+    val h = (img.height * k).roundToInt()
+    val origin = IntOffset(((size.width - w) * .5f + x * size.width).roundToInt(), ((size.height - h) * .5f + y * size.height).roundToInt())
+    Canvas(out).drawImageRect(img, IntOffset.Zero, IntSize(img.width, img.height), origin, IntSize(w, h), Paint().apply { this.alpha = alpha.coerceIn(0f, 1f) })
+    return out
 }
 
 /** 背景编辑草稿：只在预览里生效，点「应用」才写进正式背景 */
