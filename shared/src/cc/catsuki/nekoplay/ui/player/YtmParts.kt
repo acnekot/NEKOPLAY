@@ -197,11 +197,11 @@ private val YtmDim = Color.White.copy(alpha = .6f)
             val lines by rememberLyricLines(t.id)
             // 翻译按钮：胶囊固定高度，图标和字放在中间
             if (lines?.any { it.tr != null } == true) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
-                .height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
+                .height(40.dp).background(Color(0xFF3A3A3A).copy(alpha = .92f), RoundedCornerShape(20.dp)).press(.95f, true) { toggleTr() }
                 .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NIcon(NIcons.globe, 18.dp, if (showTr) Color.White else YtmDim); Spacer(Modifier.width(8.dp))
-                    T(tr("翻译"), 15, if (showTr) Color.White else YtmDim, 600, lh = 1f)
+                    T(tr("翻译"), 15, if (showTr) Color.White else YtmDim, 600)
                 }
             }
         }
