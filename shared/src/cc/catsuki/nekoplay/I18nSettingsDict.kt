@@ -237,6 +237,12 @@ internal object I18nSettingsDict {
         "上滑打开评论区" to "Swipe Up for Comments",
         "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to
             "On the phone player's cover page, swipe up to open comments. The lyrics page ignores it so lyrics can still scroll",
+        // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
+        "显示顶栏" to "Show Top Bar",
+        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
+            "The NEKOPLAY bar at the top of the phone screen (search and the profile menu). When it's off, Settings and Search are at the bottom of the Library",
+        "顶栏关着时从这里搜歌" to "Search for music here while the top bar is off",
+        "顶栏可以在 设置 → 布局 里打开" to "Turn the top bar back on in Settings → Layout",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -474,5 +480,11 @@ internal object I18nSettingsDict {
         "上滑打开评论区" to "上スワイプでコメントを開く",
         "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to
             "スマホの再生画面でジャケット表示中に上へスワイプするとコメント欄が開きます。歌詞表示中は歌詞のスクロールを優先して反応しません",
+        // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
+        "显示顶栏" to "トップバーを表示",
+        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
+            "スマホ画面の一番上にある NEKOPLAY のバー（検索とプロフィールメニュー）。オフにすると、設定と検索はライブラリの一番下から開けます",
+        "顶栏关着时从这里搜歌" to "トップバーがオフの間はここから検索します",
+        "顶栏可以在 设置 → 布局 里打开" to "トップバーは 設定 → レイアウト で元に戻せます",
     )
 }

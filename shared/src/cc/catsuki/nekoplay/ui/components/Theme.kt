@@ -262,6 +262,7 @@ object UiPref {
     val sideAutoHideHere: Boolean get() = if (Plat.isDesktop) autoHideSide else autoHideSideTouch
     var coverPct by mutableIntStateOf(80)       // PC 播放页封面大小（占可用空间的百分比）
     var swipeComments by mutableStateOf(true)   // 手机竖屏播放页：封面页往上划打开评论区（歌词页不响应）
+    var showTopBar by mutableStateOf(true)   // 手机竖屏最上面的 NEKOPLAY 顶栏；关掉后曲库最底下出现设置和搜索入口
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
     /** 播放页底下那排按钮显示哪些 */
     val BTN_KEYS = listOf("mode", "sleep", "dl", "more", "comment", "queue")
@@ -273,11 +274,12 @@ object UiPref {
         k.getStringSet("btns", null)?.let { btns = it }; showBuffer = k.getBoolean("buf", true); lyricBlur = k.getBoolean("lblur", true); karaoke = k.getBoolean("kara", true); barAlpha = k.getFloat("barA", .5f); lowMem = k.getBoolean("lowMem", false); tray = k.getBoolean("tray", true); coverPct = k.getInt("coverPct", 80); autoHideSide = k.getBoolean("sideAuto", true); autoHideSideTouch = k.getBoolean("sideAutoTouch", false); scale = k.getInt("scale", 100).coerceIn(60, 150); autoScale = k.getBoolean("autoScale", false); round = k.getBoolean("round", true); homePlugin = k.getString("homePlugin", null) ?: listOf("netease", "qqmusic", "kugou", "mix").getOrElse(k.getInt("homeSrc", -1)) { "" }
         macTrafficLights = k.getBoolean("macTrafficLights", false)
         swipeComments = k.getBoolean("swipeCmt", true)
+        showTopBar = k.getBoolean("topBar", true)
         CommentBg.load()
     }
     fun save() {
         k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putBoolean("sideAutoTouch", autoHideSideTouch).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putBoolean("macTrafficLights", macTrafficLights).putString("homePlugin", homePlugin)
-            .putBoolean("swipeCmt", swipeComments).apply()
+            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).apply()
     }
 }
 
