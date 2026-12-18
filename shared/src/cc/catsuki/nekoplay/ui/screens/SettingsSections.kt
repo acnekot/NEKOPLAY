@@ -76,8 +76,6 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             }
         }
     }
-    item { CommentBgSettings() }
-    item { CommentEnterSettings() }
     if (Features.on("motion")) item { NavRow("动效", "简单配置 / 高级曲线与外置动效插件", "${AnimStyle.activeLabel} · ${Anim.labels[Anim.level]}") { nav.push(Page.Tuning) } }
 }
 

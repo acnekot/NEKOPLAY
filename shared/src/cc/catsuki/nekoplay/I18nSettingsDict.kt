@@ -232,7 +232,7 @@ internal object I18nSettingsDict {
         "评论区动效" to "Comments Animation",
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "Comments fade in one after another when you open them, switch between Hot and Latest, or load more",
-        "评论" to "Comment",
+        "评论" to "Comment", "评论区" to "Comments",
         // SettingsLayout.kt（上滑打开评论区）
         "上滑打开评论区" to "Swipe Up for Comments",
         "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to
@@ -469,7 +469,7 @@ internal object I18nSettingsDict {
         "评论区动效" to "コメント欄のアニメーション",
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "コメント欄を開いたとき、人気 / 新着を切り替えたとき、続きを読み込んだときに、コメントが一件ずつ浮かび上がります",
-        "评论" to "コメント",
+        "评论" to "コメント", "评论区" to "コメント欄",
         // SettingsLayout.kt（上滑打开评论区）
         "上滑打开评论区" to "上スワイプでコメントを開く",
         "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to

@@ -116,8 +116,12 @@ import kotlinx.coroutines.withContext
         }
         if (MeterBar.available) {
             item { NavRow("音频仪表", "频谱、波形、相位、示波器、响度、瀑布频谱（由仪表插件提供）", MeterBar.current()?.title) { nav.push(Page.Meters) } }
-            // 手机上的仪表带、迷你条波形是「摆在哪」的问题，放在 设置 → 布局
+            // 仪表在哪显示和仪表本身放在一起：电脑是桌面仪表条，手机是播放页仪表带和迷你条波形
             if (Plat.isDesktop) item { SwitchRow("桌面仪表条", "吸附在屏幕上 / 下边缘置顶显示；拖分隔线调宽度，右键切换布局和吸附位置", MeterBar.visible) { MeterBar.show(it) } }
+            else {
+                item { SwitchRow("播放页仪表带", "封面下面一条，左右滑切换仪表，点一下打开全屏仪表", MeterBar.strip) { MeterBar.showStrip(it) } }
+                item { SwitchRow("迷你播放条波形", "底部播放条上显示一条细波形", MeterBar.miniWave) { MeterBar.showMiniWave(it) } }
+            }
         }
         item {
             val ms = listOf(0, 150, 300, 800)
