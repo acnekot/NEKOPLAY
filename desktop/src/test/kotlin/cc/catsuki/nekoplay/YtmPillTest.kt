@@ -7,8 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -35,7 +33,7 @@ class YtmPillTest {
         waitForIdle()
         val pill = onNodeWithText("翻译").fetchSemanticsNode().boundsInRoot
         val text = onNodeWithText("翻译", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val msg = "pill=$pill text=$text density=$density tree=" + onRoot(useUnmergedTree = true).printToString(maxDepth = 40)
+        val msg = "pill=$pill text=$text density=$density"
         assertTrue(pill.height in with(density) { 36.dp.toPx() }..with(density) { 44.dp.toPx() }, msg)
         assertTrue(abs(pill.center.y - text.center.y) <= with(density) { 2.dp.toPx() }, msg)
     }

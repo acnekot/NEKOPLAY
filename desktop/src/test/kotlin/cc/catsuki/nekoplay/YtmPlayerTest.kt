@@ -10,7 +10,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -156,9 +155,8 @@ class YtmPlayerTest {
         Engine.position.value = 13_000L
         PlayerLayout.setStyle(3)
         try {
-            for ((tag, level, lyrics) in listOf(Triple("player", 0, false), Triple("queue", 1, false), Triple("queue-full", 2, false), Triple("lyrics", 0, true), Triple("lyrics-noblur", 0, true))) {
+            for ((tag, level, lyrics) in listOf(Triple("player", 0, false), Triple("queue", 1, false), Triple("queue-full", 2, false), Triple("lyrics", 0, true))) {
                 YtmPanel.level = level
-                UiPref.lyricBlur = tag != "lyrics-noblur"
                 val nav = Nav().apply { player = true; this.lyrics = lyrics }
                 val s = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) {
                     CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
@@ -171,14 +169,6 @@ class YtmPlayerTest {
                     dir?.let { File(it, "ytm2x-$tag.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
                 } finally { s.close() }
             }
-            UiPref.lyricBlur = true
-            // 临时排查：歌词页单独画
-            val solo = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) {
-                CompositionLocalProvider(LocalPal provides Dark, LocalNav provides Nav().apply { player = true; lyrics = true }) {
-                    Box(Modifier.fillMaxSize().background(Dark.page)) { YtmLyricsPage(q[0], Engine.state.value, false, 0.dp) {} }
-                }
-            }
-            try { solo.pump(0, 1_000); val img = solo.render(1_016_000_000); dir?.let { File(it, "ytm2x-lyrics-solo.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) } } finally { solo.close() }
         } finally { srv.stop(0); I18n.set(keepLang); Engine.state.value = keep; Engine.position.value = keepPos }
     }
 }
