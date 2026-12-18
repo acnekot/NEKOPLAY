@@ -68,7 +68,11 @@ object DeskLyric {
         textAlpha = k.getFloat("dl_alpha", 1f).coerceIn(.3f, 1f)
         bgAlpha = k.getFloat("dl_bg", 0f).coerceIn(0f, .85f)
         hideInApp = k.getBoolean("dl_hide_app", true)
+        // iOS 画中画在应用重开后不会自己出来，开关留着「已开启」会对不上（#220）
+        if (on && !onAfterLaunch(on, Plat.impl.deskLyric)) { on = false; save() }
     }
+    /** 重开应用后开关该是什么状态：浮窗自己回不来的平台一律先关 */
+    fun onAfterLaunch(saved: Boolean, host: DeskLyricHost?): Boolean = saved && host?.restoresOnLaunch != false
     fun save() {
         showTr = lineMode == 1
         k.edit().putBoolean("dl_on", on).putBoolean("dl_lock", locked).putInt("dl_size", size)

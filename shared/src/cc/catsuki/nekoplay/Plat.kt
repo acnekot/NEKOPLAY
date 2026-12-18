@@ -232,6 +232,8 @@ interface DeskLyricHost {
     fun toggleDirect(on: Boolean): Boolean = false
     /** 无法打开时的提示文案 */
     val unavailableHint: String get() = "请允许 NEKOPLAY 显示在其他应用上层"
+    /** 应用重开后浮窗能不能自己恢复；iOS 画中画不行，重开时开关要回到关闭（#220） */
+    val restoresOnLaunch: Boolean get() = true
 }
 
 /** 麦克风录音（#34 听歌识曲） */

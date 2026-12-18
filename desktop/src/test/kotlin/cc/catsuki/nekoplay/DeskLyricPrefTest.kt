@@ -13,6 +13,20 @@ class DeskLyricPrefTest {
         assertTrue(Features.list.any { it.id == "desk" }, "电脑版照常有桌面歌词")
     }
 
+    @Test fun pipStyleHostStartsOffAfterRelaunch() {
+        val pip = object : DeskLyricHost {
+            @androidx.compose.runtime.Composable override fun toggler(): (Boolean) -> Boolean = { true }
+            override val restoresOnLaunch get() = false
+        }
+        val overlay = object : DeskLyricHost {
+            @androidx.compose.runtime.Composable override fun toggler(): (Boolean) -> Boolean = { true }
+        }
+        assertFalse(DeskLyric.onAfterLaunch(true, pip), "iOS 画中画重开后开关回到关闭（#220）")
+        assertTrue(DeskLyric.onAfterLaunch(true, overlay), "安卓悬浮窗照常恢复")
+        assertTrue(DeskLyric.onAfterLaunch(true, null), "电脑版照常恢复")
+        assertFalse(DeskLyric.onAfterLaunch(false, overlay))
+    }
+
     @Test fun hideInAppSurvivesSaveAndLoad() {
         val before = DeskLyric.hideInApp
         try {
