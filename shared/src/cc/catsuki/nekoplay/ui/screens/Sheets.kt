@@ -245,9 +245,10 @@ fun openArtists(nav: Nav, t: Track) {
     else AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         val s = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            // 普通菜单最多占半屏；分区面板默认 62%，在头部往上拖展开到 92%（用轻量 layout 限制高度）
+            // 普通菜单最多占半屏、带面板的 90%；分区面板默认 62%，在头部往上拖展开到 92%（用轻量 layout 限制高度）
             val drag = remember(s) { if (s.head != null) SheetDrag { nav.sheet = null } else null }
-            val frac = rememberSheetFrac(drag)
+            // 带自定义面板的（歌词偏移）要一屏放下，不卡半屏
+            val frac = rememberSheetFrac(drag, if (s.body != null) .9f else .5f)
             Column(Modifier.fillMaxWidth().layout { m, cs -> val p = m.measure(cs.copy(maxHeight = (cs.maxHeight * frac.value).toInt().coerceAtLeast(1))); layout(p.width, p.height) { p.place(0, 0) } }
                 .background(p.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(bottom = 8.dp)) {
                 if (s.head != null && drag != null) SheetHeadView(s.head, drag::drag, drag::end)

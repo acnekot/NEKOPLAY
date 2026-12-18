@@ -17,6 +17,7 @@ class AvatarMenuShotsTest {
         val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } } ?: return
         TestEnv.init()
         Boot.initFast()
+        if (Onboard.showing) Onboard.finish()
         I18n.set(I18n.ZH_CN)
         val real = Plat.impl
         Plat.impl = object : PlatImpl by real { override val name = "android" }
@@ -51,6 +52,7 @@ class AvatarMenuShotsTest {
                     val s = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) { NekoTheme { Root() } }
                     try {
                         s.pump(0, 200)
+                    if (Onboard.showing) Onboard.finish()
                         Keys.nav?.let { nav ->
                             nav.stack.clear(); nav.tab = 1
                             when (shot) {
