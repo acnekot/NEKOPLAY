@@ -73,8 +73,8 @@ internal object I18nSettingsDict {
         "歌词旁的按钮平时隐藏，鼠标靠近才显示" to "Hide buttons beside lyrics until the pointer moves nearby",
         "宽屏播放页左边封面占可用空间的比例" to "Share of available width used by the left cover in wide player view",
         "进度条上用深一点的颜色标出已经下载好的部分" to "Highlight already buffered audio on the progress bar in a darker shade",
-        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中" to
-            "Where the active lyric line rests: top, second line (keeping previous line), upper, or center",
+        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中。单独生效，换滚动样式不会改它" to
+            "Where the active lyric line rests: top, second line (keeping previous line), upper, or center. Set on its own; changing the scroll style leaves it as is",
         "左对齐或居中排版" to "Left-aligned or centered layout",
         "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）" to "Show an accent bar beside the active lyric line (on by default in Hydrogen style)",
         "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜" to
@@ -226,6 +226,12 @@ internal object I18nSettingsDict {
         "菜单栏歌词固定占用的宽度（160–480），不随歌词长短变化；超长歌词按上面的开关滚动或截断" to
             "Fixed width of the menu bar lyrics (160–480); it doesn't change with line length. Long lines scroll or are cut off per the switch above",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "Maximum horizontal width for menu bar / taskbar lyrics (160–480)",
+        "已唱颜色" to "Sung Color",
+        "当前句已经唱到的字；没有逐字时间轴的歌整句用这个颜色。默认跟随菜单栏深浅色" to
+            "Words already sung in the current line; lines without word timing use this color throughout. Default follows the menu bar's light or dark look",
+        "未唱颜色" to "Unsung Color",
+        "当前句还没唱到的字。默认跟随菜单栏深浅色" to "Words not yet sung in the current line. Default follows the menu bar's light or dark look",
+        "恢复默认颜色" to "Reset Colors",
         // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
         "红绿灯窗口按钮" to "Traffic Light Window Controls",
         "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to
@@ -244,6 +250,12 @@ internal object I18nSettingsDict {
         "上滑打开评论区" to "Swipe Up for Comments",
         "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to
             "On the phone player's cover page, swipe up to open comments. The lyrics page ignores it so lyrics can still scroll",
+        // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
+        "显示顶栏" to "Show Top Bar",
+        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
+            "The NEKOPLAY bar at the top of the phone screen (search and the profile menu). When it's off, Settings and Search are at the bottom of the Library",
+        "顶栏关着时从这里搜歌" to "Search for music here while the top bar is off",
+        "顶栏可以在 设置 → 布局 里打开" to "Turn the top bar back on in Settings → Layout",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -316,8 +328,8 @@ internal object I18nSettingsDict {
         "歌词旁的按钮平时隐藏，鼠标靠近才显示" to "歌詞横のボタンを普段は隠し、カーソルが近づいた時だけ表示します",
         "宽屏播放页左边封面占可用空间的比例" to "ワイド再生画面で左側のジャケットが占める幅の比率",
         "进度条上用深一点的颜色标出已经下载好的部分" to "シークバー上でバッファ済みの範囲を濃い色で表示します",
-        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中" to
-            "現在の歌詞行の停止位置：上部、2 行目（前の行を残す）、やや上、または中央",
+        "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中。单独生效，换滚动样式不会改它" to
+            "現在の歌詞行の停止位置：上部、2 行目（前の行を残す）、やや上、または中央。単独で設定され、スクロールスタイルを変えても変わりません",
         "左对齐或居中排版" to "左揃えまたは中央揃え",
         "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）" to "現在の歌詞行の左側にアクセント色の縦線を表示します",
         "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜" to
@@ -469,6 +481,12 @@ internal object I18nSettingsDict {
         "菜单栏歌词固定占用的宽度（160–480），不随歌词长短变化；超长歌词按上面的开关滚动或截断" to
             "メニューバー歌詞の固定幅（160–480）。歌詞の長さで変わりません。長い行は上のスイッチに従ってスクロールまたは省略します",
         "菜单栏 / 任务栏歌词占用的最大水平宽度（160–480）" to "メニューバー / タスクバー歌詞の最大横幅（160–480）",
+        "已唱颜色" to "歌唱済みの色",
+        "当前句已经唱到的字；没有逐字时间轴的歌整句用这个颜色。默认跟随菜单栏深浅色" to
+            "現在の行で歌い終えた文字。単語ごとのタイミングがない曲は行全体がこの色になります。標準ではメニューバーのライト/ダークに合わせます",
+        "未唱颜色" to "未歌唱の色",
+        "当前句还没唱到的字。默认跟随菜单栏深浅色" to "現在の行でまだ歌っていない文字。標準ではメニューバーのライト/ダークに合わせます",
+        "恢复默认颜色" to "色を標準に戻す",
         // Chrome.kt / SettingsScreen.kt (macOS traffic lights)
         "红绿灯窗口按钮" to "信号機ウィンドウボタン",
         "将右上角的最小化 / 最大化 / 关闭替换为 macOS 风格的左上角红黄绿三键（即时生效）" to
@@ -487,5 +505,11 @@ internal object I18nSettingsDict {
         "上滑打开评论区" to "上スワイプでコメントを開く",
         "手机竖屏播放页在封面页往上划打开评论区；歌词页不响应，留给歌词滚动" to
             "スマホの再生画面でジャケット表示中に上へスワイプするとコメント欄が開きます。歌詞表示中は歌詞のスクロールを優先して反応しません",
+        // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
+        "显示顶栏" to "トップバーを表示",
+        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
+            "スマホ画面の一番上にある NEKOPLAY のバー（検索とプロフィールメニュー）。オフにすると、設定と検索はライブラリの一番下から開けます",
+        "顶栏关着时从这里搜歌" to "トップバーがオフの間はここから検索します",
+        "顶栏可以在 设置 → 布局 里打开" to "トップバーは 設定 → レイアウト で元に戻せます",
     )
 }

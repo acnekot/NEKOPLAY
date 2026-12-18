@@ -32,6 +32,12 @@ object TaskbarLyric {
     /** Windows 任务栏水平微调偏移（像素） */
     var winOffsetX by mutableIntStateOf(0)
         private set
+    /** macOS 菜单栏歌词已唱部分颜色，"#RRGGBB" / "#AARRGGBB"；空串 = 跟随菜单栏主文字色 */
+    var sungColor by mutableStateOf("")
+        private set
+    /** macOS 菜单栏歌词未唱部分颜色；空串 = 跟随菜单栏次要文字色 */
+    var unsungColor by mutableStateOf("")
+        private set
 
     enum class HoverBtn { PREV, TOGGLE, NEXT, LIKE }
 
@@ -45,6 +51,8 @@ object TaskbarLyric {
         maxWidth = kv.getInt("tb_lyric_w", 240).coerceIn(MIN_WIDTH, MAX_WIDTH)
         marquee = kv.getBoolean("tb_lyric_marquee", true)
         winOffsetX = kv.getInt("tb_lyric_wx", 0)
+        sungColor = normalizeHex(kv.getString("tb_lyric_sung", "") ?: "") ?: ""
+        unsungColor = normalizeHex(kv.getString("tb_lyric_unsung", "") ?: "") ?: ""
     }
 
     fun updateOn(v: Boolean) {
@@ -88,6 +96,52 @@ object TaskbarLyric {
         ensureLoaded()
         winOffsetX = v
         kv.edit().putInt("tb_lyric_wx", v).apply()
+    }
+
+    /** 设已唱颜色；传空串恢复默认，非法的值忽略 */
+    fun updateSungColor(hex: String) {
+        ensureLoaded()
+        val v = if (hex.isBlank()) "" else normalizeHex(hex) ?: return
+        sungColor = v
+        kv.edit().putString("tb_lyric_sung", v).apply()
+    }
+
+    /** 设未唱颜色；传空串恢复默认，非法的值忽略 */
+    fun updateUnsungColor(hex: String) {
+        ensureLoaded()
+        val v = if (hex.isBlank()) "" else normalizeHex(hex) ?: return
+        unsungColor = v
+        kv.edit().putString("tb_lyric_unsung", v).apply()
+    }
+
+    fun resetColors() {
+        updateSungColor("")
+        updateUnsungColor("")
+    }
+
+    /** "#abc" / "abc123" / "#80ABC123" → 大写 "#RRGGBB" 或 "#AARRGGBB"；不合法返回 null */
+    fun normalizeHex(raw: String): String? {
+        val s = raw.trim().removePrefix("#")
+        if (s.isEmpty() || s.any { it !in "0123456789abcdefABCDEF" }) return null
+        val full = when (s.length) {
+            3 -> s.map { "$it$it" }.joinToString("")
+            6, 8 -> s
+            else -> return null
+        }
+        return "#" + full.uppercase()
+    }
+
+    /** "#RRGGBB" / "#AARRGGBB" → (r, g, b, a) 各 0..1；不合法返回 null */
+    fun hexToRgba(hex: String): DoubleArray? {
+        val n = normalizeHex(hex) ?: return null
+        val v = n.removePrefix("#").toLong(16)
+        val a = if (n.length == 9) (v ushr 24) and 0xFF else 0xFF
+        return doubleArrayOf(
+            ((v ushr 16) and 0xFF) / 255.0,
+            ((v ushr 8) and 0xFF) / 255.0,
+            (v and 0xFF) / 255.0,
+            a / 255.0,
+        )
     }
 
     fun formatTrackFallback(t: Track): String =
