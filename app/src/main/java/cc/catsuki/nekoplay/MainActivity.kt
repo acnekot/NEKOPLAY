@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -34,14 +35,21 @@ class MainActivity : ComponentActivity() {
         if (s == null) Perf.markLaunch()
         super.onCreate(s)
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        // 新手向导开着时先不弹通知权限，等向导走完再问（见下面 setContent 里）
+        if (Build.VERSION.SDK_INT >= 33 && !Onboard.showing) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         AndroidPlat.attachFrameMetrics(window, this)
         if (s == null) { Perf.start(); CrashLog.uiStart() }
         val restored = s != null
         if (!SafeMode.active) afterBoot(restored)
         setContent {
             if (SafeMode.active) cc.catsuki.nekoplay.ui.SafeModePage { (application as App).boot(); afterBoot(restored); connect() }
-            else NekoTheme { Root() }
+            else {
+                NekoTheme { Root() }
+                val onboarding = Onboard.showing
+                LaunchedEffect(onboarding) {
+                    if (Build.VERSION.SDK_INT >= 33 && Onboard.takeNotifyAsk()) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                }
+            }
         }
         handleIntent(intent)
     }

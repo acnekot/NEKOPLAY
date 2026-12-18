@@ -50,10 +50,7 @@ internal object YtmPanel {
 }
 
 /** 背景：封面主色压暗、饱和度降一些，接近 YT Music 的深灰底 */
-internal fun ytmBg(argb: Int): Color {
-    val (h, s) = Monet.hueSat(argb)
-    return Monet.hsl(h, (s * .5f).coerceIn(.04f, .4f), .17f)
-}
+internal fun ytmBg(argb: Int): Color = Monet.coverGray(argb)
 
 // 各块高度（dp）
 internal const val YTM_TOP = 56f

@@ -7,9 +7,11 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -143,7 +145,8 @@ import kotlinx.coroutines.launch
             }, label = "sub") { page ->
                 Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(page, innerScale = false) else Modifier)) { PageContent(page) }
             }
-            SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow))
+            // 私人 FM 自己就是一整块播放控制，迷你条收起来；离开 FM 时再从底下滑出来
+            SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm)
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
         }
         Box(Modifier.fillMaxHeight().width(24.dp).pointerInput(Unit) {
@@ -170,9 +173,8 @@ import kotlinx.coroutines.launch
 
 /** 独立作用域：避免播放状态变动牵连整个 SubLayer 重组 */
 @Composable private fun SubMiniBarHost(allow: Boolean) {
-    if (!allow) return
     val hasTrack by remember { Now.state }.collectAsState().let { s -> remember { derivedStateOf { s.value.current != null } } }
-    if (hasTrack) MiniBar()
+    AnimatedVisibility(allow && hasTrack, enter = expandVertically(Motion.standard()) + fadeIn(Motion.quick()), exit = shrinkVertically(Motion.standard()) + fadeOut(Motion.quick())) { MiniBar() }
 }
 
 /** 子页面：顶部返回栏 + 页面内容（手机子页面层和宽屏内容区共用） */
@@ -190,8 +192,8 @@ import kotlinx.coroutines.launch
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
                 NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.Dav -> "WEBDAV"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + if (page.sec == "desklyric") "DESK LYRIC" else page.sec.uppercase(); Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.LyricCard -> "CARD"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN" })
             }
-            // 平板宽屏无全局顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
-            if (!Plat.isDesktop && Screen.wide && page.supportsPageSearch()) {
+            // 平板宽屏无全局顶栏、手机关掉了顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
+            if (!Plat.isDesktop && (Screen.wide || !UiPref.showTopBar) && page.supportsPageSearch()) {
                 val active = nav.pageFilterOn
                 Box(Modifier.size(40.dp).press(.92f, true) { nav.togglePageFilter() }, contentAlignment = Alignment.Center) {
                     NIcon(if (active) NIcons.close else NIcons.search, if (active) 16.dp else 19.dp, if (active) c.p else c.k)

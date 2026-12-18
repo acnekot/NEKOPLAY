@@ -88,7 +88,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallBtn("导出样式 JSON", hit = false) { copy(LyricPref.exportJson(), "歌词样式 JSON") }
                 SmallBtn("导入样式 JSON", hit = false) {
-                    nav.input = InputSpec("导入歌词样式", "粘贴导出的歌词样式 JSON（支持 style / size / anchor / align / gap / scrollMs / staggerMs / activeScale / accentBar 等字段）") { raw ->
+                    nav.input = InputSpec("导入歌词样式", "粘贴导出的歌词样式 JSON（支持 style / size / align / gap / scrollMs / staggerMs / activeScale / accentBar 等字段）") { raw ->
                         val name = runCatching { LyricPref.importJson(raw) }.getOrElse { nav.toast = "样式 JSON 格式有误：${it.message}"; return@InputSpec }
                         nav.toast = "已应用歌词样式：$name"
                     }
@@ -97,7 +97,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
         }
     }
     item {
-        SetLine("当前句位置", "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中") {
+        SetLine("当前句位置", "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中。单独生效，换滚动样式不会改它") {
             ChipRow(LyricPref.ANCHORS.map { tr(it) }, LyricPref.anchor) { LyricPref.changeAnchor(it) }
         }
     }
@@ -282,6 +282,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
         AboutRow(NIcons.phone, "系统", devInfo, "复制") { copy("NEKOPLAY ${buildText()}\n$devInfo", "设备信息") }
     }
 
+    item { NavRow("新手向导", "重新走一遍首次打开时的设置向导", null, icon = NIcons.info) { Onboard.open() } }
     item { Group("LINKS") }
     listOf(
         Triple(NIcons.globe, "官网", HOMEPAGE_URL),

@@ -2,10 +2,12 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -17,8 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,6 +74,17 @@ import kotlinx.coroutines.launch
     val manual = remember(l) { Animatable(0f) }
     var browsing by remember(l) { mutableStateOf(false) }
     var backJob by remember { mutableStateOf<Job?>(null) }
+    // 当前句指示条（设置 → 歌词 → 当前句指示条）：和其它样式一样整页共用一根，换句时从上一句滑到新一句
+    val barOn = LyricPref.accentBar && !centered
+    val accent = c.p
+    val rowH = remember(l) { FloatArray(l.size) }
+    val barIdx = remember(l) { Animatable(cur.toFloat()) }
+    LaunchedEffect(l, cur) {
+        if (cur < 0) return@LaunchedEffect
+        if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value) barIdx.snapTo(cur.toFloat())
+        else barIdx.animateTo(cur.toFloat(), tween((340 / Anim.f).toInt().coerceIn(120, 800), easing = AmllBarEase))
+    }
+    val barA = animateFloatAsState(if (!browsing && readyState.value && l.getOrNull(cur)?.text?.isNotEmpty() == true) 1f else 0f, tween(220), label = "amllBar")
 
     LaunchedEffect(cur, readyMeasured, layoutRev, vh, LyricPref.anchor, LyricPref.align, LyricPref.staggerMs, LyricPref.gap, LyricPref.size, showTr) {
         if (!readyMeasured || vh <= 0f) return@LaunchedEffect
@@ -169,7 +184,15 @@ import kotlinx.coroutines.launch
             onDragStopped = { v -> scope.launch { manual.animateDecay(v, exponentialDecay(.6f)) }; scheduleBack() })) {
         key(l) {
         Column(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, extraPx) }
-            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 24.dp, end = LYRIC_END_PAD.dp, top = 16.dp)) {
+            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 24.dp, end = LYRIC_END_PAD.dp, top = 16.dp)
+            .then(if (barOn) Modifier.drawBehind {
+                val a = barA.value; if (a <= .01f || l.isEmpty()) return@drawBehind
+                // 某一句（可以是两句之间）当前在屏幕上的中线：跟着每行自己的弹簧滚动和手动拖动
+                fun mid(i: Int) = tops[i] + offs[i].value + manual.value + rowH[i] / 2f
+                val f = barIdx.value.coerceIn(0f, l.lastIndex.toFloat()); val i0 = f.toInt(); val i1 = (i0 + 1).coerceAtMost(l.lastIndex)
+                val y = mid(i0) + (mid(i1) - mid(i0)) * (f - i0); val h = (LyricPref.size * 1.15f).dp.toPx()
+                drawRect(accent.copy(alpha = a), Offset(0f, y - h / 2f), Size(3.dp.toPx(), h))
+            } else Modifier)) {
             l.forEachIndexed { i, line ->
                 val distBand = kotlin.math.abs(i - cur).coerceAtMost(5)
                 AmllLineItem(
@@ -184,6 +207,8 @@ import kotlinx.coroutines.launch
                     off = offs[i],
                     manual = manual,
                     readyState = readyState,
+                    barOn = barOn,
+                    onRowH = { rowH[i] = it },
                     onPlacedY = { y ->
                         val prev = tops[i]
                         tops[i] = y
@@ -217,6 +242,8 @@ import kotlinx.coroutines.launch
     off: Animatable<Float, AnimationVector1D>,
     manual: Animatable<Float, AnimationVector1D>,
     readyState: State<Boolean>,
+    barOn: Boolean,
+    onRowH: (Float) -> Unit,
     onPlacedY: (Float) -> Unit,
     onCopy: (String, String) -> Unit,
     onSeek: (Long) -> Unit,
@@ -259,6 +286,9 @@ import kotlinx.coroutines.launch
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
         // 按当前句放大后的宽度换行，放大时右边不会被切
         val sMax = LyricPref.activeScale.coerceIn(1f, 1.12f)
+        Row(Modifier.onSizeChanged { onRowH(it.height.toFloat()) }, verticalAlignment = Alignment.CenterVertically) {
+        // 指示条由整页共用的那根画（见 AmllLyricsFlow 的 drawBehind），这里只留出位置
+        if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
         Box(Modifier
             .layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
             .graphicsLayer {
@@ -290,5 +320,8 @@ import kotlinx.coroutines.launch
                 }
             }
         }
+        }
     }
 }
+
+private val AmllBarEase = CubicBezierEasing(0.4f, 0f, 0.12f, 1f)
