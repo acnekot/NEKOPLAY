@@ -48,6 +48,18 @@ object MixPlanner {
             o.keys().forEach { k -> MixPair.from(o.optJSONObject(k))?.let { pairs[k] = it } }
         }
     }
+    internal fun migrateLocalIds(ids: LocalIds) {
+        val changes = mutableMapOf<Pair<String, String>, MixPair?>()
+        for ((k, value) in pairs) {
+            val a = k.substringBefore('>'); val b = k.substringAfter('>')
+            val next = ids.id(a) to ids.id(b)
+            if (a == next.first && b == next.second) continue
+            changes[a to b] = null
+            if (pair(next.first, next.second) == null) changes[next] = value
+        }
+        savePairs(changes)
+    }
+
     fun enable(v: Boolean) { on = v; prefs.edit().putBoolean("on", v).apply(); rev++ }
     fun setDefault(s: MixStyle) { style = s; prefs.edit().putString("style", s.json().toString()).apply(); rev++ }
 

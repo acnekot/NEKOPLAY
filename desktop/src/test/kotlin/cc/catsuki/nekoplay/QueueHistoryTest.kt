@@ -7,6 +7,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.runTest
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
@@ -34,6 +37,22 @@ class QueueHistoryTest {
         assertEquals(6, list[0].tracks.size)
         assertEquals(0, list[1].index)
         assertEquals(pl, QueueHistory.current.value)
+    }
+
+    @Test fun playbackFlagsDoNotCancelPendingWrite() = runTest {
+        TestEnv.init()
+        QueueHistory.clear()
+        val q = tracks("sync", 3)
+        QueueHistory.record(pl, q, 0, gen = 225)
+        val changed = PlayState(q, 1, loading = true, queueGen = 225)
+        val saved = mutableListOf<Int>()
+        QueueHistory.watch(flow {
+            emit(changed)
+            delay(1000)
+            emit(changed.copy(playing = true, loading = false))
+            delay(2100)
+            assertEquals(listOf(1), saved)
+        }) { saved.add(QueueHistory.entries.value.first().index) }
     }
 
     @Test fun limits() {

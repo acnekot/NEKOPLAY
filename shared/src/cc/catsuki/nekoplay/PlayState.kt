@@ -24,7 +24,7 @@ internal object EngineQueueOps {
 
     fun enqueueNext(s: PlayState, t: Track): PlayState {
         val q = s.queue.filterIndexed { i, x -> x.id != t.id || i == s.index }.toMutableList()
-        val cur = q.indexOfFirst { it.id == s.current?.id }.coerceAtLeast(0)
+        val cur = s.index - (0 until s.index).count { s.queue[it].id == t.id }
         q.add(cur + 1, t)
         return s.copy(queue = q, index = cur)
     }

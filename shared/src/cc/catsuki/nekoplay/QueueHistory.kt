@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
@@ -119,13 +120,23 @@ object QueueHistory {
         if (syncing) return
         syncing = true
         ensureLoaded()
-        io.launch { Engine.state.filter { sync(it) }.collectLatest { delay(3000); save() } }
+        io.launch { watch(Engine.state) { save() } }
+    }
+
+    internal suspend fun watch(states: Flow<PlayState>, persist: () -> Unit) {
+        states.filter { sync(it) }.collectLatest { delay(3000); persist() }
     }
 
     @Synchronized internal fun flushSync() {
         if (!loaded) return
         sync(Engine.state.value)
         if (dirty || pending?.isActive == true) save(immediate = true)
+    }
+
+    @Synchronized internal fun migrateLocalIds(ids: LocalIds) {
+        ensureLoaded()
+        val next = entries.value.map { it.copy(tracks = it.tracks.map(ids::track)) }
+        if (next != entries.value) { entries.value = next; save(immediate = true) }
     }
 
     /**

@@ -29,22 +29,41 @@ object QueueItems {
 
     internal fun remap(old: List<String>, oldIds: List<String>, new: List<String>, fresh: () -> String): List<String> {
         val out = arrayOfNulls<String>(new.size)
-        if (old.size * new.size <= 4_000_000) {
+        val used = BooleanArray(old.size)
+        if (old.size.toLong() * new.size <= 4_000_000L) {
             // 最长公共子序列：保持相对顺序的项沿用原来的 ID
             val dp = Array(old.size + 1) { IntArray(new.size + 1) }
             for (i in old.indices.reversed()) for (j in new.indices.reversed())
                 dp[i][j] = if (old[i] == new[j]) dp[i + 1][j + 1] + 1 else maxOf(dp[i + 1][j], dp[i][j + 1])
             var i = 0; var j = 0
-            val used = BooleanArray(old.size)
             while (i < old.size && j < new.size) when {
                 old[i] == new[j] -> { out[j] = oldIds.getOrNull(i); used[i] = true; i++; j++ }
                 dp[i + 1][j] >= dp[i][j + 1] -> i++
                 else -> j++
             }
-            // 剩下的同曲目项（被移动过的）就近配对
-            val left = HashMap<String, ArrayDeque<Int>>()
-            old.indices.filter { !used[it] }.forEach { left.getOrPut(old[it]) { ArrayDeque() }.addLast(it) }
-            for (k in new.indices) if (out[k] == null) left[new[k]]?.removeFirstOrNull()?.let { out[k] = oldIds.getOrNull(it) }
+        } else {
+            // 大队列先固定不变的两端，避免插删时同曲目的不同项互换。
+            var start = 0
+            while (start < minOf(old.size, new.size) && old[start] == new[start]) {
+                out[start] = oldIds[start]; used[start] = true; start++
+            }
+            var i = old.lastIndex; var j = new.lastIndex
+            while (i >= start && j >= start && old[i] == new[j]) {
+                out[j] = oldIds[i]; used[i] = true; i--; j--
+            }
+        }
+        // 同曲目旧项有富余时跳过较远的项，同时为后续重复项留足 ID。
+        val left = HashMap<String, ArrayDeque<Int>>()
+        for (i in old.indices) if (!used[i]) left.getOrPut(old[i]) { ArrayDeque() }.addLast(i)
+        val remaining = HashMap<String, Int>()
+        for (k in new.indices) if (out[k] == null) remaining[new[k]] = (remaining[new[k]] ?: 0) + 1
+        for (k in new.indices) {
+            if (out[k] != null) continue
+            val candidates = left[new[k]] ?: continue
+            val count = remaining.getValue(new[k])
+            while (candidates.size > count && kotlin.math.abs(candidates[1] - k) < kotlin.math.abs(candidates[0] - k)) candidates.removeFirst()
+            candidates.removeFirstOrNull()?.let { out[k] = oldIds[it] }
+            remaining[new[k]] = count - 1
         }
         return out.map { it ?: fresh() }
     }

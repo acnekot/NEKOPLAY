@@ -1,6 +1,10 @@
 package cc.catsuki.nekoplay
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.test.AfterTest
@@ -16,9 +20,10 @@ class PlayerSessionTest {
     private class FakeAudio : Audio {
         override var listener: Audio.Listener? = null
         @Volatile var playing = false
+        @Volatile var current: Track? = null
         @Volatile var open = false
         @Volatile var pos = 0L
-        override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) { open = true; pos = startMs; if (autoplay) play() else playing = false }
+        override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) { current = meta; open = true; pos = startMs; if (autoplay) play() else playing = false }
         override fun play() { playing = true; listener?.onPlaying(true) }
         override fun pause() { if (playing) { playing = false; listener?.onPlaying(false) } }
         override fun seek(ms: Long) { pos = ms }
@@ -52,6 +57,111 @@ class PlayerSessionTest {
         // 移动：同曲目就近配对，ID 跟着走
         assertEquals(listOf("n1", "n2", "n0"), QueueItems.remap(listOf("a", "b", "a"), ids, listOf("b", "a", "a"), fresh))
         assertEquals(listOf("n2", "n1", "n0").toSet(), QueueItems.remap(listOf("a", "b", "a"), ids, listOf("a", "a", "b"), fresh).toSet())
+    }
+
+    private fun local(id: String) = Track(id, id, "", "", 180_000L, null, src = "file:///$id.mp3")
+
+    @Test fun seekWhileResolvingUsesLatestPosition() = runBlocking<Unit> {
+        val source = Plugins.importAll("""
+            // @id _seek225
+            // @name seek225
+            // @type source
+            // @version 1.0.0
+            // @api 3
+            nk.register({ search() { return []; }, async stream() { await nk.sleep(350); return { url: 'https://example.org/test.mp3' }; } });
+        """.trimIndent())
+        try {
+            val t = local("@_seek225:1").copy(src = null)
+            withContext(Dispatchers.Main) { Engine.playList(listOf(t), 0) }
+            // 让已入队的 load 先跑到 resolve 挂起处。
+            withContext(Dispatchers.Main) {
+                assertTrue(Engine.state.value.loading)
+                Engine.seek(1200); Engine.seek(3456)
+            }
+            withTimeout(5000) { while (!Engine.ready) delay(10) }
+            assertEquals(t, fake.current)
+            assertEquals(3456L, fake.pos)
+        } finally { Plugins.delete(source.id) }
+    }
+
+    @Test fun resumeCancelledLoadOpensNewTrack() = runBlocking<Unit> {
+        val a = local("first225"); val b = local("second225")
+        withContext(Dispatchers.Main) { Engine.playList(listOf(a), 0) }
+        withContext(Dispatchers.Main) {
+            assertEquals(a, fake.current)
+            Engine.playList(listOf(b), 0)
+            Engine.seek(900); Engine.toggle()
+            assertFalse(fake.playing)
+            Engine.toggle()
+        }
+        withContext(Dispatchers.Main) {
+            assertEquals(b, fake.current)
+            assertEquals(900L, fake.pos)
+            assertTrue(fake.playing)
+        }
+    }
+
+    @Test fun gaplessAdvanceUpdatesGainAndPlugin() = runBlocking<Unit> {
+        val observer = Plugins.importAll("""
+            // @id _advance225
+            // @name advance225
+            // @type feature
+            // @version 1.0.0
+            // @api 4
+            // @permissions player.read
+            let id = '';
+            nk.registerFeature({ onTrackChange(t) { id = t.id; }, last() { return id; } });
+        """.trimIndent())
+        try {
+            val b = local("gapless225")
+            withContext(Dispatchers.Main) {
+                Engine.gapless = true
+                Engine.playList(listOf(local("begin225"), b), 0)
+                Engine.setMode(Mode.LOOP_ALL)
+            }
+            withContext(Dispatchers.Main) { fake.pos = 179000; Engine.maybeQueueNext() }
+            withContext(Dispatchers.Main) {
+                assertEquals(1, Engine.queuedNextIndex)
+                fake.pos = 0
+                fake.listener!!.onAdvanced()
+                val field = VolumeNorm::class.java.getDeclaredField("currentTrack").apply { isAccessible = true }
+                assertEquals(b, field.get(VolumeNorm))
+                assertEquals(b, Store.recents.value.first())
+            }
+            withTimeout(5000) { while (observer.call("last") != b.id) delay(20) }
+        } finally { Plugins.delete(observer.id) }
+    }
+
+    @Test fun replacingQueueReportsPreviousTrack() = runBlocking<Unit> {
+        val a = local("stats225")
+        withContext(Dispatchers.Main) { Engine.playList(listOf(a), 0) }
+        withContext(Dispatchers.Main) {
+            val before = Stats.songs.value[a.id]?.sec ?: 0L
+            Engine::class.java.getDeclaredField("listenedMs").apply { isAccessible = true }.setLong(Engine, 32000L)
+            Engine.playList(listOf(local("replacement225")), 0)
+            assertEquals(before + 32, Stats.songs.value[a.id]?.sec)
+        }
+    }
+
+    @Test fun enqueueNextKeepsCurrentOccurrence() {
+        val s = PlayState(listOf("a", "b", "a", "c").map(::local), 2)
+        val add = EngineQueueOps.enqueueNext(s, local("d"))
+        assertEquals(2, add.index)
+        assertEquals(listOf("a", "b", "a", "d", "c"), add.queue.map { it.id })
+        val move = EngineQueueOps.enqueueNext(s, local("b"))
+        assertEquals(1, move.index)
+        assertEquals(listOf("a", "a", "b", "c"), move.queue.map { it.id })
+    }
+
+    @Test fun largeQueuesRetainIdsAcrossInsertMoveAndDelete() {
+        val old = List(50000) { if (it % 10 == 0) "dup" else "t$it" }
+        val ids = old.indices.map { "id$it" }
+        val inserted = old.toMutableList().apply { add(500, "new") }
+        val mapped = QueueItems.remap(old, ids, inserted) { "fresh" }
+        assertEquals(ids.toMutableList().apply { add(500, "fresh") }, mapped)
+        assertEquals(ids, QueueItems.remap(inserted, mapped, old) { error("unexpected new ID") })
+        val moved = old.toMutableList().apply { add(2001, removeAt(51)) }
+        assertEquals(ids.toMutableList().apply { add(2001, removeAt(51)) }, QueueItems.remap(old, ids, moved) { error("unexpected new ID") })
     }
 
     private val script = """

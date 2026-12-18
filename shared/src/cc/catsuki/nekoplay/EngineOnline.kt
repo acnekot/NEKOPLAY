@@ -3,6 +3,25 @@ package cc.catsuki.nekoplay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+internal data class EngineMedia(val url: String?, val key: String, val format: String, val level: String = "", val cached: Boolean = true,
+    val kbps: Int = 0, val trial: String? = null, val localKbps: Int = 0) {
+    companion object {
+        fun online(id: String, stream: Stream) = EngineMedia(stream.url, EngineCache.key(id, stream.level), stream.format, stream.level, false, stream.kbps, stream.trial)
+
+        fun local(t: Track, hit: Pair<String, String>?): EngineMedia? {
+            if (t.src != null) {
+                val url = if (t.src.startsWith("dav:")) DavMusic.playUrl(t.src) else t.src
+                return EngineMedia(url, "loc_${t.id}", t.src.substringAfterLast('.', "").takeIf { it.length in 2..4 }?.lowercase() ?: "")
+            }
+            Downloads.file(t.id)?.let {
+                val rate = if (t.durationMs > 0) (it.length() * 8 / t.durationMs).toInt() else 0
+                return EngineMedia(it.toURI().toString(), "dl_${t.id}", it.extension.lowercase(), localKbps = rate)
+            }
+            return hit?.let { EngineMedia(null, EngineCache.key(t.id, it.first), it.second, it.first) }
+        }
+    }
+}
+
 internal object EngineOnline {
     fun prefetch(scope: CoroutineScope, state: PlayState, quality: Int, cached: (String) -> Pair<String, String>?) {
         if (state.mode == Mode.SHUFFLE || state.queue.size < 2) return

@@ -156,6 +156,20 @@ object Store {
         runCatching { historyArchive.save(snapshot, nextWriteVersion()) }.onSuccess { pendingHistory = null }.logFailure("Store.recents")
     }
 
+    internal fun migrateLocalIds(ids: LocalIds) {
+        if (!::prefs.isInitialized) return
+        val liked = prefs.getStringSet("liked", emptySet()).orEmpty()
+        val next = liked.mapTo(mutableSetOf(), ids::id)
+        if (next != liked) prefs.edit().putStringSet("liked", next).apply()
+        reloadLiked()
+        val history = recentEntries.value.map { it.copy(track = ids.track(it.track)) }
+        if (history != recentEntries.value) { setRecentEntries(history, save = true); flushRecentsSync() }
+        if (Engine.state.value.queue.isEmpty()) restoreQueue()?.let { (q, i, pos) ->
+            val migrated = q.map(ids::track)
+            if (migrated != q) saveQueue(migrated, i, pos)
+        }
+    }
+
     fun reloadLiked() { likedIds.value = prefs.getStringSet("liked", emptySet())!! + LocalLib.liked.value.map { it.id } }
     fun restoreRecentEntries(l: List<RecentEntry>) = setRecentEntries(l, save = true)
     fun clearRecents() = setRecentEntries(emptyList(), save = true)
