@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.map
 // 主控制一行（模式、上一首、播放、下一首、列表），其余按钮排在最下面一行。
 
 /** 封面主色压暗成背景 */
-internal fun coverBg(argb: Int): Color { val (h, s) = Monet.hueSat(argb); return Monet.hsl(h, (s * .85f).coerceIn(.06f, .7f), .2f) }
+internal fun coverBg(argb: Int): Color = Monet.coverDark(argb)
 
 /** 背景是封面主色时用的配色：文字一律浅色 */
 internal fun coverPal(bg: Color) = Dark.copy(
@@ -39,7 +39,7 @@ internal fun coverPal(bg: Color) = Dark.copy(
     if (!PlayerLayout.tinted || Screen.wide) { content(); return }
     val url by remember { Now.state.map { it.current?.cover }.distinctUntilChanged() }.collectAsState(Now.state.value.current?.cover)
     var seed by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(url) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
+    LaunchedEffect(url, Monet.algo) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
     val ytm = PlayerLayout.ytm
     val bg by animateColorAsState(seed?.let { if (ytm) ytmBg(it) else coverBg(it) } ?: Color(if (ytm) 0xFF242424 else 0xFF1C2030), tween(700), label = "coverBg")
     SideEffect { CoverTint.bg = bg }
