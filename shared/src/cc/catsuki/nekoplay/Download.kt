@@ -54,7 +54,7 @@ object Downloads {
         get() = kv.getInt("q", -1)
         set(v) { kv.edit().putInt("q", v).apply() }
 
-    private fun setItems(next: List<DlItem>) {
+    internal fun setItems(next: List<DlItem>) {
         items.value = next
         downloadedIds.value = next.mapTo(HashSet(next.size)) { it.track.id }
         hasAny = next.isNotEmpty() || active.value.isNotEmpty()
@@ -217,6 +217,11 @@ object Downloads {
     }
 
     private fun safe(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").trim().take(120).ifEmpty { "track" }
+
+    internal fun migrateLocalIds(ids: LocalIds) = synchronized(lock) {
+        val next = items.value.map { it.copy(track = ids.track(it.track)) }
+        if (next != items.value) { setItems(next); save() }
+    }
 
     private fun save() {
         val a = JSONArray()

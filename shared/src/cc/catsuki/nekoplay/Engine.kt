@@ -15,8 +15,6 @@ import cc.catsuki.nekoplay.mix.MixPlanner as Mix
 
 /** 播放引擎：队列自己管，ExoPlayer 一次只放一首（网易云地址会过期，播到哪首才去取地址）。 */
 object Engine {
-    /** 曲目自带的地址：WebDAV 的「dav:/路径」换成带认证的完整地址 */
-    private fun srcUrl(src: String) = if (src.startsWith("dav:")) DavMusic.playUrl(src) else src
     private val audio get() = Plat.impl.audio
     val state = MutableStateFlow(PlayState())
     val position = MutableStateFlow(0L)
@@ -53,8 +51,7 @@ object Engine {
     var gapless by androidx.compose.runtime.mutableStateOf(true)
     fun changeGapless(v: Boolean) { gapless = v; prefs?.edit()?.putBoolean("gapless", v)?.apply(); if (!v) dropNext() }
     private var queuedIndex = -1
-    private var queuedFmt = ""; private var queuedLevel = ""
-    private var queuedTrial: String? = null
+    private var queuedMedia: EngineMedia? = null
     private var queuing = false
     /** 每次撤掉排队都 +1：取地址途中队列 / 模式变了，回来时作废，不把过期的下一首排进去 */
     private var queueGen = 0
@@ -69,28 +66,21 @@ object Engine {
         val ni = if (s.mode == Mode.SHUFFLE && !s.fm) EngineHistory.pickNextShuffle(s.queue.size, s.index) else (s.index + 1) % s.queue.size
         val nt = s.queue[ni]
         queuing = true
-        queuedTrial = null
         val gen = queueGen
         scope.launch {
             try {
-                val dl = Downloads.file(nt.id)
-                val hit = cachedLevel(nt.id)
-                when {
-                    nt.src != null -> { audio.queueNext(srcUrl(nt.src), "loc_${nt.id}", nt); queuedFmt = nt.src.substringAfterLast('.', "").lowercase(); queuedLevel = "" }
-                    dl != null -> { audio.queueNext(dl.toURI().toString(), "dl_${nt.id}", nt); queuedFmt = dl.extension.lowercase(); queuedLevel = "" }
-                    hit != null && !Plat.isDesktop -> { audio.queueNext(null, cacheKey(nt.id, hit.first), nt); queuedFmt = hit.second; queuedLevel = hit.first }
-                    else -> {
-                        val next = SourcePlayback.resolve(nt.id, q, MediaPurpose.PRELOAD)
-                        if (gen != queueGen || state.value.current?.id != cur.id) return@launch
-                        val stream = EngineOnline.queue(audio, prefs, nt, next) ?: return@launch
-                        queuedFmt = stream.format; queuedLevel = stream.level; queuedTrial = stream.trial
-                    }
-                }
-                if (gen == queueGen && state.value.current?.id == cur.id) queuedIndex = ni else audio.clearNext()
+                val media = EngineMedia.local(nt, cachedLevel(nt.id).takeUnless { Plat.isDesktop })
+                val next = if (media == null) SourcePlayback.resolve(nt.id, q, MediaPurpose.PRELOAD) else null
+                if (gen != queueGen || state.value.current?.id != cur.id) return@launch
+                queuedMedia = if (media != null) {
+                    audio.queueNext(media.url, media.key, nt)
+                    media
+                } else EngineMedia.online(nt.id, EngineOnline.queue(audio, prefs, nt, checkNotNull(next)) ?: return@launch)
+                queuedIndex = ni
             } catch (_: Exception) { } finally { queuing = false }
         }
     }
-    private fun dropNext() { queueGen++; if (queuedIndex >= 0) audio.clearNext(); queuedIndex = -1 }
+    private fun dropNext() { queueGen++; if (queuedIndex >= 0) audio.clearNext(); queuedIndex = -1; queuedMedia = null }
     /** 播放器已经自己接上了下一首：只更新状态，不重新加载 */
     private fun onAdvanced() {
         val ni = queuedIndex; queuedIndex = -1
@@ -99,20 +89,32 @@ object Engine {
         if (s.mode == Mode.SHUFFLE && s.index >= 0) EngineHistory.push(s.index)
         reportPrev()
         val t = s.queue[ni]
-        reportId = t.id
-        if (SourceApi.loggedIn) scope.launch { SourceApi.scrobbleStart(t.id) }
+        val media = checkNotNull(queuedMedia); queuedMedia = null
         borrowed = null; retryOnline = false
-        state.value = s.copy(index = ni, loading = false, format = queuedFmt, kbps = 0, cached = false, level = queuedLevel, playbackBadge = null)
-        position.value = 0; info.value = null; localKbps = 0
-        Store.addRecent(t); Store.saveQueue(s.queue, ni, 0)
-        queuedTrial?.let { error.value = it }; queuedTrial = null
+        info.value = null; localKbps = 0
+        state.value = s.copy(index = ni)
+        trackLoaded(t, media, 0)
         if (s.fm && ni + 3 >= s.queue.size) fmFill()
-        prefetchNext()   // 预热再下一首的播放地址
+    }
+
+    private fun trackLoaded(t: Track, media: EngineMedia, at: Long) {
+        opened = true
+        reportTrack = t
+        localKbps = media.localKbps
+        position.value = at
+        val s = state.value
+        state.value = s.copy(loading = false, format = media.format, kbps = media.kbps, cached = media.cached, level = media.level, playbackBadge = borrowed?.badge)
+        if (s.want && SourceApi.loggedIn && !t.local) scope.launch { SourceApi.scrobbleStart(t.id) }
+        VolumeNorm.onTrackLoaded(t, media.url, media.key)
+        media.trial?.let { error.value = it }
+        Store.addRecent(t); Store.saveQueue(s.queue, s.index, at)
+        Plugins.emitEvent("onTrackChange", PluginBridge.trackJson(t))
+        prefetchNext()
     }
     fun fadePause() = fade.fadePause()
     fun fadePlay() {
         val s = state.value
-        if (retryOnline || borrowed?.current() == false) load(s.index, true, position.value) else fade.fadePlay()
+        if (!opened || retryOnline || borrowed?.current() == false) load(s.index, true, position.value) else fade.fadePlay()
     }
     private fun startRampIn() = fade.startRampIn()
 
@@ -164,7 +166,7 @@ object Engine {
                     if (info.value == null && audio.isPlaying) info.value = audio.info()?.let { if (it.kbps == 0 && localKbps > 0) it.copy(kbps = localKbps) else it }
                     maybeQueueNext()
                     val now = System.currentTimeMillis()
-                    if (audio.isPlaying) listenedMs += (now - t0).coerceAtMost(3000)
+                    if (opened && audio.isPlaying) listenedMs += (now - t0).coerceAtMost(3000)
                     t0 = now
                 }
                 tick++
@@ -196,28 +198,25 @@ object Engine {
     }
 
     /** 上一首听了多久：切歌时回传给网易云（听满 30 秒或播完才算一次） */
-    private var reportId: String? = null
+    private var reportTrack: Track? = null
     /** 这首实际听了多久（按播放时间累加，拖动进度不算） */
     private var listenedMs = 0L
     private fun reportPrev() {
-        val id = reportId ?: return
-        reportId = null
+        val t = reportTrack ?: return
+        reportTrack = null
+        val id = t.id
         val sec = listenedMs / 1000; listenedMs = 0
-        state.value.queue.firstOrNull { it.id == id }?.let {
-            if (Features.on("stats")) Stats.add(it, sec)
-            if (sec >= 30 || (it.durationMs > 0 && sec * 2000 >= it.durationMs)) {
-                ListenSave.onTrackPlayed(it, restricted = retryOnline || borrowed != null, quality = q)
-            }
+        if (Features.on("stats")) Stats.add(t, sec)
+        if (sec >= 30 || (t.durationMs > 0 && sec * 2000 >= t.durationMs)) {
+            ListenSave.onTrackPlayed(t, restricted = retryOnline || borrowed != null, quality = q)
         }
         if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:")) scope.launch { SourceApi.scrobble(id, sec) }
     }
 
     private fun load(i: Int, autoplay: Boolean, startMs: Long = 0) {
-        val t = state.value.queue.getOrNull(i) ?: return
+        if (i !in state.value.queue.indices) return
         ScrubController.stop()
         reportPrev()
-        reportId = t.id
-        if (autoplay && SourceApi.loggedIn && !t.local) scope.launch { SourceApi.scrobbleStart(t.id) }
         dropNext()
         val safeStart = startMs.coerceAtLeast(0L)
         if (borrowed != null) audio.clearOnline() else audio.pause()
@@ -227,52 +226,36 @@ object Engine {
         pendingStartMs = safeStart
         info.value = null; localKbps = 0
         position.value = safeStart
-        Store.addRecent(t)
         loadJob?.cancel()
         // 切歌淡入：先静音，真正出声时再渐变上来
         fade.prepareLoad(autoplay)
         loadJob = scope.launch {
+            // 恢复队列后，本地曲目 ID 可能在本次调度前刚迁移完成。
+            val t = state.value.current ?: return@launch
             try {
                 // 已经完整缓存过（同档位或更高档位）：直接读本地，不联网
-                val hit = cachedLevel(t.id)
-                val dl = Downloads.file(t.id)
+                val local = EngineMedia.local(t, cachedLevel(t.id))
+                val purpose = if (autoplay) MediaPurpose.PLAYBACK else MediaPurpose.PRELOAD
+                val result = if (local == null) SourcePlayback.resolve(t.id, q, purpose) else null
+                if (!isActive || state.value.current?.id != t.id) return@launch
                 val startAt = pendingStartMs
-                if (t.src != null) {
-                    val u = srcUrl(t.src)
-                    audio.open(u, "loc_${t.id}", startAt, state.value.want, t); opened = true
-                    VolumeNorm.onTrackLoaded(t, u, "loc_${t.id}")
-                    state.value = state.value.copy(loading = false, format = t.src.substringAfterLast('.', "").takeIf { it.length in 2..4 }?.lowercase() ?: "", kbps = 0, cached = true)
-                } else if (dl != null) {
-                    if (t.durationMs > 0) localKbps = (dl.length() * 8 / t.durationMs).toInt()
-                    val u = dl.toURI().toString()
-                    audio.open(u, "dl_${t.id}", startAt, state.value.want, t); opened = true
-                    VolumeNorm.onTrackLoaded(t, u, "dl_${t.id}")
-                    state.value = state.value.copy(loading = false, format = dl.extension.lowercase(), kbps = 0, cached = true)
-                } else if (hit != null) {
-                    val ck = cacheKey(t.id, hit.first)
-                    audio.open(null, ck, startAt, state.value.want, t); opened = true
-                    VolumeNorm.onTrackLoaded(t, null, ck)
-                    state.value = state.value.copy(loading = false, format = hit.second, kbps = 0, cached = true, level = hit.first)
+                val media = if (local != null) {
+                    audio.open(local.url, local.key, startAt, state.value.want, t)
+                    local
                 } else {
-                    val purpose = if (autoplay) MediaPurpose.PLAYBACK else MediaPurpose.PRELOAD
-                    val result = SourcePlayback.resolve(t.id, q, purpose)
+                    checkNotNull(result)
                     retryOnline = !autoplay && result.restricted
                     val active = EngineOnline.open(audio, prefs, t, result, startAt, state.value.want)
-                    val stream = active.requireStream()
-                    VolumeNorm.onTrackLoaded(t, stream.url, cacheKey(t.id, stream.level))
-                    stream.trial?.let { error.value = it }
-                    borrowed = active.borrowed; opened = true
-                    state.value = state.value.copy(loading = false, format = stream.format, kbps = stream.kbps, cached = false, level = stream.level, playbackBadge = borrowed?.badge)
+                    borrowed = active.borrowed
+                    EngineMedia.online(t.id, active.requireStream())
                 }
-                position.value = startAt
-                Plugins.emitEvent("onTrackChange", PluginBridge.trackJson(t))
+                if (!isActive || state.value.current?.id != t.id) return@launch
+                trackLoaded(t, media, startAt)
                 if (state.value.want && audio.isPlaying) startRampIn()
-                prefetchNext()
-                Store.saveQueue(state.value.queue, i, startAt)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (state.value.current?.id == t.id) {
+                if (isActive && state.value.current?.id == t.id) {
                     state.value = state.value.copy(loading = false)
                     error.value = "无法播放「${t.title}」：${e.message}"
                 }
@@ -287,7 +270,7 @@ object Engine {
             else { state.value = s.copy(want = true); if (opened) fadePlay() else load(s.index, true, position.value) }
             return
         }
-        if (audio.idle) load(s.index, true, position.value)
+        if (!opened || audio.idle) load(s.index, true, position.value)
         else if (audio.isPlaying) { state.value = s.copy(want = false); fadePause() }
         else { state.value = s.copy(want = true); fadePlay() }
     }
@@ -383,7 +366,6 @@ object Engine {
     }
 
     private var prefs: KV? = null
-    private fun cacheKey(id: String, level: String) = EngineCache.key(id, level)
     private fun cachedLevel(id: String): Pair<String, String>? = EngineCache.cachedLevel(id, q, audio, prefs)
     private fun prefetchNext() = EngineOnline.prefetch(scope, state.value, q, ::cachedLevel)
     fun cacheBytes(): Long = runCatching { audio.cacheBytes() }.getOrDefault(0); fun clearCache() { runCatching { audio.clearCache() } }
@@ -392,5 +374,19 @@ object Engine {
     /** 插件按队列项改队列（#57）：正在放的那项在新队列的 newIndex 处，不重新加载 */
     fun editQueue(q: List<Track>, newIndex: Int) { dropNext(); EngineHistory.clear(); state.value = state.value.copy(queue = q, index = newIndex, fm = false) }
     fun clearUpcoming() { dropNext(); EngineHistory.clear(); val s = state.value; s.current?.let { state.value = s.copy(queue = listOf(it), index = 0) } }
-    fun savePosition() { val s = state.value; if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value) }
+    internal fun migrateLocalIds(ids: LocalIds) {
+        val s = state.value
+        val queue = s.queue.map(ids::track)
+        if (queue == s.queue) return
+        dropNext()
+        reportTrack = reportTrack?.let(ids::track)
+        state.value = s.copy(queue = queue)
+        Store.saveQueue(queue, s.index, position.value)
+    }
+
+    fun savePosition() {
+        QueueHistory.flushSync()
+        val s = state.value
+        if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value)
+    }
 }

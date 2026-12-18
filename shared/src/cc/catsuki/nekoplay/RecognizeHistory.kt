@@ -47,6 +47,12 @@ internal object RecognizeHistory {
         list.value = runCatching { if (file.exists()) decode(file.readText()) else emptyList() }.getOrDefault(emptyList())
     }
 
+    internal fun migrateLocalIds(ids: LocalIds) {
+        load()
+        val next = list.value.map { it.copy(track = ids.track(it.track)) }
+        if (next != list.value) { list.value = next; save() }
+    }
+
     private fun save() {
         val snap = list.value
         saveJob?.cancel()

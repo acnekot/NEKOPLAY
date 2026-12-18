@@ -38,6 +38,21 @@ object MixAnalysis {
     /** 磁盘上也没有的（过渡每帧都会问，不能每次都读盘） */
     private val missing = HashSet<String>()
 
+    internal fun migrateLocalIds(ids: Map<String, String>) {
+        for (old in mem.keys.toList()) {
+            val new = ids[old] ?: continue
+            mem.remove(old)?.let { mem.getOrPut(new) { it } }
+        }
+        missing.removeAll(ids.values.toSet())
+        scope.launch {
+            if (!File(Plat.impl.filesDir, "mix").exists()) return@launch
+            for ((old, new) in ids) {
+                val src = file(old)
+                if (src.exists() && !file(new).exists()) src.renameTo(file(new))
+            }
+        }
+    }
+
     fun get(id: String): TrackAnalysis? {
         mem[id]?.let { return it }
         if (id in missing) return null

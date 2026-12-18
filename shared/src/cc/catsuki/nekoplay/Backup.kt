@@ -206,6 +206,7 @@ object Backup {
         if (listOf("ncm", "qq", "kugou").any { root.has(it) }) { Plat.prefs("plugins").edit().putBoolean("migrated", false).apply(); LegacyLogin.migrate() }
         root.optString("locallib").takeIf { it.isNotEmpty() }?.let { LocalLib.restore(it) }
         root.optString("stats").takeIf { it.isNotEmpty() }?.let { Stats.restore(it) }
+        withContext(Dispatchers.Main) { LocalIds().migrate() }
         DavMusic.load()
         Plugins.list.value.forEach { it.close() }; Plugins.load(); Store.reloadLiked(); Store.refreshAll()
         root.optLong("at")
