@@ -124,7 +124,12 @@ internal val DARK_BGS = listOf("#1F242B", "#11141C", "#171624", "#181C18", "#201
                             SheetItem("删除", danger = true) { SkinStore.deleteCustom(sk.id); nav.toast = tr("已删除") + " ${sk.name}" },
                         ))
                     } else copy(SkinStore.exportJson(sk), "主题 JSON")
-                }) { SkinStore.livePreview = null; SkinStore.select(sk.id); onPicked() }
+                }) {
+                    SkinStore.livePreview = null; SkinStore.select(sk.id)
+                    // YT Music 皮肤配 YT Music 样式播放页：选中时播放页一起换过去（设置 → 布局里可以再改回来）
+                    if (sk.id == "skin_ytmusic" && !PlayerLayout.ytm) { PlayerLayout.setStyle(3); nav.toast = tr("播放页也换成了 YT Music 样式") }
+                    onPicked()
+                }
                     .skinSurface(sk.defaultSurface, sk.defaultBorder, sk.defaultShape, pal, fallbackBg = pal.page)
                     .border(if (on) 2.dp else 1.dp, if (on) pal.p else p.l2, cardShape)
                     .padding(8.dp)
