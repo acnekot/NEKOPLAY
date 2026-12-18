@@ -10,15 +10,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.sun.net.httpserver.HttpServer
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Point
+import org.jetbrains.skia.Shader
+import org.jetbrains.skia.Surface
 import java.io.File
+import java.net.InetSocketAddress
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** YT Music 样式播放页：样式存得住、几何不出界；真的播放页上划拉开队列、下拉收起播放页、歌词页能画（设了 SHOT_DIR 时存图） */
+/** YT Music 样式播放页：样式存得住、几何不出界；真的播放页上划拉开队列、下拉收起播放页；三个画面能画出来（设了 SHOT_DIR 时存图） */
 class YtmPlayerTest {
     @AfterTest fun tearDown() { PlayerLayout.setStyle(0); YtmPanel.open = false }
 
@@ -100,5 +109,49 @@ class YtmPlayerTest {
                 assertFalse(nav.player, "收起状态下拉封面应收起播放页")
             } finally { s.close() }
         } finally { Engine.state.value = keep }
+    }
+
+    /** 一张渐变色块当封面（本机起个小 HTTP 服务给 Coil 和取色用），歌词塞进缓存，按手机尺寸 2 倍图画主页面 / 拉开队列 / 歌词页 */
+    @Test fun ytmScreensRender() {
+        TestEnv.init()
+        val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
+        val png = Surface.makeRasterN32Premul(600, 600).run {
+            canvas.drawPaint(Paint().apply { shader = Shader.makeLinearGradient(Point(0f, 0f), Point(600f, 600f), intArrayOf(0xFFE2556B.toInt(), 0xFF6A3FD0.toInt(), 0xFF1E8FD8.toInt())) })
+            canvas.drawCircle(420f, 200f, 120f, Paint().apply { color = 0x55FFFFFF })
+            canvas.drawCircle(160f, 430f, 90f, Paint().apply { color = 0x33000000 })
+            makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
+        }
+        val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex -> ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, png.size.toLong()); ex.responseBody.use { it.write(png) } }
+            start()
+        }
+        SingletonImageLoader.setUnsafe { ctx -> ImageLoader.Builder(ctx).components { add(OkHttpNetworkFetcherFactory()) }.build() }
+        val cover = "http://127.0.0.1:${srv.address.port}/cover.png"
+        val q = listOf("雨后的街角" to "林间", "风停在海边" to "南岸乐队", "Lament Rain" to "Ashrount", "夜航船" to "白鹭", "晚风信箱" to "陈小树")
+            .mapIndexed { i, (n, a) -> Track("ys$i", n, a, "专辑", (180 + i * 17) * 1000L, cover) }
+        val lines = listOf("街灯一盏一盏亮起来" to "One by one the street lights come on", "雨停在你走过的转角" to "The rain stops at the corner you passed",
+            "我把伞留在了门口" to "I left the umbrella by the door", "等风把云吹散" to "Waiting for the wind to clear the clouds", "就能看见你说的那片海" to "Then I'll see the sea you told me about")
+            .mapIndexed { i, (a, b) -> LyricLine(i * 6_000L, a, b) }
+        LyricCache::class.java.getDeclaredMethod("put", String::class.java, List::class.java).apply { isAccessible = true }.invoke(LyricCache, "ys0", lines)
+        val keep = Engine.state.value; val keepPos = Engine.position.value
+        Engine.state.value = PlayState(queue = q, index = 0, playing = true, format = "flac")
+        Engine.position.value = 13_000L
+        PlayerLayout.setStyle(3)
+        try {
+            for ((tag, queue, lyrics) in listOf(Triple("player", false, false), Triple("queue", true, false), Triple("lyrics", false, true))) {
+                YtmPanel.open = queue
+                val nav = Nav().apply { player = true; this.lyrics = lyrics }
+                val s = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) {
+                    CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                        Box(Modifier.fillMaxSize().background(Dark.page)) { PlayerOverlay() }
+                    }
+                }
+                try {
+                    s.pump(0, 2_000)
+                    val img = s.render(2_016_000_000)
+                    dir?.let { File(it, "ytm-$tag.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                } finally { s.close() }
+            }
+        } finally { srv.stop(0); Engine.state.value = keep; Engine.position.value = keepPos }
     }
 }
