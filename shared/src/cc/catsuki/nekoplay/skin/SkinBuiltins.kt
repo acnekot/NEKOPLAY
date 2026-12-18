@@ -190,6 +190,24 @@ internal object SkinBuiltins {
                 aeroBubble("aero_bubble_4", SkinAnchor.BottomEnd, -30f, -230f, 26f, 0.8f, 8f),
             ),
         ),
+        // 5. YT Music：配 YT Music 样式播放页的深色皮肤，近黑底白字灰字，卡片小圆角，按钮做成深灰胶囊，主按钮和播放键白底黑字，红色强调
+        SkinPack(
+            id = "skin_ytmusic",
+            name = "YT Music",
+            author = "官方",
+            builtin = true,
+            palette = ThemePack("skin_ytmusic_pal", "YT Music", "官方", dark = true, flat = true, page = "#030303", sheet = "#212121", bar = "#0F0F0F",
+                accent = "#FF0033", ink = "#FFFFFF", muted = "#AAAAAA", builtin = true),
+            defaultShape = SkinShape.uniform(8f),
+            coverShape = SkinShape.uniform(8f),
+            shell = SkinShell(miniBarPos = "bottom", miniBarSurface = SkinSurface(bgColor = "#212121")),
+            buttons = mapOf(
+                "default" to SkinButtonStyle(shape = SkinShape.uniform(999f), surface = SkinSurface(bgColor = "\$ink@14"), pressed = SkinButtonState(scale = 0.96f)),
+                "primary" to SkinButtonStyle(shape = SkinShape.uniform(999f), surface = SkinSurface(bgColor = "#FFFFFF"), normal = SkinButtonState(fg = "#030303")),
+                "btn.play" to SkinButtonStyle(w = 48f, h = 48f, zIndex = 260f, shape = SkinShape.uniform(999f), surface = SkinSurface(bgColor = "#FFFFFF"),
+                    normal = SkinButtonState(fg = "#030303")),
+            ),
+        ),
     )
 
     /** Frutiger Aero 背景水泡：左上高光、右下反光的玻璃球（45° 渐变起点在左上） */

@@ -64,7 +64,15 @@ class YtmPlayerTest {
             assertTrue(g.y0 + g.small <= g.info0 + .5f || g.small <= 120 * dp + .5f, "收起时封面不压到歌名：$w×$h")
             assertTrue(g.queueTop < h, "拉开后要露出队列：$w×$h")
             assertTrue(g.info1 < g.info0 && g.range > 0f)
+            assertTrue(g.fullTop < g.queueTop && g.range2 > 0f, "拉到顶时队列比半开更高：$w×$h")
+            for (v in listOf(0f, .4f, 1f, 1.5f, 2f)) assertEquals(v, g.q(g.px(v)), .001f)
         }
+    }
+
+    @Test fun releaseTargets() {
+        assertEquals(1, ytmTarget(.6f, 0f)); assertEquals(0, ytmTarget(.4f, 0f))
+        assertEquals(1, ytmTarget(.3f, -9999f)); assertEquals(2, ytmTarget(1.1f, -9999f))
+        assertEquals(1, ytmTarget(1.9f, 9999f)); assertEquals(0, ytmTarget(.95f, 9999f)); assertEquals(1, ytmTarget(1f, 0f))
     }
 
     @Test fun swipeOpensQueueAndPullCloses() {
@@ -82,24 +90,32 @@ class YtmPlayerTest {
             }
             try {
                 s.pump(0, 400)
-                // 封面上往上拉：拉开队列，不打开评论、不收起播放页
-                s.swipe(Offset(206f, 300f), Offset(0f, -30f), 8, 420)
+                // 封面上往上拉：半开队列，不打开评论、不收起播放页
+                s.swipe(Offset(206f, 300f), Offset(0f, -20f), 8, 420)
                 s.pump(700, 1400)
-                assertTrue(YtmPanel.open, "上拉封面应拉开队列")
+                assertEquals(1, YtmPanel.level, "上拉封面应半开队列")
                 assertTrue(nav.player && nav.comments == null)
-                // 拉开后在封面上往下拉：收回队列
-                s.swipe(Offset(206f, 80f), Offset(0f, 30f), 8, 1420)
+                // 再往上拉：队列顶到最上
+                s.swipe(Offset(206f, 300f), Offset(0f, -20f), 8, 1420)
                 s.pump(1700, 2400)
-                assertFalse(YtmPanel.open, "拉开后往下拉应收回队列")
+                assertEquals(2, YtmPanel.level, "再上拉应把队列拉到顶")
+                // 迷你条上往下拉：回到半开
+                s.swipe(Offset(206f, 40f), Offset(0f, 20f), 8, 2420)
+                s.pump(2700, 3400)
+                assertEquals(1, YtmPanel.level, "顶上往下拉应回到半开")
+                // 半开时在封面上往下拉：收回队列
+                s.swipe(Offset(206f, 80f), Offset(0f, 30f), 8, 3420)
+                s.pump(3700, 4400)
+                assertFalse(YtmPanel.open, "半开后往下拉应收回队列")
                 assertTrue(nav.player, "收回队列不该收起播放页")
                 // 歌词页
                 nav.lyrics = true
-                s.pump(2420, 3200)
+                s.pump(4420, 5200)
                 nav.lyrics = false
-                s.pump(3220, 4000)
+                s.pump(5220, 6000)
                 // 收起状态往下拉封面：收起播放页
-                s.swipe(Offset(206f, 200f), Offset(0f, 40f), 10, 4020)
-                s.pump(4400, 5000)
+                s.swipe(Offset(206f, 200f), Offset(0f, 40f), 10, 6020)
+                s.pump(6400, 7000)
                 assertFalse(nav.player, "收起状态下拉封面应收起播放页")
             } finally { s.close() }
         } finally { Engine.state.value = keep }
@@ -139,8 +155,8 @@ class YtmPlayerTest {
         Engine.position.value = 13_000L
         PlayerLayout.setStyle(3)
         try {
-            for ((tag, queue, lyrics) in listOf(Triple("player", false, false), Triple("queue", true, false), Triple("lyrics", false, true))) {
-                YtmPanel.open = queue
+            for ((tag, level, lyrics) in listOf(Triple("player", 0, false), Triple("queue", 1, false), Triple("queue-full", 2, false), Triple("lyrics", 0, true))) {
+                YtmPanel.level = level
                 val nav = Nav().apply { player = true; this.lyrics = lyrics }
                 val s = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) {
                     CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {

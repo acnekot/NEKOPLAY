@@ -22,6 +22,7 @@ internal object I18nPlayerDict {
         "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词），或 YT Music 样式（往上拉看播放队列）" to
             "Portrait player: classic, immersive cover, a spinning record (tap it for lyrics), or YT Music style (pull up for the queue)",
         "已喜欢" to "Liked", "接下来播放" to "Up next", "翻译" to "Translation",
+        "播放页也换成了 YT Music 样式" to "Player switched to YT Music style too",
         "字号、滚动样式、逐字高亮、桌面歌词" to "Size, scrolling, word highlight, desktop lyrics", "字号、滚动样式、逐字高亮、通知栏歌词" to "Size, scrolling, word highlight, notification lyrics",
         "当前设备或系统版本不支持画中画" to "Picture in Picture is not supported on this device or iOS version",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "Show lyrics in a Picture in Picture window while using other apps",
@@ -36,6 +37,9 @@ internal object I18nPlayerDict {
         "还没有记录，一首听满 30 秒算一次" to "Nothing yet. A song counts after 30 seconds",
         "共" to "Total", "次" to "plays", "还没认过歌，录一段声音试试" to "Nothing recognized yet. Try recording a clip",
         "认出" to "Found", "首" to "songs", "最近" to "Latest",
+        "开始收听" to "Start listening", "不喜欢" to "Dislike", "打开播放页" to "Open player", "点封面或下方播放键开始" to "Tap the cover or Play below to start",
+        "← 跳过 · ↓ 不喜欢 · 喜欢 →" to "← Skip · ↓ Dislike · Like →", "跳过" to "Skip", "已不喜欢" to "Disliked ", "撤销" to "Undo",
+        "拖动封面：← 跳过 · → 喜欢 · ↓ 不喜欢 · 双击 喜欢" to "Drag the cover: ← skip · → like · ↓ dislike · double-click like",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -58,6 +62,7 @@ internal object I18nPlayerDict {
         "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词），或 YT Music 样式（往上拉看播放队列）" to
             "縦向きの再生画面：クラシック、ジャケット没入、回転するレコード（タップで歌詞）、または YT Music 風（上に引くと再生キュー）",
         "已喜欢" to "お気に入り済み", "接下来播放" to "次に再生", "翻译" to "翻訳",
+        "播放页也换成了 YT Music 样式" to "再生画面も YT Music 風に切り替えました",
         "字号、滚动样式、逐字高亮、桌面歌词" to "サイズ、スクロール、単語ハイライト、デスクトップ歌詞", "字号、滚动样式、逐字高亮、通知栏歌词" to "サイズ、スクロール、単語ハイライト、通知の歌詞",
         "当前设备或系统版本不支持画中画" to "この端末または iOS バージョンではピクチャ・イン・ピクチャに対応していません",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "ピクチャ・イン・ピクチャで歌詞を表示し、他のアプリに切り替えても更新を続けます",
@@ -71,5 +76,8 @@ internal object I18nPlayerDict {
         "还没有记录，一首听满 30 秒算一次" to "記録はまだありません。30 秒聴くと 1 回になります",
         "共" to "合計", "次" to "回", "还没认过歌，录一段声音试试" to "まだ認識していません。録音して試してみましょう",
         "认出" to "認識", "首" to "曲", "最近" to "最新",
+        "开始收听" to "聴きはじめる", "不喜欢" to "好みじゃない", "打开播放页" to "再生画面を開く", "点封面或下方播放键开始" to "ジャケットか下の再生ボタンで開始",
+        "← 跳过 · ↓ 不喜欢 · 喜欢 →" to "← スキップ · ↓ 好みじゃない · お気に入り →", "跳过" to "スキップ", "已不喜欢" to "好みじゃないにしました", "撤销" to "元に戻す",
+        "拖动封面：← 跳过 · → 喜欢 · ↓ 不喜欢 · 双击 喜欢" to "ジャケットをドラッグ：← スキップ · → お気に入り · ↓ 好みじゃない · ダブルクリック お気に入り",
     )
 }
