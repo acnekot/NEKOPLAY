@@ -26,6 +26,16 @@ internal object I18nPlayerDict {
         "当前设备或系统版本不支持画中画" to "Picture in Picture is not supported on this device or iOS version",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "Show lyrics in a Picture in Picture window while using other apps",
         "桌面歌词 · 已开启" to "Desktop Lyrics · On",
+        // 歌词偏移面板、头像菜单、曲库本地音乐 / 统计 / 识曲小字
+        "歌词偏移" to "Lyrics offset", "歌词提前" to "Lyrics earlier", "歌词推后" to "Lyrics later", "未偏移" to "No offset",
+        "提前" to "Earlier", "推后" to "Later", "拖动刻度" to "Drag the ruler",
+        "只记这首歌；歌词比歌慢就提前，比歌快就推后" to "Saved for this song only. Lyrics behind the music: earlier; ahead: later",
+        "已登录" to "Signed in", "未登录" to "Not signed in",
+        "下载的歌和手机 / 电脑里的歌" to "Downloads and songs on this device", "下载的歌放在这里" to "Your downloads live here",
+        "还没有本地的歌：下载的歌和手机 / 电脑里扫到的歌都会放在这里" to "No local songs yet. Downloads and songs found on this device show up here",
+        "还没有记录，一首听满 30 秒算一次" to "Nothing yet. A song counts after 30 seconds",
+        "共" to "Total", "次" to "plays", "还没认过歌，录一段声音试试" to "Nothing recognized yet. Try recording a clip",
+        "认出" to "Found", "首" to "songs", "最近" to "Latest",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -52,5 +62,14 @@ internal object I18nPlayerDict {
         "当前设备或系统版本不支持画中画" to "この端末または iOS バージョンではピクチャ・イン・ピクチャに対応していません",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "ピクチャ・イン・ピクチャで歌詞を表示し、他のアプリに切り替えても更新を続けます",
         "桌面歌词 · 已开启" to "デスクトップ歌詞 · オン",
+        "歌词偏移" to "歌詞のずれ", "歌词提前" to "歌詞を早める", "歌词推后" to "歌詞を遅らせる", "未偏移" to "ずれなし",
+        "提前" to "早める", "推后" to "遅らせる", "拖动刻度" to "目盛りをドラッグ",
+        "只记这首歌；歌词比歌慢就提前，比歌快就推后" to "この曲だけに保存。歌詞が遅れていれば早め、先走っていれば遅らせます",
+        "已登录" to "ログイン済み", "未登录" to "未ログイン",
+        "下载的歌和手机 / 电脑里的歌" to "ダウンロードとこの端末の曲", "下载的歌放在这里" to "ダウンロードした曲はここに",
+        "还没有本地的歌：下载的歌和手机 / 电脑里扫到的歌都会放在这里" to "ローカルの曲はまだありません。ダウンロードや端末内の曲がここに表示されます",
+        "还没有记录，一首听满 30 秒算一次" to "記録はまだありません。30 秒聴くと 1 回になります",
+        "共" to "合計", "次" to "回", "还没认过歌，录一段声音试试" to "まだ認識していません。録音して試してみましょう",
+        "认出" to "認識", "首" to "曲", "最近" to "最新",
     )
 }

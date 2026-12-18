@@ -4,9 +4,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ActionRow
+import cc.catsuki.nekoplay.ChipRow
+import cc.catsuki.nekoplay.Downloads
+import cc.catsuki.nekoplay.Features
+import cc.catsuki.nekoplay.Track
+import cc.catsuki.nekoplay.trackActions
 import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Fs
@@ -29,35 +35,94 @@ import cc.catsuki.nekoplay.trKnown
 import cc.catsuki.nekoplay.two
 import kotlinx.coroutines.launch
 
-@Composable fun LocalMusicPage() {
+/** 本地音乐页的三栏：全部 / 下载 / 本机扫描 */
+object LocalSeg { const val ALL = 0; const val DL = 1; const val SCAN = 2 }
+
+/**
+ * 下载的歌和本机扫到的歌合在一起：同一个文件（下载目录也在媒体库里时）只算一次，下载的排前面。
+ * 曲库入口的数量和「全部」一栏都用它。
+ */
+fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<Track> {
+    val dlUris = dls.mapTo(HashSet()) { java.io.File(it.path).toURI().toString() }
+    return dls.map { it.track } + scanned.filter { it.src !in dlUris }
+}
+
+/** 本地音乐：下载的歌和本机扫到的歌合成一页，上面分「全部 / 下载 / 本机」三栏；只开了其中一项功能时不显示分栏 */
+@Composable fun LocalMusicPage(initial: Int = LocalSeg.ALL) {
     val nav = LocalNav.current
     val p = c
-    val list by LocalMusic.list.collectAsState()
+    val dlOn = Features.on("dl")
+    val scanOn = Features.on("local")
+    val segs = buildList { if (dlOn && scanOn) add(LocalSeg.ALL); if (dlOn) add(LocalSeg.DL); if (scanOn) add(LocalSeg.SCAN) }
+    var seg by rememberSaveable { mutableIntStateOf(initial) }
+    if (seg !in segs && segs.isNotEmpty()) seg = segs.first()
+    val scanned by LocalMusic.list.collectAsState()
+    val items by Downloads.items.collectAsState()
+    val act by Downloads.active.collectAsState()
+    val jobs by Downloads.jobs.collectAsState()
+    val failed by Downloads.failed.collectAsState()
     val st by Now.state.collectAsState()
     val scope = rememberCoroutineScope()
     val (granted, ask) = Plat.impl.audioPermission()
-    LaunchedEffect(granted) { if (granted && list.isEmpty() && !LocalMusic.scanning) LocalMusic.scan() }
+    LaunchedEffect(granted) { if (scanOn && granted && scanned.isEmpty() && !LocalMusic.scanning) LocalMusic.scan() }
+    val all = remember(items, scanned) { localAll(if (dlOn) items else emptyList(), if (scanOn) scanned else emptyList()) }
+    val dlCount = if (dlOn) items.size else 0
+    val scanCount = if (scanOn) all.size - dlCount else 0
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("LOCAL"); Spacer(Modifier.height(4.dp))
                 T(tr("本地音乐"), Fs.HERO, w = 800, lh = 1.3f)
-                T(tr(if (Plat.isDesktop) "扫描「音乐」文件夹里的歌（mp3 / flac / m4a / ogg / wav …）" else "读取手机媒体库里的歌，同名 .lrc 会当作歌词"), 13, p.s, lines = 2)
-                T(trKnown("${two(list.size)} 首"), 12, p.s, mono = true)
-                Spacer(Modifier.height(14.dp))
-                ActionRow {
-                    if (!granted) PrimaryBar("允许读取音乐", NIcons.chevronRight, Modifier.weight(1f)) { ask() }
-                    else {
-                        if (list.isNotEmpty()) { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }; Spacer(Modifier.width(10.dp)) }
-                        OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }; nav.toast = "找到 ${LocalMusic.list.value.size} 首" } }
-                    }
+                T(trKnown("${two(all.size)} 首") + (if (dlOn && scanOn) " · " + tr("下载") + " " + two(dlCount) + " · " + tr("本机") + " " + two(scanCount) else ""), 12, p.s, mono = true, ls = .04f)
+                if (segs.size > 1) {
+                    Spacer(Modifier.height(14.dp))
+                    ChipRow(segs.map { when (it) { LocalSeg.DL -> tr("下载"); LocalSeg.SCAN -> tr("本机"); else -> tr("全部") } }, segs.indexOf(seg)) { seg = segs[it] }
                 }
-                Spacer(Modifier.height(12.dp)); Rule()
-                if (granted && list.isEmpty() && !LocalMusic.scanning) T(tr("没有找到本地音乐"), 13, p.s, modifier = Modifier.padding(vertical = 28.dp))
+                Spacer(Modifier.height(14.dp))
             }
         }
-        itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
-            TrackRow(t, st.current?.id == t.id, rememberFileQuality(t.src, t.durationMs)) { Ctl.playList(list, i) }
+        when (seg) {
+            LocalSeg.DL -> {
+                item { DownloadsHead(items, items.isEmpty() && jobs.isEmpty() && failed.isEmpty()) }
+                downloadItems(nav, items, act, jobs, failed, st.current?.id)
+            }
+            LocalSeg.SCAN -> {
+                item {
+                    Column {
+                        T(tr(if (Plat.isDesktop) "扫描「音乐」文件夹里的歌（mp3 / flac / m4a / ogg / wav …）" else "读取手机媒体库里的歌，同名 .lrc 会当作歌词"), 13, p.s, lines = 2)
+                        Spacer(Modifier.height(14.dp))
+                        ActionRow {
+                            if (!granted) PrimaryBar("允许读取音乐", NIcons.chevronRight, Modifier.weight(1f)) { ask() }
+                            else {
+                                if (scanned.isNotEmpty()) { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(scanned, 0) }; Spacer(Modifier.width(10.dp)) }
+                                OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }; nav.toast = "找到 ${LocalMusic.list.value.size} 首" } }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp)); Rule()
+                        if (granted && scanned.isEmpty() && !LocalMusic.scanning) T(tr("没有找到本地音乐"), 13, p.s, modifier = Modifier.padding(vertical = 28.dp))
+                    }
+                }
+                itemsIndexed(scanned, key = { _, t -> t.id }) { i, t ->
+                    TrackRow(t, st.current?.id == t.id, rememberFileQuality(t.src, t.durationMs)) { Ctl.playList(scanned, i) }
+                }
+            }
+            else -> {
+                item {
+                    Column {
+                        if (all.isNotEmpty()) ActionRow {
+                            PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(all, 0) }
+                            Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(all, 0, shuffle = true) }
+                        }
+                        Spacer(Modifier.height(12.dp)); Rule()
+                        if (all.isEmpty()) T(tr("还没有本地的歌：下载的歌和手机 / 电脑里扫到的歌都会放在这里"), 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
+                    }
+                }
+                val dlPaths = items.associate { it.track.id to it.path }
+                itemsIndexed(all, key = { _, t -> "a" + t.id }) { i, t ->
+                    val path = dlPaths[t.id]
+                    TrackRow(t, st.current?.id == t.id, rememberFileQuality(path ?: t.src, t.durationMs), onLong = if (path != null) ({ trackActions(nav, t) }) else null) { Ctl.playList(all, i) }
+                }
+            }
         }
     }
 }
