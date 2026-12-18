@@ -26,6 +26,9 @@ internal object I18nPlayerDict {
         "当前设备或系统版本不支持画中画" to "Picture in Picture is not supported on this device or iOS version",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "Show lyrics in a Picture in Picture window while using other apps",
         "桌面歌词 · 已开启" to "Desktop Lyrics · On",
+        "开始收听" to "Start listening", "不喜欢" to "Dislike", "打开播放页" to "Open player", "点封面或下方播放键开始" to "Tap the cover or Play below to start",
+        "左滑下一首 · 上滑不喜欢 · 右滑上一首 · 双击喜欢" to "Swipe left: next · Up: dislike · Right: previous · Double-tap: like",
+        "拖动封面：左 下一首 · 上 不喜欢 · 右 上一首 · 双击 喜欢" to "Drag the cover: left next · up dislike · right previous · double-click like",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -52,5 +55,8 @@ internal object I18nPlayerDict {
         "当前设备或系统版本不支持画中画" to "この端末または iOS バージョンではピクチャ・イン・ピクチャに対応していません",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "ピクチャ・イン・ピクチャで歌詞を表示し、他のアプリに切り替えても更新を続けます",
         "桌面歌词 · 已开启" to "デスクトップ歌詞 · オン",
+        "开始收听" to "聴きはじめる", "不喜欢" to "好みじゃない", "打开播放页" to "再生画面を開く", "点封面或下方播放键开始" to "ジャケットか下の再生ボタンで開始",
+        "左滑下一首 · 上滑不喜欢 · 右滑上一首 · 双击喜欢" to "左スワイプで次 · 上で好みじゃない · 右で前 · ダブルタップでお気に入り",
+        "拖动封面：左 下一首 · 上 不喜欢 · 右 上一首 · 双击 喜欢" to "ジャケットをドラッグ：左 次 · 上 好みじゃない · 右 前 · ダブルクリック お気に入り",
     )
 }

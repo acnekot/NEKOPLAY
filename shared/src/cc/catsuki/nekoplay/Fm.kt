@@ -1,105 +1,301 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+// ======================= 私人 FM =======================
+// 背景从封面主色淡出；中间是一叠唱片卡：当前这首在最上面，后两首从右边露出一角。
+// 拖最上面这张：左滑下一首、上滑不喜欢、右滑回上一首；双击喜欢，单击打开播放页。
+// 手机竖屏把常用的三键（不喜欢 / 播放 / 下一首）做成底部大按钮，喜欢放在歌名右边，单手拇指够得着；
+// 宽屏（电脑、平板横屏）左边卡片、右边信息和控制，外加「接下来」三首。
+
+/** 松手后做什么 */
+internal enum class FmSwipe { NONE, NEXT, TRASH, PREV }
 
 /**
- * 私人 FM 播放界面：中间是正在播的大封面，左边露出上一首、右边露出下一首（点它们就切过去）；
- * 下面是歌名、进度和 上一首 / 不喜欢 / 播放 / 喜欢 / 下一首。
+ * 按拖动距离和松手速度判断手势（px）：
+ * 上滑（竖向为主、超过卡片 22% 或快速上甩）= 不喜欢；左滑超过 28% 或快速左甩 = 下一首；
+ * 右滑同样的量 = 上一首（没有上一首就弹回）；其余弹回。
  */
+internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float, hasPrev: Boolean): FmSwipe {
+    val thrX = card * .28f; val thrY = card * .22f; val fling = card * 2.2f
+    val vertical = abs(dy) > abs(dx) * 1.15f
+    return when {
+        vertical && dy < 0 && (-dy > thrY || (-vy > fling && -dy > card * .06f)) -> FmSwipe.TRASH
+        !vertical && dx < 0 && (-dx > thrX || (-vx > fling && -dx > card * .06f)) -> FmSwipe.NEXT
+        !vertical && dx > 0 && hasPrev && (dx > thrX || (vx > fling && dx > card * .06f)) -> FmSwipe.PREV
+        else -> FmSwipe.NONE
+    }
+}
+
+/** 最上面那张卡的位移：拖动跟手、松手飞出或弹回；歌换了再复位 */
+@Stable private class FmDeck(private val scope: CoroutineScope) {
+    val dx = Animatable(0f)
+    val dy = Animatable(0f)
+    /** 已经飞出去、等着换歌的那首（换歌前不让它弹回来闪一下） */
+    var gone by mutableStateOf<String?>(null)
+    var card = 1f
+    val busy get() = gone != null
+
+    fun drag(x: Float, y: Float) { scope.launch { dx.snapTo(dx.value + x); dy.snapTo(dy.value + y) } }
+
+    fun settle() = scope.launch {
+        launch { dx.animateTo(0f, spring(.72f, 420f)) }
+        dy.animateTo(0f, spring(.72f, 420f))
+    }
+
+    /** 往 (ux, uy) 方向飞出去，飞完执行 action；1.5 秒内没换歌（比如没有下一首）就弹回来 */
+    fun fly(id: String, ux: Float, uy: Float, action: () -> Unit) {
+        if (busy) return
+        gone = id
+        scope.launch {
+            val spec = tween<Float>(if (AnimStyle.off) 0 else 210, easing = FastOutLinearInEasing)
+            val a = launch { dx.animateTo(ux * card * 1.35f, spec) }
+            dy.animateTo(uy * card * 1.25f, spec); a.join()
+            action()
+            delay(1500)
+            if (gone == id) { gone = null; settle() }
+        }
+    }
+
+    /** 换歌：往回切时新卡从左边滑进来，其余直接复位 */
+    suspend fun arrived(back: Boolean) {
+        gone = null
+        dy.snapTo(0f)
+        if (back && !AnimStyle.off) { dx.snapTo(-card * 1.1f); dx.animateTo(0f, spring(.8f, 300f)) } else dx.snapTo(0f)
+    }
+}
+
+/** 背景光晕的颜色：封面主色，深色主题压暗、浅色主题提亮 */
+@Composable private fun fmGlow(cover: String?): Color {
+    val p = c
+    val seed by produceState<Int?>(null, cover) { value = cover?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
+    val target = seed?.let { val (h, s) = Monet.hueSat(it); Monet.hsl(h, s.coerceIn(.22f, .7f), if (p.dark) .32f else .72f) } ?: p.p.copy(alpha = .6f)
+    val col by animateColorAsState(target, tween(700), label = "fmGlow")
+    return col
+}
+
 @Composable fun FmPage() {
     val nav = LocalNav.current
     val p = c
     val st by Now.state.collectAsState()
     val liked by Store.likedIds.collectAsState()
-    // 不自动开播，由用户点播放按钮启动；已在放 FM 时提前预取下一批，保证右边总有「下一首」可看
+    // 不自动开播，由用户点播放按钮启动；已在放 FM 时提前预取下一批，保证卡片后面总有歌
     LaunchedEffect(st.index, st.fm) { if (st.fm) Engine.fmEnsureNext() }
     val cur = if (st.fm) st.current else null
     val prev = if (st.fm) st.queue.getOrNull(st.index - 1) else null
-    val next = if (st.fm) st.queue.getOrNull(st.index + 1) else null
+    val ahead = if (st.fm) st.queue.drop(st.index + 1).take(3) else emptyList()
+    val scope = rememberCoroutineScope()
+    val deck = remember { FmDeck(scope) }
     var lastIndex by remember { mutableIntStateOf(st.index) }
-    val forward = st.index >= lastIndex
-    SideEffect { lastIndex = st.index }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val big = minOf(maxWidth * .42f, maxHeight - 380.dp, 400.dp).coerceAtLeast(160.dp)
-        val small = big * .5f
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Tag("PERSONAL FM"); Spacer(Modifier.height(4.dp)); T("私人 FM", Fs.HERO, w = 800, lh = 1.2f) }
-                if (cur != null) LinkBtn("打开播放页") { nav.lyrics = false; nav.player = true }
-            }
-            Spacer(Modifier.weight(1f))
-            // 上一首 · 当前 · 下一首
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SideCard(prev, small, "上一首") { if (prev != null) Ctl.playAt(st.index - 1) }
-                Spacer(Modifier.width(24.dp))
-                AnimatedContent(cur, transitionSpec = {
-                    val d = if (forward) 1 else -1
-                    (slideInHorizontally(Motion.hero()) { it / 2 * d } + fadeIn(Motion.standard())) togetherWith (slideOutHorizontally(Motion.hero()) { -it / 2 * d } + fadeOut(Motion.quick()))
-                }, label = "fm") { t ->
-                    Box(Modifier.size(big).press(.98f) { if (t != null) { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "fm"); nav.lyrics = false; nav.player = true } }, contentAlignment = Alignment.Center) {
-                        if (t == null) IconCover(NIcons.radio, big, true) else Cover(t.cover, big, t.title, decodeSize = 512.dp, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "fm", priority = 1))
-                    }
+    LaunchedEffect(cur?.id) { deck.arrived(st.index < lastIndex); lastIndex = st.index }
+    val toast: (String) -> Unit = { nav.toast = it }
+    val on = cur != null && cur.id in liked
+    val acts = FmActs(
+        next = { if (cur != null) deck.fly(cur.id, -1f, 0f) { Ctl.next() } },
+        trash = { if (cur != null) deck.fly(cur.id, 0f, -1f) { Ctl.fmTrash(); toast(tr("不再推荐这首")) } },
+        prev = { if (cur != null && prev != null) deck.fly(cur.id, 1f, 0f) { Ctl.playAt(st.index - 1) } },
+        like = { if (cur != null) Store.toggleLike(cur, toast) },
+        play = { if (st.fm) Ctl.toggle() else Ctl.startFm(toast) },
+        open = { if (cur != null) { SharedHero.capture("now:${cur.id}", cur.cover, cur.title, tag = "fm"); nav.lyrics = false; nav.player = true } },
+    )
+    val glow = fmGlow(cur?.cover)
+    BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
+        drawRect(Brush.verticalGradient(0f to glow.copy(alpha = if (p.dark) .55f else .6f), .62f to glow.copy(alpha = 0f)))
+    }) {
+        val wide = maxWidth >= 720.dp && maxHeight >= 420.dp
+        if (wide) {
+            val big = minOf(maxHeight - 120.dp, maxWidth - 500.dp, 460.dp).coerceAtLeast(200.dp)
+            Row(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { FmStack(st, cur, ahead, big, on, deck, prev != null, acts) }
+                Spacer(Modifier.width(36.dp))
+                Column(Modifier.width(380.dp).fillMaxHeight()) {
+                    FmHeader(st, cur, nav)
+                    Spacer(Modifier.weight(1f))
+                    FmInfo(cur, on, acts, nav)
+                    Spacer(Modifier.height(14.dp))
+                    FmProgress(cur)
+                    Spacer(Modifier.height(18.dp))
+                    FmDock(st, cur, prev != null, acts, withPrev = true)
+                    Spacer(Modifier.height(24.dp))
+                    FmAhead(ahead, acts)
+                    Spacer(Modifier.weight(1f))
+                    FmHint(cur, mouse = true)
                 }
-                Spacer(Modifier.width(24.dp))
-                SideCard(next, small, "下一首") { if (next != null) Ctl.next() }
             }
-            Spacer(Modifier.height(22.dp))
-            Column(Modifier.width(big + small + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                T(cur?.title ?: "私人 FM", Fs.PAGE, w = 800, lines = 1)
-                T(cur?.artist ?: "点击下方播放按钮开始连播", 14, p.s, modifier = Modifier.press { if (cur != null) openArtists(nav, cur) })
+        } else {
+            // 顶部 + 歌名区 + 进度 + 底部按钮 + 提示大约占 360dp，剩下的给卡片；右边留 34dp 给露出来的后两张
+            val big = minOf(maxWidth - Sz.PAGE * 2 - 34.dp, maxHeight - 372.dp, 420.dp).coerceAtLeast(168.dp)
+            Column(Modifier.fillMaxSize().padding(horizontal = Sz.PAGE), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(14.dp))
-                if (cur != null) { ScrubBar(cur.durationMs); TimeRow(cur.durationMs) }
-                Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FmBtn(NIcons.prev, "上一首", prev != null) { Ctl.playAt(st.index - 1) }
-                    Spacer(Modifier.width(18.dp))
-                    FmBtn(NIcons.trash, "不喜欢", cur != null) { Ctl.fmTrash(); nav.toast = "不再推荐这首" }
-                    Spacer(Modifier.width(18.dp))
-                    Box(Modifier.size(56.dp).press(.94f, true) { if (st.fm) Ctl.toggle() else Ctl.startFm { nav.toast = it } }.background(p.p), contentAlignment = Alignment.Center) {
-                        NIcon(if (st.fm && st.playing) NIcons.pause else NIcons.play, 24.dp, Color.White)
-                    }
-                    Spacer(Modifier.width(18.dp))
-                    val on = cur != null && cur.id in liked
-                    FmBtn(if (on) NIcons.heart else NIcons.heartLine, "喜欢", cur != null, if (on) p.p else null) { if (cur != null) Store.toggleLike(cur) { nav.toast = it } }
-                    Spacer(Modifier.width(18.dp))
-                    FmBtn(NIcons.next, "下一首", cur != null) { Ctl.next() }
-                }
+                FmHeader(st, cur, nav)
+                Spacer(Modifier.weight(1f))
+                FmStack(st, cur, ahead, big, on, deck, prev != null, acts)
+                Spacer(Modifier.weight(.7f))
+                FmInfo(cur, on, acts, nav)
                 Spacer(Modifier.height(10.dp))
-                T(if (next != null) "接下来：${next.title} · ${next.artist}" else "", 12, p.s, mono = true)
+                FmProgress(cur)
+                Spacer(Modifier.height(16.dp))
+                FmDock(st, cur, prev != null, acts, withPrev = false)
+                Spacer(Modifier.height(12.dp))
+                FmHint(cur, mouse = false)
+                Spacer(Modifier.height(Sz.PAGE))
             }
-            Spacer(Modifier.weight(1f))
         }
     }
 }
 
-/** 两边的小封面：淡一点，点了就切过去 */
-@Composable private fun SideCard(t: Track?, size: androidx.compose.ui.unit.Dp, label: String, onClick: () -> Unit) {
+internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () -> Unit, val like: () -> Unit, val play: () -> Unit, val open: () -> Unit)
+
+/** 一叠卡：当前这首在最上，后两首往右错开、缩小、压暗 */
+@Composable private fun FmStack(st: PlayState, cur: Track?, ahead: List<Track>, big: Dp, liked: Boolean, deck: FmDeck, hasPrev: Boolean, acts: FmActs) {
     val p = c
-    Column(Modifier.width(size).graphicsLayer { alpha = if (t == null) .25f else .6f }.press(.96f, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (t == null) Box(Modifier.size(size).background(p.ph).nb(1.dp, p.k)) else Cover(t.cover, size, t.title)
-        Spacer(Modifier.height(6.dp))
-        T(label, 11, p.s, 700, mono = true)
-        T(t?.title ?: "—", 12, p.k, 600)
+    val peek = 17.dp
+    val d = LocalDensity.current
+    deck.card = with(d) { big.toPx() }
+    Box(Modifier.size(big + peek * 2, big), contentAlignment = Alignment.CenterStart) {
+        if (cur == null) {
+            // 还没开播：一张主色大卡，点一下开始
+            Box(Modifier.size(big).background(p.p).nbf(1.dp, p.k).press(.98f, true) { acts.play() }, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    NIcon(NIcons.radio, big * .24f, Color.White)
+                    Spacer(Modifier.height(14.dp))
+                    T(tr("开始收听"), Fs.HEAD, Color.White, 800)
+                    Spacer(Modifier.height(4.dp))
+                    T(tr("按你的口味无限连播"), Fs.META, Color.White.copy(alpha = .75f), mono = true, ls = .06f)
+                }
+            }
+            return@Box
+        }
+        val cards = listOf(cur) + ahead.take(2)
+        for (i in cards.indices.reversed()) {
+            val t = cards[i]
+            key(t.id) {
+                val depth by animateFloatAsState(i.toFloat(), if (AnimStyle.off) tween<Float>(0) else spring<Float>(.8f, 380f), label = "fmDepth")
+                if (i == 0) FmTopCard(t, big, liked, deck, hasPrev, acts)
+                else Box(Modifier.zIndex(-depth).graphicsLayer {
+                    val sc = 1f - .085f * depth
+                    scaleX = sc; scaleY = sc
+                    translationX = peek.toPx() * depth + size.width * (1f - sc) / 2f
+                    // 最上面那张被拖开时，后面这张慢慢往前补位
+                    val pull = (abs(deck.dx.value) / deck.card).coerceIn(0f, 1f) + (-deck.dy.value / deck.card).coerceIn(0f, 1f)
+                    if (i == 1) { val s2 = sc + .085f * pull.coerceAtMost(1f) * .6f; scaleX = s2; scaleY = s2 }
+                }) {
+                    Cover(t.cover, big, t.title, decodeSize = 256.dp)
+                    Box(Modifier.matchParentSize().background(p.page.copy(alpha = (.32f * depth).coerceAtMost(.6f))))
+                }
+            }
+        }
     }
 }
 
-@Composable private fun FmBtn(icon: String, label: String, enabled: Boolean, tint: Color? = null, onClick: () -> Unit) {
-    Column(Modifier.graphicsLayer { alpha = if (enabled) 1f else .3f }.press(.94f, true) { if (enabled) onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(44.dp).nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(icon, 20.dp, tint ?: c.k) }
-        Spacer(Modifier.height(4.dp)); T(label, 11, c.s)
+/** 最上面那张：跟手拖动、按方向显示提示章，双击喜欢冒心 */
+@Composable private fun FmTopCard(t: Track, big: Dp, liked: Boolean, deck: FmDeck, hasPrev: Boolean, acts: FmActs) {
+    val p = c
+    val h = LocalHapticFeedback.current
+    val burst = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val curActs by rememberUpdatedState(acts)
+    val curPrev by rememberUpdatedState(hasPrev)
+    val curLiked by rememberUpdatedState(liked)
+    // 手势挂在不动的外框上，跟手位移只画在里层，指针坐标不会跟着卡片一起跑
+    Box(Modifier.size(big).zIndex(1f)
+        .pointerInput(t.id) {
+            val vt = VelocityTracker()
+            var armed = FmSwipe.NONE
+            detectDragGestures(
+                onDragStart = { vt.resetTracking(); armed = FmSwipe.NONE },
+                onDragCancel = { deck.settle() },
+                onDragEnd = {
+                    val v = vt.calculateVelocity()
+                    if (!deck.busy) when (fmSwipeOf(deck.dx.value, deck.dy.value, v.x, v.y, deck.card, curPrev)) {
+                        FmSwipe.NEXT -> curActs.next()
+                        FmSwipe.TRASH -> curActs.trash()
+                        FmSwipe.PREV -> curActs.prev()
+                        FmSwipe.NONE -> deck.settle()
+                    }
+                },
+            ) { change, amount ->
+                if (deck.busy) return@detectDragGestures
+                change.consume()
+                vt.addPosition(change.uptimeMillis, change.position)
+                deck.drag(amount.x, amount.y)
+                // 越过松手生效的位置时轻震一下
+                val now = fmSwipeOf(deck.dx.value + amount.x, deck.dy.value + amount.y, 0f, 0f, deck.card, curPrev)
+                if (now != armed) { if (now != FmSwipe.NONE) h.performHapticFeedback(HapticFeedbackType.TextHandleMove); armed = now }
+            }
+        }
+        .pointerInput(t.id) {
+            detectTapGestures(
+                onDoubleTap = {
+                    if (!curLiked) curActs.like()
+                    h.performHapticFeedback(HapticFeedbackType.LongPress)
+                    scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(if (AnimStyle.off) 0 else 620)) }
+                },
+                onTap = { curActs.open() },
+            )
+        },
+    ) { Box(Modifier.matchParentSize().graphicsLayer {
+        val hidden = deck.gone == t.id && abs(deck.dx.value) < 1f && abs(deck.dy.value) < 1f
+        alpha = if (hidden) 0f else 1f
+        translationX = deck.dx.value; translationY = deck.dy.value
+        rotationZ = deck.dx.value / deck.card * 7f
+    }) {
+        Cover(t.cover, big, t.title, decodeSize = 512.dp, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "fm", priority = 1))
+        // 拖动方向提示章
+        val dx = deck.dx.value; val dy = deck.dy.value
+        val vertical = abs(dy) > abs(dx) * 1.15f
+        val kNext = if (!vertical) (-dx / (deck.card * .28f)).coerceIn(0f, 1f) else 0f
+        val kPrev = if (!vertical && hasPrev) (dx / (deck.card * .28f)).coerceIn(0f, 1f) else 0f
+        val kTrash = if (vertical) (-dy / (deck.card * .22f)).coerceIn(0f, 1f) else 0f
+        if (kNext > 0f) Stamp(NIcons.next, tr("下一首"), p.p, kNext, Alignment.CenterEnd)
+        if (kPrev > 0f) Stamp(NIcons.prev, tr("上一首"), p.k, kPrev, Alignment.CenterStart, ink = p.page)
+        if (kTrash > 0f) Stamp(NIcons.trash, tr("不喜欢"), p.bad, kTrash, Alignment.BottomCenter)
+        // 双击冒心
+        val b = burst.value
+        if (b in .001f..0.999f) Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.graphicsLayer {
+                val sc = if (b < .35f) .5f + b / .35f * .75f else 1.25f - (b - .35f) * .25f
+                scaleX = sc; scaleY = sc; alpha = if (b < .6f) 1f else (1f - (b - .6f) / .4f)
+            }) { NIcon(NIcons.heart, big * .3f, Color.White) }
+        }
+    } }
+}
+
+/** 拖动时卡上浮出的提示章：图标 + 字，随拖动距离变实 */
+@Composable private fun BoxScope.Stamp(icon: String, label: String, bg: Color, k: Float, at: Alignment, ink: Color = Color.White) {
+    Box(Modifier.matchParentSize().background(bg.copy(alpha = .22f * k)))
+    Row(Modifier.align(at).padding(18.dp).graphicsLayer { alpha = k; val sc = .85f + .15f * k; scaleX = sc; scaleY = sc }
+        .background(bg).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        NIcon(icon, 18.dp, ink)
+        Spacer(Modifier.width(8.dp))
+        T(label, Fs.BODY, ink, 800, ls = .04f)
     }
 }
