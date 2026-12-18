@@ -131,7 +131,10 @@ internal val COVER_LIFT = 24.dp
                     drawContent()
                     drawRect(Brush.verticalGradient(0f to p.page, .14f to p.page.copy(alpha = 0f), .6f to p.page.copy(alpha = 0f), 1f to p.page))
                 }) {
-                Cover(t.cover, side, t.title, border = false, decodeSize = side)
+                // 切歌时新旧封面交叉淡化，和经典 / 唱片样式一样（以前这里直接换图，一下跳过去）
+                androidx.compose.animation.Crossfade(t.cover, animationSpec = tween(Motion.crossfadeMs), label = "coverImmersive") { u ->
+                    Cover(u, side, t.title, border = false, decodeSize = side)
+                }
             }
             // 歌词一直挂着，封面状态下透明且不接收点击
             Box(Modifier.fillMaxSize().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
