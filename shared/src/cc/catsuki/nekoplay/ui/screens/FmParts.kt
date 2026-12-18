@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 /** 顶部：PERSONAL FM 小标签 + ON AIR 指示灯 + 大标题；右边「打开播放页」 */
 @Composable internal fun FmHeader(st: PlayState, cur: Track?, nav: Nav) {
     val p = c
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Tag("PERSONAL FM")

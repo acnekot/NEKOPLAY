@@ -156,13 +156,16 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float, 
             Column(Modifier.fillMaxSize().padding(horizontal = Sz.PAGE), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(14.dp))
                 FmHeader(st, cur, nav)
-                Spacer(Modifier.weight(1f))
+                // 封面和歌名进度贴成一组靠上，按钮压到底部拇指区，多出的高度都留在两组中间
+                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.weight(.35f))
                 FmStack(st, cur, ahead, big, on, deck, prev != null, acts)
-                Spacer(Modifier.weight(.7f))
+                Spacer(Modifier.height(24.dp))
                 FmInfo(cur, on, acts, nav)
                 Spacer(Modifier.height(10.dp))
                 FmProgress(cur)
                 Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.weight(1f))
                 FmDock(st, cur, prev != null, acts, withPrev = false)
                 Spacer(Modifier.height(12.dp))
                 FmHint(cur, mouse = false)
