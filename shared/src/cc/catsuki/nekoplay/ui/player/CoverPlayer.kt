@@ -34,16 +34,20 @@ internal fun coverPal(bg: Color) = Dark.copy(
     bar = bg, tagBg = Color.White, tagFg = bg, hl = Color.White.copy(alpha = .12f), ph = Color.White.copy(alpha = .08f), page = bg, sheet = bg,
 )
 
-/** 播放页套一层封面主色配色（只在开了封面沉浸 / YT Music、并且是手机竖屏布局时） */
+/** 播放页套一层封面主色配色（只在开了封面沉浸 / YT Music / Spotify、并且是手机竖屏布局时） */
 @Composable fun CoverTheme(content: @Composable () -> Unit) {
     if (!PlayerLayout.tinted || Screen.wide) { content(); return }
     val url by remember { Now.state.map { it.current?.cover }.distinctUntilChanged() }.collectAsState(Now.state.value.current?.cover)
     var seed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(url, Monet.algo) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
     val ytm = PlayerLayout.ytm
-    val bg by animateColorAsState(seed?.let { if (ytm) ytmBg(it) else coverBg(it) } ?: Color(if (ytm) 0xFF242424 else 0xFF1C2030), tween(700), label = "coverBg")
+    // Spotify 样式：深浅跟全局主题，底色用主题的页面底色，强调色用主题强调色
+    val outer = c; val sp = PlayerLayout.spotify
+    val fallback = Color(if (sp) (if (outer.dark) 0xFF3A3A3A else 0xFFE4E4E4) else if (ytm) 0xFF242424 else 0xFF1C2030)
+    val bg by animateColorAsState(seed?.let { if (sp) spTop(it, outer.dark) else if (ytm) ytmBg(it) else coverBg(it) } ?: fallback, tween(700), label = "coverBg")
     SideEffect { CoverTint.bg = bg }
-    CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
+    if (sp) CompositionLocalProvider(LocalPal provides spPal(bg, outer.dark), LocalSp provides SpColors(outer.page, outer.p, bg, outer.dark), content = content)
+    else CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
 }
 
 /** 封面主色：封面沉浸开着时由 CoverTheme 写入，主界面顶栏跟着过渡过去 */

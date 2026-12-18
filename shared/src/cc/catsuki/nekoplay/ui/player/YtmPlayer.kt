@@ -45,8 +45,8 @@ internal object YtmPanel {
     var open: Boolean
         get() = level > 0
         set(v) { level = if (v) maxOf(level, 1) else 0 }
-    /** YT Music 样式的播放页盖住整屏：打开时收起应用顶栏（NEKOPLAY 那条） */
-    fun hidesTop() = PlayerLayout.ytm
+    /** YT Music / Spotify 样式的播放页盖住整屏：打开时收起应用顶栏（NEKOPLAY 那条） */
+    fun hidesTop() = PlayerLayout.ytm || PlayerLayout.spotify
 }
 
 /** 背景：封面主色压暗、饱和度降一些，接近 YT Music 的深灰底 */
