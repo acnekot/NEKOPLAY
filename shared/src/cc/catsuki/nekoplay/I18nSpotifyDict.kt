@@ -6,6 +6,7 @@ internal object I18nSpotifyDict {
         "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词）、YT Music 样式（往上拉看播放队列），或 Spotify 样式（往下滚看歌词、歌手和演职人员）"
 
     val en: Map<String, String> = mapOf(
+        "睡眠定时器" to "Sleep timer", "复制文本" to "Copy text", "保存图片" to "Save image", "分享" to "Share", "移出队列" to "Remove from queue",
         STYLE_DESC to "Player on phones in portrait: Classic, Immersive cover, a spinning vinyl (tap it for lyrics), YT Music style (pull up for the queue) " +
             "or Spotify style (scroll down for lyrics, artist and credits)",
         "播放自专辑" to "Playing from album", "播放自歌单" to "Playing from playlist", "播放自歌手" to "Playing from artist",
@@ -18,6 +19,7 @@ internal object I18nSpotifyDict {
     )
 
     val ja: Map<String, String> = mapOf(
+        "睡眠定时器" to "スリープタイマー", "复制文本" to "テキストをコピー", "保存图片" to "画像を保存", "分享" to "共有", "移出队列" to "キューから削除",
         STYLE_DESC to "スマホ縦画面のプレーヤー：クラシック、カバー没入、回転するレコード（タップで歌詞）、YT Music スタイル（上に引いてキュー）、" +
             "Spotify スタイル（下にスクロールで歌詞・アーティスト・クレジット）",
         "播放自专辑" to "アルバムから再生中", "播放自歌单" to "プレイリストから再生中", "播放自歌手" to "アーティストから再生中",

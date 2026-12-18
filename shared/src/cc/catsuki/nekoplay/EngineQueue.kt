@@ -27,6 +27,18 @@ internal object EngineHistory {
         return null
     }
 
+    fun onMove(from: Int, to: Int) {
+        for (k in stack.indices) {
+            val i = stack[k]
+            stack[k] = when {
+                i == from -> to
+                i > from && i <= to -> i - 1
+                i < from && i >= to -> i + 1
+                else -> i
+            }
+        }
+    }
+
     fun onRemove(removed: Int) {
         val next = stack.mapNotNull { i ->
             when {

@@ -237,6 +237,26 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     override fun deviceName(): String = runCatching { android.provider.Settings.Global.getString(ctx.contentResolver, "device_name") }.getOrNull()
         ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
+    override val canSharePicture = true
+    override suspend fun sharePicture(img: ImageBitmap, text: String) {
+        val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val dir = File(ctx.cacheDir, "song-cards").apply { mkdirs() }
+            val cutoff = System.currentTimeMillis() - 86_400_000L
+            dir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+            val f = File.createTempFile("card-", ".png", dir)
+            f.outputStream().use { check(img.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+            androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".update", f)
+        }
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+            clipData = android.content.ClipData.newUri(ctx.contentResolver, "NEKOPLAY", uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     override fun savePicture(img: ImageBitmap, name: String): String {
         val v = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "$name.png"); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")

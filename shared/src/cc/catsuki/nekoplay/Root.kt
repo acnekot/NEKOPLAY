@@ -140,6 +140,7 @@ class Nav {
         devices -> { devices = false; true }
         comments != null -> { comments = null; true }
         menu -> { menu = false; true }
+        player && (SpPanel.share || SpPanel.queue) -> { SpPanel.dismiss(); true }
         queue -> { queue = false; true }
         player -> { player = false; true }
         pageFilterOn -> { clearPageFilter(); true }

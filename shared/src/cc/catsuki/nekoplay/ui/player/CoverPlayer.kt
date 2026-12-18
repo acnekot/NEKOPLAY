@@ -41,13 +41,18 @@ internal fun coverPal(bg: Color) = Dark.copy(
     var seed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(url, Monet.algo) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
     val ytm = PlayerLayout.ytm
-    // Spotify 样式：深浅跟全局主题，底色用主题的页面底色，强调色用主题强调色
+    // Spotify 样式：深浅跟全局主题，深色版用近黑底色，歌词卡从封面取色
     val outer = c; val sp = PlayerLayout.spotify
     val fallback = Color(if (sp) (if (outer.dark) 0xFF3A3A3A else 0xFFE4E4E4) else if (ytm) 0xFF242424 else 0xFF1C2030)
     val bg by animateColorAsState(seed?.let { if (sp) spTop(it, outer.dark) else if (ytm) ytmBg(it) else coverBg(it) } ?: fallback, tween(700), label = "coverBg")
     SideEffect { CoverTint.bg = bg }
-    if (sp) CompositionLocalProvider(LocalPal provides spPal(bg, outer.dark), LocalSp provides SpColors(outer.page, outer.p, bg, outer.dark), content = content)
-    else CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
+    if (sp) {
+        val base = if (outer.dark) Color(0xFF101010) else outer.page
+        val accent = if (outer.dark) Color(0xFF1ED760) else Color(0xFF087638)
+        val lyric = seed?.let { Color(ColorPick.tone(it, if (outer.dark) .37 else .87, 1.35, maxC = .16)) }
+        val colors = SpColors(base, accent, bg, outer.dark, lyric)
+        CompositionLocalProvider(LocalPal provides spPal(bg, outer.dark), LocalSp provides colors, content = content)
+    } else CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
 }
 
 /** 封面主色：封面沉浸开着时由 CoverTheme 写入，主界面顶栏跟着过渡过去 */

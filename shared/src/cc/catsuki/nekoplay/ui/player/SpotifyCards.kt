@@ -1,8 +1,12 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -10,8 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -47,25 +54,40 @@ internal fun spCredits(t: Track, lines: List<LyricLine>?): List<SpCredit> {
     return m.map { (n, v) -> SpCredit(n, v.first, v.second) }
 }
 
-/** 封面色的歌词卡：从上一句开始排几行，唱过的是前景色、没唱到的压暗；点卡片或右上角展开成全屏歌词 */
+/** 封面色的歌词卡：跟随播放滚动，只突出当前句；点卡片或右上角展开成全屏歌词 */
 @Composable internal fun SpLyricsCard(t: Track) {
     val nav = LocalNav.current
     val sp = LocalSp.current
     val p = c
     val lines by rememberLyricLines(t.id)
-    val l = lines?.filter { it.text.isNotBlank() && spCreditOf(it.text) == null }?.takeIf { it.isNotEmpty() } ?: return
+    val l = remember(lines) { spSungLines(lines) }
+    if (l.isEmpty()) return
     val i by spLyricIndex(t, l)
-    val from = (i - 1).coerceAtLeast(0)
-    val later = p.k.copy(alpha = if (sp.dark) .45f else .4f)
+    val list = rememberLazyListState()
+    val offset = with(LocalDensity.current) { 90.dp.roundToPx() }
+    LaunchedEffect(t.id, l, i, offset) {
+        val target = i.coerceAtLeast(0)
+        if (AnimStyle.off || kotlin.math.abs(target - list.firstVisibleItemIndex) > 5) list.scrollToItem(target, -offset)
+        else list.animateScrollToItem(target, -offset)
+    }
     SpCard(spLyricBg(sp), Modifier.press(1f) { nav.lyrics = true }) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             T(tr("歌词"), 16, p.k, 700, modifier = Modifier.weight(1f))
             Box(Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = if (sp.dark) .25f else .08f)).press(.9f, true) { nav.lyrics = true },
                 contentAlignment = Alignment.Center) { NIcon(SP_EXPAND, 16.dp, p.k) }
         }
-        Column(Modifier.fillMaxWidth().height(250.dp).clipToBounds().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            l.drop(from).take(7).forEachIndexed { k, line ->
-                T(line.text, 22, if (from + k <= i) p.k else later, 700, lines = 2, lh = 1.3f, modifier = Modifier.padding(bottom = 10.dp))
+        val bg = spLyricBg(sp)
+        LazyColumn(Modifier.fillMaxWidth().height(272.dp).drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(0f to bg, .07f to bg.copy(0f), .82f to bg.copy(0f), 1f to bg))
+        }, state = list, userScrollEnabled = false,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 132.dp)) {
+            items(l.size) { k ->
+                val active = k == i
+                val color by animateColorAsState(if (active) p.k else p.k.copy(alpha = .68f), label = "lyricColor")
+                val scale by animateFloatAsState(if (active) 1f else .87f, label = "lyricScale")
+                T(l[k].text, 22, color, 700, lines = 4, lh = 1.28f, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+                    .graphicsLayer { transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f); scaleX = scale; scaleY = scale })
             }
         }
     }
