@@ -87,7 +87,8 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
     if (pic == null && brief.isEmpty()) return
     SpCard(spCard(sp), Modifier.press(1f) { nav.player = false; nav.push(Page.Artist(id, a.name)) }) {
         if (pic != null) BoxWithConstraints(Modifier.fillMaxWidth().height(220.dp).clipToBounds()) {
-            Box(Modifier.align(Alignment.Center).requiredSize(maxWidth)) { Cover(pic, maxWidth, a.name, border = false) }
+            val w = maxWidth
+            Box(Modifier.align(Alignment.Center).requiredSize(w)) { Cover(pic, w, a.name, border = false) }
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .45f), .45f to Color.Transparent)))
             T(tr("关于艺人"), 16, Color.White, 700, modifier = Modifier.padding(16.dp))
         } else T(tr("关于艺人"), 16, p.k, 700, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
