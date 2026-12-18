@@ -20,7 +20,7 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
 
     item { Group(tr("播放页布局")) }
     item {
-        SetLine("播放页样式", "手机竖屏的播放页：经典、封面沉浸，或转动的黑胶唱片（点唱片切到歌词）") {
+        SetLine("播放页样式", "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词），或 YT Music 样式（往上拉看播放队列）") {
             ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
         }
     }

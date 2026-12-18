@@ -2,6 +2,8 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -34,6 +36,9 @@ object PlayerSheet {
     val enter: EnterTransition get() = if (AnimStyle.off) EnterTransition.None else slideInVertically(Motion.page()) { it }
     /** 从当前拖到的位置接着往下滑出屏幕；走「标准」动效通道，同样受动效插件控制 */
     val exit: ExitTransition get() = if (AnimStyle.off) ExitTransition.None else slideOutVertically(Motion.standard()) { it }
+    /** 有封面共享直飞时，播放页原地柔和淡入/淡出，避免整页从底顶上来和直飞封面打架 */
+    val heroEnter: EnterTransition get() = if (AnimStyle.off) EnterTransition.None else fadeIn(Motion.page())
+    val heroExit: ExitTransition get() = if (AnimStyle.off) ExitTransition.None else fadeOut(Motion.standard())
 
     fun shouldClose(dragPx: Float, heightPx: Float, vy: Float) = dragPx > heightPx * CLOSE_RATIO || vy > FLING
 
