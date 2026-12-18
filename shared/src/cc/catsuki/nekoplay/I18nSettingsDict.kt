@@ -256,6 +256,16 @@ internal object I18nSettingsDict {
             "The NEKOPLAY bar at the top of the phone screen (search and the profile menu). When it's off, Settings and Search are at the bottom of the Library",
         "顶栏关着时从这里搜歌" to "Search for music here while the top bar is off",
         "顶栏可以在 设置 → 布局 里打开" to "Turn the top bar back on in Settings → Layout",
+        // BgColor.kt（全局背景色）
+        "背景色" to "Background Color",
+        "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着莫奈取色时以莫奈为准" to
+            "Pick a base color for dark mode and one for light mode; every page and player style follows it. Monet colors take priority when on",
+        "现在是浅色模式，切到深色后能看到效果" to "You're in light mode now; switch to dark mode to see this",
+        "现在是深色模式，切到浅色后能看到效果" to "You're in dark mode now; switch to light mode to see this",
+        "这个颜色偏亮，深色模式的浅色文字可能看不清" to "This color is quite bright; light text in dark mode may be hard to read",
+        "这个颜色偏暗，浅色模式的深色文字可能看不清" to "This color is quite dark; dark text in light mode may be hard to read",
+        "色相" to "Hue", "饱和度" to "Saturation", "亮度" to "Lightness",
+        "恢复默认背景色" to "Reset Background Colors",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -511,5 +521,15 @@ internal object I18nSettingsDict {
             "スマホ画面の一番上にある NEKOPLAY のバー（検索とプロフィールメニュー）。オフにすると、設定と検索はライブラリの一番下から開けます",
         "顶栏关着时从这里搜歌" to "トップバーがオフの間はここから検索します",
         "顶栏可以在 设置 → 布局 里打开" to "トップバーは 設定 → レイアウト で元に戻せます",
+        // BgColor.kt（全局背景色）
+        "背景色" to "背景色",
+        "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着莫奈取色时以莫奈为准" to
+            "ダークモードとライトモードにそれぞれ背景色を設定でき、すべての画面と再生画面のスタイルに反映されます。モネ配色がオンのときはそちらが優先されます",
+        "现在是浅色模式，切到深色后能看到效果" to "現在はライトモードです。ダークモードに切り替えると反映されます",
+        "现在是深色模式，切到浅色后能看到效果" to "現在はダークモードです。ライトモードに切り替えると反映されます",
+        "这个颜色偏亮，深色模式的浅色文字可能看不清" to "明るめの色のため、ダークモードの白い文字が読みにくくなる場合があります",
+        "这个颜色偏暗，浅色模式的深色文字可能看不清" to "暗めの色のため、ライトモードの黒い文字が読みにくくなる場合があります",
+        "色相" to "色相", "饱和度" to "彩度", "亮度" to "明るさ",
+        "恢复默认背景色" to "背景色を標準に戻す",
     )
 }
