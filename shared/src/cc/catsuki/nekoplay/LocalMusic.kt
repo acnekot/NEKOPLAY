@@ -20,6 +20,13 @@ object LocalMusic {
     fun load() {
         list.value = runCatching { JSONArray(kv.getString("list", "[]")).let { a -> (0 until a.length()).map { Track.fromJson(a.getJSONObject(it)) } } }
             .logFailure("LocalMusic.load").getOrDefault(emptyList())
+        if (list.value.any { LocalIds.legacy(it.id) }) {
+            val ids = LocalIds()
+            val migrated = list.value.map(ids::track)
+            ids.migrate()
+            list.value = migrated
+            save(migrated)
+        }
     }
     fun byId(id: String) = list.value.firstOrNull { it.id == id }
 
@@ -39,11 +46,14 @@ object LocalMusic {
     suspend fun scan() {
         scanning = true
         try {
-            val songs = withContext(Dispatchers.IO) { Plat.impl.scanLocal() }
-            val tracks = songs.map { s ->
-                val uri = java.io.File(s.path).toURI().toString()
-                Track("local:" + Integer.toHexString(s.path.hashCode()), s.title, s.artist, s.album, s.durationMs, null, emptyList(), "", uri)
-            }.sortedBy { it.title.lowercase() }
+            val ids = LocalIds()
+            val tracks = withContext(Dispatchers.IO) {
+                Plat.impl.scanLocal().map { s ->
+                    val uri = java.io.File(s.path).toURI().toString()
+                    Track(ids.register(s.path), s.title, s.artist, s.album, s.durationMs, null, emptyList(), "", uri)
+                }.sortedBy { it.title.lowercase() }
+            }
+            ids.migrate()
             list.value = tracks
             save(tracks)
         } finally { scanning = false }

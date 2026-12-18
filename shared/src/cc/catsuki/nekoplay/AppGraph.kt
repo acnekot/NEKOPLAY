@@ -45,8 +45,8 @@ class AppGraph(
         store.reloadLiked()
         fx.init()
         downloads.init()
-        localMusic.load()
         stats.load()
+        localMusic.load()
         backup.load()
         QueueHistory.startSync()
     }

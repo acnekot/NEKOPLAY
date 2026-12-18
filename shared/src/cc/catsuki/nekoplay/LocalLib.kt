@@ -31,12 +31,23 @@ object LocalLib {
         }.logFailure("LocalLib.load")
     }
     private fun tracks(a: JSONArray?) = a?.let { (0 until it.length()).map { i -> Track.fromJson(it.getJSONObject(i)) } } ?: emptyList()
-    private fun save() {
+    internal fun migrateLocalIds(ids: LocalIds) {
+        val favorites = liked.value.map(ids::track)
+        val next = lists.value.map { l ->
+            val tracks = l.tracks.map(ids::track)
+            if (tracks == l.tracks) l else LocalList(l.id, l.name, tracks, l.created)
+        }
+        if (favorites == liked.value && next == lists.value) return
+        liked.value = favorites; lists.value = next; save(immediate = true)
+    }
+
+    private fun save(immediate: Boolean = false) {
         val o = JSONObject().put("liked", JSONArray(liked.value.map { it.toJson() }))
             .put("lists", JSONArray(lists.value.map { JSONObject().put("id", it.id).put("name", it.name).put("at", it.created).put("tracks", JSONArray(it.tracks.map { t -> t.toJson() })) }))
         // 每次保存不取消上一次，几个协程的完成顺序不定：按版本号只落盘最新的那份
         val v = nextWriteVersion()
-        io.launch { runCatching { file.writeTextAtomicIfNewer(v, o.toString()) }.logFailure("LocalLib.save") }
+        val write = { runCatching { file.writeTextAtomicIfNewer(v, o.toString()) }.logFailure("LocalLib.save") }
+        if (immediate) write() else io.launch { write() }
     }
     /** 备份 / 恢复用 */
     fun dump(): String = if (file.exists()) file.readText() else "{}"

@@ -130,6 +130,20 @@ object VolumeNorm {
         cache[trackId]
     }
 
+    @Synchronized internal fun migrateLocalIds(ids: LocalIds) {
+        ensureCacheLoaded()
+        currentTrack = currentTrack?.let(ids::track)
+        var changed = false
+        for (old in cache.keys.toList()) {
+            val new = ids.id(old)
+            if (old != new) {
+                cache.remove(old)?.let { cache.getOrPut(new) { it } }
+                changed = true
+            }
+        }
+        if (changed) persistCache()
+    }
+
     private fun saveGain(trackId: String, gain: Float) {
         synchronized(this) {
             ensureCacheLoaded()

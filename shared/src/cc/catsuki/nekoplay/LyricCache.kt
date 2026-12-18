@@ -27,6 +27,14 @@ object LyricCache {
     /** 插件设置变了（换了翻译模型 / 目标语言）：丢掉缓存，下次重新取 */
     fun clear() { synchronized(this) { map.clear() }; rev.value++ }
 
+    @Synchronized internal fun migrateLocalIds(ids: LocalIds) {
+        for (old in map.keys.toList()) {
+            val new = ids.id(old)
+            if (old != new) map.remove(old)?.let { map.getOrPut(new) { it } }
+        }
+        rev.value++
+    }
+
     private fun parse(d: LyricData) = d.yrc?.let { Lrc.parseYrc(it, d.tr) }?.takeIf { it.isNotEmpty() } ?: Lrc.parse(d.lrc, d.tr)
 
     suspend fun get(id: String): List<LyricLine> = peek(id) ?: run {

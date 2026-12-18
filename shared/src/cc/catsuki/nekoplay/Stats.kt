@@ -40,6 +40,16 @@ object Stats {
         scheduleSave()
     }
 
+    internal fun migrateLocalIds(ids: LocalIds) {
+        val next = mutableMapOf<String, Song>()
+        for (song in songs.value.values) {
+            val t = ids.track(song.t)
+            val prev = next[t.id]
+            next[t.id] = Song(t, song.plays + (prev?.plays ?: 0), song.sec + (prev?.sec ?: 0))
+        }
+        if (next != songs.value) { songs.value = next; flushSync() }
+    }
+
     private fun serialize(): String {
         val keep = songs.value.values.sortedByDescending { it.sec }
         val s = JSONObject(); keep.forEach { s.put(it.t.id, JSONObject().put("t", it.t.toJson()).put("n", it.plays).put("s", it.sec)) }

@@ -36,6 +36,12 @@ object PlaylistOrder {
         }.logFailure("PlaylistOrder.load")
     }
 
+    @Synchronized internal fun migrateLocalIds(ids: LocalIds) {
+        ensureLoaded()
+        val next = map.mapValues { (_, tracks) -> tracks.map(ids::id).distinct() }
+        if (next != map) { map.putAll(next); rev.value++; persist() }
+    }
+
     private fun persist() {
         val snap = synchronized(this) {
             JSONObject().apply {

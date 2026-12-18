@@ -146,6 +146,20 @@ object Store {
         runCatching { File(dir, "recents.json").writeTextAtomicIfNewer(v, JSONArray(recentEntries.value.map { it.toJson() }).toString()) }.logFailure("Store.recents")
     }
 
+    internal fun migrateLocalIds(ids: LocalIds) {
+        if (!::prefs.isInitialized) return
+        val liked = prefs.getStringSet("liked", emptySet()).orEmpty()
+        val next = liked.mapTo(mutableSetOf(), ids::id)
+        if (next != liked) prefs.edit().putStringSet("liked", next).apply()
+        reloadLiked()
+        val history = recentEntries.value.map { it.copy(track = ids.track(it.track)) }
+        if (history != recentEntries.value) { setRecentEntries(history, save = false); flushRecentsSync() }
+        if (Engine.state.value.queue.isEmpty()) restoreQueue()?.let { (q, i, pos) ->
+            val migrated = q.map(ids::track)
+            if (migrated != q) saveQueue(migrated, i, pos)
+        }
+    }
+
     fun reloadLiked() { likedIds.value = prefs.getStringSet("liked", emptySet())!! + LocalLib.liked.value.map { it.id } }
     /** 备份恢复用：直接替换播放历史（兼容无时间戳旧格式） */
     fun restoreRecents(l: List<Track>) = restoreRecentEntries(l.map { RecentEntry(it) })
