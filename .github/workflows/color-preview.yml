@@ -33,3 +33,6 @@ jobs:
         run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.ColorPickTest' --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: color-preview, path: /tmp/covers/compare.png }
+      - name: 打印对比图
+        run: |
+          echo "BEGIN_PNG"; base64 -w 0 /tmp/covers/compare.png | fold -w 8000; echo; echo "END_PNG"
