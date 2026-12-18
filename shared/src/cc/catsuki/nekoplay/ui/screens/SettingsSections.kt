@@ -24,6 +24,7 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
         }
         SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
     }
+    item { BgColorSettings() }
     item {
         SetLine("主题与皮肤", "一键切换配色主题或完整皮肤；制作、导入导出在皮肤工坊（长按自定义项可删除）") {
             SkinPickerRow()

@@ -131,7 +131,8 @@ object ThemePref {
     // 莫奈取色抽到独立节点，避免播放状态变化触发整个 NekoTheme 顶层重组
     MonetCoverWatcher()
     val customPal = SkinStore.activePal()
-    val base = customPal ?: if (dark) Dark else Light
+    // 设置里自定义的深色 / 浅色背景色在这一层换掉底色，所有页面和播放页样式都读这套配色
+    val base = remember(customPal, dark, BgColor.light, BgColor.dark) { BgColor.apply(customPal ?: if (dark) Dark else Light) }
     // 全局缩放：拖窗期间通过 UiScalePreview 做纯 GPU 实时响应（0 重组），停手 180ms 后无缝原子落位到原生 LocalDensity
     val d = androidx.compose.ui.platform.LocalDensity.current
     val winInfo = androidx.compose.ui.platform.LocalWindowInfo.current
@@ -183,7 +184,7 @@ object ThemePref {
 /** 背景：深色纯平，浅色 165° 渐变 + 两个淡光斑（drawWithCache 缓存 Brush，避免每帧重算渐变） */
 @Composable fun Modifier.backdrop(): Modifier {
     val p = c
-    if (SkinStore.activePal() != null || Monet.on) return if (p.dark) background(p.page) else drawWithCache {
+    if (SkinStore.activePal() != null || Monet.on || BgColor.of(p.dark) != null) return if (p.dark) background(p.page) else drawWithCache {
         val bg = Brush.linearGradient(listOf(p.bar, p.page, p.sheet), Offset(size.width * .37f, 0f), Offset(size.width * .63f, size.height))
         onDrawBehind { drawRect(bg) }
     }

@@ -2,7 +2,7 @@ package cc.catsuki.nekoplay.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -60,74 +60,78 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
         })
 }
 
-/** 本地下载：上面是下载管理器（正在下、排队、失败），下面是下好的歌 */
-@Composable fun DownloadsPage() {
+/** 本地下载：并进「本地音乐」页的「下载」一栏（设置、存储管理、侧边栏的入口都落到这里） */
+@Composable fun DownloadsPage() = LocalMusicPage(LocalSeg.DL)
+
+/** 「下载」一栏的头：下载位置（可点改）、播放 / 随机 */
+@Composable internal fun DownloadsHead(items: List<cc.catsuki.nekoplay.DlItem>, empty: Boolean) {
     val nav = LocalNav.current
-    val items by Downloads.items.collectAsState()
-    val act by Downloads.active.collectAsState()
-    val jobs by Downloads.jobs.collectAsState()
-    val failed by Downloads.failed.collectAsState()
-    val st by Now.state.collectAsState()
     val p = c
     val list = items.map { it.track }
     val total = items.sumOf { it.bytes }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    Column {
+        T("${trKnown("${two(items.size)} 首")} · ${(total / 1048576.0 + 0.5).toLong()} MB", 12, p.s, mono = true, ls = .04f)
+        T(Downloads.dir.absolutePath + "  ✎", 12, p.s, lines = 2, modifier = Modifier.press { dirSheet(nav) })
+        Spacer(Modifier.height(14.dp))
+        if (list.isNotEmpty()) ActionRow {
+            PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
+            Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
+        }
+        Spacer(Modifier.height(12.dp)); Rule()
+        if (empty) T(tr("还没有下载的歌：长按歌曲选「下载」，或在歌单页点下载按钮"), 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
+    }
+}
+
+/** 「下载」一栏的列表：正在下、失败、下好的歌 */
+internal fun LazyListScope.downloadItems(
+    nav: Nav, items: List<cc.catsuki.nekoplay.DlItem>, act: Map<String, Float>, jobs: List<Pair<Track, Int>>,
+    failed: Map<String, Triple<Track, Int, String>>, curId: String?,
+) {
+    val list = items.map { it.track }
+    if (jobs.isNotEmpty()) {
         item {
-            Column {
-                Tag("DOWNLOADS"); Spacer(Modifier.height(4.dp))
-                T(tr("本地下载"), Fs.HERO, w = 800, lh = 1.3f)
-                T("${trKnown("${two(items.size)} 首")} · ${(total / 1048576.0 + 0.5).toLong()} MB", 12, p.s, mono = true, ls = .04f)
-                T(Downloads.dir.absolutePath + "  ✎", 12, p.s, lines = 2, modifier = Modifier.press { dirSheet(nav) })
-                Spacer(Modifier.height(14.dp))
-                if (list.isNotEmpty()) ActionRow {
-                    PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
-                    Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
-                }
-                Spacer(Modifier.height(12.dp)); Rule()
-                if (items.isEmpty() && jobs.isEmpty() && failed.isEmpty()) T(tr("还没有下载的歌：长按歌曲选「下载」，或在歌单页点下载按钮"), 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
+            val p = c
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Tag("DOWNLOADING · ${jobs.size}") }
+                LinkBtn("全部取消", 13, p.bad) { Downloads.cancelAll() }
             }
         }
-        if (jobs.isNotEmpty()) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Tag("DOWNLOADING · ${jobs.size}") }
-                    LinkBtn("全部取消", 13, p.bad) { Downloads.cancelAll() }
+        items(jobs.size, key = { "j" + jobs[it].first.id }) { i ->
+            val p = c
+            val (t, q) = jobs[i]; val pr = act[t.id] ?: -1f
+            Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T("${t.artist} · ${AudioQuality.name(q)}", 12, p.s) }
+                    T(if (pr < 0) "等待中" else "${(pr * 100f + 0.5f).toInt()}%", 12, if (pr < 0) p.s else p.p, 700, mono = true)
+                    IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Downloads.cancel(t.id) }
                 }
-            }
-            items(jobs.size, key = { "j" + jobs[it].first.id }) { i ->
-                val (t, q) = jobs[i]; val pr = act[t.id] ?: -1f
-                Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T("${t.artist} · ${AudioQuality.name(q)}", 12, p.s) }
-                        T(if (pr < 0) "等待中" else "${(pr * 100f + 0.5f).toInt()}%", 12, if (pr < 0) p.s else p.p, 700, mono = true)
-                        IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Downloads.cancel(t.id) }
-                    }
-                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).background(p.l2)) {
-                        Box(Modifier.fillMaxWidth(pr.coerceIn(0f, 1f)).fillMaxHeight().background(p.p))
-                    }
+                Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).background(p.l2)) {
+                    Box(Modifier.fillMaxWidth(pr.coerceIn(0f, 1f)).fillMaxHeight().background(p.p))
                 }
             }
         }
-        if (failed.isNotEmpty()) {
-            item {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Tag("FAILED · ${failed.size}") }
-                    LinkBtn("全部重试", 13) { Downloads.retryAll() }; Spacer(Modifier.width(6.dp)); LinkBtn("清除", 13) { Downloads.clearFailed() }
-                }
-            }
-            val fl = failed.values.toList()
-            items(fl.size, key = { "f" + fl[it].first.id }) { i ->
-                val (t, _, why) = fl[i]
-                Row(Modifier.fillMaxWidth().bottomLine().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T(why, 12, p.bad, lines = 2) }
-                    LinkBtn("重试", 13) { Downloads.retry(t.id) }
-                }
+    }
+    if (failed.isNotEmpty()) {
+        item {
+            val p = c
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Tag("FAILED · ${failed.size}") }
+                LinkBtn("全部重试", 13) { Downloads.retryAll() }; Spacer(Modifier.width(6.dp)); LinkBtn("清除", 13) { Downloads.clearFailed() }
             }
         }
-        if (items.isNotEmpty() && (jobs.isNotEmpty() || failed.isNotEmpty())) item { Box(Modifier.padding(top = 16.dp, bottom = 4.dp)) { Tag("DOWNLOADED · ${items.size}") } }
-        itemsIndexed(list, key = { _, t -> "dl" + t.id }) { i, t ->
-            TrackRow(t, st.current?.id == t.id, rememberFileQuality(items[i].path, t.durationMs), onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
+        val fl = failed.values.toList()
+        items(fl.size, key = { "f" + fl[it].first.id }) { i ->
+            val p = c
+            val (t, _, why) = fl[i]
+            Row(Modifier.fillMaxWidth().bottomLine().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T(why, 12, p.bad, lines = 2) }
+                LinkBtn("重试", 13) { Downloads.retry(t.id) }
+            }
         }
+    }
+    if (items.isNotEmpty() && (jobs.isNotEmpty() || failed.isNotEmpty())) item { Box(Modifier.padding(top = 16.dp, bottom = 4.dp)) { Tag("DOWNLOADED · ${items.size}") } }
+    itemsIndexed(list, key = { _, t -> "dl" + t.id }) { i, t ->
+        TrackRow(t, curId == t.id, rememberFileQuality(items[i].path, t.durationMs), onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
     }
 }
 

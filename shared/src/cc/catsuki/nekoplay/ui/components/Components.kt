@@ -168,6 +168,8 @@ object NIcons {
     const val chart = "s|M5 20V11M12 20V4M19 20v-8"
     const val disc = "s|M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
     const val user = "s|M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M4 21c0-4 4-6 8-6s8 2 8 6"
+    // 登录：箭头进门
+    const val signIn = "s|M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"
     const val plus = "s|M12 5v14M5 12h14"
     const val send = "f|M3 11l18-8-6 18-3-7z"
     // 设置：八齿齿轮外圈 + 中间圆孔。以前是圆心加八条短线，像亮度 / 深浅色的小太阳，测试者找不到设置

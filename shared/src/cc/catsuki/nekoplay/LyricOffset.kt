@@ -13,10 +13,7 @@ object LyricOffset {
     fun set(id: String, ms: Long) { map[id] = ms; k.edit().apply { if (ms == 0L) remove(id) else putLong(id, ms) }.apply() }
 }
 
+/** 歌词偏移面板：大读数 + 实时预览当前句 + 可拖的刻度尺 + 微调键（见 LyricOffsetPanel.kt），改动马上生效、每首歌单独记 */
 fun offsetSheet(nav: Nav, t: Track) {
-    val cur = LyricOffset.song(t.id)
-    fun label(ms: Long) = (if (ms > 0) "提前 " else if (ms < 0) "推后 " else "") + if (ms == 0L) "不偏移" else "%.1f 秒".format(kotlin.math.abs(ms) / 1000f)
-    fun step(d: Long) = SheetItem((if (d > 0) "歌词提前 " else "歌词推后 ") + "%.1f 秒".format(kotlin.math.abs(d) / 1000f)) { LyricOffset.set(t.id, cur + d); offsetSheet(nav, t) }
-    nav.sheet = SheetSpec("歌词偏移 · ${label(cur)}", "歌词比歌慢就提前，比歌快就推后；每首歌单独记住", listOf(step(500), step(100), step(-100), step(-500)) +
-        (if (cur != 0L) listOf(SheetItem("重置", danger = true) { LyricOffset.set(t.id, 0); nav.toast = "已重置歌词偏移" }) else emptyList()))
+    nav.sheet = SheetSpec("歌词偏移", listOf(t.title, t.artist).filter { it.isNotBlank() }.joinToString(" · "), emptyList(), body = { LyricOffsetPanel(t) })
 }
