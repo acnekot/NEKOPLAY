@@ -31,6 +31,9 @@ object IosPipLyric : DeskLyricHost {
 
     override val unavailableHint: String get() = "当前设备或系统版本不支持画中画"
 
+    /** 画中画在应用重开后不会自己出来，重开时开关回到关闭（#220） */
+    override val restoresOnLaunch: Boolean get() = false
+
     private val scope = MainScope()
     private var hostView: UIView? = null
     private var displayLayer: AVSampleBufferDisplayLayer? = null
@@ -42,6 +45,40 @@ object IosPipLyric : DeskLyricHost {
     private var cachedTrackId: String? = null
     private var cachedLyrics: List<LyricLine> = emptyList()
     private var lastRenderedKey: String? = null
+    private var watchdog: Job? = null
+    private var willStart = false
+
+    /**
+     * 像素缓冲的属性字典只建一次、一直留着。之前每帧用空回调建字典、建完立刻释放，
+     * CoreVideo 留着的那份副本会指向已经释放的内存，画中画读它时可能闪退（#220）。
+     */
+    private val pixelAttrs: CFDictionaryRef? by lazy {
+        val empty = CFDictionaryCreate(kCFAllocatorDefault, null, null, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+        val attrs = CFDictionaryCreateMutable(kCFAllocatorDefault, 1, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+        if (attrs != null && empty != null) CFDictionarySetValue(attrs, kCVPixelBufferIOSurfacePropertiesKey, empty)
+        if (empty != null) CFRelease(empty) // attrs 已经按 CFType 回调 retain 了一份
+        attrs
+    }
+
+    /**
+     * 系统回调和协程里出的 Kotlin 异常一旦穿过 Objective-C 边界或没人接，整个应用直接退出；
+     * 画中画歌词出错只该关掉浮窗，不能把音乐一起带走（#220）。
+     */
+    private inline fun guard(where: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            NSLog("NEKOPLAY PiP %@ failed: %@", where, t.toString())
+        }
+    }
+
+    /** 系统回调可能不在主线程，界面和画面统一放回主线程处理 */
+    private fun onMain(where: String, block: () -> Unit) {
+        if (NSThread.isMainThread) guard(where, block)
+        else dispatch_async(dispatch_get_main_queue()) { guard(where, block) }
+    }
 
     /** 需要 iOS / iPadOS 15.0+ 且系统支持画中画 */
     fun supported(): Boolean {
@@ -59,7 +96,10 @@ object IosPipLyric : DeskLyricHost {
             return true
         }
         if (!supported()) return false
-        return start()
+        var ok = false
+        guard("start") { ok = start() }
+        if (!ok) stop(updatePref = true)
+        return ok
     }
 
     private fun start(): Boolean {
@@ -68,19 +108,30 @@ object IosPipLyric : DeskLyricHost {
         DeskLyric.on = true
         DeskLyric.save()
         lastRenderedKey = null
+        willStart = false
         startLoop()
         renderCurrent(force = true)
         val ctrl = pip ?: return false
         if (!ctrl.pictureInPictureActive) {
+            // 系统没接住（既没开始也没报错）时别让开关一直亮着
+            watchdog?.cancel()
+            watchdog = scope.launch {
+                delay(3000)
+                if (DeskLyric.on && !willStart && !ctrl.pictureInPictureActive) stop(updatePref = true)
+            }
             // 首次送帧后系统需要极短时间准备好画中画会话
             dispatch_async(dispatch_get_main_queue()) {
-                if (DeskLyric.on && !ctrl.pictureInPictureActive) {
-                    if (ctrl.pictureInPicturePossible) ctrl.startPictureInPicture()
-                    else scope.launch {
-                        delay(180)
-                        if (DeskLyric.on && !ctrl.pictureInPictureActive) {
-                            renderCurrent(force = true)
-                            ctrl.startPictureInPicture()
+                guard("startPip") {
+                    if (DeskLyric.on && !ctrl.pictureInPictureActive) {
+                        if (ctrl.pictureInPicturePossible) ctrl.startPictureInPicture()
+                        else scope.launch {
+                            delay(180)
+                            guard("startPipRetry") {
+                                if (DeskLyric.on && !ctrl.pictureInPictureActive) {
+                                    renderCurrent(force = true)
+                                    ctrl.startPictureInPicture()
+                                }
+                            }
                         }
                     }
                 }
@@ -90,6 +141,8 @@ object IosPipLyric : DeskLyricHost {
     }
 
     private fun stop(updatePref: Boolean) {
+        watchdog?.cancel(); watchdog = null
+        willStart = false
         loopJob?.cancel(); loopJob = null
         lyricJob?.cancel(); lyricJob = null
         lastRenderedKey = null
@@ -137,24 +190,28 @@ object IosPipLyric : DeskLyricHost {
         loopJob = scope.launch {
             var lastPlaying: Boolean? = null
             while (isActive && DeskLyric.on) {
-                val st = Now.state.value
-                val track = st.current
-                if (track?.id != cachedTrackId) {
-                    cachedTrackId = track?.id
-                    cachedLyrics = track?.let { LyricCache.peek(it.id) } ?: emptyList()
-                    if (track != null && cachedLyrics.isEmpty()) loadLyrics(track.id)
-                } else if (track != null) {
-                    LyricCache.peek(track.id)?.let { if (it !== cachedLyrics) cachedLyrics = it }
-                }
-                if (lastPlaying != st.playing) {
-                    lastPlaying = st.playing
-                    pip?.invalidatePlaybackState()
-                }
-                renderCurrent(force = false)
+                var st = Now.state.value
+                guard("loop") { st = tick(lastPlaying).also { lastPlaying = it.playing } }
                 // 播放且非缓冲时 80ms 刷新逐字进度；暂停或缓冲时降低频率，不自行滚动
                 delay(if (st.playing && !st.loading) 80L else 250L)
             }
         }
+    }
+
+    /** 循环里的一拍：换歌取歌词、播放状态变了通知系统、按需重画 */
+    private fun tick(lastPlaying: Boolean?): PlayState {
+        val st = Now.state.value
+        val track = st.current
+        if (track?.id != cachedTrackId) {
+            cachedTrackId = track?.id
+            cachedLyrics = track?.let { LyricCache.peek(it.id) } ?: emptyList()
+            if (track != null && cachedLyrics.isEmpty()) loadLyrics(track.id)
+        } else if (track != null) {
+            LyricCache.peek(track.id)?.let { if (it !== cachedLyrics) cachedLyrics = it }
+        }
+        if (lastPlaying != st.playing) pip?.invalidatePlaybackState()
+        renderCurrent(force = false)
+        return st
     }
 
     private fun loadLyrics(id: String) {
@@ -168,7 +225,9 @@ object IosPipLyric : DeskLyricHost {
         }
     }
 
-    private fun renderCurrent(force: Boolean) {
+    private fun renderCurrent(force: Boolean) = guard("render") { renderFrame(force) }
+
+    private fun renderFrame(force: Boolean) {
         val layer = displayLayer ?: return
         val st = Now.state.value
         val track = st.current
@@ -205,21 +264,14 @@ object IosPipLyric : DeskLyricHost {
 
     private fun createSampleBuffer(frame: PipLyricFrame): CMSampleBufferRef? = memScoped {
         val pbVar = alloc<CVPixelBufferRefVar>()
-        val emptyDict = CFDictionaryCreate(kCFAllocatorDefault, null, null, 0, null, null)
-        val attrs = CFDictionaryCreateMutable(kCFAllocatorDefault, 1, null, null)
-        if (attrs != null && emptyDict != null) {
-            CFDictionarySetValue(attrs, kCVPixelBufferIOSurfacePropertiesKey, emptyDict)
-        }
         val status = CVPixelBufferCreate(
             kCFAllocatorDefault,
             W.toULong(),
             H.toULong(),
             kCVPixelFormatType_32BGRA,
-            attrs,
+            pixelAttrs,
             pbVar.ptr,
         )
-        if (emptyDict != null) CFRelease(emptyDict)
-        if (attrs != null) CFRelease(attrs)
         if (status != kCVReturnSuccess) return null
         val pb = pbVar.value ?: return null
 
@@ -345,41 +397,49 @@ object IosPipLyric : DeskLyricHost {
     }
 
     private class PipDelegate : NSObject(), AVPictureInPictureControllerDelegateProtocol {
+        override fun pictureInPictureControllerWillStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+            onMain("willStart") { willStart = true }
+        }
+
         override fun pictureInPictureControllerDidStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
-            renderCurrent(force = true)
+            onMain("didStart") { willStart = true; renderCurrent(force = true) }
         }
 
         override fun pictureInPictureControllerDidStopPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
             // 关闭画中画只关歌词浮窗，不打断音乐播放
-            stop(updatePref = true)
+            onMain("didStop") { stop(updatePref = true) }
         }
 
         override fun pictureInPictureController(
             pictureInPictureController: AVPictureInPictureController,
             failedToStartPictureInPictureWithError: NSError,
         ) {
-            stop(updatePref = true)
+            NSLog("NEKOPLAY PiP failed to start: %@", failedToStartPictureInPictureWithError.localizedDescription)
+            onMain("failedToStart") { stop(updatePref = true) }
         }
     }
 
     private class PlaybackDelegate : NSObject(), AVPictureInPictureSampleBufferPlaybackDelegateProtocol {
         override fun pictureInPictureController(pictureInPictureController: AVPictureInPictureController, setPlaying: Boolean) {
-            val cur = Now.state.value.playing
-            if (setPlaying != cur) Ctl.toggle()
-            pictureInPictureController.invalidatePlaybackState()
+            onMain("setPlaying") {
+                val cur = Now.state.value.playing
+                if (setPlaying != cur) Ctl.toggle()
+                pictureInPictureController.invalidatePlaybackState()
+            }
         }
 
+        // 实时内容按苹果的写法给「负无穷到正无穷」，进度条不会拿一个从 0 开始的无限区间去算
         override fun pictureInPictureControllerTimeRangeForPlayback(pictureInPictureController: AVPictureInPictureController): CValue<CMTimeRange> =
-            CMTimeRangeMake(start = kCMTimeZero.readValue(), duration = kCMTimePositiveInfinity.readValue())
+            CMTimeRangeMake(start = kCMTimeNegativeInfinity.readValue(), duration = kCMTimePositiveInfinity.readValue())
 
         override fun pictureInPictureControllerIsPlaybackPaused(pictureInPictureController: AVPictureInPictureController): Boolean =
-            !Now.state.value.playing
+            try { !Now.state.value.playing } catch (t: Throwable) { false }
 
         override fun pictureInPictureController(
             pictureInPictureController: AVPictureInPictureController,
             didTransitionToRenderSize: CValue<CMVideoDimensions>,
         ) {
-            renderCurrent(force = true)
+            onMain("renderSize") { renderCurrent(force = true) }
         }
 
         override fun pictureInPictureController(
