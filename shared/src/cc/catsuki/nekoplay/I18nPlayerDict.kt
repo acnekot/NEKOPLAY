@@ -22,6 +22,7 @@ internal object I18nPlayerDict {
         "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词），或 YT Music 样式（往上拉看播放队列）" to
             "Portrait player: classic, immersive cover, a spinning record (tap it for lyrics), or YT Music style (pull up for the queue)",
         "已喜欢" to "Liked", "接下来播放" to "Up next", "翻译" to "Translation",
+        "播放页也换成了 YT Music 样式" to "Player switched to YT Music style too",
         "字号、滚动样式、逐字高亮、桌面歌词" to "Size, scrolling, word highlight, desktop lyrics", "字号、滚动样式、逐字高亮、通知栏歌词" to "Size, scrolling, word highlight, notification lyrics",
         "当前设备或系统版本不支持画中画" to "Picture in Picture is not supported on this device or iOS version",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "Show lyrics in a Picture in Picture window while using other apps",
@@ -48,6 +49,7 @@ internal object I18nPlayerDict {
         "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词），或 YT Music 样式（往上拉看播放队列）" to
             "縦向きの再生画面：クラシック、ジャケット没入、回転するレコード（タップで歌詞）、または YT Music 風（上に引くと再生キュー）",
         "已喜欢" to "お気に入り済み", "接下来播放" to "次に再生", "翻译" to "翻訳",
+        "播放页也换成了 YT Music 样式" to "再生画面も YT Music 風に切り替えました",
         "字号、滚动样式、逐字高亮、桌面歌词" to "サイズ、スクロール、単語ハイライト、デスクトップ歌詞", "字号、滚动样式、逐字高亮、通知栏歌词" to "サイズ、スクロール、単語ハイライト、通知の歌詞",
         "当前设备或系统版本不支持画中画" to "この端末または iOS バージョンではピクチャ・イン・ピクチャに対応していません",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "ピクチャ・イン・ピクチャで歌詞を表示し、他のアプリに切り替えても更新を続けます",
