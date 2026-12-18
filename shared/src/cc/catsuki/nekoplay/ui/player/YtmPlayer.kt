@@ -67,10 +67,12 @@ internal class YtmGeo(w: Float, h: Float, dp: Float, navB: Float) {
     val x0 = (w - small) / 2
     val y0 = YTM_TOP * dp + ((area - small) / 2).coerceAtLeast(0f)
     val x1 = (w - big) / 2
+    /** 拉开队列时封面往上推出屏幕的高度：顶栏跟着收走，队列能多露出这一截 */
+    val lift = maxOf(YTM_TOP * dp, big * .28f)
     val info0 = h - bottomH
-    val info1 = big - YTM_INFO * dp
+    val info1 = big - lift - YTM_INFO * dp
     val prog0 = info0 + (YTM_INFO + YTM_CHIPS) * dp
-    val prog1 = big + 4 * dp
+    val prog1 = big - lift + 4 * dp
     val queueTop = prog1 + (YTM_PROG + YTM_CTRL + YTM_GRIP) * dp
     /** 从收起拉到拉开，歌名那块走过的距离：拖动时按它换算进度 */
     val range = (info0 - info1).coerceAtLeast(1f)
@@ -147,7 +149,7 @@ internal fun Modifier.ytmDrag(
                 val s = lerpF(lerpF(g.small, g.big, qv), 48 * dp, l)
                 transformOrigin = TransformOrigin(0f, 0f)
                 translationX = lerpF(lerpF(g.x0, g.x1, qv), 16 * dp, l)
-                translationY = lerpF(lerpF(g.y0, 0f, qv), 12 * dp, l)
+                translationY = lerpF(lerpF(g.y0, -g.lift, qv), 12 * dp, l)
                 val sc = s / coverMax; scaleX = sc; scaleY = sc
                 shape = RoundedCornerShape(lerpF(lerpF(10 * dp, 0f, qv), 4 * dp, l) / sc); clip = true
             }.heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true).drag(coverRd)
@@ -156,18 +158,21 @@ internal fun Modifier.ytmDrag(
                 }
                 .drawWithContent {
                     drawContent()
-                    // 拉开队列时封面上下压暗：上面衬顶栏图标，下面衬歌名、接到背景色
+                    // 拉开队列时封面下半压暗：衬歌名、接到背景色
                     val k = q.value * (1f - lt())
                     if (k > .01f) drawRect(Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = .35f * k), .22f to Color.Transparent, .5f to Color.Transparent, 1f to p.page.copy(alpha = k),
+                        0f to Color.Transparent, .5f to Color.Transparent, 1f to p.page.copy(alpha = k),
                     ))
                 }) {
                 CompositionLocalProvider(LocalPal provides p.copy(k = Color.Transparent)) { CoverRevealSwitch(t.cover, coverMaxDp, t.title, revealKey = t.id) }
             }
 
-            // 顶栏
+            // 顶栏：拉开队列时往上收走，让出位置给队列
             val barRd = remember { RootDrag() }
-            Box(Modifier.fillMaxWidth().height(YTM_TOP.dp).graphicsLayer { alpha = mainAlpha() }.drag(barRd).padding(horizontal = 6.dp)) {
+            val barLive by remember { derivedStateOf { q.value < .98f } }
+            if (barLive) Box(Modifier.fillMaxWidth().height(YTM_TOP.dp).graphicsLayer {
+                translationY = -YTM_TOP * dp * q.value; alpha = mainAlpha() * (1f - q.value * 1.6f).coerceIn(0f, 1f)
+            }.drag(barRd).padding(horizontal = 6.dp)) {
                 Box(Modifier.align(Alignment.CenterStart).size(44.dp).press { nav.player = false }, contentAlignment = Alignment.Center) {
                     NIcon(NIcons.chevronDown, 22.dp)
                 }

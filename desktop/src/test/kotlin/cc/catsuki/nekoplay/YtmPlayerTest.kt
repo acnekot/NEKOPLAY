@@ -64,6 +64,7 @@ class YtmPlayerTest {
             assertTrue(g.y0 + g.small <= g.info0 + .5f || g.small <= 120 * dp + .5f, "收起时封面不压到歌名：$w×$h")
             assertTrue(g.queueTop < h, "拉开后要露出队列：$w×$h")
             assertTrue(g.info1 < g.info0 && g.range > 0f)
+            assertTrue(g.lift >= YTM_TOP * dp && g.info1 >= 0f, "拉开时顶栏收走、歌名还留在屏幕里：$w×$h")
         }
     }
 
