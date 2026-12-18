@@ -6,7 +6,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** 设置 → 布局：所有和「东西摆在哪」有关的选项都在这一页，分主题布局、播放页布局、歌词布局、其他布局四组 */
+/** 设置 → 布局：主题布局、播放页布局、其他布局三组；歌词停在哪、怎么对齐放在 设置 → 歌词，紧跟歌词滚动样式（预设会一起改它们） */
 internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
     item { Group(tr("主题布局")) }
     item {
@@ -44,15 +44,6 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
         }
     }
     item { SwitchRow("进度条显示缓存", "进度条上用深一点的颜色标出已经下载好的部分", UiPref.showBuffer) { UiPref.showBuffer = it; UiPref.save() } }
-
-    item { Group(tr("歌词布局")) }
-    item {
-        SetLine("当前句位置", "正在唱的那一句停在哪：顶部、第二行（上面保留上一句）、偏上或居中") {
-            ChipRow(LyricPref.ANCHORS.map { tr(it) }, LyricPref.anchor) { LyricPref.changeAnchor(it) }
-        }
-    }
-    item { SetLine("歌词对齐", "左对齐或居中排版") { ChipRow(LyricPref.ALIGNS.map { tr(it) }, LyricPref.align) { LyricPref.changeAlign(it) } } }
-    item { SwitchRow("当前句指示条", "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）", LyricPref.accentBar) { LyricPref.accentBar = it; LyricPref.save() } }
 
     item { Group(tr("其他布局")) }
     item { NavRow("首页布局", "调整首页模块的顺序，或关掉不需要的", "${HomeLayout.visible.size}/${HomeLayout.ALL.size}") { nav.push(Page.HomeLayout) } }
