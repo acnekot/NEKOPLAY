@@ -104,7 +104,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
     LaunchedEffect(nav.player, customExp) {
         if (wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
-        if (wasOpen && !nav.player && drag.value < 24f && !sheet) Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
+        // 点收起（没往下拖）时大封面飞回底部播放条；抽屉式开合下也要飞，拖着收起时封面跟页面一起滑走
+        if (wasOpen && !nav.player && drag.value < 24f) Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
         wasOpen = nav.player
         if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
         else originProg.snapTo(if (nav.player) 1f else 0f)

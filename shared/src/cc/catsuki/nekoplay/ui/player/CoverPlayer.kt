@@ -121,7 +121,9 @@ internal val COVER_LIFT = 24.dp
             val lift = ((maxHeight - side) / 2).coerceIn(0.dp, COVER_LIFT)
             // 封面：铺满宽度，上下渐隐进背景色；点一下切歌词
             // 封面状态下封面在最上层，点得到；歌词状态下歌词在上面
-            Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
+            Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f)
+                // 打开时从播放条飞进来、收起时飞回播放条，和经典样式一样
+                .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true).graphicsLayer {
                 val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
             }
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
