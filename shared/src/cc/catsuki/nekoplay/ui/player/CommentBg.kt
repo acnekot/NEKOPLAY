@@ -56,9 +56,7 @@ internal fun commentCoverPal(bg: Color, dark: Boolean): Pal {
 
 /** 封面种子色 → 评论区底色（深色压暗、浅色提亮，色相跟封面一致） */
 internal fun commentCoverBg(argb: Int, dark: Boolean): Color {
-    if (dark) return coverBg(argb)
-    val (h, s) = Monet.hueSat(argb)
-    return Monet.hsl(h, (s * .7f).coerceIn(.12f, .6f), .88f)
+    return if (dark) coverBg(argb) else Monet.coverLight(argb)
 }
 
 /** 给评论区套上背景：自定义背景图（叠一层底色保证文字可读）或封面主色配色 */
@@ -72,7 +70,7 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color {
         }
         CommentBg.mode == 2 -> {
             var seed by remember { mutableStateOf<Int?>(null) }
-            LaunchedEffect(t.cover) { seed = t.cover?.let { runCatching { Monet.fromCover(it) }.getOrNull() } ?: seed }
+            LaunchedEffect(t.cover, Monet.algo) { seed = t.cover?.let { runCatching { Monet.fromCover(it) }.getOrNull() } ?: seed }
             val target = seed?.let { commentCoverBg(it, p.dark) } ?: p.sheet
             val bg by animateColorAsState(target, tween(600), label = "commentBg")
             CompositionLocalProvider(LocalPal provides commentCoverPal(bg, p.dark), content = content)

@@ -23,6 +23,13 @@ internal object I18nSettingsDict {
         "壁纸" to "Wallpaper",
         "背景图" to "Background",
         "封面" to "Cover",
+        "取色算法" to "Color Algorithm",
+        "莫奈" to "Monet",
+        "均衡" to "Balanced",
+        "莫奈：挑封面里最鲜艳的颜色，配色饱和、对比强" to "Monet: picks the most vivid color in the cover; saturated, high-contrast palette",
+        "均衡：挑最能代表整张封面的颜色，不同颜色亮度一致，灰调封面保持中性；封面沉浸、YT Music 播放页和评论区封面主色也跟着换" to
+            "Balanced: picks the color that best represents the whole cover, with even brightness across hues; gray covers stay neutral. " +
+                "Cover-immersive, YT Music player and cover-color comments follow it too",
         "大字流动" to "Large Flow",
         "平滑跟进" to "Smooth Follow",
         "居中经典" to "Centered Classic",
@@ -260,6 +267,12 @@ internal object I18nSettingsDict {
         "壁纸" to "壁紙",
         "背景图" to "背景画像",
         "封面" to "ジャケット",
+        "取色算法" to "配色アルゴリズム",
+        "莫奈" to "モネ",
+        "均衡" to "バランス",
+        "莫奈：挑封面里最鲜艳的颜色，配色饱和、对比强" to "モネ：ジャケットで最も鮮やかな色を選び、彩度とコントラストの高い配色にします",
+        "均衡：挑最能代表整张封面的颜色，不同颜色亮度一致，灰调封面保持中性；封面沉浸、YT Music 播放页和评论区封面主色也跟着换" to
+            "バランス：ジャケット全体を最もよく表す色を選び、色相によらず明るさをそろえます。グレー系のジャケットは中間色のまま。ジャケット没入・YT Music 再生画面とコメント欄のジャケット色にも反映されます",
         "大字流动" to "ビッグフロー",
         "平滑跟进" to "スムーズ追従",
         "居中经典" to "中央クラシック",

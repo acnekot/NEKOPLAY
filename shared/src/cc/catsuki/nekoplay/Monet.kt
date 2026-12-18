@@ -18,6 +18,7 @@ import kotlin.math.abs
 /**
  * 莫奈取色：从一个「种子色」生成整套背景色（页面、栏位、弹窗、占位块）和主色。
  * 种子来源：系统壁纸（Android 12+）/ 自定义背景图 / 当前歌曲封面 / 自己选。
+ * 取色算法两种：「莫奈」HSL 色相分桶（原来的做法）；「均衡」在 OKLCH 感知色彩空间里取色和配色（见 ColorPick）。
  */
 object Monet {
     val MODES = listOf("关闭", "壁纸", "背景图", "封面", "自定义")
@@ -28,6 +29,9 @@ object Monet {
     var seed by mutableStateOf<Int?>(null)
     /** 背景色浓淡：0 很淡 ~ 1 很浓 */
     var strength by mutableFloatStateOf(.5f)
+    /** 取色算法：0 莫奈（HSL 色相分桶）/ 1 均衡（OKLCH）。封面沉浸、YT Music 播放页和评论区封面主色也跟着用 */
+    val ALGOS = listOf("莫奈", "均衡")
+    var algo by mutableIntStateOf(0)
 
     val on get() = Features.on("monet") && mode != 0 && seed != null
     val availableModes: List<Int> get() = MODES.indices.filter { it != 1 || Plat.impl.systemSeed() != null }
@@ -35,10 +39,12 @@ object Monet {
     fun load() {
         val kv = Plat.prefs("ui")
         mode = kv.getInt("monet", 0); hue = kv.getInt("monetHue", 230).toFloat(); strength = kv.getInt("monetStr", 50) / 100f
+        algo = kv.getInt("monetAlgo", 0).coerceIn(0, ALGOS.size - 1)
         if (mode == 1 && Plat.impl.systemSeed() == null) mode = 0
     }
-    fun save() { Plat.prefs("ui").edit().putInt("monet", mode).putInt("monetHue", hue.toInt()).putInt("monetStr", (strength * 100).toInt()).apply() }
+    fun save() { Plat.prefs("ui").edit().putInt("monet", mode).putInt("monetHue", hue.toInt()).putInt("monetStr", (strength * 100).toInt()).putInt("monetAlgo", algo).apply() }
     fun set(m: Int) { mode = m; save() }
+    fun setAlgo(a: Int) { algo = a; save() }
 
     // ---------- 生成配色 ----------
     /** HSL → Color（h 0~360，s/l 0~1） */
@@ -58,13 +64,45 @@ object Monet {
         return h to s.coerceIn(0f, 1f)
     }
 
+    private fun col(argb: Int) = Color(argb)
+
     /** 按种子色改写一套配色：文字和功能色不动，只换背景层和主色 */
     fun apply(base: Pal): Pal {
         if (!Features.on("monet")) return base
         val sd = seed ?: return base
+        return palette(base, sd, strength, algo)
+    }
+
+    /** 纯计算：种子色 + 浓淡 + 算法 → 配色（apply 和单测、预览图共用） */
+    fun palette(base: Pal, sd: Int, k: Float, algo: Int): Pal = if (algo == 1) paletteOk(base, sd, k.toDouble()) else paletteHsl(base, sd, k)
+
+    /** 均衡：每个角色固定感知亮度（和默认配色的亮度对齐），只按种子的色相 / 彩度上色；灰调种子不硬染主色 */
+    private fun paletteOk(base: Pal, sd: Int, k: Double): Pal {
+        val (_, c, h) = ColorPick.lch(sd)
+        val neutral = c < .03
+        return if (!base.dark) {
+            val bc = minOf(c * (.2 + .5 * k), .05)
+            fun bg(l: Double) = col(ColorPick.fromLch(l, bc, h))
+            val p = if (neutral) base.p else col(ColorPick.fromLch(.52, (c * 1.1).coerceIn(.06, .17), h))
+            base.copy(
+                p = p, lyBg = if (neutral) base.lyBg else p,
+                page = bg(.925 - .03 * k), bar = bg(.91 - .03 * k), sheet = bg(.955 - .03 * k), pop = bg(.98 - .01 * k), ph = bg(.855 - .03 * k),
+            )
+        } else {
+            val bc = minOf(c * (.15 + .4 * k), .045)
+            fun bg(l: Double) = col(ColorPick.fromLch(l, bc, h))
+            base.copy(
+                p = if (neutral) base.p else col(ColorPick.fromLch(.72, c.coerceIn(.06, .14), h)),
+                page = bg(.30 + .02 * k), bar = bg(.30 + .02 * k), sheet = bg(.30 + .02 * k),
+                pop = bg(.34 + .02 * k), ph = bg(.23 + .02 * k), tagFg = bg(.30 + .02 * k),
+            )
+        }
+    }
+
+    /** 莫奈：HSL 色相 + 饱和度，亮度按 HSL 定（原来的算法） */
+    private fun paletteHsl(base: Pal, sd: Int, k: Float): Pal {
         val (h, s0) = hueSat(sd)
         val s = s0.coerceIn(.18f, .9f)
-        val k = strength
         return if (!base.dark) {
             val bs = s * (.25f + .45f * k)          // 背景饱和度
             base.copy(
@@ -105,19 +143,33 @@ object Monet {
         return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
     }
 
+    /** 按当前算法从像素里取种子色 */
+    fun pick(px: IntArray, a: Int = algo): Int? = if (a == 1) ColorPick.seed(px) else dominant(px)
+
     fun fromImage(img: ImageBitmap): Int? {
         val small = if (img.width > 64 || img.height > 64) Plat.impl.scaled(img, 48, (48f * img.height / img.width).toInt().coerceAtLeast(1)) else img
-        return dominant(Plat.impl.pixels(small))
+        return pick(Plat.impl.pixels(small))
     }
 
+    // ---------- 封面主色派生的背景（封面沉浸 / YT Music / 评论区），也跟着算法走 ----------
+    /** 封面沉浸播放页：封面主色压暗 */
+    fun coverDark(argb: Int): Color = if (algo == 1) col(ColorPick.tone(argb, .31, .75, maxC = .09))
+        else hueSat(argb).let { (h, s) -> hsl(h, (s * .85f).coerceIn(.06f, .7f), .2f) }
+    /** YT Music 播放页：压得更暗、更灰 */
+    fun coverGray(argb: Int): Color = if (algo == 1) col(ColorPick.tone(argb, .27, .45, maxC = .045))
+        else hueSat(argb).let { (h, s) -> hsl(h, (s * .5f).coerceIn(.04f, .4f), .17f) }
+    /** 浅色评论区：同色相浅底 */
+    fun coverLight(argb: Int): Color = if (algo == 1) col(ColorPick.tone(argb, .93, .45, .015, .06))
+        else hueSat(argb).let { (h, s) -> hsl(h, (s * .7f).coerceIn(.12f, .6f), .88f) }
+
     private val coverMemo = HashMap<String, Int?>()
-    suspend fun fromCover(url: String): Int? = coverMemo[url] ?: withContext(Dispatchers.IO) {
+    suspend fun fromCover(url: String): Int? = "$algo|$url".let { key -> coverMemo[key] ?: withContext(Dispatchers.IO) {
         runCatching {
             val bytes = SourceApi.http.newCall(Request.Builder().url("$url?param=64y64").build()).execute().use { it.body!!.bytes() }
             val f = File(Plat.impl.cacheDir, "monet_cover"); f.writeBytes(bytes)
             Plat.impl.decodeImage(f.path, 64)?.let { fromImage(it) }.also { f.delete() }
-        }.getOrNull().also { coverMemo[url] = it }
-    }
+        }.getOrNull().also { coverMemo[key] = it }
+    } }
 
     /** 根据模式更新种子色（放在主题外层的 LaunchedEffect 里调用） */
     suspend fun refresh(coverUrl: String?) {
@@ -138,6 +190,10 @@ object Monet {
         val modes = Monet.availableModes
         ChipRow(modes.map { tr(Monet.MODES[it]) }, modes.indexOf(Monet.mode).coerceAtLeast(0)) { Monet.set(modes[it]) }
         if (Monet.mode == 2 && !Bg.on) T("还没有设置自定义背景图", 13, p.s, modifier = Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(12.dp))
+        T(tr("取色算法"), 14, modifier = Modifier.padding(bottom = 8.dp))
+        ChipRow(Monet.ALGOS.map { tr(it) }, Monet.algo) { Monet.setAlgo(it) }
+        T(tr(if (Monet.algo == 1) "均衡：挑最能代表整张封面的颜色，不同颜色亮度一致，灰调封面保持中性；封面沉浸、YT Music 播放页和评论区封面主色也跟着换" else "莫奈：挑封面里最鲜艳的颜色，配色饱和、对比强"), 13, p.s, lines = 4, modifier = Modifier.padding(top = 8.dp))
         if (Monet.mode != 0) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
