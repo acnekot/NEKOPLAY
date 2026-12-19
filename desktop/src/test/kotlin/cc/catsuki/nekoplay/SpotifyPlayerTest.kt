@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 class SpotifyPlayerTest {
     private val keepFetch = spArtistFetch
 
-    @AfterTest fun tearDown() { TestEnv.init(); PlayerLayout.setStyle(0); SpPanel.queue = false; SpPanel.startScroll = 0; spArtistFetch = keepFetch }
+    @AfterTest fun tearDown() { TestEnv.init(); PlayerLayout.setStyle(0); SpPanel.dismiss(); SpPanel.startScroll = 0; spArtistFetch = keepFetch }
 
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {
         var t = fromMs
@@ -44,6 +44,28 @@ class SpotifyPlayerTest {
         val te = t0 + 32 + n * 16L
         sendPointerEvent(PointerEventType.Release, from + step * n.toFloat(), timeMillis = te, type = PointerType.Touch)
         pump(te, te + 32)
+    }
+
+    @Test fun shareOnlySungLinesAndCloseSheetBeforePlayer() {
+        val lines = spSungLines(listOf("作曲：A", " ", "春", "夏", "秋", "冬").mapIndexed { i, s -> LyricLine(i * 1000L, s, null) })
+        assertEquals("春\n夏\n秋", spExcerpt(lines, -1))
+        assertEquals("秋\n冬", spExcerpt(lines, 2))
+        assertEquals("", spExcerpt(emptyList(), 0))
+        val nav = Nav().apply { player = true }
+        SpPanel.share = true
+        assertTrue(nav.back() && nav.player && !SpPanel.share)
+        SpPanel.queue = true
+        assertTrue(nav.back() && nav.player && !SpPanel.queue)
+    }
+
+    @Test fun reorderPreservesShuffleHistory() {
+        EngineHistory.clear()
+        try {
+            listOf(1, 2, 3, 4).forEach { EngineHistory.push(it) }
+            EngineHistory.onMove(1, 3)
+            EngineHistory.onMove(4, 2)
+            assertEquals(listOf(2, 3, 1, 4), List(4) { EngineHistory.popValid(5, 0) })
+        } finally { EngineHistory.clear() }
     }
 
     @Test fun styleSavesAndLoads() {
@@ -153,17 +175,34 @@ class SpotifyPlayerTest {
         data class Shot(val tag: String, val pal: Pal, val scroll: Int = 0, val queue: Boolean = false, val lyrics: Boolean = false)
         try {
             for (sh in listOf(Shot("dark", Dark), Shot("light", Light), Shot("scrolled", Dark, 1500), Shot("cards", Dark, 99_999),
-                Shot("cards-light", Light, 99_999), Shot("queue", Dark, queue = true), Shot("lyrics", Dark, lyrics = true))) {
-                SpPanel.startScroll = sh.scroll; SpPanel.queue = sh.queue
-                val nav = Nav().apply { player = true; lyrics = sh.lyrics }
+                Shot("cards-light", Light, 99_999), Shot("queue", Dark, queue = true),
+                Shot("timer", Dark), Shot("share", Dark), Shot("connect", Dark), Shot("sing", Dark, 960), Shot("lyrics", Dark, lyrics = true))) {
+                SpPanel.startScroll = sh.scroll; SpPanel.queue = sh.queue; SpPanel.share = sh.tag == "share"
+                val nav = Nav().apply { player = true; lyrics = sh.lyrics; devices = sh.tag == "connect" }
+                if (sh.tag == "timer") {
+                    cc.catsuki.nekoplay.ui.player.sleepSheet(nav)
+                    val labels = nav.sheet!!.items.map { it.label }
+                    assertTrue(labels.containsAll(listOf("5 分钟", "10 分钟", "播完这首")))
+                }
                 val s = ImageComposeScene(412 * 2, 892 * 2, Density(2f)) {
                     CompositionLocalProvider(LocalPal provides sh.pal, LocalNav provides nav) {
-                        Box(Modifier.fillMaxSize().background(sh.pal.page)) { PlayerOverlay() }
+                        Box(Modifier.fillMaxSize().background(sh.pal.page)) {
+                            PlayerOverlay()
+                            if (sh.tag == "connect") DevicePanel(false)
+                            if (sh.tag == "timer") ActionSheet()
+                        }
                     }
                 }
                 try {
                     s.pump(0, 2_000)
-                    val img = s.render(2_016_000_000)
+                    if (sh.tag == "share") {
+                        assertTrue(SpPanel.share)
+                        dir?.let { File(it, "spotify2x-song.png").writeBytes(s.render(2_016_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                        s.swipe(Offset(600f, 850f), Offset(-32f, 0f), 15, 2020L)
+                        s.pump(2350, 2950)
+                        assertTrue(SpPanel.share && nav.player)
+                    }
+                    val img = s.render(3_000_000_000)
                     dir?.let { File(it, "spotify2x-${sh.tag}.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
                 } finally { s.close() }
             }

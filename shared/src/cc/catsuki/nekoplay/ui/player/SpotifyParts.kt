@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 // ======================= Spotify 样式播放页的零件（布局见 SpotifyPlayer.kt） =======================
 
+internal const val SP_TIMER = "s|M10 2h4M12 2v2M18 6l2-2M12 9v5M20 13a8 8 0 1 1-16 0 8 8 0 1 1 16 0"
+internal const val SP_SHARE = "s|M8 11l8-5M8 13l8 5M8 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M21 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M21 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"
+
 /** 已加入「喜欢」时加号换成的对勾 */
 internal const val SP_CHECK = "s2.6|M6 12.5l4 4 8-9"
 
@@ -62,18 +65,19 @@ internal const val SP_CHECK = "s2.6|M6 12.5l4 4 8-9"
     }.collectAsState(if (Now.posKnown.value) Lrc.indexAt(l, Now.position.value + offset) else -1)
 }
 
+internal fun spSungLines(lines: List<LyricLine>?) = lines.orEmpty().filter { it.text.isNotBlank() && spCreditOf(it.text) == null }
+
 /** 封面下面一行：当前唱到的那句歌词，点了进全屏歌词；没歌词时留白 */
 @Composable internal fun SpNowLine(t: Track) {
     val nav = LocalNav.current
     val lines by rememberLyricLines(t.id)
     Box(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.CenterStart) {
-        val l = lines?.takeIf { it.isNotEmpty() } ?: return@Box
+        val l = remember(lines) { spSungLines(lines) }.ifEmpty { return@Box }
         val i by spLyricIndex(t, l)
         val text = l.getOrNull(i.coerceAtLeast(0))?.text?.takeIf { it.isNotBlank() } ?: "♪"
         Crossfade(text, animationSpec = tween(260), label = "spLine") { s ->
             Row(Modifier.press { nav.lyrics = true }, verticalAlignment = Alignment.CenterVertically) {
-                NIcon(NIcons.lyric, 16.dp, c.s); Spacer(Modifier.width(8.dp))
-                T(s, 15, c.s2, 600)
+                T(s, 15, c.k, 700)
             }
         }
     }
@@ -156,18 +160,22 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
             NIcon(NIcons.nextFill, 30.dp, if (ScrubController.dir > 0) p.s else p.k)
         }
         val sl = Features.on("sleep") && Sleep.active
-        SpIcon(NIcons.moon, 22, if (sl) sp.accent else p.s, dot = sl) { if (Features.on("sleep")) sleepSheet(nav) }
+        if (Features.on("sleep")) SpIcon(SP_TIMER, 24, if (sl) sp.accent else p.k, dot = sl) { sleepSheet(nav) }
+        else Spacer(Modifier.size(44.dp))
     }
 }
 
-/** 最下面一行：左边播放设备，右边评论、播放队列 */
+/** 最下面一行：左边播放设备，右边分享、播放队列；长按分享打开评论 */
 @Composable internal fun SpActions(t: Track) {
     val nav = LocalNav.current
     val p = c
     Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        DeviceBtn(44.dp)
+        val active by Remote.active.collectAsState()
+        Box(Modifier.size(44.dp).press(.9f, true) { deviceSheet(nav) }, contentAlignment = Alignment.Center) {
+            NIcon(DEVICE_ICON, 22.dp, if (active != null || AudioOut.route.airplay) LocalSp.current.accent else p.k)
+        }
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(44.dp).press(.9f, true) { nav.comments = t }, contentAlignment = Alignment.Center) { NIcon(NIcons.comment, 21.dp, p.s2) }
+        Box(Modifier.size(44.dp).press(.9f, true, onLong = { nav.comments = t }) { SpPanel.share = true }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
         Box(Modifier.size(44.dp).press(.9f, true) { SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }
     }
 }

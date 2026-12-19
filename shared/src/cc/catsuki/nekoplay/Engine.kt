@@ -343,6 +343,15 @@ object Engine {
     /** 换掉队列但不打断正在放的歌（心动模式用）：[index] 必须指向当前这首 */
     internal fun replaceQueue(q: List<Track>, index: Int) { if (q.getOrNull(index)?.id == state.value.current?.id) { dropNext(); state.value = state.value.copy(queue = q, index = index) } }
 
+    internal fun moveUpcoming(queue: List<Track>, from: Int, to: Int) {
+        val s = state.value
+        if (queue !== s.queue || from <= s.index || to <= s.index) return
+        val next = PlaylistOrder.move(queue, from, to)
+        if (next === queue) return
+        EngineHistory.onMove(from, to)
+        replaceQueue(next, s.index)
+    }
+
     fun removeAt(i: Int) {
         dropNext()
         val next = EngineQueueOps.removeAt(state.value, i) ?: return

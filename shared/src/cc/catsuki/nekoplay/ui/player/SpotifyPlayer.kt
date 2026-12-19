@@ -1,7 +1,10 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -35,13 +38,13 @@ import kotlin.math.abs
 // ======================= Spotify 样式播放页（手机竖屏） =======================
 // 播放页盖住整屏（NEKOPLAY 顶栏收起），整页能往下滚：
 // 第一屏是顶栏（收起 / 「播放自 专辑名」/ 更多）、大圆角封面、当前一句歌词、左对齐的歌名歌手和右边的圆形加号、
-// 细进度条和时间、随机 / 上一首 / 圆形播放键 / 下一首 / 定时关闭、播放设备 / 评论 / 队列；
+// 细进度条和时间、随机 / 上一首 / 圆形播放键 / 下一首 / 定时关闭、播放设备 / 分享 / 队列；
 // 往下滚是封面色的歌词卡（右上角展开成全屏歌词）、歌手卡（只在插件给了头像或简介时出现）、演职人员卡；
 // 滚过控制键后顶上出现迷你播放条；队列是从底部弹出的面板（零件在 SpotifyParts.kt / SpotifyCards.kt / SpotifyQueue.kt）。
-// 背景从封面主色渐变到全局主题的页面底色，强调色跟着主题走。
+// 背景从封面主色渐变到全局主题的页面底色，选中状态使用绿色。
 
-/** Spotify 样式用到的几个颜色：base 是全局主题的页面底色，accent 是主题强调色，top 是封面主色调出来的顶部颜色 */
-internal data class SpColors(val base: Color, val accent: Color, val top: Color, val dark: Boolean)
+/** Spotify 样式用到的几个颜色：base 是页面底色，accent 是选中状态的颜色，top 是封面主色调出来的顶部颜色 */
+internal data class SpColors(val base: Color, val accent: Color, val top: Color, val dark: Boolean, val lyric: Color? = null)
 
 internal val LocalSp = staticCompositionLocalOf { SpColors(Color(0xFF121212), Color.White, Color(0xFF3A3A3A), true) }
 
@@ -62,7 +65,7 @@ internal fun spPal(top: Color, dark: Boolean): Pal {
 internal fun spCard(sp: SpColors): Color = lerp(sp.base, if (sp.dark) Color.White else Color.Black, if (sp.dark) .08f else .05f)
 
 /** 歌词卡和全屏歌词的底色：封面主色再提亮 / 压暗一点 */
-internal fun spLyricBg(sp: SpColors): Color = lerp(sp.top, if (sp.dark) Color.White else Color.Black, if (sp.dark) .14f else .06f)
+internal fun spLyricBg(sp: SpColors): Color = sp.lyric ?: lerp(sp.top, if (sp.dark) Color.White else Color.Black, if (sp.dark) .14f else .06f)
 
 /** 圆形播放键上图标的颜色：和键本身（前景色）反着来 */
 internal fun spOnK(sp: SpColors): Color = if (sp.dark) Color.Black else Color.White
@@ -70,6 +73,8 @@ internal fun spOnK(sp: SpColors): Color = if (sp.dark) Color.Black else Color.Wh
 /** 队列面板开着没有；打开时播放页外层不响应下拉收起 */
 internal object SpPanel {
     var queue by mutableStateOf(false)
+    var share by mutableStateOf(false)
+    fun dismiss() { queue = false; share = false }
     /** 测试用：打开播放页时先滚到这个位置（px） */
     internal var startScroll = 0
 }
@@ -117,7 +122,7 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
     val scroll = rememberScrollState()
     // 测试截图用：卡片内容异步加载完、能滚的距离变长后再滚到指定位置
     if (SpPanel.startScroll > 0) LaunchedEffect(scroll.maxValue) { scroll.scrollTo(SpPanel.startScroll) }
-    DisposableEffect(Unit) { onDispose { SpPanel.queue = false } }
+    DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(sp.base)) {
         val d = LocalDensity.current
         // 应用顶栏收起后播放页顶到状态栏底下，自己让开状态栏（矮屏外层已经让过）
@@ -126,11 +131,11 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
         val navDp = with(d) { WindowInsets.navigationBars.getBottom(d).toDp() }
         val firstH = maxHeight
         val firstPx = with(d) { firstH.toPx() }
-        // 滚过控制键（第一屏最下面约 200dp）后出现迷你播放条
-        val mini by remember(firstPx) { derivedStateOf { scroll.value > firstPx - 200 * d.density } }
+        // 滚过控制键（控制键下方还有操作栏和间距）后出现迷你播放条
+        val mini by remember(firstPx) { derivedStateOf { scroll.value > firstPx - 60 * d.density } }
         val lyLive by remember { derivedStateOf { lt() > .01f } }
         val pullRd = remember { RootDrag() }
-        Column(Modifier.fillMaxSize().spPull({ !nav.lyrics && !SpPanel.queue }, { scroll.value == 0 }, pullRd, onPull, onRelease).verticalScroll(scroll)) {
+        Column(Modifier.fillMaxSize().spPull({ !nav.lyrics && !SpPanel.queue && !SpPanel.share }, { scroll.value == 0 }, pullRd, onPull, onRelease).verticalScroll(scroll)) {
             // 第一屏：背景从封面主色渐变到底色
             Column(Modifier.fillMaxWidth().height(firstH).drawBehind {
                 drawRect(Brush.verticalGradient(0f to p.page, .55f to lerp(p.page, sp.base, .45f), 1f to sp.base))
@@ -171,6 +176,10 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
             SpLyricsPage(t, st, showTr, topDp, navDp, toggleTr)
         }
         SpQueuePanel(st, topDp, navDp)
+        AnimatedVisibility(SpPanel.share, Modifier.zIndex(4f).fillMaxSize(),
+            enter = slideInVertically(Motion.standard()) { it }, exit = slideOutVertically(Motion.quick()) { it }) {
+            key(t.id) { SpSharePanel(t, topDp, navDp) }
+        }
     }
 }
 

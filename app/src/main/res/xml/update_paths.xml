@@ -2,4 +2,5 @@
 <!-- 应用内更新下载的安装包放在 cacheDir/update/ -->
 <paths>
     <cache-path name="update" path="update/" />
+    <cache-path name="song_cards" path="song-cards/" />
 </paths>

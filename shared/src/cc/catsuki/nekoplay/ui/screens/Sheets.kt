@@ -245,6 +245,10 @@ fun openArtists(nav: Nav, t: Track) {
     else AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         val s = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            if (nav.player && PlayerLayout.spotify && s.title == cc.catsuki.nekoplay.ui.player.SLEEP_TITLE) {
+                SpSleepMenu(s)
+                return@Box
+            }
             // 普通菜单最多占半屏、带面板的 90%；分区面板默认 62%，在头部往上拖展开到 92%（用轻量 layout 限制高度）
             val drag = remember(s) { if (s.head != null) SheetDrag { nav.sheet = null } else null }
             // 带自定义面板的（歌词偏移）要一屏放下，不卡半屏
