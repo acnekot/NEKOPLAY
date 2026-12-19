@@ -303,7 +303,7 @@ class CoreStateTest {
 
             SharedHero.register(HeroAnchorEntry(homeTok, "now:t1", "u1", "Song", true, isTarget = false, tag = "home", priority = 1) { homeRect })
             SharedHero.register(HeroAnchorEntry(miniTok, "now:t1", "u1", "Song", true, isTarget = false, tag = "mini", priority = 2) { miniRect })
-            SharedHero.register(HeroAnchorEntry(playerTok, "now:t1", "u1", "Song", true, isTarget = true, tag = "", priority = 0) { playerRect })
+            SharedHero.register(HeroAnchorEntry(playerTok, "now:t1", "u1", "Song", true, isTarget = true, tag = "", priority = 0, coverStyle = HeroCoverStyle.Immersive) { playerRect })
 
             // 1. 在播放页内切歌（未显式武装 capture）：绝不能误触发任何飞行
             SharedHero.onAnchorFirstPlaced(homeTok, "now:t1", "u1", "Song", true, isTarget = false, destRect = homeRect)
@@ -319,16 +319,26 @@ class CoreStateTest {
             SharedHero.onAnchorFirstPlaced(homeTok, "now:t1", "u1", "Song", true, isTarget = false, destRect = homeRect)
             assertNull(SharedHero.flight)
             val playerTok2 = SharedHero.allocToken()
-            SharedHero.register(HeroAnchorEntry(playerTok2, "now:t1", "u1", "Song", true, isTarget = true, tag = "", priority = 0) { playerRect })
-            SharedHero.onAnchorFirstPlaced(playerTok2, "now:t1", "u1", "Song", true, isTarget = true, destRect = playerRect)
+            SharedHero.register(HeroAnchorEntry(playerTok2, "now:t1", "u1", "Song", true, isTarget = true, tag = "", priority = 0, coverStyle = HeroCoverStyle.Immersive) { playerRect })
+            SharedHero.onAnchorFirstPlaced(playerTok2, "now:t1", "u1", "Song", true, isTarget = true, destRect = playerRect, coverStyle = HeroCoverStyle.Immersive)
             assertEquals(miniRect, SharedHero.flight?.from)
             assertEquals(playerTok2, SharedHero.flight?.destToken)
+            val opening = SharedHero.flight!!
+            assertTrue(SharedHero.isHidden(miniTok))
+            assertTrue(!SharedHero.isHidden(homeTok))
+            assertEquals(HeroCoverStyle.Immersive, opening.coverStyle)
+            assertEquals(.25f, opening.playerFraction(.25f))
+            assertEquals(1f, opening.playerFraction(1.1f))
 
             // 4. 显式关闭播放页回飞：优先飞向高优先级的 MiniBar 而非背景 Home
             SharedHero.finish(SharedHero.flight!!.seq)
             SharedHero.flyBack("now:t1")
             assertEquals(playerRect, SharedHero.flight?.from)
             assertEquals(miniTok, SharedHero.flight?.destToken)
+            val closing = SharedHero.flight!!
+            assertEquals(opening.coverStyle, closing.coverStyle)
+            assertEquals(.75f, closing.playerFraction(.25f))
+            assertEquals(0f, closing.playerFraction(1.1f))
             assertTrue(SharedHero.isHidden(playerTok2))
             assertTrue(SharedHero.isHidden(miniTok))
         } finally {
