@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -116,6 +117,12 @@ object ListStagger {
         }
         if (d > 0L) delay(d)
         prog.animateTo(1f, Motion.page())
+    }
+    // 桌面端 Skia 可能保留初始 alpha=0 时录制的背景，尤其是直接跳到终态的首屏卡片。
+    // 动画结束后卸下临时图层，既恢复正常绘制，也不让每个列表项长期保留独立图层。
+    if (Plat.isDesktop) {
+        val finished = remember(prog) { derivedStateOf { prog.value == 1f && !prog.isRunning } }
+        if (finished.value) return this
     }
     val inh = remember { OriginBus.activeInherit() }
     val vxDp = inh?.vector?.x ?: slideDp
