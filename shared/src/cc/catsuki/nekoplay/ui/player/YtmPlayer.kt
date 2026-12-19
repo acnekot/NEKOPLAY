@@ -181,7 +181,7 @@ internal fun Modifier.ytmDrag(
                 translationY = lerpF(lerpF(g.y0, 0f, av), statusT + 12 * dp, m)
                 val sc = s / coverMax; scaleX = sc; scaleY = sc
                 shape = RoundedCornerShape(lerpF(lerpF(10 * dp, 0f, av), 4 * dp, m) / sc); clip = true
-            }.heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true).drag(coverRd)
+            }.heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Ytm).drag(coverRd)
                 .clickable(remember { MutableInteractionSource() }, null) {
                     when { nav.lyrics -> nav.lyrics = false; YtmPanel.open -> settle(0); else -> nav.lyrics = true }
                 }
