@@ -290,9 +290,11 @@ val LocalCompactAction = compositionLocalOf { false }
     }
 }
 
+internal fun coverDecodePx(px: Int): Int = when { px <= 160 -> 160; px <= 256 -> 256; px <= 512 -> 512; else -> 768 }
+
 @Composable fun Cover(url: String?, size: Dp, title: String = "", border: Boolean = true, decodeSize: Dp = size, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { decodeSize.roundToPx() }.coerceAtLeast(1)
-    val targetPx = when { px <= 160 -> 160; px <= 256 -> 256; px <= 512 -> 512; else -> 768 }
+    val targetPx = coverDecodePx(px)
     val ctx = coil3.compose.LocalPlatformContext.current
     val sk = SkinStore.active()
     val coverMod = if (sk != null) Modifier.skinSurface(null, if (border) sk.coverBorder ?: sk.defaultBorder else null, sk.coverShape ?: sk.defaultShape, c, fallbackBg = c.ph)
@@ -331,7 +333,7 @@ val LocalCompactAction = compositionLocalOf { false }
 /** 填满宽度的 1:1 方形封面（替代网格卡片中的 BoxWithConstraints，零 SubcomposeLayout 开销） */
 @Composable fun CoverFill(url: String?, title: String = "", border: Boolean = true, decodeSize: Dp = 256.dp, modifier: Modifier = Modifier) {
     val px = with(LocalDensity.current) { decodeSize.roundToPx() }.coerceAtLeast(1)
-    val targetPx = when { px <= 160 -> 160; px <= 256 -> 256; px <= 512 -> 512; else -> 768 }
+    val targetPx = coverDecodePx(px)
     val ctx = coil3.compose.LocalPlatformContext.current
     Box(modifier.fillMaxWidth().aspectRatio(1f).background(c.ph).then(if (border) Modifier.nb(1.dp, c.k) else Modifier), contentAlignment = Alignment.Center) {
         if (url == null) T(title.take(1).uppercase().ifEmpty { "♪" }, 32f, c.s, 800)
