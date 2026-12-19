@@ -42,7 +42,7 @@ object PluginBase {
                     "open" -> PluginSessions.open(s, obj(args.getOrNull(1)))
                     "send" -> PluginSessions.get(s.id, (args[1] as Number).toLong())?.send(args[2] as String) ?: false
                     "close" -> { PluginSessions.get(s.id, (args[1] as Number).toLong())?.close((args.getOrNull(2) as? Number)?.toInt() ?: 1000, args.getOrNull(3) as? String ?: ""); null }
-                    "take" -> PluginSessions.get(s.id, (args[1] as Number).toLong())?.take()?.toString() ?: PluginSessions.takeOrphan(s.id, (args[1] as Number).toLong())
+                    "take" -> PluginSessions.takeEvents(s.id, (args[1] as Number).toLong())
                     "paired" -> org.json.JSONArray(PluginSessions.paired(s.id).sorted()).toString()
                     "unpair" -> { PluginSessions.unpair(s.id, args.getOrNull(1) as? String); null }
                     else -> throw SourceError("不支持的长连接操作：$op", ErrCode.UNSUPPORTED)
