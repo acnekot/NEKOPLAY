@@ -30,7 +30,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-@Composable fun TrackRow(t: Track, current: Boolean, label: String? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+@Composable fun TrackRow(
+    t: Track, current: Boolean, label: String? = null, onLong: (() -> Unit)? = null,
+    scrollState: androidx.compose.foundation.lazy.LazyListState? = null, onClick: () -> Unit,
+) {
     val p = c
     val fg = if (current) p.p else p.k
     // 懒分配选中动效与悬停动效：未选中且未悬停的普通曲目行 0 Animatable / 0 协程，消除切页首帧协程风暴
@@ -54,7 +57,9 @@ import kotlinx.coroutines.launch
     }
     val shiftDp = if (desktopHover && MotionEffects.hoverShiftDp > 0.1f) MotionEffects.hoverShiftDp * 0.55f else 0f
     val showTint = desktopHover && MotionEffects.hoverTint
-    Row(Modifier.fillMaxWidth().height(64.dp).cascadeEnter().originRippleItem()
+    // 只有首屏走错峰入场。滚轮带入的新行直接显示，停下来也不再补播入场。
+    val skipEntry = remember(t.id, scrollState) { Plat.isDesktop && scrollState?.isScrollInProgress == true }
+    Row(Modifier.fillMaxWidth().height(64.dp).then(if (skipEntry) Modifier else Modifier.cascadeEnter()).originRippleItem()
         .then(if (hovAnim != null && shiftDp > 0f) Modifier.graphicsLayer { val h = hovAnim.value; if (h > 0.001f) translationX = (h * shiftDp).dp.toPx() } else Modifier)
         .then(if (desktopHover) Modifier.pointerInput(Unit) {
             awaitPointerEventScope {

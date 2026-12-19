@@ -262,6 +262,7 @@ import kotlin.math.roundToInt
         }
     }
     val dls = rememberLazyListState()
+    if (Plat.isDesktop && !isRecent && !UiPref.lowMem && list.isNotEmpty()) PrefetchTrackCovers(dls, list, hitIdx)
     LaunchedEffect(filterOn) { if (filterOn && dls.firstVisibleItemIndex > 0) dls.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
     // 底部留出右下角定位按钮的高度，翻到底时最后一行不被压住
@@ -348,7 +349,7 @@ import kotlin.math.roundToInt
                         key = { (i, e) -> "rec_${grp.day}_${i}_${e.track.id}_${e.playedAt}" },
                         contentType = { "track" },
                     ) { (i, e) ->
-                        TrackRow(e.track, st.current?.id == e.track.id, label = Store.timeLabel(e.playedAt), onLong = { trackActions(nav, e.track) }) {
+                        TrackRow(e.track, st.current?.id == e.track.id, label = Store.timeLabel(e.playedAt), scrollState = dls, onLong = { trackActions(nav, e.track) }) {
                             playHistory(grp.day, i)
                         }
                     }
@@ -358,10 +359,13 @@ import kotlin.math.roundToInt
                 LaunchedEffect(recentEntries.size) { visible = recentEntries.size + RecentPages.PAGE_SIZE }
             }
         } else {
-            val rows = hitIdx ?: list.indices.toList()
-            items(rows, key = { i -> "$i-${list[i].id}" }, contentType = { "track" }) { i ->
+            items(hitIdx?.size ?: list.size, key = { row ->
+                val i = hitIdx?.get(row) ?: row
+                "$i-${list[i].id}"
+            }, contentType = { "track" }) { row ->
+                val i = hitIdx?.get(row) ?: row
                 val t = list[i]
-                TrackRow(t, st.current?.id == t.id, onLong = {
+                TrackRow(t, st.current?.id == t.id, scrollState = dls, onLong = {
                     trackActions(nav, t, if (mine) p.id else null, onPinTop = { playlistPinTop(nav, p, t, list) }, onManage = { manageFrom = t.id })
                 }) { Ctl.playList(list, i) }
             }
