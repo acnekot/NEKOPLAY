@@ -230,6 +230,10 @@ object Typo {
 /** 对应 Flutter 的 NText.sans / NText.mono。lh 为行高倍数（0 = 字体默认） */
 
 object Screen {
+    /** 保留 32dp 的迟滞区间，防止拖窗时在两个布局间反复跳动。 */
+    internal fun useWide(widthDp: Float, wasWide: Boolean, phoneOnly: Boolean): Boolean =
+        !phoneOnly && widthDp >= (if (wasWide) 868f else 900f)
+
     var wide by mutableStateOf(false)
     /** 矮屏（窗口高度 < 720dp，比如 4.7 寸以下的 iPhone）：打开播放页时收起顶栏，把高度让给封面 */
     var short by mutableStateOf(false)
@@ -253,6 +257,7 @@ object UiPref {
     var barAlpha by mutableFloatStateOf(.5f)    // 有背景时栏位的不透明度
     var lowMem by mutableStateOf(false)         // 省内存模式
     var scale by mutableIntStateOf(100)        // 全局缩放（%）
+    var desktopPhoneLayout by mutableStateOf(false)
     var autoScale by mutableStateOf(false)      // 桌面：按窗口宽度自适应缩放（默认关，避免拖窗松手后界面跳变）
     var round by mutableStateOf(true)          // macOS：窗口圆角
     var macTrafficLights by mutableStateOf(false) // macOS：左上角红黄绿窗口按钮（关掉时用右上角 - □ ×）
@@ -270,12 +275,14 @@ object UiPref {
         showBuffer = k.getBoolean("buf", true); lyricBlur = k.getBoolean("lblur", true); karaoke = k.getBoolean("kara", true); barAlpha = k.getFloat("barA", .5f); lowMem = k.getBoolean("lowMem", false); tray = k.getBoolean("tray", true); coverPct = k.getInt("coverPct", 80); autoHideSide = k.getBoolean("sideAuto", true); autoHideSideTouch = k.getBoolean("sideAutoTouch", false); scale = k.getInt("scale", 100).coerceIn(60, 150); autoScale = k.getBoolean("autoScale", false); round = k.getBoolean("round", true); homePlugin = k.getString("homePlugin", null) ?: listOf("netease", "qqmusic", "kugou", "mix").getOrElse(k.getInt("homeSrc", -1)) { "" }
         macTrafficLights = k.getBoolean("macTrafficLights", false)
         swipeComments = k.getBoolean("swipeCmt", true)
+        desktopPhoneLayout = Plat.isDesktop && k.getBoolean("desktopPhoneLayout", false)
         showTopBar = k.getBoolean("topBar", true)
         CommentBg.load()
     }
     fun save() {
         k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putBoolean("sideAutoTouch", autoHideSideTouch).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putBoolean("macTrafficLights", macTrafficLights).putString("homePlugin", homePlugin)
-            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).apply()
+            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar)
+            .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }
 }
 
