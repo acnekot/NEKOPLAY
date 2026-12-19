@@ -97,6 +97,10 @@ val LocalLyricsActive = compositionLocalOf { true }
 private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.12f, 1f)
 
 @Composable internal fun LyricsFlow(l: List<LyricLine>, cur: Int, showTr: Boolean, offset: Long, onBlank: (() -> Unit)?, extraPx: Int) {
+    if (Plat.isDesktop && Screen.wide && l.isNotEmpty()) {
+        key(l) { DesktopLyrics(l, cur, showTr, offset, onBlank, extraPx) }
+        return
+    }
     val copy = rememberCopy()
     val tops = remember(l) { FloatArray(l.size) { -1f } }
     var measuredCount by remember(l) { mutableIntStateOf(0) }
@@ -246,9 +250,8 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
                     offset = offset,
                     sMax = sMax,
                     gapDp = gapDp,
-                    off = offs[i],
-                    manual = manual,
-                    readyState = readyState,
+                    shift = { offs[i].value + manual.value },
+                    visible = { readyState.value },
                     barOn = barOn,
                     onRowH = { rowH[i] = it },
                     onPlacedY = { y ->
@@ -272,7 +275,7 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
 }
 
 /** 独立可跳过行作用域：按 distBand 分桶，换句时远端行完全跳过重组，动画值仅在 graphicsLayer 读取 */
-@Composable private fun LyricLineItem(
+@Composable internal fun LyricLineItem(
     line: LyricLine,
     nextTime: Long,
     distBand: Int,
@@ -282,9 +285,8 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     offset: Long,
     sMax: Float,
     gapDp: androidx.compose.ui.unit.Dp,
-    off: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
-    manual: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
-    readyState: State<Boolean>,
+    shift: () -> Float,
+    visible: () -> Boolean,
     barOn: Boolean,
     onRowH: (Float) -> Unit,
     onPlacedY: (Float) -> Unit,
@@ -296,13 +298,17 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     val targetAlpha = if (browsing) (if (isCur) 1f else .7f) else if (LyricPref.style == 1) when (distBand) { 0 -> 1f; 1 -> .42f; 2 -> .28f; else -> .18f } else when (distBand) { 0 -> 1f; 1 -> .5f; 2 -> .36f; else -> .26f }
     val a = animateFloatAsState(targetAlpha, tween(260, easing = HydrogenEase), label = "la")
     val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, if (LyricPref.staggerMs <= 0) tween(340, easing = HydrogenEase) else spring(.8f, Anim.stiff(Spring.StiffnessLow)), label = "lz")
+    val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur
     Box(Modifier.fillMaxWidth()
         .onPlaced { onPlacedY(it.positionInParent().y) }
-        .graphicsLayer { translationY = off.value + manual.value; alpha = if (readyState.value) a.value else 0f }
-        .then(if (UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur) Modifier.blur(1.2.dp) else Modifier)
+        .graphicsLayer {
+            translationY = shift()
+            alpha = if (visible()) a.value else 0f
+        }
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
-        Row(Modifier.onSizeChanged { onRowH(it.height.toFloat()) }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.onSizeChanged { onRowH(it.height.toFloat()) }
+            .then(if (blur) Modifier.blur(1.2.dp) else Modifier), verticalAlignment = Alignment.CenterVertically) {
             // 指示条由整页共用的那根画（见上面的 drawBehind），这里只留出位置
             if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }

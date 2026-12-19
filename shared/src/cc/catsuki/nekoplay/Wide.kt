@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.map
     val playerDepth = animateFloatAsState(if (nav.player && MotionEffects.pageScale && !AnimStyle.off) 1f else 0f, Motion.page(), label = "wpDepth")
     // 播放页完全覆盖后跳过底层重绘，且用单层遮罩替代整棵树 alpha<1 离屏 saveLayer，大幅降低桌面 GPU 填充率
     val covered by remember { derivedStateOf { nav.player && (!MotionEffects.pageScale || AnimStyle.off || playerDepth.value >= 0.995f) } }
+    val scrim by remember { derivedStateOf { !covered && playerDepth.value > .005f } }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (!covered) pl.place(0, 0) } }.graphicsLayer {
             val d = playerDepth.value
@@ -80,7 +81,7 @@ import kotlinx.coroutines.flow.map
             }
             PlayerBar()
         }
-        if (!covered && playerDepth.value > 0.005f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
+        if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
         PlayerOverlay()
     }
 }
@@ -106,10 +107,13 @@ import kotlinx.coroutines.flow.map
     val tabSlide = if (spatial) animateFloatAsState(if (nav.tab == 1) 1f else 0f, spec, label = "wts") else null
     val subDepth = if (spatial) animateFloatAsState(if (top != null) 1f else 0f, spec, label = "wsd") else null
 
+    // 动画的透明度只在绘制时读取，放置阶段只关心显隐跨过阈值的那一帧。
+    val placeHome by remember { derivedStateOf { homeAlpha.value > .01f } }
+    val placeLib by remember { derivedStateOf { libAlpha.value > .01f } }
     var wPx by remember { mutableFloatStateOf(1f) }
     Box(Modifier.fillMaxSize().onSizeChanged { wPx = it.width.toFloat().coerceAtLeast(1f) }) {
         // 主页常驻：空间视差开启时切曲库向左顺滑推开，进子页面快速淡出避免透明重影叠字
-        Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (homeAlpha.value > 0.01f) pl.place(0, 0) } }.graphicsLayer {
+        Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeHome) pl.place(0, 0) } }.graphicsLayer {
             alpha = homeAlpha.value
             if (tabSlide != null && subDepth != null) {
                 translationX = -wPx * .22f * tabSlide.value - wPx * .14f * subDepth.value
@@ -120,7 +124,7 @@ import kotlinx.coroutines.flow.map
             Centered { HomePage() }
         }
         if (libBuilt) {
-            Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (libAlpha.value > 0.01f) pl.place(0, 0) } }.graphicsLayer {
+            Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeLib) pl.place(0, 0) } }.graphicsLayer {
                 alpha = libAlpha.value
                 if (tabSlide != null && subDepth != null) {
                     translationX = wPx * .22f * (1f - tabSlide.value) - wPx * .14f * subDepth.value
