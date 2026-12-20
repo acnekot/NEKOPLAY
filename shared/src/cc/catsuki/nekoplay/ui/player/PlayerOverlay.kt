@@ -96,18 +96,20 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val scope = rememberCoroutineScope()
     val copy = rememberCopy()
     var wasOpen by remember { mutableStateOf(nav.player) }
-    // 手机上默认像抽屉一样开合（PlayerSheet），这时不用动效插件的播放页展开 / 收起
+    // 跟手下拉开启时，整页不再叠加插件的容器过渡。
     val sheet = PlayerSheet.on
-    val originExp = !sheet && MotionEffects.originExpand
-    val geomExp = !sheet && MotionEffects.geomContainer
+    val transition = MotionEffects.effectiveCoverTransition
+    val zoom = transition == CoverTransition.ZOOM
+    val originExp = zoom && !sheet && MotionEffects.originExpand
+    val geomExp = zoom && !sheet && MotionEffects.geomContainer
     val customExp = originExp || geomExp
-    val curKey = Now.state.value.current?.let { "now:${it.id}" } ?: ""
-    val heroEnter = sheet && SharedHero.hasPendingOrFlight("now:")
+    val heroEnter = zoom && SharedHero.hasPendingOrFlight("now:")
     // 手势只负责决定是否收起。真正关闭时从松手处的封面位置回到底栏。
-    val heroExit = sheet && (SharedHero.hasPendingOrFlight("now:") || SharedHero.canFlyBack(curKey))
+    val heroExit = heroEnter || (zoom && !nav.player && wasOpen &&
+        Now.state.value.current?.let { SharedHero.canFlyBack("now:${it.id}") } == true)
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
     LaunchedEffect(nav.player, customExp) {
-        if (wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
+        if (zoom && wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
         if (wasOpen && !nav.player) {
             Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}", lyrics = nav.lyrics) }
         } else if (!wasOpen && nav.player) {
@@ -118,20 +120,12 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
         else originProg.snapTo(if (nav.player) 1f else 0f)
     }
-    val showOriginPlayer by remember { derivedStateOf { customExp && (nav.player || originProg.value > 0.002f) } }
-    val enterAnim = when {
-        sheet -> if (heroEnter) PlayerSheet.heroEnter else PlayerSheet.enter
-        customExp -> fadeIn(androidx.compose.animation.core.snap())
-        MotionEffects.pageScale && !AnimStyle.off -> slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f)
-        else -> slideInVertically(sp) { it }
-    }
-    val exitAnim = when {
-        sheet -> if (heroExit) PlayerSheet.heroExit else PlayerSheet.exit
-        customExp -> fadeOut(androidx.compose.animation.core.snap())
-        MotionEffects.pageScale && !AnimStyle.off -> slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f)
-        else -> slideOutVertically(sp) { it }
-    }
-    AnimatedVisibility(if (customExp) showOriginPlayer else nav.player, enter = enterAnim, exit = exitAnim) { CoverTheme {
+    val showOriginPlayer by remember(customExp) { derivedStateOf { customExp && (nav.player || originProg.value > 0.002f) } }
+    AnimatedVisibility(
+        if (customExp) showOriginPlayer else nav.player,
+        enter = PlayerSheet.enter(transition, heroEnter, customExp),
+        exit = PlayerSheet.exit(transition, heroExit, customExp),
+    ) { CoverTheme {
         val st by Now.state.collectAsState()
         val t = st.current
         val ltState = animateFloatAsState(if (nav.lyrics) 1f else 0f, spF, label = "ly")
@@ -150,7 +144,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
         Box(Modifier.fillMaxSize().onSizeChanged { rootH = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
             val dv = drag.value
-            if (dv > 0.5f && !sheet) {
+            if (dv > 0.5f && zoom && !sheet) {
                 val remain = (1f - dv / (rootH * 0.7f)).coerceIn(0f, 1f)
                 drawRect(Color.Black.copy(alpha = 0.22f * remain))
             } else if (customExp && originProg.value < 0.999f) {
@@ -163,7 +157,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
             val dv = drag.value
             translationY = dv
-            if (dv > 0.5f && MotionEffects.pageScale && !sheet) {
+            if (dv > 0.5f && zoom && MotionEffects.pageScale && !sheet) {
                 val sc = 1f - 0.04f * (dv / rootH).coerceIn(0f, 1f)
                 scaleX = sc; scaleY = sc
             }

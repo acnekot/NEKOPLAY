@@ -274,6 +274,16 @@ import kotlinx.coroutines.launch
     }
 }
 
+@Composable internal fun ColumnScope.PhoneTopBar(nav: Nav) {
+    val hiddenByPlayer = nav.player && (Screen.short || YtmPanel.hidesTop())
+    // 淡入和硬切时顶栏直接让出空间，避免收缩动画带着整页移动。
+    if (hiddenByPlayer && MotionEffects.effectiveCoverTransition != CoverTransition.ZOOM) return
+    val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
+    AnimatedVisibility(!hiddenByPlayer && !hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
+        if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding()) // 关掉顶栏：只留状态栏高度的空白，设置入口挪到曲库最底下
+    }
+}
+
 /** 顶栏右边的搜索 + 头像：在歌单/歌手/专辑页自适应切换为页内搜索，其余页面进全站搜索。两端共用。 */
 @Composable fun TopActions(box: Dp, icon: Dp, avatar: Dp) {
     val nav = LocalNav.current

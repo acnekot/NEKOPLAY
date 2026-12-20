@@ -190,9 +190,20 @@ object SharedHero {
         return flight?.key?.startsWith(prefix) == true
     }
 
+    // 播放页单独选择开合方式，不影响专辑、歌单等页面的共享封面。
+    private fun enabled(key: String): Boolean {
+        if (key.isEmpty() || AnimStyle.off) return false
+        if (key.startsWith("now:")) {
+            if (MotionEffects.coverTransition != CoverTransition.ZOOM) return false
+            if (PlayerSheet.on) return true
+        }
+        // 容器动效已接管开合时，避免再叠一层飞行封面。
+        return !MotionEffects.originExpand && !MotionEffects.geomContainer
+    }
+
     /** 当前是否满足回飞条件（存在同 key 的目标与源锚点且位置不同） */
     fun canFlyBack(key: String): Boolean {
-        if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return false
+        if (!enabled(key)) return false
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return false
         val fromRect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return false
         return anchors.values.any { entry ->
@@ -204,8 +215,7 @@ object SharedHero {
 
     /** 点击源条目或播放条打开目标前武装直飞；传 tag 可在同屏存在多个同 key 封面时精准定位被点击项 */
     fun capture(key: String, url: String? = null, title: String = "", border: Boolean = true, tag: String = "") {
-        // 源点容器展开或点线面容器模式生效时由整块容器统一转场，避免再叠一层独立飞封面产生双影卡顿
-        if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return
+        if (!enabled(key)) return
         val candidates = anchors.values.filter { it.key == key && !it.isTarget }
         val src = (if (tag.isNotEmpty()) candidates.lastOrNull { it.tag == tag } else null) ?: candidates.lastOrNull() ?: return
         val rect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
@@ -214,7 +224,7 @@ object SharedHero {
 
     /** 仅当目标锚点（isTarget=true）首次落位且命中刚武装的同 key 打开意图时启动直飞 */
     internal fun onAnchorFirstPlaced(token: Int, key: String, url: String?, title: String, border: Boolean, isTarget: Boolean, destRect: Rect, coverStyle: HeroCoverStyle = HeroCoverStyle.Plain) {
-        if (!isTarget || AnimStyle.off || key.isEmpty() || destRect.width <= 4f || destRect.height <= 4f) return
+        if (!isTarget || !enabled(key) || destRect.width <= 4f || destRect.height <= 4f) return
         val p = pendingOpen ?: return
         if (p.key != key) return
         if (System.currentTimeMillis() - p.atMs > 450L) {
@@ -247,7 +257,7 @@ object SharedHero {
 
     /** 主动从关闭中的目标锚点（如播放页大封面）回飞至前台优先级最高的源锚点（优先底栏 MiniBar/PlayerBar） */
     fun flyBack(key: String, lyrics: Boolean = false) {
-        if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return
+        if (!enabled(key)) return
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return
         val reverse = flight?.takeIf { !it.returning && it.key == key && it.destToken == src.token && it.drawnProgress > 0f }
         val fromRect = reverse?.drawnRect() ?: src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
@@ -295,7 +305,7 @@ fun Modifier.heroAnchor(
     priority: Int = 0,
     coverStyle: HeroCoverStyle = HeroCoverStyle.Plain,
 ): Modifier {
-    if (key.isNullOrEmpty()) return this
+    if (key.isNullOrEmpty() || (key.startsWith("now:") && MotionEffects.effectiveCoverTransition != CoverTransition.ZOOM)) return this
     val token = remember { SharedHero.allocToken() }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var firstPlaced by remember(key) { mutableStateOf(false) }

@@ -77,7 +77,18 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             }
         }
     }
-    if (Features.on("motion")) item { NavRow("动效", "简单配置 / 高级曲线与外置动效插件", "${AnimStyle.activeLabel} · ${Anim.labels[Anim.level]}") { nav.push(Page.Tuning) } }
+    if (Features.on("motion")) {
+        item { NavRow("动效", "简单配置 / 高级曲线与外置动效插件", "${AnimStyle.activeLabel} · ${Anim.labels[Anim.level]}") { nav.push(Page.Tuning) } }
+        item {
+            val hint = if (AnimStyle.off) "已关闭界面动效，播放页将直接切换" else "点播放条展开、点箭头或下拉收起时生效"
+            SetLine("封面过渡", hint) {
+                ChipRow(CoverTransition.entries.map { tr(it.label) }, MotionEffects.coverTransition.ordinal) {
+                    MotionEffects.coverTransition = CoverTransition.entries[it]
+                    MotionEffects.save()
+                }
+            }
+        }
+    }
 }
 
 internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {

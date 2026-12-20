@@ -63,7 +63,8 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
     val nav = LocalNav.current
     val tint = CoverTint.bg
     val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && tint != null) 1f else 0f
-    val f by androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint")
+    val f = if (MotionEffects.effectiveCoverTransition == CoverTransition.CUT) target
+        else androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint").value
     val base = c; val bar = barBg()
     if (f <= 0f || tint == null) { content(bar); return }
     val k = androidx.compose.ui.graphics.lerp(base.k, Color.White, f)
