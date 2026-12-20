@@ -9,10 +9,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
@@ -139,9 +141,14 @@ internal data class HeroFlight(
     val hideSrcToken: Int = -1,
     val coverStyle: HeroCoverStyle = HeroCoverStyle.Plain,
     val returning: Boolean = false,
+    val startFraction: Float = if (returning) 1f else 0f,
+    val fadeFromLyrics: Boolean = false,
 ) {
+    // 只在反向切换时读取上次绘制的进度，避免每帧分配 Rect 或触发重组。
+    var drawnProgress = 0f
+    fun drawnRect(): Rect = lerp(from, lastTo, drawnProgress)
     fun playerFraction(progress: Float): Float =
-        (if (returning) 1f - progress else progress).coerceIn(0f, 1f)
+        (startFraction + ((if (returning) 0f else 1f) - startFraction) * progress).coerceIn(0f, 1f)
 }
 
 /**
@@ -216,10 +223,20 @@ object SharedHero {
         }
         pendingOpen = null
         if (!isDistinct(p.from, destRect)) return
+        val reverse = flight?.takeIf { it.returning && it.key == key && it.destToken == p.sourceToken && it.drawnProgress > 0f }
         flight = HeroFlight(
-            nextSeq++, key, url ?: p.url, title.ifEmpty { p.title }, border, p.from, token, destRect,
+            nextSeq++, key, url ?: p.url, title.ifEmpty { p.title }, border, reverse?.drawnRect() ?: p.from, token, destRect,
             hideSrcToken = if (key.startsWith("now:")) p.sourceToken else -1, coverStyle = coverStyle,
+            startFraction = reverse?.let { it.playerFraction(it.drawnProgress) } ?: 0f,
         )
+    }
+
+    /** 收起途中再点底栏，旧播放页可能还在淡出，不会再次触发首次布局。 */
+    internal fun reopenPlayer() {
+        val f = flight?.takeIf { it.returning && it.key.startsWith("now:") } ?: return
+        val target = anchors[f.hideSrcToken]?.takeIf { it.key == f.key } ?: return
+        val rect = target.getRect() ?: return
+        onAnchorFirstPlaced(target.token, f.key, target.url, target.title, target.border, target.isTarget, rect, target.coverStyle)
     }
 
     private fun isDistinct(a: Rect, b: Rect): Boolean {
@@ -229,10 +246,11 @@ object SharedHero {
     }
 
     /** 主动从关闭中的目标锚点（如播放页大封面）回飞至前台优先级最高的源锚点（优先底栏 MiniBar/PlayerBar） */
-    fun flyBack(key: String) {
+    fun flyBack(key: String, lyrics: Boolean = false) {
         if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return
-        val fromRect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
+        val reverse = flight?.takeIf { !it.returning && it.key == key && it.destToken == src.token && it.drawnProgress > 0f }
+        val fromRect = reverse?.drawnRect() ?: src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
         val dstList = anchors.values.filter { it.key == key && !it.isTarget }.mapNotNull { entry ->
             entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && it.right > 0f && it.bottom > 0f }?.let { entry to it }
         }
@@ -244,6 +262,8 @@ object SharedHero {
             nextSeq++, key, src.url ?: dst.url, src.title.ifEmpty { dst.title },
             if (src.coverStyle == HeroCoverStyle.Plain) dst.border else src.border, fromRect, dst.token, toRect,
             hideSrcToken = src.token, coverStyle = src.coverStyle, returning = true,
+            startFraction = reverse?.let { it.playerFraction(it.drawnProgress) } ?: 1f,
+            fadeFromLyrics = lyrics && (src.coverStyle == HeroCoverStyle.Immersive || src.coverStyle == HeroCoverStyle.Spotify),
         )
     }
 
@@ -282,17 +302,19 @@ fun Modifier.heroAnchor(
     val curUrl by rememberUpdatedState(url)
     val curTitle by rememberUpdatedState(title)
 
+    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle) {
+        val playerCover = isTarget && key.startsWith("now:")
+        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle) {
+            coords?.takeIf { it.isAttached }?.let { lc ->
+                // 下拉时窗口底部只裁掉画面，封面本身仍是完整的正方形。
+                if (playerCover) lc.findRootCoordinates().localBoundingBoxOf(lc, clipBounds = false) else lc.boundsInRoot()
+            }
+        }
+    }
     DisposableEffect(token, key) {
-        SharedHero.register(HeroAnchorEntry(token, key, curUrl, curTitle, border, isTarget, tag, priority, coverStyle) {
-            coords?.takeIf { it.isAttached }?.boundsInRoot()
-        })
         onDispose { SharedHero.unregister(token) }
     }
-    SideEffect {
-        SharedHero.register(HeroAnchorEntry(token, key, curUrl, curTitle, border, isTarget, tag, priority, coverStyle) {
-            coords?.takeIf { it.isAttached }?.boundsInRoot()
-        })
-    }
+    SideEffect { SharedHero.register(entry) }
 
     return this
         .onPlaced { lc ->
@@ -335,6 +357,8 @@ fun SharedHeroHost() {
         } else Modifier
         Box(Modifier.graphicsLayer {
             val t = prog.value.coerceIn(0f, 1.15f)
+            f.drawnProgress = t
+            if (f.fadeFromLyrics) alpha = (t * 2f).coerceAtMost(1f)
             val dst = SharedHero.liveDestRect(f)
             val ox = SharedHero.hostOrigin.x
             val oy = SharedHero.hostOrigin.y

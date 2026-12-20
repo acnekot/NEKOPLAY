@@ -103,15 +103,16 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val customExp = originExp || geomExp
     val curKey = Now.state.value.current?.let { "now:${it.id}" } ?: ""
     val heroEnter = sheet && SharedHero.hasPendingOrFlight("now:")
-    // 拖动收起时 drag 每帧都在变，只关心有没有拖过 24px，免得整个播放页跟着每帧重组
-    val dragSmall by remember { derivedStateOf { drag.value < 24f } }
-    val heroExit = sheet && !nav.lyrics && dragSmall &&
-        (SharedHero.hasPendingOrFlight("now:") || SharedHero.canFlyBack(curKey))
+    // 手势只负责决定是否收起。真正关闭时从松手处的封面位置回到底栏。
+    val heroExit = sheet && (SharedHero.hasPendingOrFlight("now:") || SharedHero.canFlyBack(curKey))
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
     LaunchedEffect(nav.player, customExp) {
         if (wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
-        if (wasOpen && !nav.player && drag.value < 24f && !nav.lyrics) {
-            Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}") }
+        if (wasOpen && !nav.player) {
+            Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}", lyrics = nav.lyrics) }
+        } else if (!wasOpen && nav.player) {
+            drag.snapTo(0f)
+            SharedHero.reopenPlayer()
         }
         wasOpen = nav.player
         if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
@@ -131,7 +132,6 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         else -> slideOutVertically(sp) { it }
     }
     AnimatedVisibility(if (customExp) showOriginPlayer else nav.player, enter = enterAnim, exit = exitAnim) { CoverTheme {
-        LaunchedEffect(Unit) { drag.snapTo(0f) }
         val st by Now.state.collectAsState()
         val t = st.current
         val ltState = animateFloatAsState(if (nav.lyrics) 1f else 0f, spF, label = "ly")
