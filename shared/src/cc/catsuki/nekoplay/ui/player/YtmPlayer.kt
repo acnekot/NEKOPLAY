@@ -173,6 +173,7 @@ internal fun Modifier.ytmDrag(
 
             // 封面：始终按最大尺寸排版，收起 / 半开 / 顶到最上 / 歌词几种状态只在绘制层位移缩放；顶到最上和歌词页都缩成迷你条里的小图
             val coverRd = remember { RootDrag() }
+            val cornerPx = { lerpF(lerpF(10 * dp, 0f, a()), 4 * dp, maxOf(lt(), f())) }
             Box(Modifier.zIndex(if (nav.lyrics || full) 6f else 0f).requiredSize(coverMaxDp).graphicsLayer {
                 val av = a(); val m = maxOf(lt(), f())
                 val s = lerpF(lerpF(g.small, g.big, av), 48 * dp, m)
@@ -180,8 +181,9 @@ internal fun Modifier.ytmDrag(
                 translationX = lerpF(lerpF(g.x0, g.x1, av), 16 * dp, m)
                 translationY = lerpF(lerpF(g.y0, 0f, av), statusT + 12 * dp, m)
                 val sc = s / coverMax; scaleX = sc; scaleY = sc
-                shape = RoundedCornerShape(lerpF(lerpF(10 * dp, 0f, av), 4 * dp, m) / sc); clip = true
-            }.heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Ytm).drag(coverRd)
+                shape = RoundedCornerShape(cornerPx() / sc); clip = true
+            }.heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Ytm, cornerPx = cornerPx)
+                .drag(coverRd)
                 .clickable(remember { MutableInteractionSource() }, null) {
                     when { nav.lyrics -> nav.lyrics = false; YtmPanel.open -> settle(0); else -> nav.lyrics = true }
                 }

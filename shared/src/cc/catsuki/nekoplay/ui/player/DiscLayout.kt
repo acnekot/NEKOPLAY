@@ -68,7 +68,9 @@ private const val DISC_DEG_PER_SEC = 18f
 @Composable fun RowScope.DiscMiniContent(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val p = c
-    Box(Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2)) { DiscCover(t.cover, 42.dp, t.title, st.playing, revealKey = t.id, inner = .7f, halo = false) }
+    Box(Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, coverStyle = HeroCoverStyle.Disc)) {
+        DiscCover(t.cover, 42.dp, t.title, st.playing, revealKey = t.id, inner = .7f, halo = false)
+    }
     Spacer(Modifier.width(12.dp))
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
         T(t.title, 15, w = 600, lines = 1, modifier = Modifier.weight(1f, fill = false))

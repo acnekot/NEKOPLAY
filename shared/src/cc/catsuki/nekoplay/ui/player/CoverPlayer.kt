@@ -62,7 +62,7 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
 @Composable fun CoverBarTint(content: @Composable (bg: Color) -> Unit) {
     val nav = LocalNav.current
     val tint = CoverTint.bg
-    val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && tint != null) 1f else 0f
+    val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && !Screen.short && !YtmPanel.hidesTop() && tint != null) 1f else 0f
     val f = if (MotionEffects.effectiveCoverTransition == CoverTransition.CUT) target
         else androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint").value
     val base = c; val bar = barBg()

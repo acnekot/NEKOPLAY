@@ -292,10 +292,11 @@ val LocalCompactAction = compositionLocalOf { false }
 
 @Composable fun Cover(
     url: String?, size: Dp, title: String = "", border: Boolean = true, decodeSize: Dp = size,
-    modifier: Modifier = Modifier, useThumbnail: Boolean = false,
+    modifier: Modifier = Modifier, useThumbnail: Boolean = false, clipByParent: Boolean = false,
 ) {
     val sk = SkinStore.active()
-    val coverMod = if (sk != null) Modifier.skinSurface(null, if (border) sk.coverBorder ?: sk.defaultBorder else null, sk.coverShape ?: sk.defaultShape, c, fallbackBg = c.ph)
+    val shape = if (clipByParent) null else sk?.coverShape ?: sk?.defaultShape
+    val coverMod = if (sk != null) Modifier.skinSurface(null, if (border) sk.coverBorder ?: sk.defaultBorder else null, shape, c, fallbackBg = c.ph)
         else Modifier.background(c.ph).then(if (border) Modifier.nb(1.dp, c.k) else Modifier)
     Box(modifier.size(size).then(coverMod), contentAlignment = Alignment.Center) {
         if (url == null) T(title.take(1).uppercase().ifEmpty { "♪" }, size.value * .42f, c.s, 800)

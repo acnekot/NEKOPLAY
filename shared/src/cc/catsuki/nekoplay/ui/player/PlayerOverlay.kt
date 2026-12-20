@@ -223,7 +223,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         translationX = lerp((w - coverNow) / 2, 18 * dp, lt)
                         translationY = lerp(nowTop, 8 * dp, lt)
                         scaleX = cs / coverNow; scaleY = cs / coverNow
-                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true).then(coverDrag.modifier).pointerInput(nav.lyrics, swipeCm) {
+                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true, coverStyle = if (PlayerLayout.disc) HeroCoverStyle.Disc else HeroCoverStyle.Plain)
+                        .then(coverDrag.modifier).pointerInput(nav.lyrics, swipeCm) {
                         // 封面视图下往下拖封面或快速向下甩动 = 收起播放页；歌词模式不拦，留给歌词滚动
                         // 这里竖直拖动整个被接走，外层认不到上划，所以往上划打开评论区也在这里一起认
                         if (!nav.lyrics && !sheet) {

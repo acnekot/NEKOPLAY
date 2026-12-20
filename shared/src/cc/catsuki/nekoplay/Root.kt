@@ -257,10 +257,9 @@ object Boot {
             Box(Modifier.weight(1f).fillMaxWidth()) {
             // 宽窄屏切换直接切树（取消双树并发 AnimatedContent 淡入淡出，避免拖窗越过 900dp 断点时同时渲染两套播放页/评论页导致卡顿与花屏）
             val phonePane = if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp).clipToBounds() else Modifier
-            if (wide) WideLayout() else Column(phonePane.fillMaxSize()) {
-                if (chrome == null) PhoneTopBar(nav)
+            if (wide) WideLayout() else PhonePlayerFrame(nav, phonePane, appBar = chrome == null) {
                 var subW by remember { mutableFloatStateOf(1f) }
-                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { subW = it.width.toFloat().coerceAtLeast(1f) }) {
+                Box(Modifier.fillMaxSize().onSizeChanged { subW = it.width.toFloat().coerceAtLeast(1f) }) {
                     val sub = remember { Animatable(0f) }
                     val inSub = nav.stack.isNotEmpty()
                     LaunchedEffect(inSub) {
@@ -287,7 +286,6 @@ object Boot {
                     val showSubScrim by remember { derivedStateOf { sub.value > 0.001f } }
                     if (showSubScrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .18f * sub.value)) })
                     SubLayer(sub, subW)
-                    PlayerOverlay()
                 }
             }
             }

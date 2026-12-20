@@ -2,9 +2,9 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -12,6 +12,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -83,6 +84,7 @@ class PlayerCoverReturnTest {
         lyrics: Boolean = false,
         mode: CoverTransition = CoverTransition.ZOOM,
         initiallyOpen: Boolean = true,
+        appBar: Boolean = style == 3 || style == 4,
         cover: String? = null,
         animStyle: Int = 2,
         run: Phone.() -> Unit,
@@ -108,11 +110,9 @@ class PlayerCoverReturnTest {
         val scene = ImageComposeScene(412, 860, Density(1f)) {
             CompositionLocalProvider(LocalPal provides Dark.copy(ph = Color.Magenta), LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(Color.White)) {
-                    Column(Modifier.fillMaxSize()) {
-                        if (YtmPanel.hidesTop()) PhoneTopBar(nav)
+                    PhonePlayerFrame(nav, appBar = appBar) {
                         Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { top = it.positionInRoot().y }) {
                             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) { MiniBar() }
-                            PlayerOverlay()
                         }
                     }
                     SharedHeroHost()
@@ -144,7 +144,7 @@ class PlayerCoverReturnTest {
         advance(4)
         assertTrue(nav.player, "点击底栏应打开播放页")
         assertFalse(SharedHero.hasPendingOrFlight("now:"), "$mode 打开时不应再有独立飞行封面")
-        assertEquals(0f, top(), "顶栏不应推动淡入或硬切中的播放页")
+        assertEquals(closedTop, top(), "顶栏不应推动淡入或硬切中的播放页")
         val opening = blueAtEdge(if (off) null else "frame-$style-$mode")
         advance(38)
         val open = blueAtEdge()
@@ -173,6 +173,35 @@ class PlayerCoverReturnTest {
         assertEquals(closed, blueAtEdge())
     }
 
+    @Test fun immersivePlayerRespectsTopBarVisibility() {
+        val before = UiPref.showTopBar
+        try {
+            for (show in listOf(true, false)) {
+                UiPref.showTopBar = show
+                phone(1, appBar = true, mode = CoverTransition.CUT) {
+                    assertEquals(if (show) 56f else 0f, top())
+                    tap(26f, top() + 24f)
+                    assertFalse(nav.player)
+                    assertEquals(if (show) 56f else 0f, top())
+                }
+            }
+        } finally { UiPref.showTopBar = before }
+    }
+
+    @Test fun zoomKeepsTheUnderlyingHeaderStill() {
+        for (style in listOf(3, 4)) phone(style, initiallyOpen = false) {
+            val before = top()
+            assertTrue(before > 0f)
+            tap(76f, 830f)
+            advance(4)
+            assertEquals(before, top(), "放大时不能挤压首页顶栏")
+            advance(40)
+            tap(26f, 24f)
+            advance(4)
+            assertEquals(before, top(), "收起时不能裁掉标题或头像")
+        }
+    }
+
     @Test fun zoomFliesBothWaysOnEveryCoverStyle() {
         for (style in listOf(1, 3, 4)) phone(style, initiallyOpen = false) {
             tap(76f, 830f)
@@ -180,12 +209,19 @@ class PlayerCoverReturnTest {
             blueAtEdge("frame-$style-ZOOM")
             val opening = assertNotNull(SharedHero.flight)
             assertFalse(opening.returning)
+            val expected = when (style) { 3 -> 10f; 4 -> 8f; else -> 0f }
+            assertTrue(opening.fromCorners.square)
+            assertEquals(expected, opening.toCorners.radius, .01f)
             assertTrue(opening.drawnRect().width in 45f..320f)
             advance(40)
             tap(26f, 24f)
-            assertEquals(opening.coverStyle, returning().coverStyle)
+            val closing = returning()
+            assertEquals(opening.coverStyle, closing.coverStyle)
+            assertEquals(opening.toCorners, closing.fromCorners)
+            assertEquals(opening.fromCorners, closing.toCorners)
             advance(40)
             assertNull(SharedHero.flight)
+            assertFalse(SharedHero.isHidden(closing.destToken))
         }
     }
 
@@ -234,7 +270,10 @@ class PlayerCoverReturnTest {
                     }
                 }
                 cyan(Offset(34f, 832f), "底栏")
-                tap(76f, 830f)
+                touch(PointerEventType.Press, 76f, 830f)
+                scene.sendPointerEvent(PointerEventType.Release, Offset(76f, 830f), timeMillis = ms, type = PointerType.Touch)
+                cyan(Offset(34f, 832f), "松手首帧")
+                cyan(Offset(34f, 832f), "浮层接手")
                 advance(6)
                 val opening = assertNotNull(SharedHero.flight)
                 cyan(opening.drawnRect().center, "放大途中")
@@ -292,7 +331,81 @@ class PlayerCoverReturnTest {
 
     @Test fun closingLyricsReturnsFromSmallYtmArtwork() = phone(3, lyrics = true) {
         nav.back()
-        assertEquals(48f, returning().from.width, 1f)
+        val close = returning()
+        assertEquals(48f, close.from.width, 1f)
+        assertEquals(4f, close.fromCorners.radius, .01f, "从歌词页小图收起，应采用实际的 4dp 圆角")
+    }
+
+    @Test fun midFlightCornersAreMeasuredInVisiblePixels() = phone(3, initiallyOpen = false) {
+        tap(76f, 830f)
+        advance(8)
+        frame().use { image ->
+            val f = assertNotNull(SharedHero.flight)
+            val rect = f.drawnRect()
+            val r = 10f * f.drawnProgress
+            assertTrue(r in 4f..6f)
+            Bitmap.makeFromImage(image).use { bmp ->
+                val x = (rect.left + 1f).toInt()
+                val y = (rect.top + 1f).toInt()
+                val edge = Color(bmp.getColor(x, y))
+                val inner = Color(bmp.getColor(x + 5, y + 5))
+                assertTrue(inner.red > .9f && inner.blue > .9f)
+                assertTrue(edge.red < .8f, "半程约 5px 圆角应裁掉外缘，实际 $edge，位置 $rect，半径 $r")
+            }
+        }
+    }
+
+    private fun checkOpeningCorner() = phone(4, initiallyOpen = false) {
+        tap(76f, 830f)
+        advance(7)
+        frame().use { image ->
+            val f = assertNotNull(SharedHero.flight)
+            val rect = f.drawnRect()
+            Bitmap.makeFromImage(image).use { bmp ->
+                val x = rect.left.toInt() + 3
+                val y = rect.top.toInt() + 3
+                val edge = Color(bmp.getColor(x, y))
+                val inner = Color(bmp.getColor(x + 16, y + 16))
+                assertTrue(inner.red > .9f && inner.green < .1f && inner.blue > .9f)
+                assertTrue(edge.green > .25f, "应保留底栏的弧度，不能先变成方图，实际 $edge")
+            }
+        }
+    }
+
+    @Test fun discToSkinInterpolatesTheVisibleCornersBeforeAndAfterReversal() {
+        val disc = HeroCorners(radius = 21f)
+        val player = HeroCorners(radius = 8f, tl = 16f, tr = 4f)
+        val size = Size(200f, 200f)
+        val density = Density(1f)
+        val shape = disc.outline(player, .5f, .5f) as RoundedCornerShape
+        assertEquals(18.5f, shape.topStart.toPx(size, density) * .5f, .01f)
+        assertEquals(14.5f, shape.topEnd.toPx(size, density) * .5f, .01f)
+        val reversed = disc.at(player, .5f).outline(disc, .5f, 1f) as RoundedCornerShape
+        assertEquals(19.75f, reversed.topStart.toPx(size, density), .01f)
+    }
+
+    @Test fun cutSkinKeepsItsOwnShapeInsideThePlayerRadius() {
+        val cut = HeroCorners(tl = 8f, tr = 4f, br = 10f, cut = true)
+        val player = HeroCorners(radius = 8f, tl = 4f, tr = 2f, br = 5f, cut = true)
+        val halfway = HeroCorners(radius = 4f, tl = 6f, tr = 3f, br = 7.5f, cut = true)
+        assertEquals(halfway, cut.at(player, .5f))
+        assertEquals(halfway, player.at(cut, .5f))
+    }
+
+    @Test fun zoomStartsFromTheSkinRadius() {
+        val before = SkinStore.livePreview
+        try {
+            SkinStore.livePreview = SkinPack("test", "test", coverShape = SkinShape.uniform(16f))
+            checkOpeningCorner()
+        } finally { SkinStore.livePreview = before }
+    }
+
+    @Test fun zoomStartsFromTheDiscMiniBarRadius() {
+        val before = LayoutTheme.style
+        try {
+            LayoutTheme.style = 1
+            checkOpeningCorner()
+        } finally { LayoutTheme.style = before }
     }
 
     @Test fun reopeningDuringReturnResetsDragAndReversesFlight() = phone(1) {
@@ -317,9 +430,13 @@ class PlayerCoverReturnTest {
         tap(76f, 830f)
         advance(5)
         assertTrue(nav.player)
-        assertFalse(assertNotNull(SharedHero.flight).returning)
+        val opening = assertNotNull(SharedHero.flight)
+        assertFalse(opening.returning)
         nav.back()
         val closing = returning()
+        // 手势与下一次绘制之间仍可前进一帧。用实际折返宽度推算应有半径。
+        val fraction = (closing.from.width - opening.from.width) / (opening.lastTo.width - opening.from.width)
+        assertEquals(8f * fraction, closing.fromCorners.radius, .01f, "折返时大小和圆角应当来自同一帧")
         assertTrue(closing.from.width in 55f..320f, "还没放大到位就关闭，封面不应突然变大：${closing.from}")
     }
 

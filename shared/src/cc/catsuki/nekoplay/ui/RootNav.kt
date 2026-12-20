@@ -274,13 +274,28 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable internal fun ColumnScope.PhoneTopBar(nav: Nav) {
-    val hiddenByPlayer = nav.player && (Screen.short || YtmPanel.hidesTop())
-    // 淡入和硬切时顶栏直接让出空间，避免收缩动画带着整页移动。
-    if (hiddenByPlayer && MotionEffects.effectiveCoverTransition != CoverTransition.ZOOM) return
-    val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
-    AnimatedVisibility(!hiddenByPlayer && !hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
-        if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding()) // 关掉顶栏：只留状态栏高度的空白，设置入口挪到曲库最底下
+/** 全屏播放页覆盖顶栏。下拉时露出原位的首页，标题、头像和底栏不会被压缩或裁切。 */
+@Composable internal fun PhonePlayerFrame(
+    nav: Nav,
+    modifier: Modifier = Modifier,
+    appBar: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val full = Screen.short || YtmPanel.hidesTop()
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (appBar) {
+                val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
+                AnimatedVisibility(!hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
+                    if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding())
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                content()
+                if (!full) PlayerOverlay()
+            }
+        }
+        if (full) PlayerOverlay()
     }
 }
 

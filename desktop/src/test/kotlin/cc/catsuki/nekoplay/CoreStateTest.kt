@@ -324,6 +324,9 @@ class CoreStateTest {
             assertEquals(miniRect, SharedHero.flight?.from)
             assertEquals(playerTok2, SharedHero.flight?.destToken)
             val opening = SharedHero.flight!!
+            assertTrue(!SharedHero.isHidden(miniTok))
+            assertTrue(SharedHero.isHidden(playerTok2))
+            opening.overlayReady = true
             assertTrue(SharedHero.isHidden(miniTok))
             assertTrue(!SharedHero.isHidden(homeTok))
             assertEquals(HeroCoverStyle.Immersive, opening.coverStyle)
@@ -339,6 +342,9 @@ class CoreStateTest {
             assertEquals(opening.coverStyle, closing.coverStyle)
             assertEquals(.75f, closing.playerFraction(.25f))
             assertEquals(0f, closing.playerFraction(1.1f))
+            assertTrue(!SharedHero.isHidden(playerTok2))
+            assertTrue(SharedHero.isHidden(miniTok))
+            closing.overlayReady = true
             assertTrue(SharedHero.isHidden(playerTok2))
             assertTrue(SharedHero.isHidden(miniTok))
         } finally {
