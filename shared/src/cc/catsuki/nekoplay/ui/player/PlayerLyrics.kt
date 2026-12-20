@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -271,6 +270,7 @@ val LocalLyricsActive = compositionLocalOf { true }
     // 亮度和放大跟着这一行的滚动一起起步、一起停稳，不会字先亮、过一会儿才开始挪
     val a = animateFloatAsState(targetAlpha, lyricSpec(spring<Float>(1f, Anim.stiff(260f))), label = "la")
     val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec(), label = "lz")
+    val taps = rememberLyricPress()
     val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur
     Box(Modifier.fillMaxWidth()
         .graphicsLayer {
@@ -279,12 +279,15 @@ val LocalLyricsActive = compositionLocalOf { true }
         }
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
-        Row(if (blur) Modifier.blur(1.2.dp) else Modifier, verticalAlignment = Alignment.CenterVertically) {
+        val blurMod = if (blur) lyricRowBlur(1.2.dp, line, showTr, centered, barOn, gapDp, big, 1f, taps) {
+            if (shift() == 0f) 0f else null
+        } else Modifier
+        Row(blurMod, verticalAlignment = Alignment.CenterVertically) {
             // 指示条由整页共用的那根画（见上面的 drawBehind），这里只留出位置
             if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
                 .graphicsLayer { scaleX = big.value; scaleY = big.value; transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f) }
-                .press(onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
+                .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
                 if (line.text.isEmpty()) {
                     InterludeDots(isCur, line.t, nextTime, offset)
                 } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {

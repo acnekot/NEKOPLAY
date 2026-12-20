@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -36,11 +37,13 @@ internal fun desktopLyricY(anchor: Int, viewport: Float, line: Float, scale: Flo
         else -> 0f
     }
 
+private fun desktopTarget(cur: Int, anchor: Int) = (cur - if (anchor == 1) 1 else 0).coerceAtLeast(0)
+
 private fun LazyListState.row(index: Int): LazyListItemInfo? = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
 
 @Composable internal fun DesktopLyrics(
     lines: List<LyricLine>, cur: Int, showTr: Boolean, offset: Long, onBlank: (() -> Unit)?, extra: Int,
-    state: LazyListState = rememberLazyListState(cur.coerceAtLeast(0)),
+    state: LazyListState = rememberLazyListState(desktopTarget(cur, LyricPref.anchor)),
 ) {
     val density = LocalDensity.current
     val gap = LyricPref.gap.dp
@@ -49,7 +52,7 @@ private fun LazyListState.row(index: Int): LazyListItemInfo? = layoutInfo.visibl
     val bar = LyricPref.accentBar && !center
     val scale = LyricPref.activeScale.coerceIn(1f, 1.35f)
     val anchor = LyricPref.anchor
-    val target = (cur - if (anchor == 1) 1 else 0).coerceIn(lines.indices)
+    val target = desktopTarget(cur, anchor).coerceAtMost(lines.lastIndex)
     val copy = rememberCopy()
     var browsing by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
@@ -94,15 +97,31 @@ private fun LazyListState.row(index: Int): LazyListItemInfo? = layoutInfo.visibl
             shifts.forEach { it.snapTo(0f) }
             if (browsing || height <= 0) return@LaunchedEffect
             snapshotFlow { state.layoutInfo.totalItemsCount }.first { it > 0 }
-            val jump = !ready || state.row(target) == null
-            if (jump) state.scrollToItem(target)
-            val item = state.row(target) ?: return@LaunchedEffect
+            val row = state.row(target)
+            val jump = !ready || row == null
+            // 跳转可能与 LazyColumn 的换句重组重叠。提交定位请求，由正常布局完成，避免强制重测正在复用的行。
+            if (jump && (anchor == 1 || anchor == 2)) {
+                if (state.firstVisibleItemIndex != target || state.firstVisibleItemScrollOffset != 0) state.requestScrollToItem(target)
+                last = cur
+                ready = true
+                return@LaunchedEffect
+            }
+            // 顶部与居中需要实际行高。目标尚未入屏时，等列表排好它再微调。
+            val item = row ?: run {
+                state.requestScrollToItem(target)
+                snapshotFlow { state.row(target) }.filterNotNull().first()
+            }
             val y = desktopLyricY(anchor, viewport, (item.size - gapPx).coerceAtLeast(0f), scale, density.density)
             val delta = item.offset - state.layoutInfo.viewportStartOffset - above - y
             val wave = cur - last in 1..3 && stagger > 0
             last = cur
             if (jump || AnimStyle.off) {
-                state.scrollToItem(target, (pad - above - y).roundToInt())
+                if (abs(delta) > .5f) {
+                    val offsetPx = (pad - above - y).roundToInt()
+                    // 仅初次进入且目标已量好时，在首帧显示前校正一次行高，避免第二帧跳动。
+                    if (!ready && row != null) state.scrollToItem(target, offsetPx)
+                    else state.requestScrollToItem(target, offsetPx)
+                }
                 ready = true
             } else if (abs(delta) > .5f) {
                 if (!wave) {
