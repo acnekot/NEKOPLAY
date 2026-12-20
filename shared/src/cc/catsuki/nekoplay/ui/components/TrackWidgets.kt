@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
@@ -202,6 +203,21 @@ fun posText(ms: Long, known: Boolean): String = if (known) fmt(ms) else "--:--"
 
 /** 封面图片按显示尺寸取合适缩略图：各图床的尺寸参数由音源插件声明（MediaHeaders.resize），宿主不写死任何平台 */
 fun img(url: String?, px: Int): String? = url?.let { MediaHeaders.resize(it, px) }
+
+internal fun coverDecodePx(px: Int): Int = when { px <= 160 -> 160; px <= 256 -> 256; px <= 512 -> 512; else -> 768 }
+
+@Composable internal fun rememberCoverRequest(url: String, decodeSize: Dp, useThumbnail: Boolean): coil3.request.ImageRequest {
+    val ctx = coil3.compose.LocalPlatformContext.current
+    val density = LocalDensity.current
+    val targetPx = with(density) { coverDecodePx(decodeSize.roundToPx()) }
+    val thumbPx = if (useThumbnail) with(density) { coverDecodePx((if (Screen.wide) 56.dp else 40.dp).roundToPx()) } else 0
+    return remember(ctx, url, targetPx, thumbPx) {
+        val builder = coil3.request.ImageRequest.Builder(ctx).data(img(url, targetPx)).size(targetPx)
+        // 只查底栏已加载的同一首歌的缩略图，不另发请求。
+        if (thumbPx in 1 until targetPx) builder.placeholderMemoryCacheKey(img(url, thumbPx))
+        builder.build()
+    }
+}
 
 /** 列表底部要给定位按钮留出的空白（按钮 44 + 下边距 16 + 余量），翻到底时最后一行不被压住 */
 val LOCATE_CLEARANCE = 72.dp

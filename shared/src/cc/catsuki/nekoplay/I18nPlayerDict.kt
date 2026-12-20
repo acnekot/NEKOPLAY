@@ -4,8 +4,10 @@ package cc.catsuki.nekoplay
 internal object I18nPlayerDict {
     val en: Map<String, String> = mapOf(
         "播放页跟手下滑" to "Swipe down to close player",
-        "手机上点播放条从底部滑上来打开；在播放页上往下拖，页面跟着手指走，松手收起或弹回" to
-            "On phones the player slides up from the mini bar; drag it down and it follows your finger, closing or springing back when you let go",
+        "封面过渡" to "Cover transition", "放大过渡" to "Zoom", "硬切" to "Cut",
+        "点播放条展开、点箭头或下拉收起时生效" to "Applies when you open the player from the mini bar or close it with the arrow or a swipe down",
+        "已关闭界面动效，播放页将直接切换" to "Animations are off. The player opens and closes instantly.",
+        "在播放页往下拖，页面跟随手指，松手后收起或弹回" to "Drag the player down. Release to close it or let it spring back.",
         "长按后再拖动" to "Long-press, then drag",
         "歌词翻译字号" to "Lyric translation size",
         "只改译文，原文大小不变；拖到最左边是默认大小" to "Only changes the translation; the original lyrics keep their size. Drag all the way left for the default size",
@@ -46,8 +48,10 @@ internal object I18nPlayerDict {
 
     val ja: Map<String, String> = mapOf(
         "播放页跟手下滑" to "下にスワイプして再生画面を閉じる",
-        "手机上点播放条从底部滑上来打开；在播放页上往下拖，页面跟着手指走，松手收起或弹回" to
-            "スマホではミニバーをタップすると画面の下からスライドして開きます。下にドラッグすると指に付いて動き、離すと閉じるか元に戻ります",
+        "封面过渡" to "カバーの切り替え", "放大过渡" to "ズーム", "硬切" to "カット",
+        "点播放条展开、点箭头或下拉收起时生效" to "ミニプレーヤーから開くときと、矢印や下スワイプで閉じるときに適用されます",
+        "已关闭界面动效，播放页将直接切换" to "アニメーションがオフのため、再生画面はすぐに切り替わります",
+        "在播放页往下拖，页面跟随手指，松手后收起或弹回" to "再生画面を下にドラッグし、指を離すと画面が閉じるか元の位置に戻ります",
         "长按后再拖动" to "長押ししてからドラッグ",
         "歌词翻译字号" to "歌詞の翻訳の文字サイズ",
         "只改译文，原文大小不变；拖到最左边是默认大小" to "翻訳だけを変更し、原文のサイズは変わりません。左端までドラッグすると既定のサイズです",

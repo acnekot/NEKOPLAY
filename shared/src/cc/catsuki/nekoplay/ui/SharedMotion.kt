@@ -3,14 +3,17 @@ package cc.catsuki.nekoplay
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
@@ -95,39 +98,6 @@ fun Modifier.liveScaleContainer(): Modifier = this
 
 // ======================= 共享元素平滑直飞引擎（相同内容切换直接移动过去） =======================
 
-internal data class HeroAnchorEntry(
-    val token: Int,
-    val key: String,
-    val url: String?,
-    val title: String,
-    val border: Boolean,
-    val isTarget: Boolean,
-    val tag: String,
-    val priority: Int,
-    val getRect: () -> Rect?,
-)
-
-internal data class PendingHero(
-    val key: String,
-    val url: String?,
-    val title: String,
-    val border: Boolean,
-    val from: Rect,
-    val atMs: Long,
-)
-
-internal data class HeroFlight(
-    val seq: Int,
-    val key: String,
-    val url: String?,
-    val title: String,
-    val border: Boolean,
-    val from: Rect,
-    val destToken: Int,
-    var lastTo: Rect,
-    val hideSrcToken: Int = -1,
-)
-
 /**
  * 轻量跨页共享元素飞行控制器（严格意图驱动，杜绝切歌/滚动误触）：
  * - 仅在点击进入目标页/播放页显式调用 capture(...) 后，才允许对应 isTarget=true 锚点消费触发直飞；
@@ -167,9 +137,20 @@ object SharedHero {
         return flight?.key?.startsWith(prefix) == true
     }
 
+    // 播放页单独选择开合方式，不影响专辑、歌单等页面的共享封面。
+    private fun enabled(key: String): Boolean {
+        if (key.isEmpty() || AnimStyle.off) return false
+        if (key.startsWith("now:")) {
+            if (MotionEffects.coverTransition != CoverTransition.ZOOM) return false
+            if (PlayerSheet.on) return true
+        }
+        // 容器动效已接管开合时，避免再叠一层飞行封面。
+        return !MotionEffects.originExpand && !MotionEffects.geomContainer
+    }
+
     /** 当前是否满足回飞条件（存在同 key 的目标与源锚点且位置不同） */
     fun canFlyBack(key: String): Boolean {
-        if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return false
+        if (!enabled(key)) return false
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return false
         val fromRect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return false
         return anchors.values.any { entry ->
@@ -181,17 +162,16 @@ object SharedHero {
 
     /** 点击源条目或播放条打开目标前武装直飞；传 tag 可在同屏存在多个同 key 封面时精准定位被点击项 */
     fun capture(key: String, url: String? = null, title: String = "", border: Boolean = true, tag: String = "") {
-        // 源点容器展开或点线面容器模式生效时由整块容器统一转场，避免再叠一层独立飞封面产生双影卡顿
-        if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return
+        if (!enabled(key)) return
         val candidates = anchors.values.filter { it.key == key && !it.isTarget }
         val src = (if (tag.isNotEmpty()) candidates.lastOrNull { it.tag == tag } else null) ?: candidates.lastOrNull() ?: return
         val rect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
-        pendingOpen = PendingHero(key, url ?: src.url, title.ifEmpty { src.title }, border, rect, System.currentTimeMillis())
+        pendingOpen = PendingHero(key, url ?: src.url, title.ifEmpty { src.title }, border, rect, System.currentTimeMillis(), src.token, src.corners(rect))
     }
 
     /** 仅当目标锚点（isTarget=true）首次落位且命中刚武装的同 key 打开意图时启动直飞 */
-    internal fun onAnchorFirstPlaced(token: Int, key: String, url: String?, title: String, border: Boolean, isTarget: Boolean, destRect: Rect) {
-        if (!isTarget || AnimStyle.off || key.isEmpty() || destRect.width <= 4f || destRect.height <= 4f) return
+    internal fun onAnchorFirstPlaced(token: Int, key: String, url: String?, title: String, border: Boolean, isTarget: Boolean, destRect: Rect, coverStyle: HeroCoverStyle = HeroCoverStyle.Plain) {
+        if (!isTarget || !enabled(key) || destRect.width <= 4f || destRect.height <= 4f) return
         val p = pendingOpen ?: return
         if (p.key != key) return
         if (System.currentTimeMillis() - p.atMs > 450L) {
@@ -200,7 +180,22 @@ object SharedHero {
         }
         pendingOpen = null
         if (!isDistinct(p.from, destRect)) return
-        startFlight(key, url ?: p.url, title.ifEmpty { p.title }, border, p.from, token, destRect)
+        val reverse = flight?.takeIf { it.returning && it.key == key && it.destToken == p.sourceToken && it.drawnProgress > 0f }
+        flight = HeroFlight(
+            nextSeq++, key, url ?: p.url, title.ifEmpty { p.title }, border, reverse?.drawnRect() ?: p.from, token, destRect,
+            hideSrcToken = if (key.startsWith("now:")) p.sourceToken else -1, coverStyle = coverStyle,
+            startFraction = reverse?.let { it.playerFraction(it.drawnProgress) } ?: 0f,
+            fromCorners = reverse?.drawnCorners() ?: p.corners,
+            toCorners = anchors[token]?.corners(destRect) ?: HeroCorners.Square,
+        )
+    }
+
+    /** 收起途中再点底栏，旧播放页可能还在淡出，不会再次触发首次布局。 */
+    internal fun reopenPlayer() {
+        val f = flight?.takeIf { it.returning && it.key.startsWith("now:") } ?: return
+        val target = anchors[f.hideSrcToken]?.takeIf { it.key == f.key } ?: return
+        val rect = target.getRect() ?: return
+        onAnchorFirstPlaced(target.token, f.key, target.url, target.title, target.border, target.isTarget, rect, target.coverStyle)
     }
 
     private fun isDistinct(a: Rect, b: Rect): Boolean {
@@ -210,10 +205,11 @@ object SharedHero {
     }
 
     /** 主动从关闭中的目标锚点（如播放页大封面）回飞至前台优先级最高的源锚点（优先底栏 MiniBar/PlayerBar） */
-    fun flyBack(key: String) {
-        if (AnimStyle.off || MotionEffects.originExpand || MotionEffects.geomContainer || key.isEmpty()) return
+    fun flyBack(key: String, lyrics: Boolean = false) {
+        if (!enabled(key)) return
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return
-        val fromRect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
+        val reverse = flight?.takeIf { !it.returning && it.key == key && it.destToken == src.token && it.drawnProgress > 0f }
+        val fromRect = reverse?.drawnRect() ?: src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
         val dstList = anchors.values.filter { it.key == key && !it.isTarget }.mapNotNull { entry ->
             entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && it.right > 0f && it.bottom > 0f }?.let { entry to it }
         }
@@ -221,11 +217,15 @@ object SharedHero {
         val maxPrio = dstList.maxOf { it.first.priority }
         val (dst, toRect) = dstList.last { it.first.priority == maxPrio }
         if (!isDistinct(fromRect, toRect)) return
-        startFlight(key, src.url ?: dst.url, src.title.ifEmpty { dst.title }, dst.border, fromRect, dst.token, toRect, hideSrcToken = src.token)
-    }
-
-    private fun startFlight(key: String, url: String?, title: String, border: Boolean, from: Rect, destToken: Int, to: Rect, hideSrcToken: Int = -1) {
-        flight = HeroFlight(nextSeq++, key, url, title, border, from, destToken, to, hideSrcToken)
+        flight = HeroFlight(
+            nextSeq++, key, src.url ?: dst.url, src.title.ifEmpty { dst.title },
+            if (src.coverStyle == HeroCoverStyle.Plain) dst.border else src.border, fromRect, dst.token, toRect,
+            hideSrcToken = src.token, coverStyle = src.coverStyle, returning = true,
+            startFraction = reverse?.let { it.playerFraction(it.drawnProgress) } ?: 1f,
+            fromCorners = reverse?.drawnCorners() ?: src.corners(fromRect),
+            toCorners = dst.corners(toRect),
+            fadeFromLyrics = lyrics && (src.coverStyle == HeroCoverStyle.Immersive || src.coverStyle == HeroCoverStyle.Spotify),
+        )
     }
 
     internal fun liveDestRect(f: HeroFlight): Rect {
@@ -240,7 +240,7 @@ object SharedHero {
 
     internal fun isHidden(token: Int): Boolean {
         val f = flight ?: return false
-        return f.destToken == token || (f.hideSrcToken == token)
+        return f.destToken == token || (f.hideSrcToken == token && f.overlayReady)
     }
 }
 
@@ -254,32 +254,41 @@ fun Modifier.heroAnchor(
     isTarget: Boolean = false,
     tag: String = "",
     priority: Int = 0,
+    coverStyle: HeroCoverStyle = HeroCoverStyle.Plain,
+    cornerPx: (() -> Float)? = null,
 ): Modifier {
-    if (key.isNullOrEmpty()) return this
+    if (key.isNullOrEmpty() || (key.startsWith("now:") && MotionEffects.effectiveCoverTransition != CoverTransition.ZOOM)) return this
     val token = remember { SharedHero.allocToken() }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var firstPlaced by remember(key) { mutableStateOf(false) }
     val curUrl by rememberUpdatedState(url)
     val curTitle by rememberUpdatedState(title)
 
+    val density = if (key.startsWith("now:")) LocalDensity.current.density else 0f
+    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle, density, cornerPx) {
+        val playerCover = isTarget && key.startsWith("now:")
+        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle, corners = { rect ->
+            if (!key.startsWith("now:")) HeroCorners.Square else HeroCorners.resolve(
+                rect, coords?.size?.width ?: 0, density, cornerPx?.invoke() ?: coverStyle.cornerDp * density, coverStyle == HeroCoverStyle.Disc,
+            )
+        }) {
+            coords?.takeIf { it.isAttached }?.let { lc ->
+                // 下拉时窗口底部只裁掉画面，封面本身仍是完整的正方形。
+                if (playerCover) lc.findRootCoordinates().localBoundingBoxOf(lc, clipBounds = false) else lc.boundsInRoot()
+            }
+        }
+    }
     DisposableEffect(token, key) {
-        SharedHero.register(HeroAnchorEntry(token, key, curUrl, curTitle, border, isTarget, tag, priority) {
-            coords?.takeIf { it.isAttached }?.boundsInRoot()
-        })
         onDispose { SharedHero.unregister(token) }
     }
-    SideEffect {
-        SharedHero.register(HeroAnchorEntry(token, key, curUrl, curTitle, border, isTarget, tag, priority) {
-            coords?.takeIf { it.isAttached }?.boundsInRoot()
-        })
-    }
+    SideEffect { SharedHero.register(entry) }
 
     return this
         .onPlaced { lc ->
             coords = lc
             if (!firstPlaced && lc.isAttached) {
                 firstPlaced = true
-                SharedHero.onAnchorFirstPlaced(token, key, curUrl, curTitle, border, isTarget, lc.boundsInRoot())
+                SharedHero.onAnchorFirstPlaced(token, key, curUrl, curTitle, border, isTarget, lc.boundsInRoot(), coverStyle)
             }
         }
         .graphicsLayer {
@@ -292,6 +301,7 @@ fun Modifier.heroAnchor(
 fun SharedHeroHost() {
     Box(Modifier.fillMaxSize().onPlaced { if (it.isAttached) SharedHero.hostOrigin = it.positionInRoot() }) {
         val f = SharedHero.flight ?: return@Box
+        SideEffect { f.overlayReady = true }
         val prog = remember(f.seq) { Animatable(0f) }
         LaunchedEffect(f.seq) {
             if (AnimStyle.off) {
@@ -305,8 +315,26 @@ fun SharedHeroHost() {
         val dens = LocalDensity.current
         val refPx = max(max(f.from.width, f.from.height), max(f.lastTo.width, f.lastTo.height)).coerceAtLeast(32f)
         val refDp = with(dens) { refPx.toDp() }
+        val mask = if (f.coverStyle == HeroCoverStyle.Immersive) {
+            val bg = CoverTint.bg ?: c.page
+            val brush = remember(bg) { immersiveCoverGradient(bg) }
+            Modifier.drawWithContent {
+                drawContent()
+                drawRect(brush, alpha = f.playerFraction(prog.value))
+            }
+        } else Modifier
+        val clipCorners = !f.fromCorners.square || !f.toCorners.square
+        val cut = f.fromCorners.cut || f.toCorners.cut
+        val skinCut = if (!cut) Modifier else Modifier.graphicsLayer {
+            val t = prog.value.coerceIn(0f, 1f)
+            val scale = (f.from.width + (f.lastTo.width - f.from.width) * t).coerceAtLeast(1f) / refPx
+            shape = f.fromCorners.outline(f.toCorners, t, scale)
+            clip = true
+        }
         Box(Modifier.graphicsLayer {
             val t = prog.value.coerceIn(0f, 1.15f)
+            f.drawnProgress = t
+            if (f.fadeFromLyrics) alpha = (t * 2f).coerceAtMost(1f)
             val dst = SharedHero.liveDestRect(f)
             val ox = SharedHero.hostOrigin.x
             val oy = SharedHero.hostOrigin.y
@@ -319,8 +347,15 @@ fun SharedHeroHost() {
             translationY = y
             scaleX = w / refPx
             scaleY = h / refPx
-        }) {
-            Cover(f.url, refDp, f.title, border = f.border, decodeSize = 512.dp)
+            if (clipCorners) {
+                val p = t.coerceAtMost(1f)
+                shape = if (cut) RoundedCornerShape(androidx.compose.ui.util.lerp(f.fromCorners.radius, f.toCorners.radius, p) / scaleX)
+                    else f.fromCorners.outline(f.toCorners, p, scaleX)
+                clip = true
+            }
+        }.then(skinCut).then(mask)) {
+            val player = f.key.startsWith("now:")
+            Cover(f.url, refDp, f.title, border = f.border, decodeSize = if (player) refDp else 512.dp, useThumbnail = player, clipByParent = player)
         }
     }
 }
