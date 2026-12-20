@@ -4,13 +4,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -19,6 +24,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -31,6 +37,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -87,6 +94,8 @@ class PlayerCoverReturnTest {
         appBar: Boolean = style == 3 || style == 4,
         cover: String? = null,
         animStyle: Int = 2,
+        onDraw: (() -> Unit)? = null,
+        palette: Pal = Dark,
         run: Phone.() -> Unit,
     ) {
         TestEnv.init()
@@ -108,11 +117,12 @@ class PlayerCoverReturnTest {
         val nav = Nav().apply { player = initiallyOpen; this.lyrics = lyrics }
         var top = 0f
         val scene = ImageComposeScene(412, 860, Density(1f)) {
-            CompositionLocalProvider(LocalPal provides Dark.copy(ph = Color.Magenta), LocalNav provides nav) {
+            CompositionLocalProvider(LocalPal provides palette.copy(ph = Color.Magenta), LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(Color.White)) {
                     PhonePlayerFrame(nav, appBar = appBar) {
-                        Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { top = it.positionInRoot().y }) {
+                        Box(Modifier.fillMaxSize().drawBehind { onDraw?.invoke() }.clipToBounds().onGloballyPositioned { top = it.positionInRoot().y }) {
                             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) { MiniBar() }
+                            if (mode == CoverTransition.PUSH) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Green))
                         }
                     }
                     SharedHeroHost()
@@ -225,6 +235,160 @@ class PlayerCoverReturnTest {
         }
     }
 
+    @Test fun immersiveEdgesDoNotFlashAsTheZoomSettles() = phone(1, initiallyOpen = false, animStyle = 0) {
+        tap(76f, 830f)
+        var sampled = 0
+        var spike = 0
+        repeat(65) {
+            frame().use { image ->
+                ms -= 8 // 8 ms 一帧，覆盖落位前的非整数像素
+                val f = SharedHero.flight ?: return@use
+                if (f.drawnProgress < .94f) return@use
+                val rect = f.drawnRect()
+                Bitmap.makeFromImage(image).use { bmp ->
+                    fun red(y: Int) = (bmp.getColor(rect.center.x.toInt(), y) ushr 16) and 255
+                    for (edge in listOf(rect.top.toInt(), rect.bottom.toInt())) {
+                        for (y in edge - 2..edge + 2) {
+                            spike = maxOf(spike, red(y) - maxOf(red(y - 1), red(y + 1)))
+                        }
+                    }
+                }
+                sampled++
+            }
+        }
+        assertTrue(sampled >= 2)
+        assertTrue(spike < 8, "渐隐边缘有单行亮线，亮度突增 $spike")
+    }
+
+    @Test fun vinylRotationKeepsTheInitialDirectionThroughHalfTurnsAndWraps() {
+        assertEquals(181f, discArc(181f, discArc(179f)))
+        assertEquals(-181f, discArc(-181f, discArc(-179f)))
+        assertEquals(2f, discArc(-358f))
+        assertEquals(-2f, discArc(358f))
+    }
+
+    @Test fun vinylRimIsPresentBeforeLandingAndAtTheStartOfReturn() = phone(2, initiallyOpen = false, animStyle = 0) {
+        fun checkRim(returning: Boolean) {
+            var sampled = 0
+            repeat(40) {
+                frame().use { image ->
+                    val f = SharedHero.flight ?: return@use
+                    if (f.playerFraction(f.drawnProgress) < .95f) return@use
+                    assertEquals(returning, f.returning)
+                    val rect = f.drawnRect()
+                    Bitmap.makeFromImage(image).use { bmp ->
+                        val color = Color(bmp.getColor((rect.center.x + rect.width * .4f).toInt(), rect.center.y.toInt()))
+                        assertTrue(color.red < .25f && color.blue < .25f, "黑胶外圈不应变成整张封面 $color")
+                    }
+                    sampled++
+                }
+            }
+            assertTrue(sampled > 0)
+        }
+        tap(76f, 830f)
+        checkRim(false)
+        tap(26f, 24f)
+        checkRim(true)
+    }
+
+    // 绿色线标记前一页底边。两页必须严丝合缝，不能留白、叠影或夹进缩放封面。
+    private fun Phone.seam(): Int {
+        assertFalse(SharedHero.hasPendingOrFlight("now:"))
+        frame().use { image ->
+            Bitmap.makeFromImage(image).use { bmp ->
+                val last = (859 downTo 0).firstOrNull { bmp.getColor(4, it) == 0xff00ff00.toInt() }
+                if (last == null) return 0
+                val y = last + 1
+                if (y < 860) assertTrue(Color(bmp.getColor(4, y)).red < .8f, "推拉接缝处不应露出窗口底色 y=$y")
+                return y
+            }
+        }
+    }
+
+    @Test fun pushMovesBothPagesAndFollowsPullWithoutASecondSlide() {
+        for (style in 0..4) phone(style, mode = CoverTransition.PUSH, initiallyOpen = false, appBar = false) {
+            assertEquals(860, seam())
+            tap(76f, 830f)
+            advance(4)
+            assertTrue(seam() in 1..859, "打开时前一页应被顶起，样式 $style")
+            advance(40)
+            assertEquals(0, seam())
+            touch(PointerEventType.Press, 206f, 180f)
+            for (i in 1..10) touch(PointerEventType.Move, 206f, 180f + i * 10f)
+            assertTrue(seam() in 72..108, "短拉时接缝应随手指移动，样式 $style")
+            touch(PointerEventType.Release, 206f, 280f)
+            advance(45)
+            assertTrue(nav.player)
+            assertEquals(0, seam())
+            touch(PointerEventType.Press, 206f, 180f)
+            for (i in 1..10) touch(PointerEventType.Move, 206f, 180f + i * 26f)
+            val dragged = seam()
+            assertTrue(dragged in 230..270, "长拉时接缝应随手指移动，实际 $dragged")
+            touch(PointerEventType.Release, 206f, 440f)
+            assertFalse(nav.player)
+            assertTrue(seam() in dragged..(dragged + 140), "应从松手位置接着收起")
+            advance(40)
+            assertEquals(860, seam())
+        }
+    }
+
+    @Test fun pushRespectsAppBarAndReversesInPlace() {
+        for (style in listOf(1, 3, 4)) phone(style, mode = CoverTransition.PUSH, initiallyOpen = false, appBar = true) {
+            val reserved = if (style == 1) top().toInt() else 0
+            tap(76f, 830f)
+            advance(40)
+            assertEquals(0, seam())
+            tap(26f, reserved + 24f)
+            advance(4)
+            val before = seam()
+            assertFalse(nav.player, "收起箭头应在实际顶栏下方，样式 $style，保留高度 $reserved")
+            assertTrue(before in (reserved + 2)..858, "收起时底页应露出，实际 $before")
+            nav.player = true
+            val after = seam()
+            assertTrue(after in before - 1..before + 80, "反向前后应连续，$before → $after")
+            advance(40)
+            assertEquals(0, seam())
+            nav.player = false
+            advance(40)
+            assertEquals(860, seam())
+        }
+    }
+
+    @Test fun disablingAllMotionOverridesPush() = verifyTransition(1, CoverTransition.PUSH, off = true)
+
+    @Test fun translucentPlayerStillPaintsThePageBehindIt() {
+        var draws = 0
+        var tick by mutableIntStateOf(0)
+        phone(0, onDraw = { draws += tick }, palette = Dark.copy(page = Dark.page.copy(alpha = .6f))) {
+            advance(40)
+            tick = 1
+            advance(3)
+            assertTrue(draws > 0, "半透明皮肤仍须显示底页")
+        }
+    }
+
+    @Test fun opaquePlayerSkipsCoveredPageButPaintsItAgainAtFirstPull() {
+        for (style in listOf(1, 3, 4)) {
+            var draws = 0
+            var tick by mutableIntStateOf(0)
+            phone(style, initiallyOpen = false, onDraw = { draws += tick }) {
+                tick = 1
+                advance(3)
+                assertTrue(draws > 0)
+                tap(76f, 830f)
+                advance(44)
+                val before = draws
+                tick = 2
+                advance(3)
+                assertEquals(before, draws, "播放页完全遮住底页时不应继续绘制底页，样式 $style")
+                touch(PointerEventType.Press, 206f, 180f)
+                touch(PointerEventType.Move, 206f, 242f)
+                assertTrue(draws > before, "下拉露出底页时要立刻恢复绘制")
+                touch(PointerEventType.Release, 206f, 242f)
+            }
+        }
+    }
+
     @Test fun fadeFollowsTheSameSettingForOpenArrowAndPull() {
         for (style in listOf(1, 3, 4)) verifyTransition(style, CoverTransition.FADE)
     }
@@ -245,10 +409,12 @@ class PlayerCoverReturnTest {
         val previous = SingletonImageLoader.get(ctx)
         val full = Bitmap().apply { allocN32Pixels(512, 512); erase(0xffffaa00.toInt()) }
         var ready = CompletableDeferred<Unit>()
+        val loads = AtomicInteger()
         val loader = ImageLoader.Builder(ctx).components {
             add(Interceptor { chain ->
                 if (chain.request.data.toString().endsWith("s=160")) chain.proceed()
                 else {
+                    loads.incrementAndGet()
                     ready.await()
                     SuccessResult(full.asImage(), chain.request, DataSource.MEMORY)
                 }
@@ -260,7 +426,8 @@ class PlayerCoverReturnTest {
                 MediaHeaders.Image(null, null, "s={s}", null, listOf(160, 512, 768), false)))
             loader.memoryCache!![MemoryCache.Key(img(url, 160)!!)] = MemoryCache.Value(thumb.asImage())
             SingletonImageLoader.setUnsafe(loader)
-            for (style in listOf(1, 3, 4)) phone(style, initiallyOpen = false, cover = url) {
+            for (style in 0..4) phone(style, initiallyOpen = false, cover = url) {
+                loads.set(0)
                 fun cyan(center: Offset, stage: String) {
                     frame().use { image ->
                         Bitmap.makeFromImage(image).use { bmp ->
@@ -288,6 +455,18 @@ class PlayerCoverReturnTest {
                         assertTrue(c.red > .8f && c.blue < .2f, "大图到达后应替换缩略图，实际 $c")
                     }
                 }
+                tap(26f, 24f)
+                advance(5)
+                val closing = assertNotNull(SharedHero.flight)
+                frame().use { image ->
+                    Bitmap.makeFromImage(image).use { bmp ->
+                        val p = closing.drawnRect().center
+                        val color = Color(bmp.getColor(p.x.toInt(), p.y.toInt()))
+                        assertTrue(color.red > .8f && color.blue < .2f, "收起时应复用大图，实际 $color")
+                    }
+                }
+                advance(40)
+                assertEquals(1, loads.get(), "样式 $style 开合时只应加载一次大图")
                 ready = CompletableDeferred()
             }
         } finally {

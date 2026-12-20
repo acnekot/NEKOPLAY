@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 // ======================= 迷你播放条 =======================
 @Composable fun MiniBar() {
@@ -90,10 +89,10 @@ import kotlinx.coroutines.launch
 }
 
 private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
-@Composable fun PlayerOverlay() {
+@Composable fun PlayerOverlay() = PlayerOverlay(rememberPlayerMotion(LocalNav.current))
+
+@Composable internal fun PlayerOverlay(motion: PlayerMotion) {
     val nav = LocalNav.current
-    val drag = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val copy = rememberCopy()
     var wasOpen by remember { mutableStateOf(nav.player) }
     // 跟手下拉开启时，整页不再叠加插件的容器过渡。
@@ -108,12 +107,12 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     val heroExit = heroEnter || (zoom && !nav.player && wasOpen &&
         Now.state.value.current?.let { SharedHero.canFlyBack("now:${it.id}") } == true)
     val originProg = remember { Animatable(if (nav.player) 1f else 0f) }
-    LaunchedEffect(nav.player, customExp) {
+    LaunchedEffect(nav.player, customExp, motion) {
+        motion.show(nav.player)
         if (zoom && wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
-        if (wasOpen && !nav.player) {
+        if (zoom && wasOpen && !nav.player) {
             Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}", lyrics = nav.lyrics) }
-        } else if (!wasOpen && nav.player) {
-            drag.snapTo(0f)
+        } else if (zoom && !wasOpen && nav.player) {
             SharedHero.reopenPlayer()
         }
         wasOpen = nav.player
@@ -121,8 +120,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         else originProg.snapTo(if (nav.player) 1f else 0f)
     }
     val showOriginPlayer by remember(customExp) { derivedStateOf { customExp && (nav.player || originProg.value > 0.002f) } }
+    val showPush by remember(motion) { derivedStateOf { motion.push && (nav.player || !motion.closed) } }
     AnimatedVisibility(
-        if (customExp) showOriginPlayer else nav.player,
+        if (customExp) showOriginPlayer else nav.player || showPush,
         enter = PlayerSheet.enter(transition, heroEnter, customExp),
         exit = PlayerSheet.exit(transition, heroExit, customExp),
     ) { CoverTheme {
@@ -134,18 +134,27 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         LaunchedEffect(t?.id) { t?.let { runCatching { LyricCache.get(it.id) } } }
         var showTr by remember { mutableStateOf(true) }
         val p = c
-        var rootH by remember { mutableFloatStateOf(1f) }
+        val visibility = this@AnimatedVisibility.transition
+        val opaque = nav.player && !motion.push && !customExp && p.page.alpha == 1f &&
+            visibility.currentState == EnterExitState.Visible && visibility.targetState == EnterExitState.Visible && !visibility.isRunning
+        DisposableEffect(motion, opaque) {
+            motion.opaque = opaque
+            onDispose { motion.opaque = false }
+        }
         val barDrag = remember { RootDrag() }; val coverDrag = remember { RootDrag() }
-        fun release(vy: Float) { scope.launch { if (PlayerSheet.shouldClose(drag.value, rootH, vy)) nav.player = false else drag.animateTo(0f, Motion.hero()) } }
+        fun release(vy: Float) {
+            if (PlayerSheet.shouldClose(motion.dragPx, motion.height, vy)) nav.player = false
+            else motion.rebound()
+        }
         val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP; val ytmOn = PlayerLayout.ytm && !wideP; val spOn = PlayerLayout.spotify && !wideP
         // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动；YT Music 样式上划是拉开播放队列
         val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics && !ytmOn && !spOn
         val openCm: () -> Unit = { Now.state.value.current?.let { nav.comments = it } }
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
-        Box(Modifier.fillMaxSize().onSizeChanged { rootH = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
-            val dv = drag.value
-            if (dv > 0.5f && zoom && !sheet) {
-                val remain = (1f - dv / (rootH * 0.7f)).coerceIn(0f, 1f)
+        Box(Modifier.fillMaxSize().onSizeChanged { motion.height = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
+            val dv = if (zoom && !sheet) motion.dragPx else 0f
+            if (dv > 0.5f) {
+                val remain = (1f - dv / (size.height * 0.7f)).coerceIn(0f, 1f)
                 drawRect(Color.Black.copy(alpha = 0.22f * remain))
             } else if (customExp && originProg.value < 0.999f) {
                 drawRect(Color.Black.copy(alpha = 0.20f * originProg.value))
@@ -153,16 +162,18 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }) {
         // 下拉收起的手势挂在平移层外面，手指坐标不跟着页面挪
         Box(Modifier.fillMaxSize().swipeUpOpen(swipeCm, onOpen = openCm).pullToClose(sheet && !wideP && !nav.lyrics && !(ytmOn && YtmPanel.open) && !spOn,
-            { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }, { vy -> release(vy) })
+            motion::moveBy, ::release)
             .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
-            val dv = drag.value
+            val dv = motion.topPx(size.height)
             translationY = dv
             if (dv > 0.5f && zoom && MotionEffects.pageScale && !sheet) {
-                val sc = 1f - 0.04f * (dv / rootH).coerceIn(0f, 1f)
+                val sc = 1f - 0.04f * (dv / size.height).coerceIn(0f, 1f)
                 scaleX = sc; scaleY = sc
             }
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!coverOn && !ytmOn && !spOn) BgLayer()
+            val artwork = if (zoom) t?.cover?.let { remember(it) { PlayerArtwork(it) } } else null
+            CompositionLocalProvider(LocalPlayerArtwork provides artwork) {
             // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
@@ -175,10 +186,10 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                             val vy = vt.calculateVelocity().y
                             release(vy)
                         },
-                        onDragCancel = { scope.launch { drag.animateTo(0f, Motion.hero()) } },
+                        onDragCancel = motion::rebound,
                     ) { ch, dy ->
                         ch.consume(); val d = barDrag.delta(ch.position, dy); vt.addPosition(ch.uptimeMillis, Offset(0f, barDrag.rootY(ch.position)))
-                        scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) }
+                        motion.moveBy(d)
                     }
                 }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).press { nav.player = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
@@ -193,7 +204,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 // 宽窗口（PC / 平板横屏）：左边封面 + 信息 + 控制，右边歌词
                 if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }
                 if (coverOn) { Box(Modifier.weight(1f).fillMaxWidth()) { CoverPlayerBody(t, st, showTr, { ltState.value }) { showTr = !showTr } }; return@Column }
-                if (ytmOn || spOn) { val pull: (Float) -> Unit = { dy -> scope.launch { drag.snapTo((drag.value + dy).coerceAtLeast(0f)) } }; Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (ytmOn || spOn) { val pull: (Float) -> Unit = motion::moveBy; Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (spOn) SpPlayerBody(t, st, showTr, { ltState.value }, pull, ::release) { showTr = !showTr } else YtmPlayerBody(t, st, showTr, { ltState.value }, pull, ::release) { showTr = !showTr } }; return@Column }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     val d = LocalDensity.current
@@ -208,6 +219,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     val coverNow = (free - (if (sh) 106 else 150) * dp).coerceIn(120 * dp, (w - (if (sh) 24 else 56) * dp).coerceAtLeast(120 * dp))
                     val nowTop = ((free - coverNow - 84 * dp) / 2).coerceIn(8 * dp, 40 * dp)
                     val coverDp = with(d) { coverNow.toDp() }
+                    val discAngle = if (PlayerLayout.disc) rememberDiscAngle(st.playing) else null
                     // 歌词列
                     // 歌词一直挂着（封面页时透明、不接收点击）：切到歌词页时已经排好版、停在当前句，不会先闪一下再跳
                     Box(Modifier.fillMaxWidth().height(with(d) { (free - 68 * dp).coerceAtLeast(0f).toDp() }).offset(y = 68.dp).skinNode("player.lyrics")
@@ -223,7 +235,10 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         translationX = lerp((w - coverNow) / 2, 18 * dp, lt)
                         translationY = lerp(nowTop, 8 * dp, lt)
                         scaleX = cs / coverNow; scaleY = cs / coverNow
-                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true, coverStyle = if (PlayerLayout.disc) HeroCoverStyle.Disc else HeroCoverStyle.Plain)
+                    }.heroAnchor(
+                        "now:${t.id}", t.cover, t.title, isTarget = true,
+                        coverStyle = if (discAngle != null) HeroCoverStyle.Disc else HeroCoverStyle.Plain, discAngle = discAngle,
+                    )
                         .then(coverDrag.modifier).pointerInput(nav.lyrics, swipeCm) {
                         // 封面视图下往下拖封面或快速向下甩动 = 收起播放页；歌词模式不拦，留给歌词滚动
                         // 这里竖直拖动整个被接走，外层认不到上划，所以往上划打开评论区也在这里一起认
@@ -234,18 +249,18 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                                 onDragStart = { vt.resetTracking(); coverDrag.reset(); net = 0f },
                                 onDragEnd = {
                                     val vy = vt.calculateVelocity().y
-                                    if (swipeCm && drag.value < 1f && PlayerSheet.shouldOpenComments(-net, PlayerSheet.OPEN_DP * density, vy)) openCm()
+                                    if (swipeCm && motion.dragPx < 1f && PlayerSheet.shouldOpenComments(-net, PlayerSheet.OPEN_DP * density, vy)) openCm()
                                     else release(vy)
                                 },
-                                onDragCancel = { scope.launch { drag.animateTo(0f, Motion.hero()) } },
+                                onDragCancel = motion::rebound,
                             ) { ch, dy ->
                                 ch.consume(); val d = coverDrag.delta(ch.position, dy); net += d
                                 vt.addPosition(ch.uptimeMillis, Offset(0f, coverDrag.rootY(ch.position)))
-                                scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) }
+                                motion.moveBy(d)
                             }
                         }
                     }.then(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics })) {
-                        if (PlayerLayout.disc) DiscCover(t.cover, coverDp, t.title, st.playing, revealKey = t.id)
+                        if (discAngle != null) DiscCover(t, coverDp, discAngle)
                         else CoverRevealSwitch(t.cover, coverDp, t.title, revealKey = t.id)
                     }
                     // 标题：两套各在自己的位置淡入淡出
@@ -280,9 +295,10 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     }
                 }
             }
+            }
+            SkinLayersOverlay("player", 0f..399f)
         }
         }
-    SkinLayersOverlay("player", 0f..399f)
     } }
 }
 

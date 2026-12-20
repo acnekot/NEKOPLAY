@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -290,9 +293,18 @@ val LocalCompactAction = compositionLocalOf { false }
     }
 }
 
+// 随播放页和本次飞行释放，不跨曲目保留。浮层复用同一个缩略图或已解码的大图。
+internal class PlayerArtwork(val url: String) {
+    var painter by mutableStateOf<Painter>(ColorPainter(Color.Transparent))
+        private set
+    val onState: (AsyncImagePainter.State) -> Unit = { state -> state.painter?.let { painter = it } }
+}
+
+internal val LocalPlayerArtwork = compositionLocalOf<PlayerArtwork?> { null }
+
 @Composable fun Cover(
     url: String?, size: Dp, title: String = "", border: Boolean = true, decodeSize: Dp = size,
-    modifier: Modifier = Modifier, useThumbnail: Boolean = false, clipByParent: Boolean = false,
+    modifier: Modifier = Modifier, useThumbnail: Boolean = false, clipByParent: Boolean = false, painter: Painter? = null,
 ) {
     val sk = SkinStore.active()
     val shape = if (clipByParent) null else sk?.coverShape ?: sk?.defaultShape
@@ -300,9 +312,11 @@ val LocalCompactAction = compositionLocalOf { false }
         else Modifier.background(c.ph).then(if (border) Modifier.nb(1.dp, c.k) else Modifier)
     Box(modifier.size(size).then(coverMod), contentAlignment = Alignment.Center) {
         if (url == null) T(title.take(1).uppercase().ifEmpty { "♪" }, size.value * .42f, c.s, 800)
+        else if (painter != null) Image(painter, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         else {
             val req = rememberCoverRequest(url, decodeSize, useThumbnail)
-            AsyncImage(req, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            val artwork = if (useThumbnail) LocalPlayerArtwork.current?.takeIf { it.url == url } else null
+            AsyncImage(req, null, Modifier.matchParentSize(), onState = artwork?.onState, contentScale = ContentScale.Crop)
         }
     }
 }

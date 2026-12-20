@@ -34,7 +34,7 @@ object PlayerSheet {
     val on: Boolean get() = MotionEffects.playerSlide && !Screen.wide
 
     internal fun enter(mode: CoverTransition, hero: Boolean, custom: Boolean): EnterTransition = when {
-        mode == CoverTransition.CUT || custom -> EnterTransition.None
+        mode == CoverTransition.CUT || mode == CoverTransition.PUSH || custom -> EnterTransition.None
         mode == CoverTransition.FADE || hero -> fadeIn(Motion.page())
         on -> slideInVertically(Motion.page()) { it }
         MotionEffects.pageScale -> slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f)
@@ -42,7 +42,7 @@ object PlayerSheet {
     }
 
     internal fun exit(mode: CoverTransition, hero: Boolean, custom: Boolean): ExitTransition = when {
-        mode == CoverTransition.CUT || custom -> ExitTransition.None
+        mode == CoverTransition.CUT || mode == CoverTransition.PUSH || custom -> ExitTransition.None
         mode == CoverTransition.FADE || hero -> fadeOut(Motion.standard())
         on -> slideOutVertically(Motion.standard()) { it }
         MotionEffects.pageScale -> slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f)
@@ -150,7 +150,7 @@ internal fun Modifier.pullToClose(
 
 /**
  * 在跟着页面平移的控件里量手指位移：页面内坐标换成根坐标再相减，页面自己挪的那一截不算进增量。
- * 换算和事件分发用的是同一时刻的平移量（拖动的 snapTo 要等下一帧才生效），所以前后一致。
+ * 事件分发与坐标换算都使用该帧的页面位置。
  */
 internal class RootDrag {
     private var coords: LayoutCoordinates? = null

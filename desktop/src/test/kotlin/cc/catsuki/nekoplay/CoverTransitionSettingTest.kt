@@ -65,7 +65,7 @@ class CoverTransitionSettingTest {
                 }
             }
             // 不同系统的字体宽度不同，按标签定位按钮后点击其中心。
-            for (choice in listOf(CoverTransition.FADE, CoverTransition.CUT, CoverTransition.ZOOM)) {
+            for (choice in listOf(CoverTransition.PUSH, CoverTransition.FADE, CoverTransition.CUT, CoverTransition.ZOOM)) {
                 onNodeWithText(choice.label).performTouchInput { click() }
                 waitForIdle()
                 assertEquals(choice, MotionEffects.coverTransition)
@@ -80,7 +80,7 @@ class CoverTransitionSettingTest {
         prefs.edit().putString("me_coverTransition", "FUTURE").apply()
         MotionEffects.load()
         assertEquals(CoverTransition.ZOOM, MotionEffects.coverTransition)
-        MotionEffects.coverTransition = CoverTransition.FADE
+        MotionEffects.coverTransition = CoverTransition.PUSH
         val preset = AnimStyle.exportJson()
         MotionEffects.reset()
         assertEquals(CoverTransition.ZOOM, MotionEffects.coverTransition)
@@ -88,6 +88,6 @@ class CoverTransitionSettingTest {
         AnimStyle.importJson("{}")
         AnimStyle.importJson("""{"coverTransition":"FUTURE"}""")
         MotionEffects.load()
-        assertEquals(CoverTransition.FADE, MotionEffects.coverTransition)
+        assertEquals(CoverTransition.PUSH, MotionEffects.coverTransition)
     }
 }
