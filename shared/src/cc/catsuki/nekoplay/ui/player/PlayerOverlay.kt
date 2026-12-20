@@ -134,6 +134,13 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         LaunchedEffect(t?.id) { t?.let { runCatching { LyricCache.get(it.id) } } }
         var showTr by remember { mutableStateOf(true) }
         val p = c
+        val visibility = this@AnimatedVisibility.transition
+        val opaque = nav.player && !motion.push && !customExp && p.page.alpha == 1f &&
+            visibility.currentState == EnterExitState.Visible && visibility.targetState == EnterExitState.Visible && !visibility.isRunning
+        DisposableEffect(motion, opaque) {
+            motion.opaque = opaque
+            onDispose { motion.opaque = false }
+        }
         val barDrag = remember { RootDrag() }; val coverDrag = remember { RootDrag() }
         fun release(vy: Float) {
             if (PlayerSheet.shouldClose(motion.dragPx, motion.height, vy)) nav.player = false

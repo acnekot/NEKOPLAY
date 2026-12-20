@@ -284,7 +284,7 @@ import kotlinx.coroutines.launch
     val full = Screen.short || YtmPanel.hidesTop()
     val motion = rememberPlayerMotion(nav)
     Box(modifier.fillMaxSize().then(if (motion.push && full) Modifier.clipToBounds() else Modifier)) {
-        Column(Modifier.fillMaxSize().pushBehind(motion, full)) {
+        Column(Modifier.fillMaxSize().playerBackground(motion, full)) {
             if (appBar) {
                 val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
                 AnimatedVisibility(!hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
@@ -292,7 +292,8 @@ import kotlinx.coroutines.launch
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                Box(Modifier.fillMaxSize().pushBehind(motion, !full), content = content)
+                // clipToBounds 会单独缓存内容层，全屏时也在这一层跳过重绘。推拉只平移一次。
+                Box(Modifier.fillMaxSize().playerBackground(motion, !full || !motion.push), content = content)
                 if (!full) PlayerOverlay(motion)
             }
         }

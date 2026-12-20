@@ -4,10 +4,13 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** 位移只在绘制时读取。手指直接更新位置，只有松手或切页才启动动画。 */
@@ -17,6 +20,7 @@ internal class PlayerMotion(private val scope: CoroutineScope, open: Boolean, va
     private var settling: Job? = null
     private var interactive = open
     var height by mutableFloatStateOf(1f)
+    var opaque by mutableStateOf(false)
     val dragPx get() = offset * height
     val closed get() = offset >= 1f
     val atTop get() = offset == 0f
@@ -63,7 +67,19 @@ internal class PlayerMotion(private val scope: CoroutineScope, open: Boolean, va
     return remember(nav, push) { PlayerMotion(scope, nav.player, push) }
 }
 
-internal fun Modifier.pushBehind(motion: PlayerMotion, active: Boolean): Modifier =
-    if (!motion.push || !active) this else graphicsLayer {
+/** 保留底页的布局和封面位置，只跳过被不透明播放页盖住的绘制。 */
+internal fun Modifier.playerBackground(motion: PlayerMotion, active: Boolean): Modifier = when {
+    !active -> this
+    motion.push -> graphicsLayer {
         translationY = motion.topPx(size.height) - size.height
     }
+    else -> drawWithContent {
+        when {
+            !motion.opaque -> drawContent()
+            motion.atTop -> Unit
+            // 微缩时两侧也会露出底页。
+            !PlayerSheet.on && MotionEffects.pageScale -> drawContent()
+            else -> clipRect(bottom = ceil(motion.topPx(size.height))) { this@drawWithContent.drawContent() }
+        }
+    }
+}

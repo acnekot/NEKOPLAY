@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -90,6 +94,8 @@ class PlayerCoverReturnTest {
         appBar: Boolean = style == 3 || style == 4,
         cover: String? = null,
         animStyle: Int = 2,
+        onDraw: (() -> Unit)? = null,
+        palette: Pal = Dark,
         run: Phone.() -> Unit,
     ) {
         TestEnv.init()
@@ -111,10 +117,10 @@ class PlayerCoverReturnTest {
         val nav = Nav().apply { player = initiallyOpen; this.lyrics = lyrics }
         var top = 0f
         val scene = ImageComposeScene(412, 860, Density(1f)) {
-            CompositionLocalProvider(LocalPal provides Dark.copy(ph = Color.Magenta), LocalNav provides nav) {
+            CompositionLocalProvider(LocalPal provides palette.copy(ph = Color.Magenta), LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(Color.White)) {
                     PhonePlayerFrame(nav, appBar = appBar) {
-                        Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { top = it.positionInRoot().y }) {
+                        Box(Modifier.fillMaxSize().drawBehind { onDraw?.invoke() }.clipToBounds().onGloballyPositioned { top = it.positionInRoot().y }) {
                             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) { MiniBar() }
                             if (mode == CoverTransition.PUSH) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Green))
                         }
@@ -349,6 +355,39 @@ class PlayerCoverReturnTest {
     }
 
     @Test fun disablingAllMotionOverridesPush() = verifyTransition(1, CoverTransition.PUSH, off = true)
+
+    @Test fun translucentPlayerStillPaintsThePageBehindIt() {
+        var draws = 0
+        var tick by mutableIntStateOf(0)
+        phone(0, onDraw = { draws += tick }, palette = Dark.copy(page = Dark.page.copy(alpha = .6f))) {
+            advance(40)
+            tick = 1
+            advance(3)
+            assertTrue(draws > 0, "半透明皮肤仍须显示底页")
+        }
+    }
+
+    @Test fun opaquePlayerSkipsCoveredPageButPaintsItAgainAtFirstPull() {
+        for (style in listOf(1, 3, 4)) {
+            var draws = 0
+            var tick by mutableIntStateOf(0)
+            phone(style, initiallyOpen = false, onDraw = { draws += tick }) {
+                tick = 1
+                advance(3)
+                assertTrue(draws > 0)
+                tap(76f, 830f)
+                advance(44)
+                val before = draws
+                tick = 2
+                advance(3)
+                assertEquals(before, draws, "播放页完全遮住底页时不应继续绘制底页，样式 $style")
+                touch(PointerEventType.Press, 206f, 180f)
+                touch(PointerEventType.Move, 206f, 242f)
+                assertTrue(draws > before, "下拉露出底页时要立刻恢复绘制")
+                touch(PointerEventType.Release, 206f, 242f)
+            }
+        }
+    }
 
     @Test fun fadeFollowsTheSameSettingForOpenArrowAndPull() {
         for (style in listOf(1, 3, 4)) verifyTransition(style, CoverTransition.FADE)
