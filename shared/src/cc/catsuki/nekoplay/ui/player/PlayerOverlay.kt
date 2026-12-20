@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -131,7 +132,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         val ltState = animateFloatAsState(if (nav.lyrics) 1f else 0f, spF, label = "ly")
         val showBigTitle by remember { derivedStateOf { ltState.value < .45f } }
         val showSmallTitle by remember { derivedStateOf { ltState.value > .75f } }
-        LaunchedEffect(t?.id) { t?.let { runCatching { LyricCache.get(it.id) } } }
+        val lyrics = rememberPlayerLyrics(t?.id, ltState)
         var showTr by remember { mutableStateOf(true) }
         val p = c
         val visibility = this@AnimatedVisibility.transition
@@ -147,6 +148,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             else motion.rebound()
         }
         val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP; val ytmOn = PlayerLayout.ytm && !wideP; val spOn = PlayerLayout.spotify && !wideP
+        val spScroll = if (spOn && t != null) rememberScrollState() else null
         // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动；YT Music 样式上划是拉开播放队列
         val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics && !ytmOn && !spOn
         val openCm: () -> Unit = { Now.state.value.current?.let { nav.comments = it } }
@@ -163,6 +165,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         // 下拉收起的手势挂在平移层外面，手指坐标不跟着页面挪
         Box(Modifier.fillMaxSize().swipeUpOpen(swipeCm, onOpen = openCm).pullToClose(sheet && !wideP && !nav.lyrics && !(ytmOn && YtmPanel.open) && !spOn,
             motion::moveBy, ::release)
+            .then(if (spScroll != null) Modifier.spPull(nav, spScroll, motion, ::release) else Modifier)
             .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
             val dv = motion.topPx(size.height)
             translationY = dv
@@ -173,7 +176,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!coverOn && !ytmOn && !spOn) BgLayer()
             val artwork = if (zoom) t?.cover?.let { remember(it) { PlayerArtwork(it) } } else null
-            CompositionLocalProvider(LocalPlayerArtwork provides artwork) {
+            CompositionLocalProvider(LocalPlayerArtwork provides artwork, LocalPlayerLyrics provides lyrics) {
             // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
@@ -204,8 +207,13 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 // 宽窗口（PC / 平板横屏）：左边封面 + 信息 + 控制，右边歌词
                 if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }
                 if (coverOn) { Box(Modifier.weight(1f).fillMaxWidth()) { CoverPlayerBody(t, st, showTr, { ltState.value }) { showTr = !showTr } }; return@Column }
-                if (ytmOn || spOn) { val pull: (Float) -> Unit = motion::moveBy; Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (spOn) SpPlayerBody(t, st, showTr, { ltState.value }, pull, ::release) { showTr = !showTr } else YtmPlayerBody(t, st, showTr, { ltState.value }, pull, ::release) { showTr = !showTr } }; return@Column }
+                if (ytmOn || spScroll != null) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        if (spScroll != null) SpPlayerBody(t, st, showTr, { ltState.value }, spScroll) { showTr = !showTr }
+                        else YtmPlayerBody(t, st, showTr, { ltState.value }, motion::moveBy, ::release) { showTr = !showTr }
+                    }
+                    return@Column
+                }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     val d = LocalDensity.current
                     val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f); val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
@@ -221,7 +229,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     val coverDp = with(d) { coverNow.toDp() }
                     val discAngle = if (PlayerLayout.disc) rememberDiscAngle(st.playing) else null
                     // 歌词列
-                    // 歌词一直挂着（封面页时透明、不接收点击）：切到歌词页时已经排好版、停在当前句，不会先闪一下再跳
+                    // 保留整块上划热区，切到歌词时才排版正文
                     Box(Modifier.fillMaxWidth().height(with(d) { (free - 68 * dp).coerceAtLeast(0f).toDp() }).offset(y = 68.dp).skinNode("player.lyrics")
                         .graphicsLayer { alpha = ((ltState.value - .7f) / .3f).coerceIn(0f, 1f).let { it * it } }
                         .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(swipeCm, catchAll = true, onOpen = openCm))) {
@@ -391,7 +399,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     NavLabel("QUEUE", p.k, Modifier.weight(1f))
                     IconHit(NIcons.close) { nav.side = 0 }
                 }
-                Box(Modifier.weight(1f)) { QueueList(st) }
+                Box(Modifier.weight(1f)) { QueueList(st, transition.currentState == EnterExitState.PreEnter) }
             }
         }
     }

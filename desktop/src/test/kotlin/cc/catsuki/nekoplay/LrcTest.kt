@@ -50,6 +50,14 @@ class LrcTest {
         assertEquals("再见", l[2].text)
     }
 
+    @Test fun yrcTranslationTiesPreferTheFirstEarlierEntry() {
+        val times = listOf(1000, 2000, 3000, 3001, 4200, 5499, 5500)
+        val yrc = times.reversed().joinToString("\n") { "[$it,100]($it,100,0)字" }
+        val tr = "[00:04]乙\n[00:02]甲\n[00:02]同一时间的第二条\n[00:03]  "
+        val lines = Lrc.parseYrc(yrc, tr)
+        assertEquals(listOf("甲", "甲", "甲", "乙", "乙", "乙", null), lines.map { it.tr })
+    }
+
     @Test fun indexAtFindsCurrentLine() {
         val lines = listOf(LyricLine(0, "a", null), LyricLine(1000, "b", null), LyricLine(2000, "c", null))
         assertEquals(0, Lrc.indexAt(lines, 500))

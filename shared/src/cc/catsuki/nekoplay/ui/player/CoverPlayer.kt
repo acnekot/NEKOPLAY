@@ -165,7 +165,7 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
                 }) {
                 Cover(t.cover, side, t.title, border = false, useThumbnail = true)
             }
-            // 歌词一直挂着，封面状态下透明且不接收点击
+            // 封面状态下保留上划热区，淡出结束后卸载歌词
             Box(Modifier.fillMaxSize().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
                 .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(UiPref.swipeComments, catchAll = true) {
                     // 封面页往上划打开评论区：这层吞掉了落在歌词上的触摸，所以由它自己认上划（PlayerSheet.kt）

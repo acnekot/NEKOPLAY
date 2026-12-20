@@ -47,6 +47,9 @@ object Lrc {
             val m = yLine.find(line) ?: return@mapNotNull null
             Triple(m.groupValues[1].toLongOrNull() ?: return@mapNotNull null, m.groupValues[2].toLongOrNull() ?: 0L, line.substring(m.range.last + 1))
         }.sortedBy { it.first }
+        // 原文和译文已按时间排好，只需比较两侧的译文，等距时选较早的那条。
+        var next = 0
+        var before: Pair<Long, String>? = null
         for ((t, d, body) in rows) {
             val ms = yWord.findAll(body).toList()
             val words = ms.mapIndexed { i, w ->
@@ -57,7 +60,17 @@ object Lrc {
             if (text.isBlank()) continue
             // 和上一句之间空了 6 秒以上：插一个间奏点
             if (out.isNotEmpty() && t - lastEnd > 6000) out += LyricLine(lastEnd, "", null)
-            val trT = trList.minByOrNull { kotlin.math.abs(it.first - t) }?.takeIf { kotlin.math.abs(it.first - t) < 1500 }?.second
+            while (next < trList.size && trList[next].first < t) {
+                val item = trList[next++]
+                if (item.first != before?.first) before = item // 同一时刻保留第一条非空译文
+            }
+            val after = trList.getOrNull(next)
+            val nearest = when {
+                before == null -> after
+                after == null || t - before.first <= after.first - t -> before
+                else -> after
+            }
+            val trT = nearest?.takeIf { kotlin.math.abs(it.first - t) < 1500 }?.second
             out += LyricLine(t, text, trT, words)
             lastEnd = t + d
         }

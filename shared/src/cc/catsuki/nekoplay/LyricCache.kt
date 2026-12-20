@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 歌词缓存（最近 30 首）。
@@ -38,19 +39,21 @@ object LyricCache {
     private fun parse(d: LyricData) = d.yrc?.let { Lrc.parseYrc(it, d.tr) }?.takeIf { it.isNotEmpty() } ?: Lrc.parse(d.lrc, d.tr)
 
     suspend fun get(id: String): List<LyricLine> = peek(id) ?: run {
-        val raw: LyricData? = when {
+        val raw = when {
             // 本地音乐：读同名 .lrc
-            id.startsWith("local:") -> runCatching {
-                val f = java.io.File(java.net.URI(LocalMusic.byId(id)?.src))
-                java.io.File(f.parentFile, f.nameWithoutExtension + ".lrc").takeIf { it.exists() }?.readText()
-            }.getOrNull()?.let { LyricData(it, null, null) }
+            id.startsWith("local:") -> withContext(Dispatchers.IO) {
+                runCatching {
+                    val f = java.io.File(java.net.URI(LocalMusic.byId(id)?.src))
+                    java.io.File(f.parentFile, f.nameWithoutExtension + ".lrc").takeIf { it.exists() }?.readText()
+                }.getOrNull()?.let { LyricData(it, null, null) }
+            }
             id.startsWith("dav:") -> DavMusic.lyric(id)?.let { LyricData(it, null, null) }
             else -> SourceApi.lyricRaw(id)
-        }
-        val l = raw?.let { parse(it) } ?: emptyList()
-        if (raw != null) put(id, l)
-        if (raw != null && l.isNotEmpty()) transformLater(id, raw)
-        l
+        } ?: return@run emptyList()
+        val lines = withContext(Dispatchers.Default) { parse(raw) }
+        put(id, lines)
+        if (lines.isNotEmpty()) transformLater(id, raw)
+        lines
     }
 
     private fun transformLater(id: String, raw: LyricData) {

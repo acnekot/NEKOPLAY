@@ -52,6 +52,14 @@ internal class LyricScroll(private val n: Int, private val scope: CoroutineScope
         shown[i].floatValue = v
     }
 
+    /** 跨屏跳转只在落点附近滑入，避免弹簧跨过一长段未排版的歌词时画面空白。 */
+    fun prepareSeek(current: Int, target: Float, viewport: Float) {
+        val delta = pos[current.coerceIn(pos.indices)] - target
+        if (abs(delta) <= viewport * .7f) return
+        val start = target + delta.coerceIn(-viewport * .2f, viewport * .2f)
+        for (i in pos.indices) snap(i, start)
+    }
+
     /** 滚到 [target]：在动的行带着现在的速度转向，静止的行先等 [waitMs] 再起步 */
     fun go(i: Int, target: Float, s: LyricSpring, waitMs: Long) {
         if (dst[i] == target && (live[i] || pos[i] == target)) return
