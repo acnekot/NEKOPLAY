@@ -37,6 +37,7 @@ class CoverPlayerTest {
 
     @Test fun heartbeatMarksRecommended(): Unit = runBlocking {
         TestEnv.init()
+        Store.init()
         val s = Plugins.importAll("""
             // @id _hbrec
             // @name HB Rec

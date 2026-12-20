@@ -39,17 +39,23 @@ internal fun coverPal(bg: Color) = Dark.copy(
     if (!PlayerLayout.tinted || Screen.wide) { content(); return }
     val url by remember { Now.state.map { it.current?.cover }.distinctUntilChanged() }.collectAsState(Now.state.value.current?.cover)
     var seed by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(url, Monet.algo) { seed = url?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
+    LaunchedEffect(url, Monet.algo) { seed = url?.let { Monet.fromCover(it) } }
     val ytm = PlayerLayout.ytm
     // Spotify 样式：深浅跟全局主题，深色版用近黑底色，歌词卡从封面取色
     val outer = c; val sp = PlayerLayout.spotify
     val fallback = Color(if (sp) (if (outer.dark) 0xFF3A3A3A else 0xFFE4E4E4) else if (ytm) 0xFF242424 else 0xFF1C2030)
-    val bg by animateColorAsState(seed?.let { if (sp) spTop(it, outer.dark) else if (ytm) ytmBg(it) else coverBg(it) } ?: fallback, tween(700), label = "coverBg")
+    val dark = outer.dark
+    val target = remember(seed, Monet.algo, sp, ytm, dark) {
+        seed?.let { if (sp) spTop(it, dark) else if (ytm) ytmBg(it) else coverBg(it) } ?: fallback
+    }
+    val bg by animateColorAsState(target, tween(700), label = "coverBg")
     SideEffect { CoverTint.bg = bg }
     if (sp) {
         val base = if (outer.dark) Color(0xFF101010) else outer.page
         val accent = if (outer.dark) Color(0xFF1ED760) else Color(0xFF087638)
-        val lyric = seed?.let { Color(ColorPick.tone(it, if (outer.dark) .37 else .87, 1.35, maxC = .16)) }
+        val lyric = remember(seed, dark) {
+            seed?.let { Color(ColorPick.tone(it, if (dark) .37 else .87, 1.35, maxC = .16)) }
+        }
         val colors = SpColors(base, accent, bg, outer.dark, lyric)
         CompositionLocalProvider(LocalPal provides spPal(bg, outer.dark), LocalSp provides colors, content = content)
     } else CompositionLocalProvider(LocalPal provides coverPal(bg), content = content)
@@ -71,14 +77,28 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
     CompositionLocalProvider(LocalPal provides base.copy(k = k)) { content(androidx.compose.ui.graphics.lerp(bar, tint, f)) }
 }
 
+internal fun QueueSrc.displayName(): String = when (kind) {
+    "d" -> if (sub == "daily") tr("每日推荐") else name
+    "home", "style", "local", "dl", "stats", "history", "other" -> tr(name)
+    else -> name
+}
+
+@Composable internal fun playerSource(st: PlayState): QueueSrc? {
+    if (st.fm || st.mode == Mode.HEARTBEAT) return null
+    val remote by remember { Remote.active.map { it != null }.distinctUntilChanged() }.collectAsState(Now.remote)
+    if (remote) return null
+    val src by QueueHistory.current.collectAsState()
+    return src?.takeIf { it.name.isNotBlank() && QueueHistory.owns(st) }
+}
+
 /** 顶栏标题：心动模式显示「我喜欢的音乐 · 心动推荐」 */
 @Composable fun coverTitle(st: PlayState): String {
-    val pls by Store.playlists.collectAsState()
-    return when {
-        st.mode == Mode.HEARTBEAT -> Heartbeat.likedFor(st.current).let { id -> pls.firstOrNull { it.id == id }?.name?.let { "$it · " }.orEmpty() } + tr("心动推荐")
-        st.fm -> tr("私人 FM")
-        else -> tr("正在播放")
+    if (st.mode == Mode.HEARTBEAT) {
+        val pls by Store.playlists.collectAsState()
+        return Heartbeat.likedFor(st.current).let { id -> pls.firstOrNull { it.id == id }?.name?.let { "$it · " }.orEmpty() } + tr("心动推荐")
     }
+    if (st.fm) return tr("私人 FM")
+    return playerSource(st)?.displayName() ?: tr("正在播放")
 }
 
 /** 顶栏标题换字：旧的往上淡出、新的从下面淡入（只在绘制层读进度） */
@@ -116,8 +136,8 @@ internal val COVER_LIFT = 24.dp
  * 长按挂在跑马灯外层：press 按下时会往自己的修饰链里插一层 graphicsLayer，
  * 以前 press 挂在 basicMarquee 里面，按下（长按复制）时整个进程栈溢出闪退（桌面测试里复现过：Linux SIGSEGV、Windows 0xC00000FD）。
  */
-@Composable internal fun CoverMarqueeTitle(title: String, onCopy: () -> Unit) =
-    Box(Modifier.press(onLong = onCopy) {}) { T(title, 21, c.k, 800, modifier = Modifier.basicMarquee()) }
+@Composable internal fun CoverMarqueeTitle(title: String, onMore: () -> Unit, onCopy: () -> Unit) =
+    Box(Modifier.press(onLong = onCopy, onClick = onMore)) { T(title, 21, c.k, 800, modifier = Modifier.basicMarquee()) }
 
 internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg, .14f to bg.copy(alpha = 0f), .6f to bg.copy(alpha = 0f), 1f to bg)
 
@@ -157,8 +177,8 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
         // 歌名 + 歌手，右边喜欢 / 评论
         Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                CoverMarqueeTitle(t.title) { copy(t.title, "歌名") }
-                Row(Modifier.padding(top = 4.dp).press { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
+                CoverMarqueeTitle(t.title, { playerMore(nav, t) }) { copy(t.title, "歌名") }
+                Row(Modifier.padding(top = 4.dp).press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
                     T(playbackArtist(t.artist, st.playbackBadge), 15, p.s, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 14.dp, p.s)
                 }

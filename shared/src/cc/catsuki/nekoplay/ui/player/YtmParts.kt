@@ -122,10 +122,7 @@ private val YtmDim = Color.White.copy(alpha = .6f)
 }
 
 /** 队列从哪来：歌单 / 专辑名，没记来源时写「接下来播放」 */
-@Composable private fun queueName(st: PlayState): String {
-    val src by QueueHistory.current.collectAsState()
-    return src?.name?.takeIf { !st.fm && QueueHistory.owns(st) } ?: tr("接下来播放")
-}
+@Composable private fun queueName(st: PlayState): String = playerSource(st)?.displayName() ?: tr("接下来播放")
 
 /** 底部抓手 + 队列来源名；labelAlpha 跟着拉开进度淡出 */
 @Composable internal fun YtmGrip(st: PlayState, labelAlpha: () -> Float) {

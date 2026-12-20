@@ -30,17 +30,18 @@ internal const val SP_CHECK = "s2.6|M6 12.5l4 4 8-9"
 
 /** 顶栏中间两行：上面「播放自专辑」这类来源说明，下面来源名；没记来源时写「正在播放」和专辑名 */
 @Composable internal fun spSource(t: Track, st: PlayState): Pair<String, String> {
-    val src by QueueHistory.current.collectAsState()
-    val s = src?.takeIf { !st.fm && st.mode != Mode.HEARTBEAT && !Now.remote && QueueHistory.owns(st) }
-    return when {
-        st.fm || st.mode == Mode.HEARTBEAT -> tr("正在播放") to coverTitle(st)
-        s?.kind == "album" -> tr("播放自专辑") to s.name
-        s?.kind == "d" -> tr("播放自歌单") to s.name
-        s?.kind == "artist" -> tr("播放自歌手") to s.name
-        s != null -> tr("正在播放") to s.name
-        else -> tr("正在播放") to t.album
-    }
+    if (st.fm || st.mode == Mode.HEARTBEAT) return tr("正在播放") to coverTitle(st)
+    return sourceCaption(playerSource(st), t.album)
 }
+
+internal fun sourceCaption(s: QueueSrc?, album: String): Pair<String, String> =
+    when {
+        s?.kind == "album" -> tr("播放自专辑") to s.name
+        s?.kind == "d" && s.sub != "daily" -> tr("播放自歌单") to s.name
+        s?.kind == "artist" -> tr("播放自歌手") to s.name
+        s != null -> tr("正在播放") to s.displayName()
+        else -> tr("正在播放") to album
+    }
 
 /** 顶栏：收起 / 来源 / 更多 */
 @Composable internal fun SpTopBar(t: Track, st: PlayState) {
@@ -184,8 +185,8 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
 @Composable internal fun SpThinBar(durMs: Long, modifier: Modifier = Modifier) {
     val p = c
     val pos by Now.position.collectAsState()
-    val f = (pos.toFloat() / durMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
     Box(modifier.fillMaxWidth().height(2.dp).drawBehind {
+        val f = if (durMs > 0) (pos.toFloat() / durMs).coerceIn(0f, 1f) else 0f
         drawRect(p.l2); drawRect(p.k, size = Size(size.width * f, size.height))
     })
 }
@@ -197,7 +198,7 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
         Spacer(Modifier.height(top))
         Row(Modifier.fillMaxWidth().height(60.dp).press { onTap() }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp))) { Cover(t.cover, 40.dp, t.title, border = false) }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { T(t.title, 14, p.k, 700); T(t.artist, 12, p.s) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { T(t.title, 14, p.k, 700); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s) }
             SpAddBtn(t, 24.dp)
             Box(Modifier.size(44.dp).press(.9f, true) { Ctl.toggle() }, contentAlignment = Alignment.Center) {
                 NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 24.dp, p.k)

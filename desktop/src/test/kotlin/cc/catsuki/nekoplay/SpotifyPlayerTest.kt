@@ -46,6 +46,17 @@ class SpotifyPlayerTest {
         pump(te, te + 32)
     }
 
+    @Test fun sourceCaptionsKeepCustomNamesAndDistinguishDailyMix() {
+        TestEnv.init()
+        val previous = I18n.code
+        try {
+            I18n.set(I18n.EN)
+            assertEquals(tr("正在播放") to tr("每日推荐"), sourceCaption(QueueSrc.DAILY, "Album"))
+            assertEquals(tr("播放自歌单") to "每日推荐", sourceCaption(QueueSrc("d", "1", "每日推荐", sub = "pl"), "Album"))
+            assertEquals(tr("正在播放") to "Album", sourceCaption(null, "Album"))
+        } finally { I18n.set(previous) }
+    }
+
     @Test fun shareOnlySungLinesAndCloseSheetBeforePlayer() {
         val lines = spSungLines(listOf("作曲：A", " ", "春", "夏", "秋", "冬").mapIndexed { i, s -> LyricLine(i * 1000L, s, null) })
         assertEquals("春\n夏\n秋", spExcerpt(lines, -1))

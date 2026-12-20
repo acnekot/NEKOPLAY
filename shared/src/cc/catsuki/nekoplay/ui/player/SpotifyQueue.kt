@@ -138,8 +138,7 @@ import kotlin.math.roundToInt
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(spCard(sp)).pointerInput(Unit) { detectTapGestures { } }) {
             SpHandle(onExpand = { expanded = true }) { SpPanel.queue = false }
             T(tr("队列"), 20, p.k, 800, modifier = Modifier.padding(horizontal = 20.dp))
-            val src by QueueHistory.current.collectAsState()
-            val srcName = src?.name?.takeIf { !st.fm && QueueHistory.owns(st) }
+            val srcName = playerSource(st)?.displayName()
             val cur = st.current
             val start = (st.index + 1).coerceIn(0, st.queue.size)
             val remote by Remote.active.collectAsState()
