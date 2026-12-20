@@ -107,7 +107,6 @@ val LocalLyricsActive = compositionLocalOf { true }
     var layoutRev by remember(l) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val scroll = remember(l) { LyricScroll(l.size, scope) }
-    val offs = scroll.offs
     var settled by remember(l) { mutableStateOf(false) }
     var lastCur by remember(l) { mutableIntStateOf(-1) }
     val readyState = remember(l) { mutableStateOf(false) } // 第一次排好位置之前先不显示，避免从顶部闪一下
@@ -117,7 +116,7 @@ val LocalLyricsActive = compositionLocalOf { true }
     LaunchedEffect(l, cur) {
         if (cur < 0) return@LaunchedEffect
         if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value || lyricInstant()) barIdx.snapTo(cur.toFloat())
-        else barIdx.animateTo(cur.toFloat(), lyricLineSpec(LyricPref.staggerMs, LyricPref.scrollMs))
+        else barIdx.animateTo(cur.toFloat(), lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec())
     }
     val gapDp = LyricPref.gap.dp
     val gap = with(LocalDensity.current) { gapDp.toPx() }
@@ -152,12 +151,12 @@ val LocalLyricsActive = compositionLocalOf { true }
         val first = (cur - 2).coerceAtLeast(0)
         val delta = cur - prevCur
         val useWave = stag > 0 && delta in 1..3
-        val spec = if (stag <= 0) lyricGlide(LyricPref.scrollMs) else lyricSpec(spring<Float>(if (useWave) .86f else .9f, Anim.stiff(if (useWave) 140f else 160f)))
+        val spec = if (stag <= 0) lyricGlide(LyricPref.scrollMs) else lyricWave(useWave)
         val mNow = manual.value
         val pad = vh * 0.5f
         for (i in l.indices) {
             val y = tops[i]
-            val curScreenY = y + offs[i].value + mNow
+            val curScreenY = y + scroll[i] + mNow
             val dstScreenY = y + target
             val visible = (curScreenY in -pad..(vh + pad)) || (dstScreenY in -pad..(vh + pad)) ||
                 (i in first..(cur + 12))
@@ -167,7 +166,7 @@ val LocalLyricsActive = compositionLocalOf { true }
         }
     }
     fun bounds() {
-        val s0 = offs.getOrNull(cur)?.targetValue ?: 0f
+        val s0 = if (cur in l.indices) scroll.target(cur) else 0f
         val maxTop = tops.maxOrNull() ?: 0f
         manual.updateBounds(-maxTop - s0, -s0)
     }
@@ -176,7 +175,7 @@ val LocalLyricsActive = compositionLocalOf { true }
         backJob = scope.launch {
             kotlinx.coroutines.delay(LyricPref.idleBackMs.toLong())
             browsing = false
-            manual.animateTo(0f, if (LyricPref.staggerMs <= 0) lyricGlide(LyricPref.scrollMs) else lyricSpec(spring<Float>(.9f, Anim.stiff(Spring.StiffnessLow))))
+            manual.animateTo(0f, if (LyricPref.staggerMs <= 0) lyricGlide(LyricPref.scrollMs).spec() else lyricSpec(spring<Float>(.9f, Anim.stiff(Spring.StiffnessLow))))
         }
     }
     val drag = androidx.compose.foundation.gestures.rememberDraggableState { dy -> scope.launch { manual.snapTo(manual.value + dy) } }
@@ -186,7 +185,7 @@ val LocalLyricsActive = compositionLocalOf { true }
             scope.launch {
                 val m = manual.value
                 if (m != 0f) {
-                    l.indices.forEach { offs[it].snapTo(offs[it].value + m) }
+                    l.indices.forEach { scroll.snap(it, scroll[it] + m) }
                     manual.snapTo(0f)
                     layoutRev++
                 }
@@ -222,7 +221,7 @@ val LocalLyricsActive = compositionLocalOf { true }
             .then(if (barOn) Modifier.drawBehind {
                 val a = barA.value; if (a <= .01f || l.isEmpty()) return@drawBehind
                 // 某一句（可以是两句之间）当前在屏幕上的中线：跟着每行自己的滚动和手动拖动
-                fun mid(i: Int) = tops[i] + offs[i].value + manual.value + rowH[i] / 2f
+                fun mid(i: Int) = tops[i] + scroll[i] + manual.value + rowH[i] / 2f
                 val f = barIdx.value.coerceIn(0f, l.lastIndex.toFloat()); val i0 = f.toInt(); val i1 = (i0 + 1).coerceAtMost(l.lastIndex)
                 val y = mid(i0) + (mid(i1) - mid(i0)) * (f - i0); val h = (LyricPref.size * 1.15f).dp.toPx()
                 drawRect(accent.copy(alpha = a), Offset(0f, y - h / 2f), Size(3.dp.toPx(), h))
@@ -240,7 +239,7 @@ val LocalLyricsActive = compositionLocalOf { true }
                     offset = offset,
                     sMax = sMax,
                     gapDp = gapDp,
-                    shift = { offs[i].value + manual.value },
+                    shift = { scroll[i] + manual.value },
                     visible = { readyState.value },
                     barOn = barOn,
                     onRowH = { rowH[i] = it },
@@ -288,7 +287,7 @@ val LocalLyricsActive = compositionLocalOf { true }
     val targetAlpha = if (browsing) (if (isCur) 1f else .7f) else if (LyricPref.style == 1) when (distBand) { 0 -> 1f; 1 -> .42f; 2 -> .28f; else -> .18f } else when (distBand) { 0 -> 1f; 1 -> .5f; 2 -> .36f; else -> .26f }
     // 亮度和放大跟着这一行的滚动一起起步、一起停稳，不会字先亮、过一会儿才开始挪
     val a = animateFloatAsState(targetAlpha, lyricSpec(spring<Float>(1f, Anim.stiff(260f))), label = "la")
-    val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, lyricLineSpec(LyricPref.staggerMs, LyricPref.scrollMs), label = "lz")
+    val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec(), label = "lz")
     val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur
     Box(Modifier.fillMaxWidth()
         .onPlaced { onPlacedY(it.positionInParent().y) }
