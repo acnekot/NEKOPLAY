@@ -55,17 +55,15 @@ internal fun spCredits(t: Track, lines: List<LyricLine>?): List<SpCredit> {
 }
 
 /** 封面色的歌词卡：跟随播放滚动，只突出当前句；点卡片或右上角展开成全屏歌词 */
-@Composable internal fun SpLyricsCard(t: Track) {
+@Composable internal fun SpLyricsCard(id: String, l: List<LyricLine>, index: State<Int>) {
     val nav = LocalNav.current
     val sp = LocalSp.current
     val p = c
-    val lines by rememberLyricLines(t.id)
-    val l = remember(lines) { spSungLines(lines) }
     if (l.isEmpty()) return
-    val i by spLyricIndex(t, l)
+    val i by index
     val list = rememberLazyListState()
     val offset = with(LocalDensity.current) { 90.dp.roundToPx() }
-    LaunchedEffect(t.id, l, i, offset) {
+    LaunchedEffect(id, l, i, offset) {
         val target = i.coerceAtLeast(0)
         if (AnimStyle.off || kotlin.math.abs(target - list.firstVisibleItemIndex) > 5) list.scrollToItem(target, -offset)
         else list.animateScrollToItem(target, -offset)

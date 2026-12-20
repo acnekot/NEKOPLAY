@@ -131,7 +131,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         val ltState = animateFloatAsState(if (nav.lyrics) 1f else 0f, spF, label = "ly")
         val showBigTitle by remember { derivedStateOf { ltState.value < .45f } }
         val showSmallTitle by remember { derivedStateOf { ltState.value > .75f } }
-        LaunchedEffect(t?.id) { t?.let { runCatching { LyricCache.get(it.id) } } }
+        val lyrics = rememberPlayerLyrics(t?.id, ltState)
         var showTr by remember { mutableStateOf(true) }
         val p = c
         val visibility = this@AnimatedVisibility.transition
@@ -173,7 +173,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!coverOn && !ytmOn && !spOn) BgLayer()
             val artwork = if (zoom) t?.cover?.let { remember(it) { PlayerArtwork(it) } } else null
-            CompositionLocalProvider(LocalPlayerArtwork provides artwork) {
+            CompositionLocalProvider(LocalPlayerArtwork provides artwork, LocalPlayerLyrics provides lyrics) {
             // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
@@ -221,7 +221,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     val coverDp = with(d) { coverNow.toDp() }
                     val discAngle = if (PlayerLayout.disc) rememberDiscAngle(st.playing) else null
                     // 歌词列
-                    // 歌词一直挂着（封面页时透明、不接收点击）：切到歌词页时已经排好版、停在当前句，不会先闪一下再跳
+                    // 保留整块上划热区，切到歌词时才排版正文
                     Box(Modifier.fillMaxWidth().height(with(d) { (free - 68 * dp).coerceAtLeast(0f).toDp() }).offset(y = 68.dp).skinNode("player.lyrics")
                         .graphicsLayer { alpha = ((ltState.value - .7f) / .3f).coerceIn(0f, 1f).let { it * it } }
                         .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(swipeCm, catchAll = true, onOpen = openCm))) {

@@ -140,7 +140,7 @@ private fun LazyListState.row(index: Int): LazyListItemInfo? = layoutInfo.visibl
             items(lines.size) { i ->
                 val line = lines[i]
                 LyricLineItem(line, lines.getOrNull(i + 1)?.t ?: (line.t + 5000), abs(i - cur).coerceAtMost(6),
-                    browsing, center, showTr, offset, scale, gap, { shift(i) }, { ready }, bar, {}, {}, copy, seek)
+                    browsing, center, showTr, offset, scale, gap, { shift(i) }, { ready }, bar, copy, seek)
             }
         }
     }

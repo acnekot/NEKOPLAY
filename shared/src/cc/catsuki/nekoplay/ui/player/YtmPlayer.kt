@@ -163,8 +163,9 @@ internal fun Modifier.ytmDrag(
             val mainAlpha: () -> Float = { lyA() * (1f - f() * 1.6f).coerceIn(0f, 1f) }
             val lift: () -> Float = { f() * g.range2 }
 
-            // 歌词页一直挂着（平时在最下层、透明）：切过去时已经排好版
-            Box(Modifier.fillMaxSize().zIndex(if (nav.lyrics) 5f else 0f).graphicsLayer { alpha = ((lt() - .3f) / .7f).coerceIn(0f, 1f) }
+            // 等歌词页完全淡出再卸载，封面页不需要额外的迷你播放栏和翻译按钮。
+            val lyricsVisible by remember { derivedStateOf { lt() > .3f } }
+            if (nav.lyrics || lyricsVisible) Box(Modifier.fillMaxSize().zIndex(if (nav.lyrics) 5f else 0f).graphicsLayer { alpha = ((lt() - .3f) / .7f).coerceIn(0f, 1f) }
                 .then(if (nav.lyrics) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier)) {
                 YtmLyricsPage(t, st, showTr, topDp, toggleTr)
             }

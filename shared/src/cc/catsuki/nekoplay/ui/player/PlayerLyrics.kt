@@ -26,8 +26,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -36,9 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -48,9 +44,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-// ======================= 迷你播放条 =======================
 /** 取歌词并跟着后台插件处理（如翻译）的结果自动换新：先出原文，译文好了再刷上 */
 @Composable fun rememberLyricLines(id: String?): State<List<LyricLine>?> {
+    LocalPlayerLyrics.current?.let { if (it.id == id) return it.lines }
     val st = remember(id) { mutableStateOf(id?.let { LyricCache.peek(it) }) }
     LaunchedEffect(id) {
         if (id == null) return@LaunchedEffect
@@ -60,11 +56,14 @@ import kotlinx.coroutines.launch
     return st
 }
 
-/** 歌词是否看得见（封面页时歌词透明挂在后面） */
+/** 淡出时保留最后一帧的歌词，但停止逐字计时。 */
 val LocalLyricsActive = compositionLocalOf { true }
 
-@Composable fun Lyrics(t: Track, showTr: Boolean, active: Boolean = true, extraAbove: androidx.compose.ui.unit.Dp = 0.dp, onBlank: (() -> Unit)? = null) =
+@Composable fun Lyrics(t: Track, showTr: Boolean, active: Boolean = true, extraAbove: androidx.compose.ui.unit.Dp = 0.dp, onBlank: (() -> Unit)? = null) {
+    // 打开封面只预取数据。切到歌词立即排版，返回时保留到动画结束，避免渐隐中途消失。
+    if (!active && LocalPlayerLyrics.current?.showing?.value != true) return
     CompositionLocalProvider(LocalLyricsActive provides active) { LyricsBody(t, showTr, active, extraAbove, onBlank) }
+}
 
 @Composable private fun LyricsBody(t: Track, showTr: Boolean, active: Boolean, extraAbove: androidx.compose.ui.unit.Dp, onBlank: (() -> Unit)?) {
     // 按歌重建状态：缓存里有就直接显示，没有才去拉
@@ -80,9 +79,7 @@ val LocalLyricsActive = compositionLocalOf { true }
     val offset = LyricOffset.of(t.id)
     // 只在当前句索引变化时才重组整份歌词列表，避免每 50ms 重组上百行
     // 投放设备报不出可靠进度时不高亮任何一句（#143）
-    val cur by remember(l, offset) {
-        kotlinx.coroutines.flow.combine(Now.position, Now.posKnown) { pos, known -> if (known) Lrc.indexAt(l, pos + offset) else -1 }.distinctUntilChanged()
-    }.collectAsState(if (Now.posKnown.value) Lrc.indexAt(l, Now.position.value + offset) else -1)
+    val cur by rememberLyricIndex(l, offset)
     val extraPx = with(LocalDensity.current) { extraAbove.roundToPx() }
     if (LyricPref.style == 3) AmllLyricsFlow(l, cur, showTr, offset, onBlank, extraPx)
     else LyricsFlow(l, cur, showTr, offset, onBlank, extraPx)
@@ -101,8 +98,8 @@ val LocalLyricsActive = compositionLocalOf { true }
         return
     }
     val copy = rememberCopy()
-    val tops = remember(l) { FloatArray(l.size) { -1f } }
-    var measuredCount by remember(l) { mutableIntStateOf(0) }
+    val rows = rememberLyricRows(l)
+    val tops = rows.tops
     var readyMeasured by remember(l) { mutableStateOf(false) }
     var layoutRev by remember(l) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -111,7 +108,6 @@ val LocalLyricsActive = compositionLocalOf { true }
     var lastCur by remember(l) { mutableIntStateOf(-1) }
     val readyState = remember(l) { mutableStateOf(false) } // 第一次排好位置之前先不显示，避免从顶部闪一下
     // 当前句指示条：整页共用一根，位置按「第几句」做动画，换句时从上一句滑到新一句；跳得远就直接过去
-    val rowH = remember(l) { FloatArray(l.size) }
     val barIdx = remember(l) { Animatable(cur.toFloat()) }
     LaunchedEffect(l, cur) {
         if (cur < 0) return@LaunchedEffect
@@ -119,7 +115,7 @@ val LocalLyricsActive = compositionLocalOf { true }
         else barIdx.animateTo(cur.toFloat(), lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec())
     }
     val gapDp = LyricPref.gap.dp
-    val gap = with(LocalDensity.current) { gapDp.toPx() }
+    val gap = with(LocalDensity.current) { gapDp.roundToPx().toFloat() }
     var fullHeight by remember { mutableIntStateOf(0) }
     val vh = (fullHeight - extraPx).toFloat()
     val density = LocalDensity.current.density
@@ -134,13 +130,13 @@ val LocalLyricsActive = compositionLocalOf { true }
     // 当前句的停靠位置按设置来：顶部 / 第二行（保留上一句）/ 偏上 / 居中
     LaunchedEffect(cur, readyMeasured, layoutRev, vh, LyricPref.anchor, LyricPref.align, LyricPref.style, LyricPref.scrollMs, LyricPref.staggerMs, LyricPref.gap, LyricPref.size, showTr) {
         if (!readyMeasured || vh <= 0f) return@LaunchedEffect
-        val top = tops.getOrElse(cur) { 0f }
-        val lineH = (tops.getOrNull(cur + 1)?.let { it - top - gap } ?: (LyricPref.size * 1.6f * density)).coerceAtLeast(10f)
+        val top = tops.getOrElse(cur) { tops.first() }
+        val lineH = rows.lineHeight(cur.coerceAtLeast(0), gap).coerceAtLeast(10f)
         val target = when (LyricPref.anchor) {
             0 -> lineH * (LyricPref.activeScale.coerceIn(1f, 1.35f) - 1f) / 2f + 4f * density - top
             2 -> vh * .28f - top
             3 -> vh * .5f - lineH / 2 - top
-            else -> -(if (cur > 0) tops[cur - 1] else 0f)
+            else -> -tops[(cur - 1).coerceAtLeast(0)]
         }
         val prevCur = lastCur
         val isFirst = !settled
@@ -150,6 +146,7 @@ val LocalLyricsActive = compositionLocalOf { true }
         val stag = LyricPref.staggerMs
         val first = (cur - 2).coerceAtLeast(0)
         val delta = cur - prevCur
+        if (kotlin.math.abs(delta) > 3) scroll.prepareSeek(cur, target, vh)
         val useWave = stag > 0 && delta in 1..3
         val spec = if (stag <= 0) lyricGlide(LyricPref.scrollMs) else lyricWave(useWave)
         val mNow = manual.value
@@ -166,15 +163,16 @@ val LocalLyricsActive = compositionLocalOf { true }
         }
     }
     fun bounds() {
-        val s0 = if (cur in l.indices) scroll.target(cur) else 0f
-        val maxTop = tops.maxOrNull() ?: 0f
-        manual.updateBounds(-maxTop - s0, -s0)
+        val s0 = scroll.target(cur.coerceIn(l.indices))
+        manual.updateBounds((-tops.last() - s0).coerceAtMost(0f), (-tops.first() - s0).coerceAtLeast(0f))
     }
     fun scheduleBack() {
         backJob?.cancel()
         backJob = scope.launch {
             kotlinx.coroutines.delay(LyricPref.idleBackMs.toLong())
             browsing = false
+            // 拖动时新量到的行高可能改变当前句的位置，回弹前重新计算停靠点。
+            layoutRev++
             manual.animateTo(0f, if (LyricPref.staggerMs <= 0) lyricGlide(LyricPref.scrollMs).spec() else lyricSpec(spring<Float>(.9f, Anim.stiff(Spring.StiffnessLow))))
         }
     }
@@ -215,50 +213,37 @@ val LocalLyricsActive = compositionLocalOf { true }
         .draggable(drag, androidx.compose.foundation.gestures.Orientation.Vertical,
             onDragStarted = { backJob?.cancel(); browsing = true; bounds(); manual.stop() },
             onDragStopped = { v -> scope.launch { manual.animateDecay(v, androidx.compose.animation.core.exponentialDecay(.6f)) }; scheduleBack() })) {
-        key(l) {
-        Column(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, extraPx) }
-            .wrapContentHeight(Alignment.Top, unbounded = true).padding(start = 22.dp, end = LYRIC_END_PAD.dp, top = 8.dp)
-            .then(if (barOn) Modifier.drawBehind {
-                val a = barA.value; if (a <= .01f || l.isEmpty()) return@drawBehind
-                // 某一句（可以是两句之间）当前在屏幕上的中线：跟着每行自己的滚动和手动拖动
-                fun mid(i: Int) = tops[i] + scroll[i] + manual.value + rowH[i] / 2f
-                val f = barIdx.value.coerceIn(0f, l.lastIndex.toFloat()); val i0 = f.toInt(); val i1 = (i0 + 1).coerceAtMost(l.lastIndex)
-                val y = mid(i0) + (mid(i1) - mid(i0)) * (f - i0); val h = (LyricPref.size * 1.15f).dp.toPx()
-                drawRect(accent.copy(alpha = a), Offset(0f, y - h / 2f), Size(3.dp.toPx(), h))
-            } else Modifier)) {
-            val sMax = LyricPref.activeScale.coerceIn(1f, 1.35f)
-            l.forEachIndexed { i, line ->
-                val distBand = kotlin.math.abs(i - cur).coerceAtMost(6)
-                LyricLineItem(
-                    line = line,
-                    nextTime = l.getOrNull(i + 1)?.t ?: (line.t + 5000),
-                    distBand = distBand,
-                    browsing = browsing,
-                    centered = centered,
-                    showTr = showTr,
-                    offset = offset,
-                    sMax = sMax,
-                    gapDp = gapDp,
-                    shift = { scroll[i] + manual.value },
-                    visible = { readyState.value },
-                    barOn = barOn,
-                    onRowH = { rowH[i] = it },
-                    onPlacedY = { y ->
-                        val prev = tops[i]
-                        tops[i] = y
-                        if (prev < 0f) {
-                            measuredCount++
-                            if (measuredCount >= l.size) readyMeasured = true
-                        } else if (readyMeasured && kotlin.math.abs(prev - y) > 0.5f && i in (cur - 1)..(cur + 1)) {
-                            layoutRev++
-                        }
-                    },
-                    onCopy = copy,
-                    onSeek = onSeekLine,
-                )
-            }
-            Spacer(Modifier.height(400.dp))
-        }
+        LyricViewport(rows, cur, scroll, manual.asState(), readyState, vh,
+            Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(0, extraPx) }
+                .padding(start = 22.dp, end = LYRIC_END_PAD.dp, top = 8.dp)
+                .then(if (barOn) Modifier.drawBehind {
+                    drawLyricBar(rows, scroll, manual.value, gap, barIdx.value, barA.value, accent)
+                } else Modifier),
+            onMeasured = { changed ->
+                if (!readyMeasured) readyMeasured = true
+                else if (changed) {
+                    if (browsing) bounds() else layoutRev++
+                }
+            },
+        ) { i ->
+            val line = l[i]
+            val distBand = kotlin.math.abs(i - cur).coerceAtMost(6)
+            LyricLineItem(
+                line = line,
+                nextTime = l.getOrNull(i + 1)?.t ?: (line.t + 5000),
+                distBand = distBand,
+                browsing = browsing,
+                centered = centered,
+                showTr = showTr,
+                offset = offset,
+                sMax = LyricPref.activeScale.coerceIn(1f, 1.35f),
+                gapDp = gapDp,
+                shift = { scroll[i] + manual.value },
+                visible = { readyState.value },
+                barOn = barOn,
+                onCopy = copy,
+                onSeek = onSeekLine,
+            )
         }
     }
 }
@@ -277,8 +262,6 @@ val LocalLyricsActive = compositionLocalOf { true }
     shift: () -> Float,
     visible: () -> Boolean,
     barOn: Boolean,
-    onRowH: (Float) -> Unit,
-    onPlacedY: (Float) -> Unit,
     onCopy: (String, String) -> Unit,
     onSeek: (Long) -> Unit,
 ) {
@@ -290,15 +273,13 @@ val LocalLyricsActive = compositionLocalOf { true }
     val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec(), label = "lz")
     val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur
     Box(Modifier.fillMaxWidth()
-        .onPlaced { onPlacedY(it.positionInParent().y) }
         .graphicsLayer {
             translationY = shift()
             alpha = if (visible()) a.value else 0f
         }
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
-        Row(Modifier.onSizeChanged { onRowH(it.height.toFloat()) }
-            .then(if (blur) Modifier.blur(1.2.dp) else Modifier), verticalAlignment = Alignment.CenterVertically) {
+        Row(if (blur) Modifier.blur(1.2.dp) else Modifier, verticalAlignment = Alignment.CenterVertically) {
             // 指示条由整页共用的那根画（见上面的 drawBehind），这里只留出位置
             if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }

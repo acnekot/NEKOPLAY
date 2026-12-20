@@ -1,0 +1,115 @@
+package cc.catsuki.nekoplay
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/** 未见过的行只保存预估高度。实测新行时固定视口里的基准句，补齐上方行高时画面不跳。 */
+internal class LyricRows(size: Int, estimate: Int) {
+    private val heights = IntArray(size) { estimate }
+    val tops = FloatArray(size) { it * estimate.toFloat() }
+
+    fun lineHeight(i: Int, gap: Float): Float = heights[i] - gap
+
+    fun indexAt(y: Float): Int {
+        val i = tops.binarySearch(y)
+        return if (i >= 0) i else (-i - 2).coerceAtLeast(0)
+    }
+
+    fun resize(i: Int, height: Int): Boolean {
+        if (heights[i] == height) return false
+        heights[i] = height
+        return true
+    }
+
+    fun align(pivot: Int) {
+        for (i in pivot - 1 downTo 0) tops[i] = tops[i + 1] - heights[i]
+        for (i in pivot + 1 until tops.size) tops[i] = tops[i - 1] + heights[i - 1]
+    }
+}
+
+@Composable internal fun rememberLyricRows(lines: List<LyricLine>): LyricRows {
+    val estimate = with(LocalDensity.current) { (LyricPref.size * 1.3f + LyricPref.gap).dp.roundToPx() }
+    return remember(lines) { LyricRows(lines.size, estimate.coerceAtLeast(1)) }
+}
+
+/** 只排可见区和换句需要的相邻行。逐帧的弹簧和拖动位移仍在各行的绘制层读取。 */
+@Composable internal fun LyricViewport(
+    rows: LyricRows,
+    current: Int,
+    scroll: LyricScroll,
+    manual: State<Float>,
+    ready: State<Boolean>,
+    viewport: Float,
+    modifier: Modifier,
+    onMeasured: (Boolean) -> Unit,
+    line: @Composable (Int) -> Unit,
+) {
+    val tops = rows.tops
+    if (tops.isEmpty()) return
+    // 动画起点还在封面上。先让播放页量好歌词区，下一帧再按真实高度排歌词。
+    if (viewport <= 0f && !AnimStyle.off && LocalPlayerLyrics.current?.showing?.value == false) return
+    val focus = current.coerceIn(tops.indices)
+    val pivot by remember(rows, focus, scroll, manual, viewport, ready) {
+        derivedStateOf {
+            val shift = scroll[focus] + manual.value
+            // 跳转刚发生时仍显示旧位置。等滚动器接到目标再切换可见窗口。
+            if (!ready.value || viewport <= 0f || (manual.value == 0f && tops[focus] + shift in -viewport * .2f..viewport)) focus
+            else rows.indexAt(viewport * .5f - shift)
+        }
+    }
+    // 按行高表的身份区分歌曲，切换时清空复用槽，不遍历整份歌词。
+    key(rows) {
+        SubcomposeLayout(modifier) { cs ->
+            val rowConstraints = cs.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+            val anchor = pivot
+            val height = cs.maxHeight
+            val places = mutableListOf<Pair<Int, Placeable>>()
+            var changed = false
+            fun measure(i: Int): Int {
+                val p = subcompose(i) { line(i) }.single().measure(rowConstraints)
+                places.add(i to p)
+                if (rows.resize(i, p.height)) changed = true
+                return p.height
+            }
+            // 上下多排几行，给居中停靠、连续换句和高速拖动留出空间。
+            var above = 0
+            var first = anchor
+            while (first > 0 && (above < height * .8f || first > anchor - 2)) above += measure(--first)
+            var below = 0
+            var end = anchor
+            while (end < tops.size && (below < height * 1.35f || end < anchor + 2)) below += measure(end++)
+            if (changed) rows.align(anchor)
+            onMeasured(changed)
+            layout(cs.maxWidth, height) {
+                for ((i, p) in places) p.place(0, tops[i].roundToInt())
+            }
+        }
+    }
+}
+
+/** 当前句指示条跟随每一行的弹簧，换句时在前后两行的中线之间移动。 */
+internal fun DrawScope.drawLyricBar(rows: LyricRows, scroll: LyricScroll, manual: Float, gap: Float, index: Float, alpha: Float, accent: Color) {
+    if (alpha <= .01f || rows.tops.isEmpty()) return
+    fun mid(i: Int) = rows.tops[i] + scroll[i] + manual + rows.lineHeight(i, gap) / 2f
+    val f = index.coerceIn(0f, rows.tops.lastIndex.toFloat())
+    val i = f.toInt()
+    val start = mid(i)
+    val y = start + (mid((i + 1).coerceAtMost(rows.tops.lastIndex)) - start) * (f - i)
+    val h = (LyricPref.size * 1.15f).dp.toPx()
+    drawRect(accent.copy(alpha = alpha), Offset(0f, y - h / 2f), Size(3.dp.toPx(), h))
+}

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -120,6 +121,12 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
     val p = c
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
+    val lines by rememberLyricLines(t.id)
+    val sung = remember(lines) { spSungLines(lines) }
+    val index = rememberLyricIndex(sung, LyricOffset.of(t.id))
+    // 首帧先画第一屏，下一帧补齐屏幕下方的卡片。恢复滚动位置时直接排好。
+    var cards by remember { mutableStateOf(SpPanel.startScroll > 0 || scroll.value > 0) }
+    LaunchedEffect(Unit) { if (!cards) withFrameNanos { cards = true } }
     // 测试截图用：卡片内容异步加载完、能滚的距离变长后再滚到指定位置
     if (SpPanel.startScroll > 0) LaunchedEffect(scroll.maxValue) { scroll.scrollTo(SpPanel.startScroll) }
     DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
@@ -135,7 +142,9 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
         val mini by remember(firstPx) { derivedStateOf { scroll.value > firstPx - 60 * d.density } }
         val lyLive by remember { derivedStateOf { lt() > .01f } }
         val pullRd = remember { RootDrag() }
-        Column(Modifier.fillMaxSize().spPull({ !nav.lyrics && !SpPanel.queue && !SpPanel.share }, { scroll.value == 0 }, pullRd, onPull, onRelease).verticalScroll(scroll)) {
+        val lyricsCoverScreen by remember(sp, lt) { derivedStateOf { spLyricBg(sp).alpha == 1f && lt() >= 1f } }
+        Column(Modifier.fillMaxSize().drawWithContent { if (!lyricsCoverScreen) drawContent() }
+            .spPull({ !nav.lyrics && !SpPanel.queue && !SpPanel.share }, { scroll.value == 0 }, pullRd, onPull, onRelease).verticalScroll(scroll)) {
             // 第一屏：背景从封面主色渐变到底色
             Column(Modifier.fillMaxWidth().height(firstH).drawBehind {
                 drawRect(Brush.verticalGradient(0f to p.page, .55f to lerp(p.page, sp.base, .45f), 1f to sp.base))
@@ -150,7 +159,7 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
                         CompositionLocalProvider(LocalPal provides p.copy(k = Color.Transparent)) { CoverRevealSwitch(t.cover, size, t.title, revealKey = t.id) }
                     }
                 }
-                SpNowLine(t)
+                SpNowLine(sung, index)
                 SpInfo(t, st)
                 SpProgress(t)
                 SpControls(st)
@@ -158,8 +167,8 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
                 Spacer(Modifier.height(8.dp))
             }
             // 下面的卡片：歌词、歌手、演职人员；没有数据的卡不显示
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                SpLyricsCard(t)
+            if (cards) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                SpLyricsCard(t.id, sung, index)
                 SpArtistCard(t)
                 SpCreditsCard(t)
             }

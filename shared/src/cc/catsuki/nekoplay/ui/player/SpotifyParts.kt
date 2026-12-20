@@ -17,8 +17,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.player.sleepSheet
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 // ======================= Spotify 样式播放页的零件（布局见 SpotifyPlayer.kt） =======================
 
@@ -58,23 +56,14 @@ internal fun sourceCaption(s: QueueSrc?, album: String): Pair<String, String> =
     }
 }
 
-/** 当前唱到第几句（和歌词页同一套算法，带歌词偏移） */
-@Composable internal fun spLyricIndex(t: Track, l: List<LyricLine>): State<Int> {
-    val offset = LyricOffset.of(t.id)
-    return remember(l, offset) {
-        combine(Now.position, Now.posKnown) { pos, known -> if (known) Lrc.indexAt(l, pos + offset) else -1 }.distinctUntilChanged()
-    }.collectAsState(if (Now.posKnown.value) Lrc.indexAt(l, Now.position.value + offset) else -1)
-}
-
 internal fun spSungLines(lines: List<LyricLine>?) = lines.orEmpty().filter { it.text.isNotBlank() && spCreditOf(it.text) == null }
 
 /** 封面下面一行：当前唱到的那句歌词，点了进全屏歌词；没歌词时留白 */
-@Composable internal fun SpNowLine(t: Track) {
+@Composable internal fun SpNowLine(l: List<LyricLine>, index: State<Int>) {
     val nav = LocalNav.current
-    val lines by rememberLyricLines(t.id)
     Box(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 24.dp), contentAlignment = Alignment.CenterStart) {
-        val l = remember(lines) { spSungLines(lines) }.ifEmpty { return@Box }
-        val i by spLyricIndex(t, l)
+        if (l.isEmpty()) return@Box
+        val i by index
         val text = l.getOrNull(i.coerceAtLeast(0))?.text?.takeIf { it.isNotBlank() } ?: "♪"
         Crossfade(text, animationSpec = tween(260), label = "spLine") { s ->
             Row(Modifier.press { nav.lyrics = true }, verticalAlignment = Alignment.CenterVertically) {
