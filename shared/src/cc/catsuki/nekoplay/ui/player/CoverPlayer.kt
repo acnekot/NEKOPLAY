@@ -143,7 +143,7 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
                     drawContent()
                     drawRect(immersiveCoverGradient(p.page))
                 }) {
-                Cover(t.cover, side, t.title, border = false, decodeSize = side)
+                Cover(t.cover, side, t.title, border = false, useThumbnail = true)
             }
             // 歌词一直挂着，封面状态下透明且不接收点击
             Box(Modifier.fillMaxSize().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }

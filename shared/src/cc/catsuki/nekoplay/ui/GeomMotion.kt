@@ -141,7 +141,7 @@ internal fun Modifier.geomRevealProgress(
     val cfg = forceCfg ?: MotionEffects.geom
     if (cfg == null) {
         Crossfade(url, animationSpec = tween(Motion.crossfadeMs), label = "coverCf") { u ->
-            Cover(u, size, title, decodeSize = decodeSize)
+            Cover(u, size, title, decodeSize = decodeSize, useThumbnail = true)
         }
         return
     }
@@ -181,11 +181,11 @@ internal fun Modifier.geomRevealProgress(
     Box(Modifier.size(size)) {
         if (underUrl != null) {
             Box(Modifier.graphicsLayer { alpha = (1f - prog.value * 0.75f).coerceIn(0.2f, 1f) }) {
-                Cover(underUrl, size, underTitle, decodeSize = decodeSize)
+                Cover(underUrl, size, underTitle, decodeSize = decodeSize, useThumbnail = true)
             }
         }
         Box(Modifier.geomRevealProgress({ prog.value }, cfg, lineCol, innerScale = true)) {
-            Cover(activeUrl, size, activeTitle, decodeSize = decodeSize)
+            Cover(activeUrl, size, activeTitle, decodeSize = decodeSize, useThumbnail = true)
         }
     }
 }

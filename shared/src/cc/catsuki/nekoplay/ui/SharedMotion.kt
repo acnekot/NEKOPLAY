@@ -386,7 +386,8 @@ fun SharedHeroHost() {
                 clip = true
             }
         }.then(mask)) {
-            Cover(f.url, refDp, f.title, border = f.border, decodeSize = if (f.key.startsWith("now:")) refDp else 512.dp)
+            val player = f.key.startsWith("now:")
+            Cover(f.url, refDp, f.title, border = f.border, decodeSize = if (player) refDp else 512.dp, useThumbnail = player)
         }
     }
 }

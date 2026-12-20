@@ -18,6 +18,16 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Density
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.asImage
+import coil3.decode.DataSource
+import coil3.intercept.Interceptor
+import coil3.memory.MemoryCache
+import coil3.request.SuccessResult
+import kotlinx.coroutines.CompletableDeferred
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
@@ -73,6 +83,7 @@ class PlayerCoverReturnTest {
         lyrics: Boolean = false,
         mode: CoverTransition = CoverTransition.ZOOM,
         initiallyOpen: Boolean = true,
+        cover: String? = null,
         animStyle: Int = 2,
         run: Phone.() -> Unit,
     ) {
@@ -90,7 +101,7 @@ class PlayerCoverReturnTest {
         AnimStyle.style = animStyle
         MotionEffects.playerSlide = true
         PlayerLayout.setStyle(style)
-        val t = Track("return-test", "Rain", "Artist", "Album", 165_000, null)
+        val t = Track("return-test", "Rain", "Artist", "Album", 165_000, cover)
         Engine.state.value = PlayState(queue = listOf(t), index = 0)
         val nav = Nav().apply { player = initiallyOpen; this.lyrics = lyrics }
         var top = 0f
@@ -187,6 +198,67 @@ class PlayerCoverReturnTest {
     }
 
     @Test fun disablingAllMotionOverridesFade() = verifyTransition(1, CoverTransition.FADE, off = true)
+
+    /** 底栏已显示缩略图，但大图请求尚未完成。用不同尺寸地址模拟音源的 CDN 规则。 */
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
+    @Test fun thumbnailStaysVisibleUntilTheLargeCoverArrives() {
+        TestEnv.init()
+        val url = "fixture://cover.test/slow"
+        val rules = MediaHeaders.override
+        val ctx = PlatformContext.INSTANCE
+        val previous = SingletonImageLoader.get(ctx)
+        val full = Bitmap().apply { allocN32Pixels(512, 512); erase(0xffffaa00.toInt()) }
+        var ready = CompletableDeferred<Unit>()
+        val loader = ImageLoader.Builder(ctx).components {
+            add(Interceptor { chain ->
+                if (chain.request.data.toString().endsWith("s=160")) chain.proceed()
+                else {
+                    ready.await()
+                    SuccessResult(full.asImage(), chain.request, DataSource.MEMORY)
+                }
+            })
+        }.build()
+        val thumb = Bitmap().apply { allocN32Pixels(160, 160); erase(0xff00ffff.toInt()) }
+        try {
+            MediaHeaders.override = listOf(MediaHeaders.Rule(listOf("cover.test"), emptyMap(),
+                MediaHeaders.Image(null, null, "s={s}", null, listOf(160, 512, 768), false)))
+            loader.memoryCache!![MemoryCache.Key(img(url, 160)!!)] = MemoryCache.Value(thumb.asImage())
+            SingletonImageLoader.setUnsafe(loader)
+            for (style in listOf(1, 3, 4)) phone(style, initiallyOpen = false, cover = url) {
+                fun cyan(center: Offset, stage: String) {
+                    frame().use { image ->
+                        Bitmap.makeFromImage(image).use { bmp ->
+                            val c = Color(bmp.getColor(center.x.toInt(), center.y.toInt()))
+                            assertTrue(c.red < .2f && c.green > .8f && c.blue > .8f, "$style $stage 应继续显示缩略图，实际 $c")
+                        }
+                    }
+                }
+                cyan(Offset(34f, 832f), "底栏")
+                tap(76f, 830f)
+                advance(6)
+                val opening = assertNotNull(SharedHero.flight)
+                cyan(opening.drawnRect().center, "放大途中")
+                advance(40)
+                cyan(opening.lastTo.center, "落位后")
+                ready.complete(Unit)
+                advance(6)
+                frame().use { image ->
+                    Bitmap.makeFromImage(image).use { bmp ->
+                        val p = opening.lastTo.center
+                        val c = Color(bmp.getColor(p.x.toInt(), p.y.toInt()))
+                        assertTrue(c.red > .8f && c.blue < .2f, "大图到达后应替换缩略图，实际 $c")
+                    }
+                }
+                ready = CompletableDeferred()
+            }
+        } finally {
+            SingletonImageLoader.setUnsafe(previous)
+            MediaHeaders.override = rules
+            loader.shutdown()
+            thumb.close()
+            full.close()
+        }
+    }
 
     @Test fun longPullReturnsFromTheDraggedSquareWithoutSquashing() = phone(1) {
         swipe(540f)
