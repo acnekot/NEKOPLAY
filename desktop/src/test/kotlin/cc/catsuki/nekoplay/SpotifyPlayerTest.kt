@@ -180,7 +180,8 @@ class SpotifyPlayerTest {
         val keep = Engine.state.value; val keepPos = Engine.position.value
         val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
-        Engine.state.value = PlayState(queue = q, index = 0, playing = true, format = "flac")
+        // 截图使用独立的模拟队列，避免沿用其他测试留下的播放来源。
+        Engine.state.value = PlayState(queue = q, index = 0, playing = true, format = "flac", queueGen = -1)
         Engine.position.value = 26_000L
         PlayerLayout.setStyle(4)
         data class Shot(val tag: String, val pal: Pal, val scroll: Int = 0, val queue: Boolean = false, val lyrics: Boolean = false)
