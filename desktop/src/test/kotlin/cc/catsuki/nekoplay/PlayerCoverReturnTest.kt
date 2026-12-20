@@ -31,6 +31,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -301,10 +302,12 @@ class PlayerCoverReturnTest {
         val previous = SingletonImageLoader.get(ctx)
         val full = Bitmap().apply { allocN32Pixels(512, 512); erase(0xffffaa00.toInt()) }
         var ready = CompletableDeferred<Unit>()
+        val loads = AtomicInteger()
         val loader = ImageLoader.Builder(ctx).components {
             add(Interceptor { chain ->
                 if (chain.request.data.toString().endsWith("s=160")) chain.proceed()
                 else {
+                    loads.incrementAndGet()
                     ready.await()
                     SuccessResult(full.asImage(), chain.request, DataSource.MEMORY)
                 }
@@ -316,7 +319,8 @@ class PlayerCoverReturnTest {
                 MediaHeaders.Image(null, null, "s={s}", null, listOf(160, 512, 768), false)))
             loader.memoryCache!![MemoryCache.Key(img(url, 160)!!)] = MemoryCache.Value(thumb.asImage())
             SingletonImageLoader.setUnsafe(loader)
-            for (style in listOf(1, 3, 4)) phone(style, initiallyOpen = false, cover = url) {
+            for (style in 0..4) phone(style, initiallyOpen = false, cover = url) {
+                loads.set(0)
                 fun cyan(center: Offset, stage: String) {
                     frame().use { image ->
                         Bitmap.makeFromImage(image).use { bmp ->
@@ -344,6 +348,18 @@ class PlayerCoverReturnTest {
                         assertTrue(c.red > .8f && c.blue < .2f, "大图到达后应替换缩略图，实际 $c")
                     }
                 }
+                tap(26f, 24f)
+                advance(5)
+                val closing = assertNotNull(SharedHero.flight)
+                frame().use { image ->
+                    Bitmap.makeFromImage(image).use { bmp ->
+                        val p = closing.drawnRect().center
+                        val color = Color(bmp.getColor(p.x.toInt(), p.y.toInt()))
+                        assertTrue(color.red > .8f && color.blue < .2f, "收起时应复用大图，实际 $color")
+                    }
+                }
+                advance(40)
+                assertEquals(1, loads.get(), "样式 $style 开合时只应加载一次大图")
                 ready = CompletableDeferred()
             }
         } finally {

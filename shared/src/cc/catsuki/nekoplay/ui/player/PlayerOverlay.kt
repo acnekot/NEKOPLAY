@@ -163,6 +163,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             }
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!coverOn && !ytmOn && !spOn) BgLayer()
+            val artwork = if (zoom) t?.cover?.let { remember(it) { PlayerArtwork(it) } } else null
+            CompositionLocalProvider(LocalPlayerArtwork provides artwork) {
             // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
@@ -283,6 +285,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         else Controls(t, st) { SlotRow(false, "left", bx); Spacer(Modifier.weight(1f)); SlotRow(false, "right", bx) }
                     }
                 }
+            }
             }
         }
         }

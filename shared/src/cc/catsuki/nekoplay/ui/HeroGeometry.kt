@@ -30,6 +30,7 @@ internal data class HeroAnchorEntry(
     val priority: Int,
     val coverStyle: HeroCoverStyle = HeroCoverStyle.Plain,
     val discAngle: State<Float>? = null,
+    val artwork: PlayerArtwork? = null,
     val corners: (Rect) -> HeroCorners = { HeroCorners.Square },
     val getRect: () -> Rect?,
 )
@@ -61,6 +62,7 @@ internal data class HeroFlight(
     val fadeFromLyrics: Boolean = false,
     val fromCorners: HeroCorners = HeroCorners.Square,
     val toCorners: HeroCorners = HeroCorners.Square,
+    val artwork: PlayerArtwork? = null,
     val miniDisc: State<Float>? = null,
     val playerDisc: State<Float>? = null,
     val miniWidth: Float = if (returning) lastTo.width else from.width,
