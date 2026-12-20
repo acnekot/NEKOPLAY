@@ -129,7 +129,13 @@ object PluginSessions {
         private fun bye(code: Int, reason: String) { val w = ws; ws = null; runCatching { w?.close(code, reason.take(120)) } }
         /** 本体断开（收回权限、解除配对、插件关闭） */
         internal fun stop() { if (stopped) return; stopped = true; bye(1001, "revoked"); job?.cancel(); setState("closed"); drop() }
-        private fun drop() { synchronized(all) { all[s.id]?.remove(sid) }; keepOrphan(sid, take()) }
+        private fun drop() {
+            // 和 takeEvents 共用一把锁，避免脚本在移除连接与移交末尾事件之间读空。
+            synchronized(all) {
+                all[s.id]?.remove(sid)
+                keepOrphan(s.id, sid, take())
+            }
+        }
 
         internal suspend fun run() {
             var attempt = 0
@@ -196,17 +202,20 @@ object PluginSessions {
     fun get(pid: String, sid: Long): Sess? = synchronized(all) { all[pid]?.get(sid) }
     fun closeAll(pid: String, only: JsSource? = null) = list(pid).filter { only == null || it.s === only }.forEach { it.stop() }
     /** 连接结束后还没交给脚本的最后几条事件 */
-    private val orphans = LinkedHashMap<Long, JSONArray>()
-    internal fun keepOrphan(sid: Long, a: JSONArray) {
+    private val orphans = LinkedHashMap<Pair<String, Long>, JSONArray>()
+    internal fun keepOrphan(pid: String, sid: Long, a: JSONArray) {
         if (a.length() == 0) return
         // stop() 和 run() 的 finally 可能各交一批：接在后面，别让后一批盖掉前一批（比如 state:closed）
-        synchronized(orphans) {
-            val prev = orphans.remove(sid)
-            orphans[sid] = if (prev == null) a else prev.also { p -> for (i in 0 until a.length()) p.put(a.get(i)) }
+        synchronized(all) {
+            val key = pid to sid
+            val prev = orphans.remove(key)
+            orphans[key] = if (prev == null) a else prev.also { p -> for (i in 0 until a.length()) p.put(a.get(i)) }
             while (orphans.size > 64) orphans.remove(orphans.keys.first())
         }
     }
-    fun takeOrphan(pid: String, sid: Long): String? = synchronized(orphans) { orphans.remove(sid) }?.toString()
+    internal fun takeEvents(pid: String, sid: Long): String? = synchronized(all) {
+        all[pid]?.get(sid)?.take() ?: orphans.remove(pid to sid)
+    }?.toString()
 
     fun open(s: JsSource, o: JSONObject): Long {
         val url = o.optString("url").trim()

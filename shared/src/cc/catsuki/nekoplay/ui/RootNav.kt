@@ -274,6 +274,31 @@ import kotlinx.coroutines.launch
     }
 }
 
+/** 全屏播放页覆盖顶栏。下拉时露出原位的首页，标题、头像和底栏不会被压缩或裁切。 */
+@Composable internal fun PhonePlayerFrame(
+    nav: Nav,
+    modifier: Modifier = Modifier,
+    appBar: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val full = Screen.short || YtmPanel.hidesTop()
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (appBar) {
+                val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
+                AnimatedVisibility(!hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
+                    if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding())
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                content()
+                if (!full) PlayerOverlay()
+            }
+        }
+        if (full) PlayerOverlay()
+    }
+}
+
 /** 顶栏右边的搜索 + 头像：在歌单/歌手/专辑页自适应切换为页内搜索，其余页面进全站搜索。两端共用。 */
 @Composable fun TopActions(box: Dp, icon: Dp, avatar: Dp) {
     val nav = LocalNav.current

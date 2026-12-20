@@ -62,8 +62,9 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
 @Composable fun CoverBarTint(content: @Composable (bg: Color) -> Unit) {
     val nav = LocalNav.current
     val tint = CoverTint.bg
-    val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && tint != null) 1f else 0f
-    val f by androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint")
+    val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && !Screen.short && !YtmPanel.hidesTop() && tint != null) 1f else 0f
+    val f = if (MotionEffects.effectiveCoverTransition == CoverTransition.CUT) target
+        else androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint").value
     val base = c; val bar = barBg()
     if (f <= 0f || tint == null) { content(bar); return }
     val k = androidx.compose.ui.graphics.lerp(base.k, Color.White, f)
@@ -118,6 +119,8 @@ internal val COVER_LIFT = 24.dp
 @Composable internal fun CoverMarqueeTitle(title: String, onCopy: () -> Unit) =
     Box(Modifier.press(onLong = onCopy) {}) { T(title, 21, c.k, 800, modifier = Modifier.basicMarquee()) }
 
+internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg, .14f to bg.copy(alpha = 0f), .6f to bg.copy(alpha = 0f), 1f to bg)
+
 @Composable fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val p = c
@@ -134,13 +137,13 @@ internal val COVER_LIFT = 24.dp
             Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
                 val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
             }
-                .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true)
+                .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Immersive)
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
                 .drawWithContent {
                     drawContent()
-                    drawRect(Brush.verticalGradient(0f to p.page, .14f to p.page.copy(alpha = 0f), .6f to p.page.copy(alpha = 0f), 1f to p.page))
+                    drawRect(immersiveCoverGradient(p.page))
                 }) {
-                Cover(t.cover, side, t.title, border = false, decodeSize = side)
+                Cover(t.cover, side, t.title, border = false, useThumbnail = true)
             }
             // 歌词一直挂着，封面状态下透明且不接收点击
             Box(Modifier.fillMaxSize().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }

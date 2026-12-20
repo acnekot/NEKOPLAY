@@ -40,13 +40,21 @@ data class MotionChannel(
         else tween(scaledMs(), easing = easing)
 }
 
+internal enum class CoverTransition(val label: String) {
+    ZOOM("放大过渡"),
+    FADE("淡入淡出"),
+    CUT("硬切"),
+}
+
 /** 空间微交互令牌（与曲线/时间引擎解耦；瀑布入场等重动效完全剥离至 @type motion 插件，未装插件时保持纯净轻量默认） */
 object MotionEffects {
     var userHoverShiftDp by mutableFloatStateOf(3f)
     var userHoverTint by mutableStateOf(true)
     var userPressScale by mutableFloatStateOf(0.985f)
     var userPageScale by mutableStateOf(true)
-    /** 手机上播放页像抽屉一样开合：从底部滑上来打开、整页跟手下拉收起（开着时不用动效插件的播放页开合） */
+    internal var coverTransition by mutableStateOf(CoverTransition.ZOOM)
+    internal val effectiveCoverTransition get() = if (AnimStyle.off) CoverTransition.CUT else coverTransition
+    /** 手机播放页跟手下拉。手势可独立于开合过渡使用。 */
     var playerSlide by mutableStateOf(true)
 
     var hoverShiftDp: Float
@@ -85,13 +93,19 @@ object MotionEffects {
         userPressScale = k.getFloat("me_pressScale", 0.985f).coerceIn(0.92f, 1.0f)
         userPageScale = k.getBoolean("me_pageScale", true)
         playerSlide = k.getBoolean("me_playerSlide", true)
+        val mode = k.getString("me_coverTransition", null)
+        coverTransition = CoverTransition.entries.firstOrNull { it.name == mode } ?: CoverTransition.ZOOM
     }
     fun save() {
         k.edit().putFloat("me_hoverShift", userHoverShiftDp).putBoolean("me_hoverTint", userHoverTint)
             .putFloat("me_pressScale", userPressScale).putBoolean("me_pageScale", userPageScale)
-            .putBoolean("me_playerSlide", playerSlide).apply()
+            .putBoolean("me_playerSlide", playerSlide).putString("me_coverTransition", coverTransition.name).apply()
     }
-    fun reset() { userHoverShiftDp = 3f; userHoverTint = true; userPressScale = 0.985f; userPageScale = true; playerSlide = true; save() }
+    fun reset() {
+        userHoverShiftDp = 3f; userHoverTint = true; userPressScale = 0.985f
+        userPageScale = true; playerSlide = true; coverTransition = CoverTransition.ZOOM
+        save()
+    }
 }
 
 /** 内置动效形式（纯基础原语）：0 弹簧 / 1 缓动 / 2 线性 / 3 关闭 / 4 自定义曲线；特色动效（如 osu!lazer）已独立为 @type motion 插件 */
@@ -184,6 +198,7 @@ object AnimStyle {
     fun exportJson(): String = JSONObject()
         .put("format", "nekoplay-motion-v2")
         .put("style", style).put("speedLevel", Anim.level)
+        .put("coverTransition", MotionEffects.coverTransition.name)
         .put("x1", x1.toDouble()).put("y1", y1.toDouble()).put("x2", x2.toDouble()).put("y2", y2.toDouble())
         .put("springDamping", springDamping.toDouble()).put("springStiffness", springStiffness.toDouble())
         .put("quickMs", quickBaseMs).put("standardMs", standardBaseMs).put("pageMs", pageBaseMs).put("crossfadeMs", crossfadeBaseMs)
@@ -208,6 +223,8 @@ object AnimStyle {
         if (o.has("hoverTint")) MotionEffects.hoverTint = o.optBoolean("hoverTint", MotionEffects.userHoverTint)
         if (o.has("pressScale")) MotionEffects.pressScale = o.optDouble("pressScale", MotionEffects.userPressScale.toDouble()).toFloat()
         if (o.has("pageScale")) MotionEffects.pageScale = o.optBoolean("pageScale", MotionEffects.userPageScale)
+        val mode = o.optString("coverTransition")
+        CoverTransition.entries.firstOrNull { it.name == mode }?.let { MotionEffects.coverTransition = it }
         save(); MotionEffects.save()
     }
     val ms get() = (pageBaseMs / Anim.f).toInt().coerceAtLeast(1)

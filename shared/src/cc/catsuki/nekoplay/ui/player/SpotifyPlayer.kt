@@ -145,7 +145,7 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val size = minOf(maxWidth - 48.dp, maxHeight - 16.dp).coerceAtLeast(120.dp)
                     Box(Modifier.size(size).graphicsLayer { shape = RoundedCornerShape(8.dp); clip = true }
-                        .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true)
+                        .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Spotify)
                         .clickable(remember { MutableInteractionSource() }, null) { nav.lyrics = true }) {
                         CompositionLocalProvider(LocalPal provides p.copy(k = Color.Transparent)) { CoverRevealSwitch(t.cover, size, t.title, revealKey = t.id) }
                     }

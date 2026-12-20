@@ -4,6 +4,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -20,8 +22,8 @@ import androidx.compose.ui.layout.onPlaced
 import kotlin.math.abs
 
 /**
- * 手机上播放页的开合：点播放条整页从底部平移上来（和往下拖收起是同一个方向的抽屉）；在页面上直接往下拖，整页跟着手指走，
- * 不压暗、不缩放，后面的页面原样露出来。松手时拖过一段或甩得快就接着滑走，否则弹回。
+ * 播放页开合。跟手下拉只决定是否收起，松手后按用户选择切换。
+ * 共享封面独立缩放时播放页原地淡入淡出。没有可用封面时沿用抽屉或插件过渡。
  */
 object PlayerSheet {
     /** 收起的门槛：拖过页面高度的这么多，或向下甩的速度超过 [FLING]（px/s） */
@@ -30,15 +32,22 @@ object PlayerSheet {
 
     /** 跟手下拉在关掉动效时也能用，只是开合不再有过渡 */
     val on: Boolean get() = MotionEffects.playerSlide && !Screen.wide
-    /**
-     * 从屏幕底下整页滑上来。时长和曲线走「页面」动效通道，跟着全局动效速度、曲线设置和 @type motion 插件（比如 osu! 动效）变
-     */
-    val enter: EnterTransition get() = if (AnimStyle.off) EnterTransition.None else slideInVertically(Motion.page()) { it }
-    /** 从当前拖到的位置接着往下滑出屏幕；走「标准」动效通道，同样受动效插件控制 */
-    val exit: ExitTransition get() = if (AnimStyle.off) ExitTransition.None else slideOutVertically(Motion.standard()) { it }
-    /** 有封面共享直飞时，播放页原地柔和淡入/淡出，避免整页从底顶上来和直飞封面打架 */
-    val heroEnter: EnterTransition get() = if (AnimStyle.off) EnterTransition.None else fadeIn(Motion.page())
-    val heroExit: ExitTransition get() = if (AnimStyle.off) ExitTransition.None else fadeOut(Motion.standard())
+
+    internal fun enter(mode: CoverTransition, hero: Boolean, custom: Boolean): EnterTransition = when {
+        mode == CoverTransition.CUT || custom -> EnterTransition.None
+        mode == CoverTransition.FADE || hero -> fadeIn(Motion.page())
+        on -> slideInVertically(Motion.page()) { it }
+        MotionEffects.pageScale -> slideInVertically(Motion.page()) { it / 4 } + fadeIn(Motion.page()) + scaleIn(Motion.page(), initialScale = .96f)
+        else -> slideInVertically(sp) { it }
+    }
+
+    internal fun exit(mode: CoverTransition, hero: Boolean, custom: Boolean): ExitTransition = when {
+        mode == CoverTransition.CUT || custom -> ExitTransition.None
+        mode == CoverTransition.FADE || hero -> fadeOut(Motion.standard())
+        on -> slideOutVertically(Motion.standard()) { it }
+        MotionEffects.pageScale -> slideOutVertically(Motion.standard()) { it / 4 } + fadeOut(Motion.quick()) + scaleOut(Motion.standard(), targetScale = .97f)
+        else -> slideOutVertically(sp) { it }
+    }
 
     fun shouldClose(dragPx: Float, heightPx: Float, vy: Float) = dragPx > heightPx * CLOSE_RATIO || vy > FLING
 
