@@ -1,0 +1,20 @@
+# 临时：录歌词换行滚动的轨迹和帧图，拿到后删掉
+name: 歌词滚动出图（临时）
+on:
+  push:
+    branches: [claude/project-thread-2qglho]
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 渲染
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.LyricScrollMotionTest' --no-daemon
+      - name: 结果转成文本打进日志
+        if: always()
+        run: for f in shots/*; do echo "==SHOT $(basename $f)"; base64 -w 100 "$f"; echo "==END"; done
