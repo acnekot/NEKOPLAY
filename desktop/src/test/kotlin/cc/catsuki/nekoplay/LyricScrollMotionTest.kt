@@ -16,6 +16,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.test.assertTrue
 
 /**
  * 歌词换行滚动：逐帧跟踪「新的当前句」和它下面第三句在屏幕上的位置。
@@ -40,7 +41,7 @@ class LyricScrollMotionTest {
     private val lines = (0 until 30).map { LyricLine(it * 4000L, "M".repeat(1 + (it % 6) * 2), null) }
 
     /** 从第 4 句换到第 5 句（[fastNext] 时 100ms 后再换到第 6 句，模拟快歌连着换句），录 [count] 帧 */
-    private fun record(style: Int, pal: Pal, fastNext: Boolean, count: Int, keepFrames: Set<Int>): Run {
+    private fun record(style: Int, pal: Pal, fastNext: Boolean, count: Int, keepFrames: Set<Int>, realTime: Boolean = true): Run {
         setStyle(style)
         val cur = mutableIntStateOf(4)
         val scene = ImageComposeScene(w, h, Density(dens)) {
@@ -52,7 +53,7 @@ class LyricScrollMotionTest {
         }
         try {
             var t = 0L
-            repeat(40) { scene.render(t); t += frameNs; Thread.sleep(4) }
+            repeat(40) { scene.render(t); t += frameNs; if (realTime) Thread.sleep(4) }
             val first = scene.render(t).toComposeImageBitmap().toPixelMap()
             val bg = pal.page
             fun ink(p: PixelMap, x: Int, y: Int): Boolean { val c = p[x, y]; return abs(c.red - bg.red) + abs(c.green - bg.green) + abs(c.blue - bg.blue) > .12f }
@@ -74,12 +75,18 @@ class LyricScrollMotionTest {
             var a = (b0[k].first + b0[k].second) / 2f
             var b = b0.getOrNull(k + 3)?.let { (it.first + it.second) / 2f } ?: Float.NaN
             val ys = ArrayList<Pair<Float, Float>>(); val frames = ArrayList<PixelMap>()
+            // 先只渲染、按真实时间 16.7ms 一帧走（旧代码的错开等待用的是真实时间），录完再逐帧找位置
+            val shots = ArrayList<org.jetbrains.skia.Image>()
             cur.intValue = 5
+            val t0 = System.nanoTime()
             for (f in 0 until count) {
                 if (fastNext && f == 6) cur.intValue = 6
                 t += frameNs
-                Thread.sleep(16)
-                val pm = scene.render(t).toComposeImageBitmap().toPixelMap()
+                if (realTime) { val wake = t0 + (f + 1) * frameNs; while (System.nanoTime() < wake) Thread.sleep(1) }
+                shots += scene.render(t)
+            }
+            for ((f, shot) in shots.withIndex()) {
+                val pm = shot.toComposeImageBitmap().toPixelMap()
                 val bs = blocks(pm)
                 fun near(y: Float) = if (y.isNaN() || bs.isEmpty()) Float.NaN else bs.minBy { abs((it.first + it.second) / 2f - y) }.let { (it.first + it.second) / 2f }
                 a = near(a); b = near(b)
@@ -88,6 +95,30 @@ class LyricScrollMotionTest {
             }
             return Run(style, frames, ys)
         } finally { scene.close() }
+    }
+
+    /** 换句后下一帧就开始往上挪；快歌连着换句时当前句一路往上走，中途不停帧、不往回退（三种样式都看） */
+    @kotlin.test.Test fun scrollStartsAtOnceAndNeverStalls() {
+        TestEnv.init()
+        val keep = listOf(LyricPref.style, LyricPref.anchor, LyricPref.align, LyricPref.gap, LyricPref.scrollMs, LyricPref.staggerMs)
+        val keepScale = LyricPref.activeScale; val keepBar = LyricPref.accentBar
+        try {
+            for (style in listOf(0, 1, 3)) {
+                val one = record(style, Dark, false, 40, emptySet(), realTime = false).ys.map { it.first }
+                val y0 = one.first()
+                assertTrue(one[1] < y0 - .3f, "样式 $style：换句后第二帧当前句还没动（${one.take(4)}）")
+                assertTrue(abs(one.last() - one[one.size - 2]) < .5f, "样式 $style：40 帧后还没停稳（${one.takeLast(3)}）")
+                val fast = record(style, Dark, true, 50, emptySet(), realTime = false).ys.map { it.first }
+                val end = fast.last(); val total = fast.first() - end
+                for (f in 1 until fast.size) {
+                    if (fast[f - 1] - end < total * .1f) break
+                    assertTrue(fast[f] < fast[f - 1] - .2f, "样式 $style：连着换句时第 $f 帧停住或往回退了（${fast.subList((f - 3).coerceAtLeast(0), (f + 2).coerceAtMost(fast.size))}）")
+                }
+            }
+        } finally {
+            LyricPref.style = keep[0]; LyricPref.anchor = keep[1]; LyricPref.align = keep[2]; LyricPref.gap = keep[3]
+            LyricPref.scrollMs = keep[4]; LyricPref.staggerMs = keep[5]; LyricPref.activeScale = keepScale; LyricPref.accentBar = keepBar
+        }
     }
 
     @kotlin.test.Test fun motionShots() {
