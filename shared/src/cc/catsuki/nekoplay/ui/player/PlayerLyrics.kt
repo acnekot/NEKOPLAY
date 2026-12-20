@@ -90,12 +90,11 @@ val LocalLyricsActive = compositionLocalOf { true }
 
 /**
  * 歌词滚动渲染器：支持多种滚动物理与排版样式（可在 设置 → 歌词 切换或 JSON 导入导出）：
- * - 大字流动：逐行错开弹簧波浪滚动
- * - Hydrogen 顺滑（参考 Hydrogen-Music）：580ms cubic-bezier(0.4, 0, 0.12, 1) 整体平滑跟进 + 1s 松手回弹 + 左侧高亮指示条
- * - 居中经典：居中排版 + 柔和缓动滚动
+ * - 大字流动：从当前句往下逐行错开的弹簧波浪滚动
+ * - 平滑跟进（参考 Hydrogen-Music）：整体不回弹地跟进（时长按设置的滚动时长）+ 1s 松手回弹 + 左侧高亮指示条
+ * - 居中经典：居中排版 + 柔和跟进
+ * 换句的滚动逻辑见 LyricScroll。
  */
-private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.12f, 1f)
-
 @Composable internal fun LyricsFlow(l: List<LyricLine>, cur: Int, showTr: Boolean, offset: Long, onBlank: (() -> Unit)?, extraPx: Int) {
     if (Plat.isDesktop && Screen.wide && l.isNotEmpty()) {
         key(l) { DesktopLyrics(l, cur, showTr, offset, onBlank, extraPx) }
@@ -106,7 +105,9 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     var measuredCount by remember(l) { mutableIntStateOf(0) }
     var readyMeasured by remember(l) { mutableStateOf(false) }
     var layoutRev by remember(l) { mutableIntStateOf(0) }
-    val offs = remember(l) { List(l.size) { Animatable(0f) } }
+    val scope = rememberCoroutineScope()
+    val scroll = remember(l) { LyricScroll(l.size, scope) }
+    val offs = scroll.offs
     var settled by remember(l) { mutableStateOf(false) }
     var lastCur by remember(l) { mutableIntStateOf(-1) }
     val readyState = remember(l) { mutableStateOf(false) } // 第一次排好位置之前先不显示，避免从顶部闪一下
@@ -115,8 +116,8 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     val barIdx = remember(l) { Animatable(cur.toFloat()) }
     LaunchedEffect(l, cur) {
         if (cur < 0) return@LaunchedEffect
-        if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value) barIdx.snapTo(cur.toFloat())
-        else barIdx.animateTo(cur.toFloat(), tween((340 / Anim.f).toInt().coerceIn(120, 800), easing = HydrogenEase))
+        if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value || lyricInstant()) barIdx.snapTo(cur.toFloat())
+        else barIdx.animateTo(cur.toFloat(), lyricLineSpec(LyricPref.staggerMs, LyricPref.scrollMs))
     }
     val gapDp = LyricPref.gap.dp
     val gap = with(LocalDensity.current) { gapDp.toPx() }
@@ -127,7 +128,6 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     val barOn = LyricPref.accentBar && !centered
     val accent = c.p
     // 手动拖动浏览：拖动时暂停自动滚动、所有行变清晰；松手带惯性，停 idleBackMs 后回到当前句
-    val scope = rememberCoroutineScope()
     val manual = remember(l) { Animatable(0f) }
     var browsing by remember(l) { mutableStateOf(false) }
     var backJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -146,13 +146,13 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
         val prevCur = lastCur
         val isFirst = !settled
         settled = true; lastCur = cur
-        // 刚打开歌词页直接到位，不抽动；之后切换停靠位置 / 跳转均平滑过渡
-        if (isFirst) { l.indices.forEach { offs[it].snapTo(target) }; readyState.value = true; return@LaunchedEffect }
+        // 刚打开歌词页直接到位，不抽动；之后切换停靠位置 / 跳转均平滑过渡；关了动效就一直直接到位
+        if (isFirst || lyricInstant()) { l.indices.forEach { scroll.snap(it, target) }; readyState.value = true; return@LaunchedEffect }
         val stag = LyricPref.staggerMs
-        val dur = (LyricPref.scrollMs / Anim.f).toInt().coerceIn(120, 1500)
         val first = (cur - 2).coerceAtLeast(0)
         val delta = cur - prevCur
         val useWave = stag > 0 && delta in 1..3
+        val spec = if (stag <= 0) lyricGlide(LyricPref.scrollMs) else lyricSpec(spring<Float>(if (useWave) .86f else .9f, Anim.stiff(if (useWave) 140f else 160f)))
         val mNow = manual.value
         val pad = vh * 0.5f
         for (i in l.indices) {
@@ -161,19 +161,9 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
             val dstScreenY = y + target
             val visible = (curScreenY in -pad..(vh + pad)) || (dstScreenY in -pad..(vh + pad)) ||
                 (i in first..(cur + 12))
-            if (!visible) {
-                if (offs[i].value != target) offs[i].snapTo(target)
-            } else if (stag <= 0) {
-                launch { offs[i].animateTo(target, tween(dur, easing = HydrogenEase)) }
-            } else {
-                launch {
-                    if (useWave) {
-                        val idx = (i - first).coerceIn(0, 12)
-                        if (idx > 0) kotlinx.coroutines.delay((idx * stag.toLong() / Anim.f).toLong())
-                    }
-                    offs[i].animateTo(target, spring(if (useWave) .86f else .9f, Anim.stiff(if (useWave) 140f else 160f)))
-                }
-            }
+            // 错开从当前句往下数：当前句和上面的行一换句就动，下面的行一拍一拍跟上
+            if (!visible) scroll.snap(i, target)
+            else scroll.go(i, target, spec, if (useWave) ((i - cur).coerceIn(0, 10) * stag / Anim.f).toLong() else 0L)
         }
     }
     fun bounds() {
@@ -186,7 +176,7 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
         backJob = scope.launch {
             kotlinx.coroutines.delay(LyricPref.idleBackMs.toLong())
             browsing = false
-            manual.animateTo(0f, if (LyricPref.staggerMs <= 0) tween((LyricPref.scrollMs / Anim.f).toInt().coerceIn(160, 1000), easing = HydrogenEase) else spring(.9f, Anim.stiff(Spring.StiffnessLow)))
+            manual.animateTo(0f, if (LyricPref.staggerMs <= 0) lyricGlide(LyricPref.scrollMs) else lyricSpec(spring<Float>(.9f, Anim.stiff(Spring.StiffnessLow))))
         }
     }
     val drag = androidx.compose.foundation.gestures.rememberDraggableState { dy -> scope.launch { manual.snapTo(manual.value + dy) } }
@@ -296,8 +286,9 @@ private val HydrogenEase = androidx.compose.animation.core.CubicBezierEasing(0.4
     val p = c
     val isCur = distBand == 0
     val targetAlpha = if (browsing) (if (isCur) 1f else .7f) else if (LyricPref.style == 1) when (distBand) { 0 -> 1f; 1 -> .42f; 2 -> .28f; else -> .18f } else when (distBand) { 0 -> 1f; 1 -> .5f; 2 -> .36f; else -> .26f }
-    val a = animateFloatAsState(targetAlpha, tween(260, easing = HydrogenEase), label = "la")
-    val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, if (LyricPref.staggerMs <= 0) tween(340, easing = HydrogenEase) else spring(.8f, Anim.stiff(Spring.StiffnessLow)), label = "lz")
+    // 亮度和放大跟着这一行的滚动一起起步、一起停稳，不会字先亮、过一会儿才开始挪
+    val a = animateFloatAsState(targetAlpha, lyricSpec(spring<Float>(1f, Anim.stiff(260f))), label = "la")
+    val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, lyricLineSpec(LyricPref.staggerMs, LyricPref.scrollMs), label = "lz")
     val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur
     Box(Modifier.fillMaxWidth()
         .onPlaced { onPlacedY(it.positionInParent().y) }
