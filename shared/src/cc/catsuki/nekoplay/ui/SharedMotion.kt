@@ -187,6 +187,9 @@ object SharedHero {
             startFraction = reverse?.let { it.playerFraction(it.drawnProgress) } ?: 0f,
             fromCorners = reverse?.drawnCorners() ?: p.corners,
             toCorners = anchors[token]?.corners(destRect) ?: HeroCorners.Square,
+            miniDisc = anchors[p.sourceToken]?.discAngle,
+            playerDisc = anchors[token]?.discAngle,
+            miniWidth = p.from.width,
         )
     }
 
@@ -224,6 +227,8 @@ object SharedHero {
             startFraction = reverse?.let { it.playerFraction(it.drawnProgress) } ?: 1f,
             fromCorners = reverse?.drawnCorners() ?: src.corners(fromRect),
             toCorners = dst.corners(toRect),
+            miniDisc = dst.discAngle,
+            playerDisc = src.discAngle,
             fadeFromLyrics = lyrics && (src.coverStyle == HeroCoverStyle.Immersive || src.coverStyle == HeroCoverStyle.Spotify),
         )
     }
@@ -255,6 +260,7 @@ fun Modifier.heroAnchor(
     tag: String = "",
     priority: Int = 0,
     coverStyle: HeroCoverStyle = HeroCoverStyle.Plain,
+    discAngle: State<Float>? = null,
     cornerPx: (() -> Float)? = null,
 ): Modifier {
     if (key.isNullOrEmpty() || (key.startsWith("now:") && MotionEffects.effectiveCoverTransition != CoverTransition.ZOOM)) return this
@@ -265,9 +271,9 @@ fun Modifier.heroAnchor(
     val curTitle by rememberUpdatedState(title)
 
     val density = if (key.startsWith("now:")) LocalDensity.current.density else 0f
-    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle, density, cornerPx) {
+    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle, density, discAngle, cornerPx) {
         val playerCover = isTarget && key.startsWith("now:")
-        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle, corners = { rect ->
+        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle, discAngle, corners = { rect ->
             if (!key.startsWith("now:")) HeroCorners.Square else HeroCorners.resolve(
                 rect, coords?.size?.width ?: 0, density, cornerPx?.invoke() ?: coverStyle.cornerDp * density, coverStyle == HeroCoverStyle.Disc,
             )
@@ -363,7 +369,13 @@ fun SharedHeroHost() {
             }
         }.then(skinCut).then(mask)) {
             val player = f.key.startsWith("now:")
-            Cover(f.url, refDp, f.title, border = f.border, decodeSize = if (player) refDp else 512.dp, useThumbnail = player, clipByParent = player)
+            if (f.miniDisc != null || f.playerDisc != null) {
+                VinylFrame(refDp, f.miniDisc, f.playerDisc, { f.vinylFraction(prog.value) }) {
+                    Cover(f.url, refDp, f.title, border = f.border, useThumbnail = true, clipByParent = true)
+                }
+            } else {
+                Cover(f.url, refDp, f.title, border = f.border, decodeSize = if (player) refDp else 512.dp, useThumbnail = player, clipByParent = player)
+            }
         }
     }
 }

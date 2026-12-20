@@ -1,9 +1,9 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 /*
  * 「唱片」布局主题（设置 → 主题 → 布局主题）：
@@ -30,7 +31,7 @@ import kotlinx.coroutines.flow.map
 private const val DISC_DEG_PER_SEC = 18f
 
 /** 播放时慢慢转、暂停停在原角度；只在绘制层读角度，转动不触发重组 */
-@Composable private fun rememberDiscAngle(playing: Boolean): State<Float> {
+@Composable internal fun rememberDiscAngle(playing: Boolean): State<Float> {
     val ang = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(playing, AnimStyle.off) {
         if (!playing || AnimStyle.off) return@LaunchedEffect
@@ -43,24 +44,60 @@ private const val DISC_DEG_PER_SEC = 18f
     return ang
 }
 
-/** 黑胶唱片：深色圆盘 + 几圈纹路，中间是圆形封面；halo 时外面留一圈淡光环，深色背景下也看得出唱片边缘 */
-@Composable fun DiscCover(url: String?, size: Dp, title: String, playing: Boolean, revealKey: Any? = url, inner: Float = .66f, halo: Boolean = true) {
-    if (halo) {
-        val ring = c.k.copy(alpha = .08f)
-        Box(Modifier.size(size).drawBehind { drawCircle(ring) }, contentAlignment = Alignment.Center) {
-            DiscCover(url, size * .94f, title, playing, revealKey, inner, halo = false)
-        }
-        return
+private const val MINI_LABEL = .7f
+private const val PLATTER = .94f
+private const val LABEL = .66f
+
+@Composable internal fun DiscCover(t: Track, size: Dp, angle: State<Float>, mini: Boolean = false) {
+    val ratio = if (mini) MINI_LABEL else PLATTER * LABEL
+    VinylFrame(size, if (mini) angle else null, if (mini) null else angle, { if (mini) 0f else 1f }) {
+        CoverRevealSwitch(t.cover, size, t.title, decodeSize = size * ratio, revealKey = t.id)
     }
-    val ang = rememberDiscAngle(playing)
-    Box(Modifier.size(size).graphicsLayer { rotationZ = ang.value }.clip(CircleShape).background(Color(0xFF141414)).drawBehind {
-        val r = this.size.minDimension / 2f
-        // 纹路：外圈到封面之间几道很淡的同心圆
-        var k = inner + .04f
-        while (k < .98f) { drawCircle(Color.White.copy(alpha = .05f), r * k, style = Stroke(1.dp.toPx())); k += .06f }
-        drawCircle(Color.White.copy(alpha = .10f), r - 1.dp.toPx(), style = Stroke(1.dp.toPx()))
-    }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(size * inner).clip(CircleShape)) { CoverRevealSwitch(url, size * inner, title, revealKey = revealKey) }
+}
+
+// 角度跨过 180° 时沿起飞时选择的方向继续，避免半路突然反转。
+internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta - initial) / 360f).roundToInt()
+
+/** 静止页和飞行浮层使用同一张唱片。只旋转内圈，纹路和光环不用跟着重绘。 */
+@Composable internal fun VinylFrame(
+    side: Dp,
+    mini: State<Float>?,
+    player: State<Float>?,
+    fraction: () -> Float,
+    content: @Composable () -> Unit,
+) {
+    val ring = c.k.copy(alpha = .08f)
+    val arc = remember(mini, player) { discArc((player?.value ?: 0f) - (mini?.value ?: 0f)) }
+    Box(Modifier.size(side).drawBehind {
+        val p = fraction()
+        val small = if (mini != null) 1f - p else 0f
+        val large = if (player != null) p else 0f
+        val opacity = small + large
+        if (opacity <= 0f) return@drawBehind
+        val r = size.minDimension / 2f * (1f - (1f - PLATTER) * large)
+        if (large > 0f) drawCircle(ring, alpha = large)
+        drawCircle(Color(0xFF141414), r, alpha = opacity)
+        val stroke = Stroke(1.dp.toPx())
+        var k = MINI_LABEL + (LABEL - MINI_LABEL) * large + .04f
+        while (k < .98f) {
+            drawCircle(Color.White, r * k, alpha = .05f * opacity, style = stroke)
+            k += .06f
+        }
+        drawCircle(Color.White, r - stroke.width, alpha = .1f * opacity, style = stroke)
+    }) {
+        Box(Modifier.graphicsLayer {
+            val p = fraction()
+            val small = if (mini != null) 1f - p else 0f
+            val large = if (player != null) p else 0f
+            scaleX = 1f - (1f - MINI_LABEL) * small - (1f - PLATTER * LABEL) * large
+            scaleY = scaleX
+            val start = mini?.value ?: 0f
+            val end = player?.value ?: 0f
+            rotationZ = start + discArc(end - start, arc) * p
+            val circle = small + large
+            shape = if (circle >= 1f) CircleShape else RoundedCornerShape(size.minDimension * .5f * circle)
+            clip = circle > 0f
+        }) { content() }
     }
 }
 
@@ -68,8 +105,9 @@ private const val DISC_DEG_PER_SEC = 18f
 @Composable fun RowScope.DiscMiniContent(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val p = c
-    Box(Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, coverStyle = HeroCoverStyle.Disc)) {
-        DiscCover(t.cover, 42.dp, t.title, st.playing, revealKey = t.id, inner = .7f, halo = false)
+    val angle = rememberDiscAngle(st.playing)
+    Box(Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, coverStyle = HeroCoverStyle.Disc, discAngle = angle)) {
+        DiscCover(t, 42.dp, angle, mini = true)
     }
     Spacer(Modifier.width(12.dp))
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {

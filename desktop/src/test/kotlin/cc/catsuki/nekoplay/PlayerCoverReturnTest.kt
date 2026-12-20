@@ -250,6 +250,37 @@ class PlayerCoverReturnTest {
         assertTrue(spike < 8, "渐隐边缘有单行亮线，亮度突增 $spike")
     }
 
+    @Test fun vinylRotationKeepsTheInitialDirectionThroughHalfTurnsAndWraps() {
+        assertEquals(181f, discArc(181f, discArc(179f)))
+        assertEquals(-181f, discArc(-181f, discArc(-179f)))
+        assertEquals(2f, discArc(-358f))
+        assertEquals(-2f, discArc(358f))
+    }
+
+    @Test fun vinylRimIsPresentBeforeLandingAndAtTheStartOfReturn() = phone(2, initiallyOpen = false, animStyle = 0) {
+        fun checkRim(returning: Boolean) {
+            var sampled = 0
+            repeat(40) {
+                frame().use { image ->
+                    val f = SharedHero.flight ?: return@use
+                    if (f.playerFraction(f.drawnProgress) < .95f) return@use
+                    assertEquals(returning, f.returning)
+                    val rect = f.drawnRect()
+                    Bitmap.makeFromImage(image).use { bmp ->
+                        val color = Color(bmp.getColor((rect.center.x + rect.width * .4f).toInt(), rect.center.y.toInt()))
+                        assertTrue(color.red < .25f && color.blue < .25f, "黑胶外圈不应变成整张封面 $color")
+                    }
+                    sampled++
+                }
+            }
+            assertTrue(sampled > 0)
+        }
+        tap(76f, 830f)
+        checkRim(false)
+        tap(26f, 24f)
+        checkRim(true)
+    }
+
     @Test fun fadeFollowsTheSameSettingForOpenArrowAndPull() {
         for (style in listOf(1, 3, 4)) verifyTransition(style, CoverTransition.FADE)
     }

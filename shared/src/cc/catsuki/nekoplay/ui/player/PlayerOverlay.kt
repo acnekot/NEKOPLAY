@@ -208,6 +208,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     val coverNow = (free - (if (sh) 106 else 150) * dp).coerceIn(120 * dp, (w - (if (sh) 24 else 56) * dp).coerceAtLeast(120 * dp))
                     val nowTop = ((free - coverNow - 84 * dp) / 2).coerceIn(8 * dp, 40 * dp)
                     val coverDp = with(d) { coverNow.toDp() }
+                    val discAngle = if (PlayerLayout.disc) rememberDiscAngle(st.playing) else null
                     // 歌词列
                     // 歌词一直挂着（封面页时透明、不接收点击）：切到歌词页时已经排好版、停在当前句，不会先闪一下再跳
                     Box(Modifier.fillMaxWidth().height(with(d) { (free - 68 * dp).coerceAtLeast(0f).toDp() }).offset(y = 68.dp).skinNode("player.lyrics")
@@ -223,7 +224,10 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         translationX = lerp((w - coverNow) / 2, 18 * dp, lt)
                         translationY = lerp(nowTop, 8 * dp, lt)
                         scaleX = cs / coverNow; scaleY = cs / coverNow
-                    }.heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true, coverStyle = if (PlayerLayout.disc) HeroCoverStyle.Disc else HeroCoverStyle.Plain)
+                    }.heroAnchor(
+                        "now:${t.id}", t.cover, t.title, isTarget = true,
+                        coverStyle = if (discAngle != null) HeroCoverStyle.Disc else HeroCoverStyle.Plain, discAngle = discAngle,
+                    )
                         .then(coverDrag.modifier).pointerInput(nav.lyrics, swipeCm) {
                         // 封面视图下往下拖封面或快速向下甩动 = 收起播放页；歌词模式不拦，留给歌词滚动
                         // 这里竖直拖动整个被接走，外层认不到上划，所以往上划打开评论区也在这里一起认
@@ -245,7 +249,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                             }
                         }
                     }.then(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics })) {
-                        if (PlayerLayout.disc) DiscCover(t.cover, coverDp, t.title, st.playing, revealKey = t.id)
+                        if (discAngle != null) DiscCover(t, coverDp, discAngle)
                         else CoverRevealSwitch(t.cover, coverDp, t.title, revealKey = t.id)
                     }
                     // 标题：两套各在自己的位置淡入淡出

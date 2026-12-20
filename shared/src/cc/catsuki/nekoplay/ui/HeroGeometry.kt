@@ -2,6 +2,7 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ internal data class HeroAnchorEntry(
     val tag: String,
     val priority: Int,
     val coverStyle: HeroCoverStyle = HeroCoverStyle.Plain,
+    val discAngle: State<Float>? = null,
     val corners: (Rect) -> HeroCorners = { HeroCorners.Square },
     val getRect: () -> Rect?,
 )
@@ -59,6 +61,9 @@ internal data class HeroFlight(
     val fadeFromLyrics: Boolean = false,
     val fromCorners: HeroCorners = HeroCorners.Square,
     val toCorners: HeroCorners = HeroCorners.Square,
+    val miniDisc: State<Float>? = null,
+    val playerDisc: State<Float>? = null,
+    val miniWidth: Float = if (returning) lastTo.width else from.width,
 ) {
     // 目标可能在布局阶段才注册。浮层进入组合前，原图仍要负责这一帧。
     var overlayReady by mutableStateOf(false)
@@ -67,6 +72,13 @@ internal data class HeroFlight(
     var drawnProgress = 0f
     fun drawnRect(): Rect = lerpRect(from, lastTo, drawnProgress)
     fun drawnCorners() = fromCorners.at(toCorners, drawnProgress.coerceIn(0f, 1f))
+    // 按屏幕上的实际尺寸过渡，避免小唱片的外圈跟着封面一起被放大。
+    fun vinylFraction(progress: Float): Float {
+        val t = progress.coerceIn(0f, 1f)
+        val width = lerp(from.width, lastTo.width, t).coerceAtLeast(1f)
+        return (1f - (1f - playerFraction(t)) * miniWidth / width).coerceIn(0f, 1f)
+    }
+
     fun playerFraction(progress: Float): Float =
         (startFraction + ((if (returning) 0f else 1f) - startFraction) * progress).coerceIn(0f, 1f)
 }
