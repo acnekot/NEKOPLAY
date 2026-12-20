@@ -4,7 +4,7 @@ package cc.catsuki.nekoplay
 internal object I18nPlayerDict {
     val en: Map<String, String> = mapOf(
         "播放页跟手下滑" to "Swipe down to close player",
-        "封面过渡" to "Cover transition", "放大过渡" to "Zoom", "硬切" to "Cut",
+        "封面过渡" to "Cover transition", "放大过渡" to "Zoom", "推拉" to "Push", "硬切" to "Cut",
         "点播放条展开、点箭头或下拉收起时生效" to "Applies when you open the player from the mini bar or close it with the arrow or a swipe down",
         "已关闭界面动效，播放页将直接切换" to "Animations are off. The player opens and closes instantly.",
         "在播放页往下拖，页面跟随手指，松手后收起或弹回" to "Drag the player down. Release to close it or let it spring back.",
@@ -48,7 +48,7 @@ internal object I18nPlayerDict {
 
     val ja: Map<String, String> = mapOf(
         "播放页跟手下滑" to "下にスワイプして再生画面を閉じる",
-        "封面过渡" to "カバーの切り替え", "放大过渡" to "ズーム", "硬切" to "カット",
+        "封面过渡" to "カバーの切り替え", "放大过渡" to "ズーム", "推拉" to "プッシュ", "硬切" to "カット",
         "点播放条展开、点箭头或下拉收起时生效" to "ミニプレーヤーから開くときと、矢印や下スワイプで閉じるときに適用されます",
         "已关闭界面动效，播放页将直接切换" to "アニメーションがオフのため、再生画面はすぐに切り替わります",
         "在播放页往下拖，页面跟随手指，松手后收起或弹回" to "再生画面を下にドラッグし、指を離すと画面が閉じるか元の位置に戻ります",

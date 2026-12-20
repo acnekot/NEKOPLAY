@@ -47,14 +47,18 @@ import kotlinx.coroutines.flow.map
     val hasTrack by remember { Now.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Now.state.value.current != null)
     // 手机版里「打开队列」的操作，在宽屏上改为打开右侧队列面板
     LaunchedEffect(nav.queue) { if (nav.queue) { nav.side = if (nav.side == 2) 0 else 2; nav.queue = false } }
-    val playerDepth = animateFloatAsState(if (nav.player && MotionEffects.pageScale && !AnimStyle.off) 1f else 0f, Motion.page(), label = "wpDepth")
+    val motion = rememberPlayerMotion(nav)
+    val playerDepth = animateFloatAsState(if (!motion.push && nav.player && MotionEffects.pageScale && !AnimStyle.off) 1f else 0f, Motion.page(), label = "wpDepth")
     // 播放页完全覆盖后跳过底层重绘，且用单层遮罩替代整棵树 alpha<1 离屏 saveLayer，大幅降低桌面 GPU 填充率
-    val covered by remember { derivedStateOf { nav.player && (!MotionEffects.pageScale || AnimStyle.off || playerDepth.value >= 0.995f) } }
-    val scrim by remember { derivedStateOf { !covered && playerDepth.value > .005f } }
+    val covered by remember(motion) { derivedStateOf {
+        nav.player && if (motion.push) motion.atTop else !MotionEffects.pageScale || AnimStyle.off || playerDepth.value >= 0.995f
+    } }
+    val scrim by remember(motion) { derivedStateOf { !motion.push && !covered && playerDepth.value > .005f } }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (!covered) pl.place(0, 0) } }.graphicsLayer {
             val d = playerDepth.value
-            if (d > 0.001f) {
+            if (motion.push) translationY = motion.topPx(size.height) - size.height
+            else if (d > 0.001f) {
                 val sc = 1f - 0.025f * d
                 scaleX = sc; scaleY = sc
             }
@@ -82,7 +86,7 @@ import kotlinx.coroutines.flow.map
             PlayerBar()
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
-        PlayerOverlay()
+        PlayerOverlay(motion)
     }
 }
 

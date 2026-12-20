@@ -42,6 +42,7 @@ data class MotionChannel(
 
 internal enum class CoverTransition(val label: String) {
     ZOOM("放大过渡"),
+    PUSH("推拉"),
     FADE("淡入淡出"),
     CUT("硬切"),
 }

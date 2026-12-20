@@ -282,8 +282,9 @@ import kotlinx.coroutines.launch
     content: @Composable BoxScope.() -> Unit,
 ) {
     val full = Screen.short || YtmPanel.hidesTop()
-    Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+    val motion = rememberPlayerMotion(nav)
+    Box(modifier.fillMaxSize().then(if (motion.push && full) Modifier.clipToBounds() else Modifier)) {
+        Column(Modifier.fillMaxSize().pushBehind(motion, full)) {
             if (appBar) {
                 val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
                 AnimatedVisibility(!hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
@@ -291,11 +292,11 @@ import kotlinx.coroutines.launch
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                content()
-                if (!full) PlayerOverlay()
+                Box(Modifier.fillMaxSize().pushBehind(motion, !full), content = content)
+                if (!full) PlayerOverlay(motion)
             }
         }
-        if (full) PlayerOverlay()
+        if (full) PlayerOverlay(motion)
     }
 }
 

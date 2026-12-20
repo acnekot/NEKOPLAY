@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -114,6 +116,7 @@ class PlayerCoverReturnTest {
                     PhonePlayerFrame(nav, appBar = appBar) {
                         Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { top = it.positionInRoot().y }) {
                             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) { MiniBar() }
+                            if (mode == CoverTransition.PUSH) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Green))
                         }
                     }
                     SharedHeroHost()
@@ -281,6 +284,71 @@ class PlayerCoverReturnTest {
         tap(26f, 24f)
         checkRim(true)
     }
+
+    // 绿色线标记前一页底边。两页必须严丝合缝，不能留白、叠影或夹进缩放封面。
+    private fun Phone.seam(): Int {
+        assertFalse(SharedHero.hasPendingOrFlight("now:"))
+        frame().use { image ->
+            Bitmap.makeFromImage(image).use { bmp ->
+                val last = (859 downTo 0).firstOrNull { bmp.getColor(4, it) == 0xff00ff00.toInt() }
+                if (last == null) return 0
+                val y = last + 1
+                if (y < 860) assertTrue(Color(bmp.getColor(4, y)).red < .8f, "推拉接缝处不应露出窗口底色 y=$y")
+                return y
+            }
+        }
+    }
+
+    @Test fun pushMovesBothPagesAndFollowsPullWithoutASecondSlide() {
+        for (style in 0..4) phone(style, mode = CoverTransition.PUSH, initiallyOpen = false, appBar = false) {
+            assertEquals(860, seam())
+            tap(76f, 830f)
+            advance(4)
+            assertTrue(seam() in 1..859, "打开时前一页应被顶起，样式 $style")
+            advance(40)
+            assertEquals(0, seam())
+            touch(PointerEventType.Press, 206f, 180f)
+            for (i in 1..10) touch(PointerEventType.Move, 206f, 180f + i * 10f)
+            assertTrue(seam() in 72..108, "短拉时接缝应随手指移动，样式 $style")
+            touch(PointerEventType.Release, 206f, 280f)
+            advance(45)
+            assertTrue(nav.player)
+            assertEquals(0, seam())
+            touch(PointerEventType.Press, 206f, 180f)
+            for (i in 1..10) touch(PointerEventType.Move, 206f, 180f + i * 26f)
+            val dragged = seam()
+            assertTrue(dragged in 230..270, "长拉时接缝应随手指移动，实际 $dragged")
+            touch(PointerEventType.Release, 206f, 440f)
+            assertFalse(nav.player)
+            assertTrue(seam() in dragged..(dragged + 140), "应从松手位置接着收起")
+            advance(40)
+            assertEquals(860, seam())
+        }
+    }
+
+    @Test fun pushRespectsAppBarAndReversesInPlace() {
+        for (style in listOf(1, 3, 4)) phone(style, mode = CoverTransition.PUSH, initiallyOpen = false, appBar = true) {
+            val reserved = if (style == 1) top().toInt() else 0
+            tap(76f, 830f)
+            advance(40)
+            assertEquals(0, seam())
+            tap(26f, reserved + 24f)
+            advance(4)
+            val before = seam()
+            assertFalse(nav.player, "收起箭头应在实际顶栏下方，样式 $style，保留高度 $reserved")
+            assertTrue(before in (reserved + 2)..858, "收起时底页应露出，实际 $before")
+            nav.player = true
+            val after = seam()
+            assertTrue(after in before - 1..before + 80, "反向前后应连续，$before → $after")
+            advance(40)
+            assertEquals(0, seam())
+            nav.player = false
+            advance(40)
+            assertEquals(860, seam())
+        }
+    }
+
+    @Test fun disablingAllMotionOverridesPush() = verifyTransition(1, CoverTransition.PUSH, off = true)
 
     @Test fun fadeFollowsTheSameSettingForOpenArrowAndPull() {
         for (style in listOf(1, 3, 4)) verifyTransition(style, CoverTransition.FADE)
