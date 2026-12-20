@@ -73,11 +73,7 @@ import kotlinx.coroutines.flow.map
                     exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) { Sidebar() }
                 Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
                     WideContent()
-                    // 右栏（歌词 / 队列 / 评论）：纯 GPU 位移滑入滑出，不改变主内容区宽度，避免每帧全页重排掉帧
-                    androidx.compose.animation.AnimatedVisibility((nav.side != 0 || nav.comments != null) && hasTrack,
-                        Modifier.align(Alignment.CenterEnd),
-                        enter = androidx.compose.animation.slideInHorizontally(Motion.page()) { it } + fadeIn(Motion.standard()),
-                        exit = androidx.compose.animation.slideOutHorizontally(Motion.standard()) { it } + fadeOut(Motion.quick())) { SidePanel() }
+                    WideSidePanel(covered, hasTrack)
                 }
                 if (sidePos == "right") AnimatedVisibility(showSidebar,
                     enter = expandHorizontally(Motion.page()) + fadeIn(Motion.standard()),
@@ -166,8 +162,22 @@ import kotlinx.coroutines.flow.map
 @Composable private fun Centered(content: @Composable () -> Unit) =
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 980.dp).fillMaxHeight()) { content() } }
 
+@Composable internal fun BoxScope.WideSidePanel(covered: Boolean, hasTrack: Boolean) {
+    val nav = LocalNav.current
+    // 已经显示的侧栏保留滚动位置和评论草稿。覆盖期间新开的面板等底页露出再创建。
+    var shown by remember(nav.comments?.id ?: nav.side, hasTrack) { mutableStateOf(!covered) }
+    if (covered && !shown) return
+    val returning = !shown && !nav.player && MotionEffects.effectiveCoverTransition != CoverTransition.CUT
+    if (!shown) SideEffect { shown = true }
+    // 侧栏只做平移和淡入淡出，不让主内容区跟着重排。
+    AnimatedVisibility((nav.side != 0 || nav.comments != null) && hasTrack,
+        Modifier.align(Alignment.CenterEnd),
+        enter = slideInHorizontally(Motion.page()) { it } + fadeIn(Motion.standard()),
+        exit = slideOutHorizontally(Motion.standard()) { it } + fadeOut(Motion.quick())) { SidePanel(returning) }
+}
+
 /** 右侧面板：歌词、播放队列与评论统一平滑切换 */
-@Composable private fun SidePanel() {
+@Composable private fun SidePanel(returning: Boolean) {
     val st by Now.state.collectAsState()
     val nav = LocalNav.current
     val p = c
@@ -200,7 +210,7 @@ import kotlinx.coroutines.flow.map
                         (slideOutHorizontally(tween(ms, easing = ease)) { (-it * .14f * dir).toInt() } + fadeOut(tween((ms * .7f).toInt())))
                 }, label = "sideTab") { tab ->
                     if (tab == 1) Box(Modifier.fillMaxSize()) { Lyrics(t, true) }
-                    else Box(Modifier.fillMaxSize()) { QueueList(st) }
+                    else Box(Modifier.fillMaxSize()) { QueueList(st, returning) }
                 }
             }
         }
@@ -208,8 +218,10 @@ import kotlinx.coroutines.flow.map
 }
 
 /** 播放队列列表（右栏 / 播放页第三栏共用） */
-@Composable fun QueueList(st: PlayState) {
-    val nav = LocalNav.current
+@Composable fun QueueList(st: PlayState, entering: Boolean = false) {
+    // 动画初始帧仍不可见，先排好面板和标题，下一帧再测量队列行。关动效或已经可见时直接排版。
+    var rowsReady by remember { mutableStateOf(!entering || AnimStyle.off) }
+    if (!rowsReady) LaunchedEffect(Unit) { withFrameNanos { rowsReady = true } }
     val p = c
     Column(Modifier.fillMaxSize()) {
         val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
@@ -217,12 +229,13 @@ import kotlinx.coroutines.flow.map
             T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f)); LinkBtn("清空待播") { Ctl.clearUpcoming() }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, bottom = LOCATE_CLEARANCE)) {
-            itemsIndexed(st.queue, key = { i, x -> rowKey(i, x.id) }, contentType = { _, _ -> "track" }) { i, x ->
-                TrackRow(x, i == st.index, null) { Ctl.playAt(i) }
+            if (!rowsReady) return@Box
+            LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, bottom = LOCATE_CLEARANCE)) {
+                itemsIndexed(st.queue, key = { i, x -> rowKey(i, x.id) }, contentType = { _, _ -> "track" }) { i, x ->
+                    TrackRow(x, i == st.index, scrollState = ls) { Ctl.playAt(i) }
+                }
             }
-        }
-        LocateBtn(ls, st.index)
+            LocateBtn(ls, st.index)
         }
     }
 }

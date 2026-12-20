@@ -399,7 +399,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     NavLabel("QUEUE", p.k, Modifier.weight(1f))
                     IconHit(NIcons.close) { nav.side = 0 }
                 }
-                Box(Modifier.weight(1f)) { QueueList(st) }
+                Box(Modifier.weight(1f)) { QueueList(st, transition.currentState == EnterExitState.PreEnter) }
             }
         }
     }

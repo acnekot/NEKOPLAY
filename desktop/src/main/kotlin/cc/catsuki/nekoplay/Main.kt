@@ -25,6 +25,7 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okio.Path.Companion.toOkioPath
+import org.jetbrains.skiko.GraphicsApi
 
 fun main() {
     if (!SingleInstance.acquire()) kotlin.system.exitProcess(0)
@@ -157,7 +158,9 @@ private fun boot() {
         onKeyEvent = { e -> e.type == KeyEventType.KeyDown && !e.isCtrlPressed && !e.isAltPressed && Keys.handlePlain(e.key) }) {
         window.minimumSize = java.awt.Dimension(360, 560)
         winRef[0] = window
+        var renderer by remember(window) { mutableStateOf(window.renderApi) }
         DisposableEffect(window) {
+            window.onRenderApiChanged { renderer = window.renderApi }
             val detachMediaSession = WinMediaSession.attach(window)
             val detachNowPlaying = MacNowPlaying.attach()
             val detachMenuBarLyric = MacMenuBarLyric.attach()
@@ -186,7 +189,11 @@ private fun boot() {
                 window.contentPane?.background = awtBg
             }
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                Root(chrome = { TitleBar(state, close) })
+                // 以实际渲染器为准，包括驱动不可用时 Skiko 自动回退的软件渲染。
+                val software = renderer == GraphicsApi.SOFTWARE_FAST || renderer == GraphicsApi.SOFTWARE_COMPAT
+                CompositionLocalProvider(LocalSoftwareRendering provides software) {
+                    Root(chrome = { TitleBar(state, close) })
+                }
                 if (!macNativeRound) ResizeEdges(state)
                 SideTracker()
                 FolderPickHost()
