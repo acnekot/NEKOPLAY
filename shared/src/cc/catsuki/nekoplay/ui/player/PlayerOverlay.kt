@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -147,6 +148,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             else motion.rebound()
         }
         val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP; val ytmOn = PlayerLayout.ytm && !wideP; val spOn = PlayerLayout.spotify && !wideP
+        val spScroll = if (spOn && t != null) rememberScrollState() else null
         // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动；YT Music 样式上划是拉开播放队列
         val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics && !ytmOn && !spOn
         val openCm: () -> Unit = { Now.state.value.current?.let { nav.comments = it } }
@@ -163,6 +165,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         // 下拉收起的手势挂在平移层外面，手指坐标不跟着页面挪
         Box(Modifier.fillMaxSize().swipeUpOpen(swipeCm, onOpen = openCm).pullToClose(sheet && !wideP && !nav.lyrics && !(ytmOn && YtmPanel.open) && !spOn,
             motion::moveBy, ::release)
+            .then(if (spScroll != null) Modifier.spPull(nav, spScroll, motion, ::release) else Modifier)
             .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
             val dv = motion.topPx(size.height)
             translationY = dv
@@ -204,8 +207,13 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 // 宽窗口（PC / 平板横屏）：左边封面 + 信息 + 控制，右边歌词
                 if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }
                 if (coverOn) { Box(Modifier.weight(1f).fillMaxWidth()) { CoverPlayerBody(t, st, showTr, { ltState.value }) { showTr = !showTr } }; return@Column }
-                if (ytmOn || spOn) { val pull: (Float) -> Unit = motion::moveBy; Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (spOn) SpPlayerBody(t, st, showTr, { ltState.value }, pull, ::release) { showTr = !showTr } else YtmPlayerBody(t, st, showTr, { ltState.value }, pull, ::release) { showTr = !showTr } }; return@Column }
+                if (ytmOn || spScroll != null) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        if (spScroll != null) SpPlayerBody(t, st, showTr, { ltState.value }, spScroll) { showTr = !showTr }
+                        else YtmPlayerBody(t, st, showTr, { ltState.value }, motion::moveBy, ::release) { showTr = !showTr }
+                    }
+                    return@Column
+                }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     val d = LocalDensity.current
                     val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f); val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)

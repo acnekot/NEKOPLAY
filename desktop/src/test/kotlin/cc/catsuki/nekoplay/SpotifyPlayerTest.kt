@@ -107,6 +107,54 @@ class SpotifyPlayerTest {
         assertEquals(listOf("甲", "乙"), spCredits(Track("c2", "歌", "甲/乙", "", 1, null), null).map { it.name })
     }
 
+    @Test fun spotifyCloseTracksDistanceAndReleaseSpeed() {
+        TestEnv.init()
+        val keep = Engine.state.value
+        val oldWide = Screen.wide
+        val oldStyle = PlayerLayout.style
+        try {
+            Screen.wide = false
+            PlayerLayout.setStyle(4)
+            SpPanel.dismiss()
+            Engine.state.value = PlayState(queue = listOf(Track("sp-pull", "月亮", "林间", "雨季", 180_000, null)), index = 0)
+            fun openAfterPull(
+                moves: Int, distance: Float, start: Offset = Offset(206f, 180f),
+                step: Float = 8f, ms: Long = 40, hold: Long = 0,
+            ): Boolean {
+                val nav = Nav().apply { player = true }
+                val s = ImageComposeScene(412, 860, Density(1f)) {
+                    CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) { PlayerOverlay() }
+                }
+                try {
+                    var time = 0L
+                    fun frame() { s.render(time * 1_000_000L).close(); time += ms }
+                    fun finger(type: PointerEventType, dy: Float) {
+                        s.sendPointerEvent(type, start + Offset(0f, dy), timeMillis = time, type = PointerType.Touch)
+                        frame()
+                    }
+                    repeat(12) { frame() }
+                    finger(PointerEventType.Press, 0f)
+                    for (i in 1..moves) finger(PointerEventType.Move, i * step)
+                    time += hold
+                    finger(PointerEventType.Release, distance)
+                    repeat(3) { frame() }
+                    return nav.player
+                } finally { s.close() }
+            }
+            assertFalse(openAfterPull(0, 0f, Offset(28f, 28f)), "轻点顶栏箭头应收起")
+            assertFalse(openAfterPull(3, 96f, step = 32f, ms = 16), "短距离快速下甩应收起")
+            assertTrue(openAfterPull(3, 96f, step = 32f, ms = 16, hold = 300), "拖住后松手不应沿用之前的甩动速度")
+            // 860px 高度的收起阈值是 154.8px。小步慢拖不触发速度甩关。
+            assertTrue(openAfterPull(18, 144f))
+            assertFalse(openAfterPull(20, 160f), "识别方向前的位移也应计入")
+            assertFalse(openAfterPull(16, 160f), "最后一段位移可能与抬指一起送达")
+        } finally {
+            Engine.state.value = keep
+            Screen.wide = oldWide
+            PlayerLayout.setStyle(oldStyle)
+        }
+    }
+
     @Test fun pullDownClosesAtTop() {
         TestEnv.init()
         val keep = Engine.state.value

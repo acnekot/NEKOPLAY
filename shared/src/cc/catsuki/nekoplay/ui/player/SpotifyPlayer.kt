@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -12,7 +13,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -22,7 +22,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -81,46 +81,54 @@ internal object SpPanel {
 }
 
 /**
- * 整页滚到最上面时往下拉 = 跟手收起播放页（交给外层）；往上拉、横着拖（进度条）或页面没在最上面时不管，交给滚动和子控件。
- * 在 Initial 阶段先看，认定是下拉后把事件吃掉，滚动和点击就不会再响应。坐标用根坐标，页面跟着手指下移时不会越算越多。
+ * 只在首屏顶部接管下拉，先于 verticalScroll 识别方向。手势挂在平移层外，坐标不随播放页移动。
+ * 确认方向后从按下位置开始算，抬指带来的最后一段位移也要计入。
  */
-internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: RootDrag, onPull: (Float) -> Unit, onRelease: (Float) -> Unit): Modifier =
-    then(rd.modifier).pointerInput(Unit) {
+internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion, onRelease: (Float) -> Unit): Modifier =
+    pointerInput(nav, scroll, motion) {
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (!enabled() || !atTop()) return@awaitEachGesture
-            rd.reset()
+            if (!nav.player || nav.lyrics || SpPanel.queue || SpPanel.share || scroll.value != 0) return@awaitEachGesture
             val vt = VelocityTracker()
-            vt.addPosition(down.uptimeMillis, Offset(0f, rd.rootY(down.position)))
-            var dyAll = 0f; var dxAll = 0f; var pulling = false
-            while (true) {
-                val ev = awaitPointerEvent(PointerEventPass.Initial)
-                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                if (!ch.pressed) { if (pulling) { ch.consume(); onRelease(vt.calculateVelocity().y) }; break }
-                val dy = rd.delta(ch.position, ch.position.y - ch.previousPosition.y)
-                vt.addPosition(ch.uptimeMillis, Offset(0f, rd.rootY(ch.position)))
-                if (!pulling) {
-                    dyAll += dy; dxAll += ch.position.x - ch.previousPosition.x
-                    if (abs(dxAll) > slop && abs(dxAll) > abs(dyAll)) break
-                    if (dyAll < -slop) break
-                    if (dyAll <= slop) continue
-                    pulling = true
+            vt.addPointerInputChange(down)
+            var lastY = down.position.y
+            var pulling = false
+            try {
+                while (true) {
+                    val ch = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                    vt.addPointerInputChange(ch)
+                    if (!pulling) {
+                        val d = ch.position - down.position
+                        if (!ch.pressed || d.y < -slop || (abs(d.x) > slop && abs(d.x) > abs(d.y))) break
+                        if (d.y <= slop) continue
+                        pulling = true
+                    }
+                    ch.consume()
+                    if (ch.position.y != lastY) {
+                        motion.moveBy(ch.position.y - lastY)
+                        lastY = ch.position.y
+                    }
+                    if (!ch.pressed) {
+                        pulling = false
+                        onRelease(vt.calculateVelocity().y)
+                        break
+                    }
                 }
-                ch.consume(); onPull(dy)
+            } finally {
+                if (pulling) motion.rebound()
             }
         }
     }
 
 @Composable fun SpPlayerBody(
     t: Track, st: PlayState, showTr: Boolean, lt: () -> Float,
-    onPull: (Float) -> Unit, onRelease: (Float) -> Unit, toggleTr: () -> Unit,
+    scroll: ScrollState, toggleTr: () -> Unit,
 ) {
     val nav = LocalNav.current
     val sp = LocalSp.current
     val p = c
     val scope = rememberCoroutineScope()
-    val scroll = rememberScrollState()
     val lines by rememberLyricLines(t.id)
     val sung = remember(lines) { spSungLines(lines) }
     val index = rememberLyricIndex(sung, LyricOffset.of(t.id))
@@ -141,10 +149,9 @@ internal fun Modifier.spPull(enabled: () -> Boolean, atTop: () -> Boolean, rd: R
         // 滚过控制键（控制键下方还有操作栏和间距）后出现迷你播放条
         val mini by remember(firstPx) { derivedStateOf { scroll.value > firstPx - 60 * d.density } }
         val lyLive by remember { derivedStateOf { lt() > .01f } }
-        val pullRd = remember { RootDrag() }
         val lyricsCoverScreen by remember(sp, lt) { derivedStateOf { spLyricBg(sp).alpha == 1f && lt() >= 1f } }
         Column(Modifier.fillMaxSize().drawWithContent { if (!lyricsCoverScreen) drawContent() }
-            .spPull({ !nav.lyrics && !SpPanel.queue && !SpPanel.share }, { scroll.value == 0 }, pullRd, onPull, onRelease).verticalScroll(scroll)) {
+            .verticalScroll(scroll)) {
             // 第一屏：背景从封面主色渐变到底色
             Column(Modifier.fillMaxWidth().height(firstH).drawBehind {
                 drawRect(Brush.verticalGradient(0f to p.page, .55f to lerp(p.page, sp.base, .45f), 1f to sp.base))
