@@ -103,8 +103,9 @@ interface PlatImpl {
     /** 系统是否支持实时模糊（歌词远处的轻微模糊用） */
     val liveBlur: Boolean
     val audio: Audio
-    /** 解码图片文件，长边不超过 maxSide */
-    fun decodeImage(path: String, maxSide: Int): ImageBitmap?
+    /** 解码图片，长边不超过 maxSide。网络缩略图直接用内存中的字节，避免写临时文件。 */
+    fun decodeImage(bytes: ByteArray, maxSide: Int): ImageBitmap?
+    fun decodeImage(path: String, maxSide: Int): ImageBitmap? = decodeImage(File(path).readBytes(), maxSide)
     /** 读像素 / 用像素造图（背景模糊用） */
     fun pixels(img: ImageBitmap): IntArray
     fun fromPixels(px: IntArray, w: Int, h: Int): ImageBitmap

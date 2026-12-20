@@ -9,11 +9,48 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import java.io.File
 import kotlin.math.abs
+
+/** 同一封面的并发请求只取色一次。只缓存成功结果，网络失败后允许重试。 */
+internal class CoverSeedCache(private val capacity: Int) {
+    private val colors = LinkedHashMap<Pair<String, Int>, Int>()
+    private val pending = mutableMapOf<Pair<String, Int>, Deferred<Int?>>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
+
+    suspend fun get(url: String, algorithm: Int, load: suspend () -> Int?): Int? {
+        val key = url to algorithm
+        val request = lock.withLock {
+            colors.remove(key)?.let { colors[key] = it; return it }
+            // 取色由多个页面共用。一个页面退出时，其他页面仍能拿到同一份结果。
+            pending.getOrPut(key) {
+                scope.async {
+                    try {
+                        val seed = load() ?: return@async null
+                        lock.withLock {
+                            colors[key] = seed
+                            if (colors.size > capacity) colors.remove(colors.keys.first())
+                        }
+                        seed
+                    } finally {
+                        lock.withLock { pending.remove(key) }
+                    }
+                }
+            }
+        }
+        return request.await()
+    }
+}
 
 /**
  * 莫奈取色：从一个「种子色」生成整套背景色（页面、栏位、弹窗、占位块）和主色。
@@ -146,9 +183,9 @@ object Monet {
     /** 按当前算法从像素里取种子色 */
     fun pick(px: IntArray, a: Int = algo): Int? = if (a == 1) ColorPick.seed(px) else dominant(px)
 
-    fun fromImage(img: ImageBitmap): Int? {
+    fun fromImage(img: ImageBitmap, algorithm: Int = algo): Int? {
         val small = if (img.width > 64 || img.height > 64) Plat.impl.scaled(img, 48, (48f * img.height / img.width).toInt().coerceAtLeast(1)) else img
-        return pick(Plat.impl.pixels(small))
+        return pick(Plat.impl.pixels(small), algorithm)
     }
 
     // ---------- 封面主色派生的背景（封面沉浸 / YT Music / 评论区），也跟着算法走 ----------
@@ -162,14 +199,24 @@ object Monet {
     fun coverLight(argb: Int): Color = if (algo == 1) col(ColorPick.tone(argb, .93, .45, .015, .06))
         else hueSat(argb).let { (h, s) -> hsl(h, (s * .7f).coerceIn(.12f, .6f), .88f) }
 
-    private val coverMemo = HashMap<String, Int?>()
-    suspend fun fromCover(url: String): Int? = "$algo|$url".let { key -> coverMemo[key] ?: withContext(Dispatchers.IO) {
-        runCatching {
-            val bytes = SourceApi.http.newCall(Request.Builder().url("$url?param=64y64").build()).execute().use { it.body!!.bytes() }
-            val f = File(Plat.impl.cacheDir, "monet_cover"); f.writeBytes(bytes)
-            Plat.impl.decodeImage(f.path, 64)?.let { fromImage(it) }.also { f.delete() }
-        }.getOrNull().also { coverMemo[key] = it }
-    } }
+    private val coverMemo = CoverSeedCache(256)
+    suspend fun fromCover(url: String): Int? {
+        val algorithm = algo
+        return coverMemo.get(url, algorithm) {
+            try {
+                val thumb = MediaHeaders.resize(url, 64)
+                val request = Request.Builder().url(thumb).apply {
+                    MediaHeaders.forUrl(thumb).forEach { (k, v) -> header(k, v) }
+                }.build()
+                val bytes = SourceApi.http.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) response.body?.bytes() else null
+                } ?: return@get null
+                Plat.impl.decodeImage(bytes, 64)?.let { fromImage(it, algorithm) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { null }
+        }
+    }
 
     /** 根据模式更新种子色（放在主题外层的 LaunchedEffect 里调用） */
     suspend fun refresh(coverUrl: String?) {

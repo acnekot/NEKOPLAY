@@ -68,8 +68,8 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color = if (dark) coverBg
         }
         CommentBg.mode == 2 -> {
             var seed by remember { mutableStateOf<Int?>(null) }
-            LaunchedEffect(t.cover, Monet.algo) { seed = t.cover?.let { runCatching { Monet.fromCover(it) }.getOrNull() } ?: seed }
-            val target = seed?.let { commentCoverBg(it, p.dark) } ?: p.sheet
+            LaunchedEffect(t.cover, Monet.algo) { seed = t.cover?.let { Monet.fromCover(it) } }
+            val target = remember(seed, Monet.algo, p.dark) { seed?.let { commentCoverBg(it, p.dark) } } ?: p.sheet
             val bg by animateColorAsState(target, tween(600), label = "commentBg")
             CompositionLocalProvider(LocalPal provides commentCoverPal(bg, p.dark), content = content)
         }

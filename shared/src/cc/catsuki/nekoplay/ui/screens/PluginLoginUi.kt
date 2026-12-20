@@ -78,8 +78,7 @@ import org.json.JSONObject
             val q = s.loginCall("loginQr", ctx, m.optString("id")) as? org.json.JSONObject ?: throw SourceError("插件不支持扫码登录", ErrCode.UNSUPPORTED)
             val bytes = q.optString("image").takeIf { it.isNotEmpty() }?.let { kotlin.io.encoding.Base64.decode(it) }
             img = if (bytes != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val f = java.io.File(Plat.impl.cacheDir, "plugin_qr_${kotlin.random.Random.nextLong()}")
-                try { f.writeBytes(bytes); Plat.impl.decodeImage(f.path, 600) } finally { f.delete() }
+                Plat.impl.decodeImage(bytes, 600)
             }
                 else q.optString("text").takeIf { it.isNotEmpty() }?.let { qrBitmap(it) } ?: throw SourceError("插件没有给出二维码", ErrCode.NOT_FOUND)
             qrInfo = q

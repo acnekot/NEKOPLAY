@@ -89,10 +89,10 @@ class IosPlat : PlatImpl {
     override fun downloadDir(): File = File(docs, "NEKOPLAY")
     override fun dirPresets() = listOf("文件 App / NEKOPLAY" to File(docs, "NEKOPLAY").path, "文件 App 根目录" to docs.path)
 
-    override fun decodeImage(path: String, maxSide: Int): ImageBitmap? {
-        val img = org.jetbrains.skia.Image.makeFromEncoded(File(path).readBytes()).toComposeImageBitmap()
+    override fun decodeImage(bytes: ByteArray, maxSide: Int): ImageBitmap? {
+        val img = org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
         val m = maxOf(img.width, img.height)
-        return if (m <= maxSide) img else scaled(img, img.width * maxSide / m, img.height * maxSide / m)
+        return if (m <= maxSide) img else scaled(img, (img.width * maxSide / m).coerceAtLeast(1), (img.height * maxSide / m).coerceAtLeast(1))
     }
     override fun pixels(img: ImageBitmap): IntArray { val px = IntArray(img.width * img.height); img.readPixels(px); return px }
     override fun fromPixels(px: IntArray, w: Int, h: Int): ImageBitmap {

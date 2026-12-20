@@ -110,18 +110,14 @@ object Bg {
 
     /** 存一份（长边缩到 1600 以内），再按当前模糊值处理 */
     suspend fun set(bytes: ByteArray) = withContext(Dispatchers.IO) {
-        val tmp = File(Plat.impl.cacheDir, "bg_in")
-        tmp.writeBytes(bytes)
-        val bm = Plat.impl.decodeImage(tmp.path, 1600) ?: throw Exception("读不了这张图片")
+        val bm = decodeBytes(bytes)
         Plat.impl.saveJpeg(bm, file)
-        tmp.delete()
         withContext(Dispatchers.Main) { src = bm; image = bm; resetTransform(); reblur() }
     }
 
     /** 字节 → 图片（长边 1600 以内），不保存 */
     suspend fun decodeBytes(bytes: ByteArray): ImageBitmap = withContext(Dispatchers.IO) {
-        val tmp = File(Plat.impl.cacheDir, "bg_in"); tmp.writeBytes(bytes)
-        (Plat.impl.decodeImage(tmp.path, 1600) ?: throw Exception("读不了这张图片")).also { tmp.delete() }
+        Plat.impl.decodeImage(bytes, 1600) ?: throw Exception("读不了这张图片")
     }
     val source get() = src
 

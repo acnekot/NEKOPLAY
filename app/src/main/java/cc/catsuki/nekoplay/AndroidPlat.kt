@@ -187,11 +187,13 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     override val floatRecognize: FloatRecognize by lazy { AndroidFloat(ctx) }
     override val deskLyric: DeskLyricHost get() = AndroidDeskLyric
 
-    override fun decodeImage(path: String, maxSide: Int): ImageBitmap? {
+    override fun decodeImage(path: String, maxSide: Int) = decodeSampled(maxSide) { BitmapFactory.decodeFile(path, it) }
+    override fun decodeImage(bytes: ByteArray, maxSide: Int) = decodeSampled(maxSide) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
+    private inline fun decodeSampled(maxSide: Int, decode: (BitmapFactory.Options) -> android.graphics.Bitmap?): ImageBitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, o)
-        var s = 1; while (maxOf(o.outWidth, o.outHeight) / s > maxSide) s *= 2
-        return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = s })?.asImageBitmap()
+        decode(o)
+        var s = 1; while (maxOf(o.outWidth, o.outHeight) / s > maxSide.coerceAtLeast(1)) s *= 2
+        return decode(BitmapFactory.Options().apply { inSampleSize = s })?.asImageBitmap()
     }
     override fun pixels(img: ImageBitmap): IntArray { val b = img.asAndroidBitmap(); val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); return px }
     override fun fromPixels(px: IntArray, w: Int, h: Int): ImageBitmap = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()

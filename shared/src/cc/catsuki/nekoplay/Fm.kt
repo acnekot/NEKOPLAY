@@ -97,8 +97,10 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
 /** 背景光晕的颜色：封面主色，深色主题压暗、浅色主题提亮 */
 @Composable private fun fmGlow(cover: String?): Color {
     val p = c
-    val seed by produceState<Int?>(null, cover) { value = cover?.let { runCatching { Monet.fromCover(it) }.getOrNull() } }
-    val target = seed?.let { val (h, s) = Monet.hueSat(it); Monet.hsl(h, s.coerceIn(.22f, .7f), if (p.dark) .32f else .72f) } ?: p.p.copy(alpha = .6f)
+    val seed by produceState<Int?>(null, cover, Monet.algo) { value = cover?.let { Monet.fromCover(it) } }
+    val target = remember(seed, p.dark) {
+        seed?.let { val (h, s) = Monet.hueSat(it); Monet.hsl(h, s.coerceIn(.22f, .7f), if (p.dark) .32f else .72f) }
+    } ?: p.p.copy(alpha = .6f)
     val col by animateColorAsState(target, tween(700), label = "fmGlow")
     return col
 }
