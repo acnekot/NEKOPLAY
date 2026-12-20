@@ -9,31 +9,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import java.io.File
 import kotlin.math.abs
 
 /** 同一封面的并发请求只取色一次。只缓存成功结果，网络失败后允许重试。 */
 internal class CoverSeedCache(private val capacity: Int) {
-    private val colors = LinkedHashMap<Pair<String, Int>, Int>(16, .75f, true)
-    private val locks = Array(16) { Mutex() }
+    private val colors = LinkedHashMap<Pair<String, Int>, Int>()
+    private val pending = mutableMapOf<Pair<String, Int>, Deferred<Int?>>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
 
     suspend fun get(url: String, algorithm: Int, load: suspend () -> Int?): Int? {
         val key = url to algorithm
-        synchronized(colors) { colors[key] }?.let { return it }
-        return locks[key.hashCode() and (locks.size - 1)].withLock {
-            synchronized(colors) { colors[key] }?.let { return@withLock it }
-            val seed = load() ?: return@withLock null
-            synchronized(colors) {
-                colors[key] = seed
-                if (colors.size > capacity) colors.remove(colors.keys.first())
+        val request = lock.withLock {
+            colors.remove(key)?.let { colors[key] = it; return it }
+            // 取色由多个页面共用。一个页面退出时，其他页面仍能拿到同一份结果。
+            pending.getOrPut(key) {
+                scope.async {
+                    try {
+                        val seed = load() ?: return@async null
+                        lock.withLock {
+                            colors[key] = seed
+                            if (colors.size > capacity) colors.remove(colors.keys.first())
+                        }
+                        seed
+                    } finally {
+                        lock.withLock { pending.remove(key) }
+                    }
+                }
             }
-            seed
         }
+        return request.await()
     }
 }
 
@@ -188,22 +203,18 @@ object Monet {
     suspend fun fromCover(url: String): Int? {
         val algorithm = algo
         return coverMemo.get(url, algorithm) {
-            withContext(Dispatchers.IO) {
-                try {
-                    val request = Request.Builder().url(url).build()
-                    val thumb = request.url.newBuilder().setQueryParameter("param", "64y64").build()
-                    SourceApi.http.newCall(request.newBuilder().url(thumb).build()).execute().use { response ->
-                        if (!response.isSuccessful) return@use null
-                        val f = File.createTempFile("monet_cover_", ".tmp", Plat.impl.cacheDir)
-                        try {
-                            f.outputStream().use { response.body!!.byteStream().copyTo(it) }
-                            Plat.impl.decodeImage(f.path, 64)?.let { fromImage(it, algorithm) }
-                        } finally { f.delete() }
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: Exception) { null }
-            }
+            try {
+                val thumb = MediaHeaders.resize(url, 64)
+                val request = Request.Builder().url(thumb).apply {
+                    MediaHeaders.forUrl(thumb).forEach { (k, v) -> header(k, v) }
+                }.build()
+                val bytes = SourceApi.http.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) response.body?.bytes() else null
+                } ?: return@get null
+                Plat.impl.decodeImage(bytes, 64)?.let { fromImage(it, algorithm) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) { null }
         }
     }
 
