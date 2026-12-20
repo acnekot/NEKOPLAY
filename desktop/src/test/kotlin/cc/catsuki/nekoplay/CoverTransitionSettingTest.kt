@@ -2,24 +2,28 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalTestApi::class)
 class CoverTransitionSettingTest {
     private fun withPrefs(block: () -> Unit) {
         TestEnv.init()
@@ -43,39 +47,31 @@ class CoverTransitionSettingTest {
 
     @Test fun appearanceChipsSelectAndSaveTheTransition() = withPrefs {
         val nav = Nav()
-        for (pal in listOf(Dark, Light)) {
-            val scene = ImageComposeScene(824, 1112, Density(2f)) {
+        for (pal in listOf(Dark, Light)) runComposeUiTest {
+            setContent {
                 CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
-                    LazyColumn(Modifier.fillMaxSize().background(pal.page), state = rememberLazyListState(100),
+                    LazyColumn(Modifier.size(412.dp, 556.dp).testTag("look").background(pal.page), state = rememberLazyListState(100),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp)) {
                         settingsLookSection(nav, pal, pal.dark)
                     }
                 }
             }
-            try {
-                var ms = 0L
-                fun frame() = scene.render(ms * 1_000_000L).also { ms += 16 }
-                fun tap(x: Float, choice: CoverTransition) {
-                    for (type in listOf(PointerEventType.Press, PointerEventType.Release)) {
-                        scene.sendPointerEvent(type, Offset(x * 2f, 1020f), timeMillis = ms, type = PointerType.Touch)
-                        repeat(2) { frame().close() }
-                    }
-                    assertEquals(choice, MotionEffects.coverTransition)
-                    MotionEffects.load()
-                    assertEquals(choice, MotionEffects.coverTransition)
+            waitForIdle()
+            System.getenv("NEKO_RETURN_SHOTS")?.let { path ->
+                val out = File(path).apply { mkdirs() }
+                val tag = if (pal.dark) "dark" else "light"
+                Image.makeFromBitmap(onNodeWithTag("look").captureToImage().asSkiaBitmap()).use { image ->
+                    image.encodeToData(EncodedImageFormat.PNG)!!.use { File(out, "appearance-$tag.png").writeBytes(it.bytes) }
                 }
-                repeat(6) { frame().close() }
-                System.getenv("NEKO_RETURN_SHOTS")?.let { path ->
-                    val out = File(path).apply { mkdirs() }
-                    val tag = if (pal.dark) "dark" else "light"
-                    frame().use { image ->
-                        image.encodeToData(EncodedImageFormat.PNG)!!.use { File(out, "appearance-$tag.png").writeBytes(it.bytes) }
-                    }
-                }
-                tap(142f, CoverTransition.FADE)
-                tap(221f, CoverTransition.CUT)
-                tap(48f, CoverTransition.ZOOM)
-            } finally { scene.close() }
+            }
+            // 不同系统的字体宽度不同，按标签定位按钮后点击其中心。
+            for (choice in listOf(CoverTransition.FADE, CoverTransition.CUT, CoverTransition.ZOOM)) {
+                onNodeWithText(choice.label).performTouchInput { click() }
+                waitForIdle()
+                assertEquals(choice, MotionEffects.coverTransition)
+                MotionEffects.load()
+                assertEquals(choice, MotionEffects.coverTransition)
+            }
         }
     }
 
