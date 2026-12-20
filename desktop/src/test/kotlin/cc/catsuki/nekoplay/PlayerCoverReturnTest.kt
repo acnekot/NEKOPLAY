@@ -225,6 +225,31 @@ class PlayerCoverReturnTest {
         }
     }
 
+    @Test fun immersiveEdgesDoNotFlashAsTheZoomSettles() = phone(1, initiallyOpen = false, animStyle = 0) {
+        tap(76f, 830f)
+        var sampled = 0
+        var spike = 0
+        repeat(65) {
+            frame().use { image ->
+                ms -= 8 // 8 ms 一帧，覆盖落位前的非整数像素
+                val f = SharedHero.flight ?: return@use
+                if (f.drawnProgress < .94f) return@use
+                val rect = f.drawnRect()
+                Bitmap.makeFromImage(image).use { bmp ->
+                    fun red(y: Int) = (bmp.getColor(rect.center.x.toInt(), y) ushr 16) and 255
+                    for (edge in listOf(rect.top.toInt(), rect.bottom.toInt())) {
+                        for (y in edge - 2..edge + 2) {
+                            spike = maxOf(spike, red(y) - maxOf(red(y - 1), red(y + 1)))
+                        }
+                    }
+                }
+                sampled++
+            }
+        }
+        assertTrue(sampled >= 2)
+        assertTrue(spike < 8, "渐隐边缘有单行亮线，亮度突增 $spike")
+    }
+
     @Test fun fadeFollowsTheSameSettingForOpenArrowAndPull() {
         for (style in listOf(1, 3, 4)) verifyTransition(style, CoverTransition.FADE)
     }

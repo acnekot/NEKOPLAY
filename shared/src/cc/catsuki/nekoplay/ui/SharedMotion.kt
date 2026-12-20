@@ -344,9 +344,17 @@ fun SharedHeroHost() {
             val h = (f.from.height + (dst.height - f.from.height) * t).coerceAtLeast(1f)
             transformOrigin = TransformOrigin(0f, 0f)
             translationX = x
-            translationY = y
             scaleX = w / refPx
-            scaleY = h / refPx
+            if (f.coverStyle == HeroCoverStyle.Immersive) {
+                // 封面和渐隐蒙层各自抗锯齿，半像素处会漏出一行原图。按屏幕坐标同时对齐上下边缘。
+                val top = (y + oy).roundToInt()
+                val bottom = (y + oy + h).roundToInt()
+                translationY = top - oy
+                scaleY = (bottom - top).coerceAtLeast(1) / size.height.coerceAtLeast(1f)
+            } else {
+                translationY = y
+                scaleY = h / refPx
+            }
             if (clipCorners) {
                 val p = t.coerceAtMost(1f)
                 shape = if (cut) RoundedCornerShape(androidx.compose.ui.util.lerp(f.fromCorners.radius, f.toCorners.radius, p) / scaleX)
