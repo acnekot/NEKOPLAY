@@ -3,10 +3,13 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -15,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.Bitmap
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,6 +50,63 @@ class PlayerLyricLoadTest {
         assertEquals(3, rows.indexAt(150f))
         assertEquals(90f, rows.lineHeight(3, 10f))
         assertTrue(!rows.resize(3, 100))
+    }
+
+    @Test fun spotifyCardStartsAtThePlayingLineWithoutLayingOutTheBeginning() {
+        TestEnv.init()
+        val lines = Lines(180)
+        val current = mutableIntStateOf(90)
+        java.awt.EventQueue.invokeAndWait {
+            val scene = ImageComposeScene(360, 400, Density(1f)) {
+                CompositionLocalProvider(LocalNav provides Nav(), LocalPal provides Dark) {
+                    SpLyricsCard("card", lines, current)
+                }
+            }
+            try {
+                scene.render(0L).close()
+                assertTrue(90 in lines.read && 0 !in lines.read, "首帧直接排当前句，实际读取 ${lines.read}")
+                current.intValue = 170
+                repeat(4) { scene.render((it + 1) * 16_000_000L).close() }
+                assertTrue(170 in lines.read && 0 !in lines.read, "跳转后应定位到新句")
+                current.intValue = -1
+                repeat(4) { scene.render((it + 5) * 16_000_000L).close() }
+                assertTrue(0 in lines.read, "未知进度时从第一行开始")
+            } finally {
+                scene.close()
+            }
+        }
+    }
+
+    @Test fun firstLayoutMeasuresTheVisibleWindowOnce() {
+        TestEnv.init()
+        val oldAnchor = LyricPref.anchor
+        val rows = LyricRows(180, 50)
+        val measured = mutableStateOf(false)
+        val manual = mutableStateOf(0f)
+        val ready = mutableStateOf(false)
+        val built = mutableSetOf<Int>()
+        var passes = 0
+        LyricPref.anchor = 1
+        val scene = ImageComposeScene(360, 600, Density(1f)) {
+            val scope = rememberCoroutineScope()
+            val scroll = remember { LyricScroll(180, scope) }
+            LyricViewport(rows, 90, scroll, manual, ready, 600f, Modifier.fillMaxSize(), onMeasured = {
+                passes++
+                if (!measured.value) measured.value = true
+            }) { i ->
+                SideEffect { built.add(i) }
+                Box(Modifier.height(100.dp))
+            }
+        }
+        try {
+            scene.render(0L).close()
+            assertEquals(1, passes, "标记测量完成不应触发同一帧重新排版")
+            assertTrue(built.containsAll((89..94).toList()), "上一句与首屏歌词应完整显示")
+            assertTrue(built.size <= 10, "屏幕可放 6 行，初次不必预排整屏以外的歌词，实际 $built")
+        } finally {
+            scene.close()
+            LyricPref.anchor = oldAnchor
+        }
     }
 
     @Test fun coverDoesNotBuildTheWholeSongOnEntry() {

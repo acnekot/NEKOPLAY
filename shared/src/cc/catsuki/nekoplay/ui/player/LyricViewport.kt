@@ -6,6 +6,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -78,6 +79,14 @@ internal class LyricRows(size: Int, estimate: Int) {
             else rows.indexAt(viewport * .5f - shift)
         }
     }
+    // 靠上停靠时，大部分可见行都在当前句下方。拖动或跨段跳转时仍留出整段滚动的余量。
+    val dock = when (LyricPref.anchor) { 2 -> .3f; 3 -> .5f; else -> 0f }
+    val compact by remember(rows, focus, scroll, manual, viewport, ready, dock) {
+        val band = (dock - .1f) * viewport..(dock + .2f) * viewport
+        derivedStateOf {
+            !ready.value || (manual.value == 0f && tops[focus] + scroll[focus] in band)
+        }
+    }
     // 按行高表的身份区分歌曲，切换时清空复用槽，不遍历整份歌词。
     key(rows) {
         SubcomposeLayout(modifier) { cs ->
@@ -92,15 +101,17 @@ internal class LyricRows(size: Int, estimate: Int) {
                 if (rows.resize(i, p.height)) changed = true
                 return p.height
             }
-            // 上下多排几行，给居中停靠、连续换句和高速拖动留出空间。
+            val aboveLimit = height * (if (compact) dock + .2f else .8f)
+            val belowLimit = height * (if (compact) 1.1f - dock else 1.35f)
             var above = 0
             var first = anchor
-            while (first > 0 && (above < height * .8f || first > anchor - 2)) above += measure(--first)
+            while (first > 0 && (above < aboveLimit || first > anchor - 2)) above += measure(--first)
             var below = 0
             var end = anchor
-            while (end < tops.size && (below < height * 1.35f || end < anchor + 2)) below += measure(end++)
+            while (end < tops.size && (below < belowLimit || end < anchor + 2)) below += measure(end++)
             if (changed) rows.align(anchor)
-            onMeasured(changed)
+            // 完成标记和行高版本只用于通知滚动器，不能让本次测量订阅自己的结果。
+            Snapshot.withoutReadObservation { onMeasured(changed) }
             layout(cs.maxWidth, height) {
                 for ((i, p) in places) p.place(0, tops[i].roundToInt())
             }

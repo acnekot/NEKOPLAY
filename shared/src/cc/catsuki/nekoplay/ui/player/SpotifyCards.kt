@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -61,11 +61,15 @@ internal fun spCredits(t: Track, lines: List<LyricLine>?): List<SpCredit> {
     val p = c
     if (l.isEmpty()) return
     val i by index
-    val list = rememberLazyListState()
     val offset = with(LocalDensity.current) { 90.dp.roundToPx() }
-    LaunchedEffect(id, l, i, offset) {
-        val target = i.coerceAtLeast(0)
-        if (AnimStyle.off || kotlin.math.abs(target - list.firstVisibleItemIndex) > 5) list.scrollToItem(target, -offset)
+    val target = i.coerceIn(l.indices)
+    // 歌词卡不能手动滚动。首帧直接从当前句排起，避免先排开头再强制重测。
+    val list = remember(id, l, offset) { LazyListState(target, -offset) }
+    var previous by remember(list) { mutableIntStateOf(target) }
+    LaunchedEffect(list, target) {
+        if (target == previous) return@LaunchedEffect
+        previous = target
+        if (AnimStyle.off || kotlin.math.abs(target - list.firstVisibleItemIndex) > 5) list.requestScrollToItem(target, -offset)
         else list.animateScrollToItem(target, -offset)
     }
     SpCard(spLyricBg(sp), Modifier.press(1f) { nav.lyrics = true }) {
