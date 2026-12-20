@@ -26,8 +26,14 @@ internal class LyricRows(size: Int, estimate: Int) {
     fun lineHeight(i: Int, gap: Float): Float = heights[i] - gap
 
     fun indexAt(y: Float): Int {
-        val i = tops.binarySearch(y)
-        return if (i >= 0) i else (-i - 2).coerceAtLeast(0)
+        // 找到顶部坐标不大于 y 的最后一行。直接查数组，兼容 Kotlin/Native。
+        var lo = 0
+        var hi = tops.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (tops[mid] <= y) lo = mid + 1 else hi = mid
+        }
+        return (lo - 1).coerceAtLeast(0)
     }
 
     fun resize(i: Int, height: Int): Boolean {
