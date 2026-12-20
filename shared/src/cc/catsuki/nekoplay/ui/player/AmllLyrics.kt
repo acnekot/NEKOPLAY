@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
@@ -60,7 +59,8 @@ import kotlinx.coroutines.launch
     var measuredCount by remember(l) { mutableIntStateOf(0) }
     var readyMeasured by remember(l) { mutableStateOf(false) }
     var layoutRev by remember(l) { mutableIntStateOf(0) }
-    val offs = remember(l) { List(l.size) { Animatable(0f) } }
+    val scope = rememberCoroutineScope()
+    val scroll = remember(l) { LyricScroll(l.size, scope) }
     var settled by remember(l) { mutableStateOf(false) }
     var lastCur by remember(l) { mutableIntStateOf(-1) }
     val readyState = remember(l) { mutableStateOf(false) }
@@ -70,7 +70,6 @@ import kotlinx.coroutines.launch
     val vh = (fullHeight - extraPx).toFloat()
     val density = LocalDensity.current.density
     val centered = LyricPref.align == 1
-    val scope = rememberCoroutineScope()
     val manual = remember(l) { Animatable(0f) }
     var browsing by remember(l) { mutableStateOf(false) }
     var backJob by remember { mutableStateOf<Job?>(null) }
@@ -81,8 +80,8 @@ import kotlinx.coroutines.launch
     val barIdx = remember(l) { Animatable(cur.toFloat()) }
     LaunchedEffect(l, cur) {
         if (cur < 0) return@LaunchedEffect
-        if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value) barIdx.snapTo(cur.toFloat())
-        else barIdx.animateTo(cur.toFloat(), tween((340 / Anim.f).toInt().coerceIn(120, 800), easing = AmllBarEase))
+        if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value || lyricInstant()) barIdx.snapTo(cur.toFloat())
+        else barIdx.animateTo(cur.toFloat(), amllWave().spec())
     }
     val barA = animateFloatAsState(if (!browsing && readyState.value && l.getOrNull(cur)?.text?.isNotEmpty() == true) 1f else 0f, tween(220), label = "amllBar")
 
@@ -99,32 +98,27 @@ import kotlinx.coroutines.launch
         val prevCur = lastCur
         val isFirst = !settled
         settled = true; lastCur = cur
-        if (isFirst) { l.indices.forEach { offs[it].snapTo(target) }; readyState.value = true; return@LaunchedEffect }
+        if (isFirst || lyricInstant()) { l.indices.forEach { scroll.snap(it, target) }; readyState.value = true; return@LaunchedEffect }
         val delta = cur - prevCur
         val useWave = delta in 1..3
         val first = (cur - 2).coerceAtLeast(0)
-        val stag = LyricPref.staggerMs.coerceAtLeast(10).toLong()
+        val stag = LyricPref.staggerMs.coerceAtLeast(10)
         val mNow = manual.value
         val pad = vh * 0.5f
-        val spec = spring<Float>(if (useWave) 0.82f else 0.88f, Anim.stiff(if (useWave) 125f else 150f))
+        val spec = if (useWave) amllWave() else LyricSpring(0.88f, Anim.stiff(150f))
         for (i in l.indices) {
             val y = tops[i]
-            val curScreenY = y + offs[i].value + mNow
+            val curScreenY = y + scroll[i] + mNow
             val dstScreenY = y + target
             val visible = (curScreenY in -pad..(vh + pad)) || (dstScreenY in -pad..(vh + pad)) || (i in first..(cur + 10))
-            if (!visible) { if (offs[i].value != target) offs[i].snapTo(target) }
-            else launch {
-                if (useWave) {
-                    val idx = (i - first).coerceIn(0, 12)
-                    if (idx > 0) delay((idx * stag / Anim.f).toLong())
-                }
-                offs[i].animateTo(target, spec)
-            }
+            // 错开从当前句往下数：当前句和上面的行一换句就动，下面的行一拍一拍跟上；在动的行接着当前速度转向
+            if (!visible) scroll.snap(i, target)
+            else scroll.go(i, target, spec, if (useWave) ((i - cur).coerceIn(0, 10) * stag / Anim.f).toLong() else 0L)
         }
     }
 
     fun bounds() {
-        val s0 = offs.getOrNull(cur)?.targetValue ?: 0f
+        val s0 = if (cur in l.indices) scroll.target(cur) else 0f
         val maxTop = tops.maxOrNull() ?: 0f
         manual.updateBounds(-maxTop - s0, -s0)
     }
@@ -133,7 +127,7 @@ import kotlinx.coroutines.launch
         backJob = scope.launch {
             delay(LyricPref.idleBackMs.toLong())
             browsing = false
-            manual.animateTo(0f, spring(0.88f, Anim.stiff(Spring.StiffnessLow)))
+            manual.animateTo(0f, lyricSpec(spring<Float>(0.88f, Anim.stiff(Spring.StiffnessLow))))
         }
     }
     val drag = rememberDraggableState { dy -> scope.launch { manual.snapTo(manual.value + dy) } }
@@ -149,7 +143,7 @@ import kotlinx.coroutines.launch
             scope.launch {
                 // 把手动拖动的偏移并进各行，再从当前位置平滑滚到新句
                 val m = manual.value
-                if (m != 0f) { l.indices.forEach { offs[it].snapTo(offs[it].value + m) }; manual.snapTo(0f); layoutRev++ }
+                if (m != 0f) { l.indices.forEach { scroll.snap(it, scroll[it] + m) }; manual.snapTo(0f); layoutRev++ }
                 Ctl.seek((tMs - offset).coerceAtLeast(0))
             }
             Unit
@@ -188,7 +182,7 @@ import kotlinx.coroutines.launch
             .then(if (barOn) Modifier.drawBehind {
                 val a = barA.value; if (a <= .01f || l.isEmpty()) return@drawBehind
                 // 某一句（可以是两句之间）当前在屏幕上的中线：跟着每行自己的弹簧滚动和手动拖动
-                fun mid(i: Int) = tops[i] + offs[i].value + manual.value + rowH[i] / 2f
+                fun mid(i: Int) = tops[i] + scroll[i] + manual.value + rowH[i] / 2f
                 val f = barIdx.value.coerceIn(0f, l.lastIndex.toFloat()); val i0 = f.toInt(); val i1 = (i0 + 1).coerceAtMost(l.lastIndex)
                 val y = mid(i0) + (mid(i1) - mid(i0)) * (f - i0); val h = (LyricPref.size * 1.15f).dp.toPx()
                 drawRect(accent.copy(alpha = a), Offset(0f, y - h / 2f), Size(3.dp.toPx(), h))
@@ -204,7 +198,7 @@ import kotlinx.coroutines.launch
                     showTr = showTr,
                     offset = offset,
                     gapDp = gapDp,
-                    off = offs[i],
+                    off = { scroll[i] },
                     manual = manual,
                     readyState = readyState,
                     barOn = barOn,
@@ -239,7 +233,7 @@ import kotlinx.coroutines.launch
     showTr: Boolean,
     offset: Long,
     gapDp: Dp,
-    off: Animatable<Float, AnimationVector1D>,
+    off: () -> Float,
     manual: Animatable<Float, AnimationVector1D>,
     readyState: State<Boolean>,
     barOn: Boolean,
@@ -272,13 +266,14 @@ import kotlinx.coroutines.launch
         distBand == 3 -> 2.6.dp
         else -> 3.4.dp
     }
-    val alphaAnim = animateFloatAsState(targetAlpha, spring(1f, Anim.stiff(Spring.StiffnessLow)), label = "aa")
-    val scaleAnim = animateFloatAsState(targetScale, spring(0.84f, Anim.stiff(Spring.StiffnessLow)), label = "as")
+    // 放大缩小和这一行的滚动用同一个弹簧，一起起步、一起停稳
+    val alphaAnim = animateFloatAsState(targetAlpha, lyricSpec(spring<Float>(1f, Anim.stiff(Spring.StiffnessLow))), label = "aa")
+    val scaleAnim = animateFloatAsState(targetScale, amllWave().spec(), label = "as")
 
     Box(Modifier.fillMaxWidth()
         .onPlaced { onPlacedY(it.positionInParent().y) }
         .graphicsLayer {
-            translationY = off.value + manual.value
+            translationY = off() + manual.value
             alpha = if (readyState.value) alphaAnim.value else 0f
         }
         .then(if (blurDp > 0.1.dp) Modifier.blur(blurDp) else Modifier)
@@ -324,4 +319,5 @@ import kotlinx.coroutines.launch
     }
 }
 
-private val AmllBarEase = CubicBezierEasing(0.4f, 0f, 0.12f, 1f)
+/** 逐字浮光换句的弹簧（行滚动、当前句放大、指示条共用） */
+private fun amllWave() = LyricSpring(0.82f, Anim.stiff(125f))
