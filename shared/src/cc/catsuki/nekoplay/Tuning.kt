@@ -70,7 +70,7 @@ private val CURVE_PRESETS = listOf(
                     T("MOTION PLUGIN ACTIVE · 外置动效插件已接管", 10, p.p, 800, mono = true)
                     Spacer(Modifier.height(4.dp))
                     T(mp.displayName, 16, p.k, 800)
-                    T("特色缓动曲线与列表瀑布入场已由该插件独立驱动（仍受全局动效开关与速度倍率控制）", 12, p.s, lines = 2)
+                    if (LocalRowSubs.current) T("特色缓动曲线与列表瀑布入场已由该插件独立驱动（仍受全局动效开关与速度倍率控制）", 12, p.s, lines = 2)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (Plugins.get(mp.pluginId)?.has("render") == true) SmallBtn("插件设置", on = true, hit = false) { nav.push(Page.PluginPage(mp.pluginId)) }
@@ -82,7 +82,7 @@ private val CURVE_PRESETS = listOf(
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp).press { nav.push(Page.PluginMgr) }.background(p.sheet).nbf(1.dp, p.l2).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         T("主软件默认仅保留简洁基础动效", 13, p.k, 700)
-                        T("瀑布入场、长留尾缓动等特色动效已剥离为独立动效插件，需要时到插件中心按需安装", 11, p.s, lines = 2)
+                        if (LocalRowSubs.current) T("瀑布入场、长留尾缓动等特色动效已剥离为独立动效插件，需要时到插件中心按需安装", 11, p.s, lines = 2)
                     }
                     Spacer(Modifier.width(8.dp))
                     T("插件中心 →", 11, p.p, 700)
@@ -334,7 +334,7 @@ private val CURVE_PRESETS = listOf(
 }
 
 /** 设置里带控件的一行：标题 + 下面放滑条 / 选项；说明小字只在 [ShowRowSubs] 里显示 */
-@Composable fun SetLine(title: String, sub: String, content: @Composable ColumnScope.() -> Unit) =
+@Composable fun SetLine(title: String, sub: String?, content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxWidth().cascadeEnter().bottomLine().padding(vertical = 12.dp)) {
-        T(tr(title), 16); if (LocalRowSubs.current) T(tr(sub), 13, c.s, lines = 2); Spacer(Modifier.height(10.dp)); content()
+        T(tr(title), 16); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lines = 2); Spacer(Modifier.height(10.dp)); content()
     }

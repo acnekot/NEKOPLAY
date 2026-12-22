@@ -57,8 +57,7 @@ import kotlinx.coroutines.withContext
                 val isMain = s.id == Plugins.main()?.id
                 // 和其他设置行同一套尺寸：一行标题，登录状态（账号名）放右边，不再加说明小字
                 Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).bottomLine().padding(vertical = RowSz.PAD_V), verticalAlignment = Alignment.CenterVertically) {
-                    T(s.name + if (isMain) " · " + tr("主账号") else "", 16, modifier = Modifier.weight(1f))
-                    T(if (name == null) tr("未登录") else name + retryHint, 13, p.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP, end = 10.dp).widthIn(max = RowSz.VALUE_MAX))
+                    TitleValue(s.name + if (isMain) " · " + tr("主账号") else "", if (name == null) tr("未登录") else name + retryHint, Modifier.weight(1f).padding(end = 10.dp))
                     if (name == null) { if (s.canLogin) LinkBtn("登录", 14) { nav.push(Page.PluginLogin(s.id)) } }
                     else LinkBtn("退出登录", 14, p.bad) { confirmLogout(nav, s.name) { if (isMain) Store.logout() else PluginStore.logout(s.id) } }
                 }
@@ -70,7 +69,7 @@ import kotlinx.coroutines.withContext
         // 语言单独一行，右边显示当前语言
         item {
             NavRow("语言", null, I18n.currentLabel, icon = NIcons.globe) {
-                nav.sheet = SheetSpec("选择语言", "立即生效，无需重启应用", I18n.options.map { opt ->
+                nav.sheet = SheetSpec("选择语言", null, I18n.options.map { opt ->
                     SheetItem((if (opt.code == I18n.code) "✓  " else "    ") + I18n.optionLabel(opt)) {
                         I18n.set(opt.code)
                         nav.toast = "已切换语言：${I18n.currentLabel}"
@@ -145,7 +144,7 @@ import kotlinx.coroutines.withContext
         if (Features.on("local")) item { val loc by LocalMusic.list.collectAsState(); NavRow("本地音乐", "扫描手机 / 电脑里的歌", "${loc.size} 首") { nav.push(Page.Local) } }
         if (!Plat.isDesktop) item {
             NavRow("播放缓存", "听过的歌存在本地，再听不用重新下载（上限 1GB）", "%.0f MB".format(cacheSize / 1048576.0)) {
-                nav.sheet = SheetSpec("播放缓存", "已用 %.0f MB / 1024 MB".format(cacheSize / 1048576.0), listOf(SheetItem("清空播放缓存", danger = true) {
+                nav.sheet = SheetSpec("播放缓存", null, listOf(SheetItem("清空播放缓存", danger = true) {
                     scope.launch { withContext(Dispatchers.IO) { Engine.clearCache() }; cacheSize = 0; nav.toast = "已清空播放缓存" }
                 }))
             }
@@ -215,7 +214,34 @@ internal object RowSz {
     val ICON_GAP = 14.dp
     val VALUE_GAP = 12.dp
     val VALUE_MAX = 220.dp
+    /** 标题最多占一行宽度的这个比例，剩下的给右边的值 */
+    const val TITLE_SHARE = .6f
 }
+
+/**
+ * 设置行的「标题 + 右边的值」：标题按自己的宽度放完整（最多占 [RowSz.TITLE_SHARE]，再长才换行），
+ * 值用剩下的宽度靠右放，放不下就换行，不截成省略号。
+ * 以前是标题 weight(1f) + 值限宽 220，值一长或右边再有按钮，标题就被压成「内存…」
+ */
+@Composable internal fun TitleValue(title: String, value: String?, modifier: Modifier = Modifier, valueColor: Color = c.s, titleColor: Color = c.k) =
+    androidx.compose.ui.layout.Layout({
+        T(title, 16, titleColor, lines = 2)
+        if (!value.isNullOrEmpty()) T(value, 13, valueColor, lines = 4, lh = 1.4f, align = androidx.compose.ui.text.style.TextAlign.End)
+    }, modifier) { ms, cs ->
+        val gap = RowSz.VALUE_GAP.roundToPx()
+        val w = if (cs.hasBoundedWidth) cs.maxWidth else ms.sumOf { it.maxIntrinsicWidth(Int.MAX_VALUE) } + gap
+        // 值短的时候标题可以多占；值长的时候标题至少保住 TITLE_SHARE
+        val tMax = if (ms.size > 1) {
+            minOf(ms[0].maxIntrinsicWidth(Int.MAX_VALUE), maxOf((w * RowSz.TITLE_SHARE).toInt(), w - gap - ms[1].maxIntrinsicWidth(Int.MAX_VALUE)))
+        } else w
+        val tp = ms[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = tMax.coerceAtLeast(0)))
+        val vp = ms.getOrNull(1)?.measure(androidx.compose.ui.unit.Constraints(maxWidth = (w - tp.width - gap).coerceAtLeast(0)))
+        val h = maxOf(tp.height, vp?.height ?: 0).coerceAtLeast(cs.minHeight)
+        layout(w, h) {
+            tp.place(0, (h - tp.height) / 2)
+            vp?.place(w - vp.width, (h - vp.height) / 2)
+        }
+    }
 
 @Composable fun SwitchRow(title: String, sub: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
     Row(
@@ -237,8 +263,10 @@ private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
     ) {
         // 图标跟标题同色，跟着深浅色主题和皮肤的文字色走
         if (icon != null) { NIcon(icon, RowSz.ICON, c.k); Spacer(Modifier.width(RowSz.ICON_GAP)) }
-        Column(Modifier.weight(1f)) { T(tr(title), 16, lines = 2); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
-        if (value != null) T(trKnown(value), 13, c.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP).widthIn(max = RowSz.VALUE_MAX))
+        Column(Modifier.weight(1f)) {
+            TitleValue(tr(title), value?.let { trKnown(it) })
+            if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3)
+        }
         if (clickable) { Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 16.dp, c.s) }
     }
 
