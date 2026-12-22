@@ -155,17 +155,14 @@ fun CrossResumePage() {
 @Composable
 private fun HandoffDeviceRow(dev: HandoffDevice, on: Boolean, onToggle: (Boolean) -> Unit) {
     val p = c
-    val sub = dev.track?.let { "${it.title} · ${fmt(dev.posMs)}" }
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).bottomLine().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NIcon(if (dev.isMobile) NIcons.phone else NIcons.disc, 20.dp, p.s)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            T(dev.name, 15, p.k, w = 600, lines = 1)
-            if (sub != null) T(sub, 12, p.s, lines = 1)
-        }
+        // 只显示设备名，不再在下面列正在放的歌和进度
+        T(dev.name, 15, p.k, w = 600, lines = 2, modifier = Modifier.weight(1f))
         NSwitch(on, onChange = onToggle)
     }
 }

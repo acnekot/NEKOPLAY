@@ -271,6 +271,13 @@ object UiPref {
     var lyricAutoHide by mutableStateOf(false)  // 歌词页播放时几秒没碰就淡出进度条和播放键，碰一下回来（LyricChrome.kt）
     var showTopBar by mutableStateOf(true)   // 手机竖屏最上面的 NEKOPLAY 顶栏；关掉后曲库最底下出现设置和搜索入口
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
+    /** 歌曲行 VIP 小标放哪：0 歌名后、1 歌手前、2 行尾、3 不显示（所有歌曲列表统一生效） */
+    var vipPos by mutableIntStateOf(VIP_AFTER_TITLE)
+    var trackNum by mutableStateOf(false)    // 歌单 / 专辑的歌曲列表左边显示序号
+    const val VIP_AFTER_TITLE = 0
+    const val VIP_BEFORE_ARTIST = 1
+    const val VIP_ROW_END = 2
+    const val VIP_HIDDEN = 3
     private val k get() = Plat.prefs("ui")
     fun load() {
         showBuffer = k.getBoolean("buf", true); lyricBlur = k.getBoolean("lblur", true); karaoke = k.getBoolean("kara", true); barAlpha = k.getFloat("barA", .5f); lowMem = k.getBoolean("lowMem", false); tray = k.getBoolean("tray", true); coverPct = k.getInt("coverPct", 80); autoHideSide = k.getBoolean("sideAuto", true); autoHideSideTouch = k.getBoolean("sideAutoTouch", false); scale = k.getInt("scale", 100).coerceIn(60, 150); autoScale = k.getBoolean("autoScale", false); round = k.getBoolean("round", true); homePlugin = k.getString("homePlugin", null) ?: listOf("netease", "qqmusic", "kugou", "mix").getOrElse(k.getInt("homeSrc", -1)) { "" }
@@ -279,11 +286,14 @@ object UiPref {
         lyricAutoHide = k.getBoolean("lyricAutoHide", false)
         desktopPhoneLayout = Plat.isDesktop && k.getBoolean("desktopPhoneLayout", false)
         showTopBar = k.getBoolean("topBar", true)
+        vipPos = k.getInt("vipPos", VIP_AFTER_TITLE).coerceIn(VIP_AFTER_TITLE, VIP_HIDDEN)
+        trackNum = k.getBoolean("trackNum", false)
         CommentBg.load()
     }
     fun save() {
         k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putBoolean("sideAutoTouch", autoHideSideTouch).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putBoolean("macTrafficLights", macTrafficLights).putString("homePlugin", homePlugin)
             .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("lyricAutoHide", lyricAutoHide)
+            .putInt("vipPos", vipPos).putBoolean("trackNum", trackNum)
             .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }
 }

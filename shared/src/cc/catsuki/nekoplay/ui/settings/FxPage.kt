@@ -76,7 +76,7 @@ import kotlin.math.roundToInt
                 FxRow("低音增强", fx.bass) { FxStore.set(FxStore.fx.copy(bass = it, on = true), save = false) }
                 FxRow("环绕 / 3D", fx.surround) { FxStore.set(FxStore.fx.copy(surround = it, on = true), save = false) }
                 FxRow("响度增强", fx.loud) { FxStore.set(FxStore.fx.copy(loud = it, on = true), save = false) }
-                T("效果因设备而异；部分手机不支持某些效果时会自动跳过。", 12, p.s, lines = 3, modifier = Modifier.padding(top = 12.dp))
+                if (LocalRowSubs.current) T("效果因设备而异；部分手机不支持某些效果时会自动跳过。", 12, p.s, lines = 3, modifier = Modifier.padding(top = 12.dp))
             }
         }
     }

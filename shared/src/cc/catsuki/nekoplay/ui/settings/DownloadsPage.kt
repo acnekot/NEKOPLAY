@@ -144,7 +144,7 @@ fun dirSheet(nav: Nav) {
         if ((f.isDirectory || f.mkdirs()) && f.canWrite()) { DlPref.set(if (path == def) "" else path); nav.toast = "下载位置：$path" }
         else nav.toast = "这个文件夹写不进去，换一个吧"
     }
-    nav.sheet = SheetSpec("下载位置", "新下载的歌放到这里；已经下载的歌不会移动", buildList {
+    nav.sheet = SheetSpec("下载位置", null, buildList {
         add(SheetItem(mark(def) + "默认 · $def") { DlPref.set(""); nav.toast = "已恢复默认下载位置" })
         Plat.impl.dirPresets().filter { it.second != def }.forEach { (n, path) -> add(SheetItem(mark(path) + "$n · $path") { pick(path) }) }
         if (Plat.isDesktop) add(SheetItem("选择文件夹…") {
