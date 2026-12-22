@@ -13,7 +13,7 @@ jobs:
       - name: shots
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
-        run: chmod +x gradlew && ./gradlew ktlintCheck test --tests 'cc.catsuki.nekoplay.StorageAppViewTest' --tests 'cc.catsuki.nekoplay.StorageStatsTest' --tests 'cc.catsuki.nekoplay.I18nCoverageTest' --tests 'cc.catsuki.nekoplay.SettingsDedupeTest' --no-daemon
+        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck test --tests 'cc.catsuki.nekoplay.StorageAppViewTest' --tests 'cc.catsuki.nekoplay.StorageStatsTest' --tests 'cc.catsuki.nekoplay.I18nCoverageTest' --tests 'cc.catsuki.nekoplay.SettingsDedupeTest' --no-daemon
       - name: dump
         if: always()
         run: for f in .shots/*.png; do echo "===BEGIN $(basename $f)"; base64 -w0 "$f"; echo; echo "===END"; done
