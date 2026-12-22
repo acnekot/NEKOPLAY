@@ -59,6 +59,7 @@ class IosPlat : PlatImpl {
         val avail = (attrs[NSFileSystemFreeSize] as? NSNumber)?.longLongValue ?: 0L
         if (total > 0L) StorageStats(total, avail.coerceIn(0L, total)) else null
     }.getOrNull()
+    override fun appDataExtras(): List<File> = listOf(File(support, "prefs"))
     private val kvs = HashMap<String, KV>()
     override fun prefs(name: String): KV = kvs.getOrPut(name) { JsonKV(File(File(support, "prefs").apply { mkdirs() }, "$name.json")) }
 

@@ -28,6 +28,14 @@ object LyricCache {
     /** 插件设置变了（换了翻译模型 / 目标语言）：丢掉缓存，下次重新取 */
     fun clear() { synchronized(this) { map.clear() }; rev.value++ }
 
+    // 换了歌词来源（LyricPick）的歌：界面收到 rev 后看到它在这里就重新取；取到后（没有歌词也算）放进缓存、移出这里、再 rev+1
+    private val dropped = HashSet<String>()
+    /** 只丢掉一首歌的缓存（换了歌词来源）：正在显示的歌词会马上重新取 */
+    fun forget(id: String) { synchronized(this) { map.remove(id); dropped.add(id) }; rev.value++ }
+    /** 这首歌刚被 [forget]、还没重新取到 */
+    fun isDropped(id: String): Boolean = synchronized(this) { id in dropped }
+    private fun settle(id: String, l: List<LyricLine>) { if (synchronized(this) { dropped.remove(id) }) { put(id, l); rev.value++ } }
+
     @Synchronized internal fun migrateLocalIds(ids: LocalIds) {
         for (old in map.keys.toList()) {
             val new = ids.id(old)
@@ -39,7 +47,9 @@ object LyricCache {
     private fun parse(d: LyricData) = d.yrc?.let { Lrc.parseYrc(it, d.tr) }?.takeIf { it.isNotEmpty() } ?: Lrc.parse(d.lrc, d.tr)
 
     suspend fun get(id: String): List<LyricLine> = peek(id) ?: run {
-        val raw = when {
+        // 选了别的音源的歌词就先用它，拿不到再退回歌曲自己的
+        val picked = LyricPick.of(id)?.let { runCatching { SourceApi.lyricRaw(it) }.getOrNull() }
+        val raw = picked ?: when {
             // 本地音乐：读同名 .lrc
             id.startsWith("local:") -> withContext(Dispatchers.IO) {
                 runCatching {
@@ -48,10 +58,11 @@ object LyricCache {
                 }.getOrNull()?.let { LyricData(it, null, null) }
             }
             id.startsWith("dav:") -> DavMusic.lyric(id)?.let { LyricData(it, null, null) }
-            else -> SourceApi.lyricRaw(id)
-        } ?: return@run emptyList()
+            else -> runCatching { SourceApi.lyricRaw(id) }.getOrElse { settle(id, emptyList()); throw it }
+        } ?: return@run emptyList<LyricLine>().also { settle(id, it) }
         val lines = withContext(Dispatchers.Default) { parse(raw) }
         put(id, lines)
+        settle(id, lines)
         if (lines.isNotEmpty()) transformLater(id, raw)
         lines
     }

@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 关于页长按猫头：猫头飞到右下角变成随音乐跳动的挂件；长按挂件飞回来 */
+/** 关于页长按猫头：猫头在原地变成随音乐跳动的挂件；再长按变回来 */
 @OptIn(ExperimentalComposeUiApi::class)
 class CatWidgetTest {
     @Test fun bandsFollowLogFrequency() {
@@ -52,9 +52,9 @@ class CatWidgetTest {
     private fun near(a: Int, b: Int) = abs((a shr 16 and 255) - (b shr 16 and 255)) + abs((a shr 8 and 255) - (b shr 8 and 255)) + abs((a and 255) - (b and 255)) < 30
     private fun argb(c: androidx.compose.ui.graphics.Color) = (((c.red * 255).toInt()) shl 16) or (((c.green * 255).toInt()) shl 8) or (c.blue * 255).toInt()
 
-    @Test fun longPressSendsCatToCornerAndBack() {
+    @Test fun longPressTurnsCatIntoWidgetInPlace() {
         TestEnv.init()
-        CatWidget.load(); if (CatWidget.docked) CatWidget.finishUndock()
+        CatWidget.load(); CatWidget.set(false)
         val keep = Engine.state.value
         val t = Track("1", "Wounds Will H.eal", "Blksmiith", "A", 168_000, null)
         Engine.state.value = PlayState(queue = listOf(t), index = 0, playing = true)
@@ -70,55 +70,63 @@ class CatWidgetTest {
         }
         val out = File("build/cat-widget").apply { mkdirs() }
         val pal = Dark
-        val s = ImageComposeScene(412, 860, Density(1f)) {
+        // 和关于页顶部一样：上边距 20、猫头 96、间隔 12、字标
+        val s = ImageComposeScene(412, 400, Density(1f)) {
             CompositionLocalProvider(LocalPal provides pal) {
                 Box(Modifier.fillMaxSize().background(pal.page)) {
-                    Box(Modifier.align(Alignment.TopCenter).padding(top = 60.dp)) { NekoAboutIcon(96.dp, onLongPress = { CatWidget.dock() }) }
-                    CatWidgetLayer(hidden = false, bottomGap = 90.dp)
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.align(Alignment.TopCenter).padding(top = 60.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AboutCat(96.dp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
+                        T("NEKOPLAY", 22, pal.k, 900)
+                    }
                 }
             }
         }
+        // 猫头方格 (158..254, 60..156)，中心 (206, 108)
+        val cx = 206; val cy = 108
         try {
-            s.pump(0, 100)
-            // 关于页猫头中心 (206, 108)
-            val icon = Offset(206f, 108f)
-            assertFalse(near(s.render(100_000_000).px(206, 140), argb(pal.page)), "关于页猫头在")
+            val before = s.pump(0, 100)
+            File(out, "0-cat.png").writeBytes(before.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            assertTrue(near(before.px(cx, cy + 25), argb(pal.k)), "关于页是猫头")
+            val icon = Offset(cx.toFloat(), cy.toFloat())
             s.sendPointerEvent(PointerEventType.Press, icon, timeMillis = 120, type = PointerType.Touch)
             var t0 = 120L
-            while (!CatWidget.docked && t0 < 1200) { s.pump(t0, t0 + 16); t0 += 16 }
-            assertTrue(CatWidget.docked, "长按后挂上去")
-            val mid = s.pump(t0, t0 + 64)
-            File(out, "1-flying.png").writeBytes(mid.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            s.sendPointerEvent(PointerEventType.Release, icon, timeMillis = t0 + 80, type = PointerType.Touch)
-            val end = s.pump(t0 + 80, 3500)
-            File(out, "2-docked.png").writeBytes(end.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            assertTrue(near(end.px(206, 140), argb(pal.page)), "关于页猫头那里空出来了")
-            // 圆盘半径 56，中心 (412 - 56*0.72, 860 - 90 - 56)：盘上取一点是主题色
-            val cx = (412 - 56 * 0.72f).toInt(); val cy = 860 - 90 - 56
-            assertTrue(near(end.px(cx - 40, cy), argb(pal.p)), "角落里是主题色圆盘")
-            // 频谱条从圆盘外面长出来：左上方向的环上能找到比底色亮的像素
+            while (!CatWidget.on && t0 < 1200) { s.pump(t0, t0 + 16); t0 += 16 }
+            assertTrue(CatWidget.on, "长按后变成挂件")
+            val mid = s.pump(t0, t0 + 96)
+            File(out, "1-morphing.png").writeBytes(mid.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            s.sendPointerEvent(PointerEventType.Release, icon, timeMillis = t0 + 110, type = PointerType.Touch)
+            val end = s.pump(t0 + 110, 3500)
+            File(out, "2-widget.png").writeBytes(end.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            // 圆盘就在原来猫头的位置：圆盘半径约 96*0.32 ≈ 31，中心偏左 24 处是主题色
+            assertTrue(near(end.px(cx - 24, cy), argb(pal.p)), "原地是主题色圆盘")
+            // 右下角没有东西跑过去
+            assertTrue(near(end.px(380, 380), argb(pal.page)), "右下角是空的")
+            // 频谱条从圆盘外面长出来
             val img = Bitmap.makeFromImage(end)
             var bright = 0
             for (a in 0 until 360 step 3) {
-                val r = 56 * 1.2
+                val r = 31 * 1.25
                 val x = (cx + r * kotlin.math.cos(a * PI / 180)).toInt(); val y = (cy + r * sin(a * PI / 180)).toInt()
-                if (x in 0 until 412 && y in 0 until 860 && !near(img.getColor(x, y), argb(pal.page))) bright++
+                if (!near(img.getColor(x, y), argb(pal.page))) bright++
             }
             assertTrue(bright > 10, "圆盘外一圈有频谱条：$bright")
 
-            // 长按挂件收回
-            val disc = Offset(cx.toFloat(), cy.toFloat())
-            s.sendPointerEvent(PointerEventType.Press, disc, timeMillis = 3600, type = PointerType.Touch)
+            // 再长按一次变回猫头
+            s.sendPointerEvent(PointerEventType.Press, icon, timeMillis = 3600, type = PointerType.Touch)
             s.pump(3600, 4300)
-            s.sendPointerEvent(PointerEventType.Release, disc, timeMillis = 4300, type = PointerType.Touch)
+            s.sendPointerEvent(PointerEventType.Release, icon, timeMillis = 4300, type = PointerType.Touch)
             val back = s.pump(4300, 6500)
             File(out, "3-back.png").writeBytes(back.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-            assertFalse(CatWidget.docked, "长按挂件后收回")
-            assertFalse(near(back.px(206, 140), argb(pal.page)), "猫头回到关于页")
-            assertTrue(near(back.px(cx - 40, cy), argb(pal.page)), "角落空了")
+            assertFalse(CatWidget.on, "再长按变回猫头")
+            assertTrue(near(back.px(cx, cy + 25), argb(pal.k)), "猫头回来了")
+            assertTrue(near(back.px(cx - 24, cy), argb(pal.k)), "圆盘没了，那里又是猫头")
         } finally {
             s.close(); MeterEngine.testSource = null; Engine.state.value = keep
-            if (CatWidget.docked) CatWidget.finishUndock()
+            CatWidget.set(false)
         }
     }
 }
