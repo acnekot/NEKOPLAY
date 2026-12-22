@@ -69,7 +69,7 @@ private fun trackEntries(list: List<Track>, src: QueueSrc? = null) = list.take(2
     val f = SpHome.filter
     Box(Modifier.fillMaxSize()) {
         // 顶上一层淡淡的主色渐变，往下褪到底色
-        Box(Modifier.fillMaxWidth().height(280.dp).background(Brush.verticalGradient(listOf(p.p.copy(alpha = if (p.dark) .22f else .14f), p.page.copy(alpha = 0f)))))
+        Box(Modifier.fillMaxWidth().height(280.dp).background(Brush.verticalGradient(listOf(spHomeTint(p), p.page.copy(alpha = 0f)))))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp)) {
             // 手机的筛选标签在顶栏里；宽屏和电脑版没有那条顶栏，放在页面最上面
             if (Screen.wide || Plat.isDesktop) item {

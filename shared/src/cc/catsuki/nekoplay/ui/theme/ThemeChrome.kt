@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,9 @@ object SpHome {
     var filter by mutableIntStateOf(0)
 }
 
+/** Spotify 主页顶部渐变的起始色（顶栏和主页共用） */
+internal fun spHomeTint(p: Pal): Color = p.p.copy(alpha = if (p.dark) .22f else .14f)
+
 /** 底栏三项的视觉顺序（tab 值）：Spotify 主页 / 搜索 / 曲库，YT Music 主页 / 探索 / 曲库 */
 internal val themedTabs = listOf(0, 2, 1)
 internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).coerceAtLeast(0) else tab.coerceIn(0, 1)
@@ -46,7 +50,9 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
 @Composable fun ThemedTopBar() {
     val nav = LocalNav.current
     val p = c
-    Column(Modifier.fillMaxWidth().background(p.page).statusBarsPadding()) {
+    // Spotify 主页顶上的主色渐变从顶栏就开始，和主页里那层接上
+    val bg = if (AppTheme.spotify && nav.tab == 0 && nav.stack.isEmpty()) spHomeTint(p).compositeOver(p.page) else p.page
+    Column(Modifier.fillMaxWidth().background(bg).statusBarsPadding()) {
         AnimatedVisibility(nav.stack.isEmpty(), enter = expandVertically(Motion.standard()) + fadeIn(Motion.quick()), exit = shrinkVertically(Motion.standard()) + fadeOut(Motion.quick())) {
             if (AppTheme.spotify) SpotifyTopRow() else YtmTopRow()
         }
