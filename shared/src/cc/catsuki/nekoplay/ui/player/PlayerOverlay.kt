@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 // ======================= 迷你播放条 =======================
 @Composable fun MiniBar() {
@@ -68,7 +69,7 @@ import kotlinx.coroutines.flow.map
         Row(Modifier.fillMaxSize().then(rowBgMod)
             .press { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }.padding(start = 14.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (LayoutTheme.disc) { DiscMiniContent(t, st); return@Row }
-            Cover(t.cover, 40.dp, t.title, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2).geomReveal(t.id))
+            Cover(t.cover, 40.dp, t.title, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true).geomReveal(t.id))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { T(t.title, 15, w = 700, lh = 1.3f); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s, lh = 1.3f) }; DeviceBtn(40.dp, mini = true)
             Box(Modifier.size(40.dp, 48.dp).holdScrub(-1, enabled = !st.fm, haptic = true) { if (st.fm) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else Ctl.prev() }, contentAlignment = Alignment.Center) { NIcon(if (st.fm) NIcons.trash else NIcons.prev, 19.dp, if (ScrubController.dir < 0) p.p else p.k) }
@@ -114,7 +115,16 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         motion.show(nav.player)
         if (zoom && wasOpen != nav.player) OriginBus.onPlayerToggle(nav.player)
         if (zoom && wasOpen && !nav.player) {
-            Now.state.value.current?.let { SharedHero.flyBack("now:${it.id}", lyrics = nav.lyrics) }
+            Now.state.value.current?.let { cur ->
+                val key = "now:${cur.id}"
+                val lyrics = nav.lyrics
+                // 收起播放页同时跳到别的页面（点歌手、专辑）时，旧页面在退场，新页面的迷你条下一帧才排好位置。
+                // 这一帧找不到终点就等一帧再试，而不是飞去旧页面留下残影。
+                if (!SharedHero.flyBack(key, lyrics = lyrics) && !customExp) launch {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (!nav.player && SharedHero.flight == null) SharedHero.flyBack(key, lyrics = lyrics)
+                }
+            }
         } else if (zoom && !wasOpen && nav.player) {
             SharedHero.reopenPlayer()
         }

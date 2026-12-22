@@ -32,6 +32,8 @@ internal data class HeroAnchorEntry(
     val discAngle: State<Float>? = null,
     val artwork: PlayerArtwork? = null,
     val corners: (Rect) -> HeroCorners = { HeroCorners.Square },
+    // 所在页面正在退场（比如从播放页点歌手跳走时的私人 FM 页），不能再当回飞终点。
+    val leaving: () -> Boolean = { false },
     val getRect: () -> Rect?,
 )
 
@@ -69,6 +71,9 @@ internal data class HeroFlight(
 ) {
     // 目标可能在布局阶段才注册。浮层进入组合前，原图仍要负责这一帧。
     var overlayReady by mutableStateOf(false)
+
+    // 终点在飞行途中随页面退场时，从这一刻的进度开始淡出，不停在旧位置。
+    var lostAt = -1f
 
     // 只在反向切换时读取上次绘制的进度，避免每帧分配 Rect 或触发重组。
     var drawnProgress = 0f

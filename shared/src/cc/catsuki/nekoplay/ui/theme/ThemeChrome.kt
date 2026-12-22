@@ -163,7 +163,7 @@ private fun Modifier.swipeSkip(fm: Boolean, onDx: (Float) -> Unit): Modifier = p
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp).graphicsLayer { translationX = dx * .35f; alpha = 1f - (kotlin.math.abs(dx) / 600f).coerceAtMost(.5f) },
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(4.dp))) {
-                Cover(t.cover, 40.dp, t.title, border = false, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2))
+                Cover(t.cover, 40.dp, t.title, border = false, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true))
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) { T(t.title, 14, w = 700); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s) }
@@ -192,7 +192,7 @@ private fun Modifier.swipeSkip(fm: Boolean, onDx: (Float) -> Unit): Modifier = p
     }.press { open() }) {
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(3.dp))) {
-                Cover(t.cover, 44.dp, t.title, border = false, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2))
+                Cover(t.cover, 44.dp, t.title, border = false, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s) }
