@@ -1,9 +1,9 @@
 # 用 peek_cat.py 生成各平台图标：python3 build_assets.py（在 design/icon 下运行，只需要 Pillow 和 numpy）
 import subprocess, os
 from PIL import Image
-R = "../.."; SC, ANG, CHIN = "2.2", "0", ".92"
-# pad：四周多留的比例；安卓自适应前景用 .16，让猫头（含耳尖和下巴两角）整个落在圆形遮罩里
-run = lambda pad="0": subprocess.run(["python3", "peek_cat.py", SC, ANG, pad, CHIN], check=True)
+R = "../.."; SC, ANG, CHIN, TOP = "2.38", "0", "4.5", ".32"
+# pad：四周多留的比例；安卓自适应前景用 .25，启动器只显示中间 72/108，这样看到的构图和桌面图标一样，耳尖离圆形遮罩还有余量
+run = lambda pad="0": subprocess.run(["python3", "peek_cat.py", SC, ANG, pad, CHIN, TOP], check=True)
 BG = (232, 229, 221, 255)
 
 # 1) 完整图标（圆角）+ 无圆角方图
@@ -26,7 +26,7 @@ full.save(f"{R}/docs/demo/icon.png")
 square.convert("RGB").save(f"{R}/ios/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
 
 # 2) 安卓自适应图标：前景多留一点边
-run(".16"); afg = Image.open("fg.png").convert("RGBA"); shape = Image.open("shape.png").convert("RGBA")
+run(".25"); afg = Image.open("fg.png").convert("RGBA"); shape = Image.open("shape.png").convert("RGBA")
 # 单色图标：只要黑色部分（眼睛留空）
 a = shape.split()[3]; dark = shape.convert("L").point(lambda v: 255 if v < 128 else 0)
 from PIL import ImageChops
