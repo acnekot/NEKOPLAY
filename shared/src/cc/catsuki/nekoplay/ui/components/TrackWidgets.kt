@@ -33,7 +33,9 @@ import kotlinx.coroutines.launch
 
 @Composable fun TrackRow(
     t: Track, current: Boolean, label: String? = null, onLong: (() -> Unit)? = null,
-    scrollState: androidx.compose.foundation.lazy.LazyListState? = null, onClick: () -> Unit,
+    scrollState: androidx.compose.foundation.lazy.LazyListState? = null,
+    /** 序号（从 1 数）；只有歌单 / 专辑这类有顺序的列表传，并且 设置 → 布局 → 歌单显示序号 开着才显示 */
+    num: Int? = null, numDigits: Int = 2, onClick: () -> Unit,
 ) {
     val p = c
     val fg = if (current) p.p else p.k
@@ -86,6 +88,13 @@ import kotlinx.coroutines.launch
             }
             if (!Look.flat) drawRect(p.l1, Offset(if (current) -ext else 0f, size.height - 1.dp.toPx()), Size(size.width + if (current) ext * 2 else 0f, 1.dp.toPx()))
         }, verticalAlignment = Alignment.CenterVertically) {
+        if (num != null && UiPref.trackNum) {
+            // 宽度按整张列表的位数定，10、100 这类换位的地方封面不跟着挪
+            Box(Modifier.width((numDigits.coerceAtLeast(2) * 8 + 4).dp), contentAlignment = Alignment.CenterStart) {
+                T(num.toString(), 14, if (current) p.p else p.s, if (current) 700 else 500, mono = true)
+            }
+            Spacer(Modifier.width(6.dp))
+        }
         val coverGain = (MotionEffects.selectCoverScale - 1f).coerceAtLeast(0f)
         val fontGain = (MotionEffects.selectFontScale - 1f).coerceAtLeast(0f)
         Box(if (curAnim != null) Modifier.graphicsLayer {
@@ -103,14 +112,16 @@ import kotlinx.coroutines.launch
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
             } else Modifier, verticalAlignment = Alignment.CenterVertically) {
                 T(t.title, 16, fg, if (current) 700 else 600, lh = 1.4f, modifier = Modifier.weight(1f, fill = false))
-                if (t.vip) { Spacer(Modifier.width(6.dp)); VipTag() }
+                if (t.vip && UiPref.vipPos == UiPref.VIP_AFTER_TITLE) { Spacer(Modifier.width(6.dp)); VipTag() }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (t.vip && UiPref.vipPos == UiPref.VIP_BEFORE_ARTIST) VipTag(Modifier.padding(end = 6.dp))
                 SourceTag(t)
                 T(t.artist, 13, p.s, lh = 1.4f)
             }
         }
         Spacer(Modifier.width(12.dp))
+        if (t.vip && UiPref.vipPos == UiPref.VIP_ROW_END) { VipTag(); Spacer(Modifier.width(10.dp)) }
         Column(horizontalAlignment = Alignment.End) {
             T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
             TrackDownloadLabel(t.id, label)
