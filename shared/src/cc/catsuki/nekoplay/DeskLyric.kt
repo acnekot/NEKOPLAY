@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,6 +14,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
@@ -248,7 +250,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
         (main.fontSize.toPx() * .2f + strokeRadius).toDp()
     }
     // 和 App 一样的风格：悬停时出现底板和控制条；锁定后悬停满 3 秒弹出解锁按钮
-    Box(Modifier.fillMaxSize().padding(6.dp)
+    Box(Modifier.fillMaxSize().deskLyricEnter(rise = !compact).padding(6.dp)
         .drawBehind {
             val pv = panel.value
             val bgA = maxOf(DeskLyric.bgAlpha, if (showBar) .92f * pv else .68f * pv)
@@ -339,16 +341,41 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                 }
                 val showSub = sub.isNotEmpty()
                 val subText = if (showSub) sub else " "
-                Box(Modifier.padding(top = 2.dp).hitTrack(compact) { hit.sub = it }.graphicsLayer { alpha = if (showSub) DeskLyric.textAlpha else 0f }
-                    .padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
-                    if (DeskLyric.stroke && showSub) BasicText(subText, style = st2.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(DeskLyric.size * .16f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(subText, style = st2.copy(color = Color.White.copy(alpha = .9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // 翻译 / 下一句跟着主句一起换：淡入并从下面浮上来一点；不做尺寸动画，免得窗口和点击区域跟着抖
+                androidx.compose.animation.AnimatedContent(subText, Modifier.padding(top = 2.dp).hitTrack(compact) { hit.sub = it }.graphicsLayer { alpha = if (showSub) DeskLyric.textAlpha else 0f },
+                    transitionSpec = {
+                        ((androidx.compose.animation.fadeIn(Motion.standard()) + androidx.compose.animation.slideInVertically(Motion.standard()) { it / 3 }) togetherWith
+                            androidx.compose.animation.fadeOut(Motion.quick())).using(null)
+                    }, contentAlignment = contentAlign, label = "dl_sub") { sx ->
+                    Box(Modifier.padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
+                        if (DeskLyric.stroke && sx.isNotBlank()) BasicText(sx, style = st2.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(DeskLyric.size * .16f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(sx, style = st2.copy(color = Color.White.copy(alpha = .9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             if (compact) { Spacer(Modifier.height(4.dp)); bar() }
         }
     }
 }
+
+/**
+ * 桌面歌词出现时的入场：淡入，同时从 94% 放大到原大小；电脑版（[rise]）再从下面浮上来一点。
+ * 缩放和位移只在绘制时做，不改排版：手机悬浮窗按歌词位置定窗口大小，排版一动窗口就会跟着变。
+ * 动效形式选「关闭」时直接显示。
+ */
+@Composable internal fun Modifier.deskLyricEnter(rise: Boolean): Modifier {
+    val a = remember { Animatable(if (AnimStyle.off) 1f else 0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, Motion.page()) }
+    val risePx = if (rise) with(LocalDensity.current) { DESK_ENTER_RISE_DP.dp.toPx() } else 0f
+    return graphicsLayer { alpha = a.value }.drawWithContent {
+        val v = a.value
+        if (v >= 1f) { drawContent(); return@drawWithContent }
+        val s = DESK_ENTER_SCALE + (1f - DESK_ENTER_SCALE) * v
+        withTransform({ translate(top = risePx * (1f - v)); scale(s, s, center) }) { this@drawWithContent.drawContent() }
+    }
+}
+internal const val DESK_ENTER_SCALE = .94f
+internal const val DESK_ENTER_RISE_DP = 10
 
 /** 桌面歌词控制条上的文字按钮 */
 @Composable internal fun DeskLabelButton(label: String, on: Boolean = false, act: () -> Unit) {
