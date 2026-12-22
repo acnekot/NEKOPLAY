@@ -32,11 +32,9 @@ import cc.catsuki.nekoplay.ui.settings.localAll
     return (if (today > 0) "${tr("今天")} ${Stats.fmtTime(today)} · " else "") + "${tr("共")} $plays ${tr("次")} · $all"
 }
 
-/** 曲库「听歌识曲」一行的小字：认出过几首、最近一首是什么 */
+/** 曲库「听歌识曲」一行的小字：只显示一共识别了几次，不露出认出的歌名 */
 @Composable internal fun recogMeta(): String {
     LaunchedEffect(Unit) { RecognizeHistory.load() }
     val h by RecognizeHistory.list.collectAsState()
-    val last = h.firstOrNull() ?: return tr("还没认过歌，录一段声音试试")
-    val n = remember(h) { h.distinctBy { it.track.id }.size }
-    return "${tr("认出")} $n ${tr("首")} · ${tr("最近")}：${last.track.title}"
+    return tr("识别 %d 次").replace("%d", "${h.size}")
 }

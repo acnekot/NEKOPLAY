@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.Debug
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.LinkBtn
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
@@ -31,7 +32,7 @@ import cc.catsuki.nekoplay.rememberCopy
             Column {
                 Tag("DEBUG"); Spacer(Modifier.height(4.dp))
                 T("调试", Fs.HERO, w = 800, lh = 1.3f)
-                T("最近 80 次接口请求的真实返回；长按一条复制全部内容", 13, p.s)
+                if (LocalRowSubs.current) T("最近 80 次接口请求的真实返回；长按一条复制全部内容", 13, p.s)
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     T("${reqs.size} 条", 12, p.s, mono = true, modifier = Modifier.weight(1f))

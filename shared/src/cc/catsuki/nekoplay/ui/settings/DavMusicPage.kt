@@ -22,6 +22,7 @@ import cc.catsuki.nekoplay.IconCover
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.ListRow
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Mono
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.Now
@@ -59,7 +60,7 @@ import cc.catsuki.nekoplay.rememberFileQuality
                     T("WebDAV 音乐", Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
                     if (!editing) LinkBtn("设置", 14) { editing = true }
                 }
-                T("直接播放网盘里的歌，文件名「歌手 - 歌名」会自动拆开，同名 .lrc 当作歌词", 13, p.s, lines = 2, lh = 1.4f)
+                if (LocalRowSubs.current) T("直接播放网盘里的歌，文件名「歌手 - 歌名」会自动拆开，同名 .lrc 当作歌词", 13, p.s, lines = 2, lh = 1.4f)
                 Spacer(Modifier.height(12.dp)); Rule()
             }
         }

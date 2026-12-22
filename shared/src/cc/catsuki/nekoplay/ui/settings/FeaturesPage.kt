@@ -12,6 +12,7 @@ import cc.catsuki.nekoplay.ChipRow
 import cc.catsuki.nekoplay.Features
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.NSwitch
 import cc.catsuki.nekoplay.Nav
 import cc.catsuki.nekoplay.Page
@@ -47,7 +48,7 @@ import cc.catsuki.nekoplay.trKnown
             Column(Modifier.padding(bottom = 14.dp)) {
                 T(trKnown("内置模块 $builtinOn/${Features.list.size} · 外置功能 $extOn/${extFeatures.size}"), 13, p.p, 700, mono = true)
                 Spacer(Modifier.height(4.dp))
-                T(tr("关闭的功能会立即隐藏入口并停用后台能力，核心播放不受影响；可按集群一键开关，也可独立微调单个功能。"), 12, p.s, lh = 1.45f, lines = 3)
+                if (LocalRowSubs.current) T(tr("关闭的功能会立即隐藏入口并停用后台能力，核心播放不受影响；可按集群一键开关，也可独立微调单个功能。"), 12, p.s, lh = 1.45f, lines = 3)
                 Spacer(Modifier.height(12.dp))
                 ChipRow(listOf("关联集群", "全部单功能").map { tr(it) }, viewMode) { viewMode = it }
             }
@@ -73,8 +74,7 @@ import cc.catsuki.nekoplay.trKnown
                                 T("$onCnt/${fs.size}", 11, if (cOn) p.p else p.s, 700, mono = true)
                                 T(if (isCollapsed) "展开 ▾" else "收起 ▴", 11, p.s)
                             }
-                            Spacer(Modifier.height(4.dp))
-                            T(cluster.desc, 12, p.s, lines = 2)
+                            if (LocalRowSubs.current) { Spacer(Modifier.height(4.dp)); T(cluster.desc, 12, p.s, lines = 2) }
                         }
                         Spacer(Modifier.width(10.dp))
                         NSwitch(cOn) { Features.setCluster(cluster.id, it) }
@@ -108,8 +108,8 @@ import cc.catsuki.nekoplay.trKnown
                         Tag("外置功能插件")
                         T("$extOn/${extFeatures.size}", 11, if (extOn > 0) p.p else p.s, 700, mono = true)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    T("通过插件中心按需安装的可插拔扩展（如 3D 封面墙、长按变速、外置动效引擎）", 12, p.s, lines = 2)
+                    if (LocalRowSubs.current) Spacer(Modifier.height(4.dp))
+                    if (LocalRowSubs.current) T("通过插件中心按需安装的可插拔扩展（如 3D 封面墙、长按变速、外置动效引擎）", 12, p.s, lines = 2)
                 }
                 Spacer(Modifier.width(8.dp))
                 LinkBtn("插件中心 →", 12) { nav.push(Page.PluginMgr) }

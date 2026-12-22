@@ -54,7 +54,7 @@ internal fun kindIcon(kind: String): String = when (kind.lowercase()) { "motion"
             Column {
                 Tag("PLUGINS"); Spacer(Modifier.height(4.dp))
                 T(tr("插件"), Fs.HERO, w = 800, lh = 1.3f)
-                T(tr("音源插件提供曲库、搜索和播放；功能插件给播放器加新本事。本体不内置任何在线音源。"), 14, p.s, lines = 3, lh = 1.5f)
+                if (LocalRowSubs.current) T(tr("音源插件提供曲库、搜索和播放；功能插件给播放器加新本事。本体不内置任何在线音源。"), 14, p.s, lines = 3, lh = 1.5f)
                 if (ups.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 16.dp).background(p.p.copy(alpha = .08f)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         T(trKnown("${ups.size} 个插件有新版本"), 15, p.p, 700)

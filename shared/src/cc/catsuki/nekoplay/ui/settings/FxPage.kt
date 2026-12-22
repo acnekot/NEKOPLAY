@@ -15,6 +15,7 @@ import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.Fx
 import cc.catsuki.nekoplay.FxStore
 import cc.catsuki.nekoplay.LinkBtn
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.NSlider
 import cc.catsuki.nekoplay.NSwitch
 import cc.catsuki.nekoplay.Rule
@@ -36,7 +37,7 @@ import kotlin.math.roundToInt
             Column {
                 Tag("EFFECTS"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { T(tr("效果器"), Fs.HERO, w = 800, lh = 1.3f); T(tr("均衡器、低音、环绕、响度"), 13, p.s) }
+                    Column(Modifier.weight(1f)) { T(tr("效果器"), Fs.HERO, w = 800, lh = 1.3f); if (LocalRowSubs.current) T(tr("均衡器、低音、环绕、响度"), 13, p.s) }
                     NSwitch(fx.on) { FxStore.set(fx.copy(on = it)) }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()

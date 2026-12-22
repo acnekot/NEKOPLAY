@@ -45,11 +45,14 @@ import kotlinx.coroutines.launch
                 AnimatedContent(Onboard.step, Modifier.weight(1f, fill = card.not()).fillMaxWidth(),
                     transitionSpec = { fadeIn(Motion.standard()) togetherWith fadeOut(Motion.quick()) }, label = "onboardStep") { s ->
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Sz.PAGE).padding(bottom = 12.dp)) {
-                        when (s) {
-                            0 -> WelcomeStep(nav)
-                            1 -> LookStep()
-                            2 -> MusicStep(nav)
-                            else -> PlayerStep()
+                        // 向导是给新用户解释用的：设置行的说明小字在这里照常显示
+                        ShowRowSubs {
+                            when (s) {
+                                0 -> WelcomeStep(nav)
+                                1 -> LookStep()
+                                2 -> MusicStep(nav)
+                                else -> PlayerStep()
+                            }
                         }
                     }
                 }

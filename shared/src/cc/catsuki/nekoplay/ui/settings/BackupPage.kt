@@ -20,6 +20,7 @@ import cc.catsuki.nekoplay.Features
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.InputSpec
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Mono
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.OutlineBtn
@@ -60,7 +61,7 @@ import org.json.JSONObject
             Column {
                 Tag("BACKUP"); Spacer(Modifier.height(4.dp))
                 T(tr("WebDAV 备份"), Fs.HERO, w = 800, lh = 1.3f)
-                T(tr("将设置、主题、首页布局、效果器、歌词偏移、听歌统计、喜欢和最近播放同步到你的 WebDAV 网盘，手机和电脑可互通恢复"), 13, p.s, lines = 3)
+                if (LocalRowSubs.current) T(tr("将设置、主题、首页布局、效果器、歌词偏移、听歌统计、喜欢和最近播放同步到你的 WebDAV 网盘，手机和电脑可互通恢复"), 13, p.s, lines = 3)
                 Spacer(Modifier.height(10.dp))
                 if (Backup.boundBy.isNotEmpty()) {
                     // 插件绑定的备份服务器（#55）：地址和令牌由插件给，解除后还原原来的 WebDAV 设置
@@ -142,7 +143,7 @@ import org.json.JSONObject
     Column(Modifier.padding(top = 30.dp)) {
         Tag("LOCAL"); Spacer(Modifier.height(4.dp))
         T("配置备份 / 导入", Fs.HERO, w = 800, lh = 1.3f)
-        T("将设置、主题、首页布局、效果器、听歌统计、喜欢和最近播放导出为文件或文本，支持跨设备导入", 13, p.s, lines = 3)
+        if (LocalRowSubs.current) T("将设置、主题、首页布局、效果器、听歌统计、喜欢和最近播放导出为文件或文本，支持跨设备导入", 13, p.s, lines = 3)
         Spacer(Modifier.height(6.dp))
         SwitchRow("包含账号登录", "已安装音源插件与网盘的登录凭证将写入备份，建议下方设置加密口令并妥善保管", login) { login = it }
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
