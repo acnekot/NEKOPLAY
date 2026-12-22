@@ -186,9 +186,10 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
             }
             sl.info.forEach { PBtn(it, x) }
         }
-        // 歌词页自动隐藏控件：往下收、淡出，歌词区跟着变高；手势条那一截留着
+        // 歌词页自动隐藏控件：往下收、淡出，歌词区跟着变高；收起后歌名底下还留 32dp 再加手势条那一截，歌名不贴底
         val chrome = LocalLyricChrome.current
-        val navKeep = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+        val dens = LocalDensity.current
+        val navKeep = WindowInsets.navigationBars.getBottom(dens) + with(dens) { 32.dp.roundToPx() }
         Column(Modifier.fillMaxWidth().lyricChromeCollapse({ chrome?.hide() ?: 0f }, navKeep).lyricChromeGuard(chrome).padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
             Spacer(Modifier.height(18.dp))
             var scrub by remember { mutableStateOf<Float?>(null) }
