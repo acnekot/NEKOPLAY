@@ -191,7 +191,19 @@ val LocalLyricsActive = compositionLocalOf { true }
             Unit
         }
     }
+    // 顶部一窄条渐隐：换句时滚出去的上一句（顶部停靠时就是刚唱完的那句）从这里淡出，不在边上被一刀切成半截。
+    // 渐隐带只盖住歌词列上方的留白，停稳的当前句 / 上一句碰不到它。
+    val fadePx = with(LocalDensity.current) { LYRIC_TOP_FADE.dp.toPx() }
     Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { fullHeight = it.height }
+        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = fadePx),
+                size = androidx.compose.ui.geometry.Size(size.width, fadePx),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
+        }
         .then(if (onBlank == null) Modifier else Modifier.pointerInput(onBlank) { detectTapGestures { onBlank() } })
         .pointerInput(l, cur) {
             awaitPointerEventScope {
@@ -332,13 +344,16 @@ val LocalLyricsActive = compositionLocalOf { true }
     // 复用 Path，避免 120Hz 下每秒分配 120 个 Native Skia Path 对象
     val path = remember { androidx.compose.ui.graphics.Path() }
     val dimSt = remember(LyricPref.size, Typo.family, p.k) {
-        androidx.compose.ui.text.TextStyle(fontSize = LyricPref.size.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(800), fontFamily = Typo.family, lineHeight = (LyricPref.size * 1.25f).sp, color = p.k.copy(alpha = .32f))
+        androidx.compose.ui.text.TextStyle(fontSize = LyricPref.size.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(800), fontFamily = Typo.family, lineHeight = (LyricPref.size * 1.25f).sp, color = p.k)
     }
+    // 刚成为当前句时还没唱的字从整句的亮度慢慢暗到 32%，和放大同一个弹簧；以前一换句就整句先暗一下再亮起来，看着像闪了一下
+    val dim = remember(line.t) { Animatable(if (AnimStyle.off) KARAOKE_DIM else 1f) }
+    LaunchedEffect(line.t) { dim.animateTo(KARAOKE_DIM, lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec()) }
     val litSt = remember(LyricPref.size, Typo.family, p.k) {
         androidx.compose.ui.text.TextStyle(fontSize = LyricPref.size.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(800), fontFamily = Typo.family, lineHeight = (LyricPref.size * 1.25f).sp, color = p.k)
     }
     Box {
-        androidx.compose.foundation.text.BasicText(line.text, style = dimSt, maxLines = 6, onTextLayout = { lay = it })
+        androidx.compose.foundation.text.BasicText(line.text, style = dimSt, maxLines = 6, onTextLayout = { lay = it }, modifier = Modifier.graphicsLayer { alpha = dim.value })
         androidx.compose.foundation.text.BasicText(line.text, style = litSt, maxLines = 6, modifier = Modifier.drawWithContent {
             val l = lay ?: return@drawWithContent
             val t = now.longValue
@@ -366,3 +381,9 @@ val LocalLyricsActive = compositionLocalOf { true }
 
 /** 歌词列右边留白：放大的当前句已经按放大后的宽度换行，这里只留一点边 */
 internal const val LYRIC_END_PAD = 16
+
+/** 歌词列顶部渐隐带的高度（dp）：歌词列上边留白 8dp，渐隐到 10dp 为止，停稳的行不受影响 */
+internal const val LYRIC_TOP_FADE = 10
+
+/** 逐字高亮里还没唱到的字的亮度 */
+private const val KARAOKE_DIM = .32f
