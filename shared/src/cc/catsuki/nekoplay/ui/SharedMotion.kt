@@ -155,7 +155,7 @@ object SharedHero {
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return false
         val fromRect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return false
         return anchors.values.any { entry ->
-            entry.key == key && !entry.isTarget &&
+            entry.key == key && !entry.isTarget && !entry.leaving() &&
                 entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && it.right > 0f && it.bottom > 0f }
                     ?.let { isDistinct(fromRect, it) } == true
         }
@@ -209,19 +209,23 @@ object SharedHero {
         return dx > 16f || ds > 12f
     }
 
-    /** 主动从关闭中的目标锚点（如播放页大封面）回飞至前台优先级最高的源锚点（优先底栏 MiniBar/PlayerBar） */
-    fun flyBack(key: String, lyrics: Boolean = false) {
-        if (!enabled(key)) return
-        val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return
+    /**
+     * 主动从关闭中的目标锚点（如播放页大封面）回飞至前台优先级最高的源锚点（优先底栏 MiniBar/PlayerBar）。
+     * 正在退场的页面上的锚点不算终点：从播放页点歌手跳走时，私人 FM 页的封面马上就没了，飞过去只会留下残影。
+     * 返回是否真的起飞。
+     */
+    fun flyBack(key: String, lyrics: Boolean = false): Boolean {
+        if (!enabled(key)) return false
+        val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return false
         val reverse = flight?.takeIf { !it.returning && it.key == key && it.destToken == src.token && it.drawnProgress > 0f }
-        val fromRect = reverse?.drawnRect() ?: src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return
-        val dstList = anchors.values.filter { it.key == key && !it.isTarget }.mapNotNull { entry ->
+        val fromRect = reverse?.drawnRect() ?: src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return false
+        val dstList = anchors.values.filter { it.key == key && !it.isTarget && !it.leaving() }.mapNotNull { entry ->
             entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && it.right > 0f && it.bottom > 0f }?.let { entry to it }
         }
-        if (dstList.isEmpty()) return
+        if (dstList.isEmpty()) return false
         val maxPrio = dstList.maxOf { it.first.priority }
         val (dst, toRect) = dstList.last { it.first.priority == maxPrio }
-        if (!isDistinct(fromRect, toRect)) return
+        if (!isDistinct(fromRect, toRect)) return false
         flight = HeroFlight(
             nextSeq++, key, src.url ?: dst.url, src.title.ifEmpty { dst.title },
             if (src.coverStyle == HeroCoverStyle.Plain) dst.border else src.border, fromRect, dst.token, toRect,
@@ -234,10 +238,17 @@ object SharedHero {
             playerDisc = src.discAngle,
             fadeFromLyrics = lyrics && (src.coverStyle == HeroCoverStyle.Immersive || src.coverStyle == HeroCoverStyle.Spotify),
         )
+        return true
     }
 
     internal fun liveDestRect(f: HeroFlight): Rect {
-        val r = anchors[f.destToken]?.getRect()?.takeIf { it.width > 4f && it.height > 4f }
+        val dest = anchors[f.destToken]
+        if (dest != null && dest.leaving()) {
+            // 终点所在页面中途退场：留在最后的位置并淡出。
+            if (f.lostAt < 0f) f.lostAt = f.drawnProgress
+            return f.lastTo
+        }
+        val r = dest?.getRect()?.takeIf { it.width > 4f && it.height > 4f }
         if (r != null) f.lastTo = r
         return f.lastTo
     }
@@ -252,7 +263,25 @@ object SharedHero {
     }
 }
 
-/** 标记共享内容锚点：源条目用 isTarget=false + tag，目标页/播放页大封面用 isTarget=true；未武装时零飞行、零误触 */
+/**
+ * 页面或底栏是否正在退场。挂在 AnimatedContent / AnimatedVisibility 的内容里，
+ * 让退场中的锚点不再被选作回飞终点。
+ */
+val LocalHeroLeaving = staticCompositionLocalOf<() -> Boolean> { { false } }
+
+/** 在 AnimatedContent / AnimatedVisibility 的内容里调用，标出这块内容的锚点何时在退场。 */
+@Composable
+fun HeroLeavingScope(scope: androidx.compose.animation.AnimatedVisibilityScope, content: @Composable () -> Unit) {
+    val tr = scope.transition
+    val parent = LocalHeroLeaving.current
+    val leaving = remember(tr, parent) { { tr.targetState == androidx.compose.animation.EnterExitState.PostExit || parent() } }
+    CompositionLocalProvider(LocalHeroLeaving provides leaving, content = content)
+}
+
+/**
+ * 标记共享内容锚点：源条目用 isTarget=false + tag，目标页/播放页大封面用 isTarget=true；未武装时零飞行、零误触。
+ * unclipped=true 时按未裁剪的位置算（迷你条展开时外层会先裁掉，但封面已经在最终位置）。
+ */
 @Composable
 fun Modifier.heroAnchor(
     key: String?,
@@ -265,6 +294,7 @@ fun Modifier.heroAnchor(
     coverStyle: HeroCoverStyle = HeroCoverStyle.Plain,
     discAngle: State<Float>? = null,
     cornerPx: (() -> Float)? = null,
+    unclipped: Boolean = false,
 ): Modifier {
     if (key.isNullOrEmpty() || (key.startsWith("now:") && MotionEffects.effectiveCoverTransition != CoverTransition.ZOOM)) return this
     val token = remember { SharedHero.allocToken() }
@@ -276,15 +306,17 @@ fun Modifier.heroAnchor(
     val density = if (key.startsWith("now:")) LocalDensity.current.density else 0f
     val playerCover = isTarget && key.startsWith("now:")
     val artwork = if (playerCover) LocalPlayerArtwork.current?.takeIf { it.url == url } else null
-    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle, density, discAngle, cornerPx, artwork) {
-        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle, discAngle, artwork, corners = { rect ->
+    val leaving = LocalHeroLeaving.current
+    val fullBox = playerCover || unclipped
+    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle, density, discAngle, cornerPx, artwork, leaving, fullBox) {
+        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle, discAngle, artwork, leaving = leaving, corners = { rect ->
             if (!key.startsWith("now:")) HeroCorners.Square else HeroCorners.resolve(
                 rect, coords?.size?.width ?: 0, density, cornerPx?.invoke() ?: coverStyle.cornerDp * density, coverStyle == HeroCoverStyle.Disc,
             )
         }) {
             coords?.takeIf { it.isAttached }?.let { lc ->
                 // 下拉时窗口底部只裁掉画面，封面本身仍是完整的正方形。
-                if (playerCover) lc.findRootCoordinates().localBoundingBoxOf(lc, clipBounds = false) else lc.boundsInRoot()
+                if (fullBox) lc.findRootCoordinates().localBoundingBoxOf(lc, clipBounds = false) else lc.boundsInRoot()
             }
         }
     }
@@ -344,8 +376,10 @@ fun SharedHeroHost() {
         Box(Modifier.graphicsLayer {
             val t = prog.value.coerceIn(0f, 1.15f)
             f.drawnProgress = t
-            if (f.fadeFromLyrics) alpha = (t * 2f).coerceAtMost(1f)
             val dst = SharedHero.liveDestRect(f)
+            var a = if (f.fadeFromLyrics) (t * 2f).coerceAtMost(1f) else 1f
+            if (f.lostAt >= 0f) a *= (1f - (t - f.lostAt) / 0.25f).coerceIn(0f, 1f)
+            if (a < 1f) alpha = a
             val ox = SharedHero.hostOrigin.x
             val oy = SharedHero.hostOrigin.y
             val x = f.from.left + (dst.left - f.from.left) * t - ox

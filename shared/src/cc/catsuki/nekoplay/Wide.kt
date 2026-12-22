@@ -157,7 +157,7 @@ import kotlinx.coroutines.flow.map
                 }
             } else fadeIn(Motion.standard()) togetherWith fadeOut(tween(80))
         }, label = "widePage") { k ->
-            if (k != null) Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(k, innerScale = false) else Modifier)) { PageContent(k) }
+            if (k != null) HeroLeavingScope(this) { Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(k, innerScale = false) else Modifier)) { PageContent(k) } }
         }
     }
 }

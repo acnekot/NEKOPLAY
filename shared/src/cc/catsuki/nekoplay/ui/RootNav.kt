@@ -169,7 +169,9 @@ import kotlinx.coroutines.launch
                         (androidx.compose.animation.slideOutHorizontally(Motion.standard()) { (it * .20f).toInt() } + fadeOut(Motion.quick()))
                 }
             }, label = "sub") { page ->
-                Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(page, innerScale = false) else Modifier)) { PageContent(page) }
+                HeroLeavingScope(this) {
+                    Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(page, innerScale = false) else Modifier)) { PageContent(page) }
+                }
             }
             // 私人 FM 自己就是一整块播放控制，迷你条收起来；离开 FM 时再从底下滑出来
             SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && !nav.inSettings)
@@ -200,7 +202,7 @@ import kotlinx.coroutines.launch
 /** 独立作用域：避免播放状态变动牵连整个 SubLayer 重组 */
 @Composable private fun SubMiniBarHost(allow: Boolean) {
     val hasTrack by remember { Now.state }.collectAsState().let { s -> remember { derivedStateOf { s.value.current != null } } }
-    AnimatedVisibility(allow && hasTrack, enter = expandVertically(Motion.standard()) + fadeIn(Motion.quick()), exit = shrinkVertically(Motion.standard()) + fadeOut(Motion.quick())) { MiniBar() }
+    AnimatedVisibility(allow && hasTrack, enter = expandVertically(Motion.standard()) + fadeIn(Motion.quick()), exit = shrinkVertically(Motion.standard()) + fadeOut(Motion.quick())) { HeroLeavingScope(this) { MiniBar() } }
 }
 
 /** 子页面：顶部返回栏 + 页面内容（手机子页面层和宽屏内容区共用） */

@@ -104,7 +104,7 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
     val nav = LocalNav.current
     val p = c
     val angle = rememberDiscAngle(st.playing)
-    Box(Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, coverStyle = HeroCoverStyle.Disc, discAngle = angle)) {
+    Box(Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, coverStyle = HeroCoverStyle.Disc, discAngle = angle, unclipped = true)) {
         DiscCover(t, 42.dp, angle, mini = true)
     }
     Spacer(Modifier.width(12.dp))
