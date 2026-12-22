@@ -223,36 +223,39 @@ private fun Modifier.fmWheel(dial: FmDialState): Modifier = composed {
     val d = LocalDensity.current
     val item = FM_DIAL_ITEM
     val half = FM_DIAL_ROWS / 2
-    val panelH = item * FM_DIAL_ROWS
     val panelW = maxOf(with(d) { dial.anchor.width.toDp() }, 148.dp)
     val rel = dial.anchor.topLeft - dial.root
     val x = with(d) { rel.x.toDp() }
-    val y = (with(d) { (rel.y + dial.anchor.height / 2f).toDp() } - panelH / 2).coerceAtLeast(4.dp)
+    // 当前档那一行始终对准把手；把手离页面顶上太近时上面少露几档，不把整块往下推歪
+    val knobC = with(d) { (rel.y + dial.anchor.height / 2f).toDp() }
+    val top = (knobC - item * (half + .5f)).coerceAtLeast(4.dp)
+    val panelH = knobC + item * (half + .5f) - top
+    val line = knobC - top
     val curId = FmModes.current
     // 点在拨轮外面：收起（按住拖动时手指在把手上，这层不会抢）
     if (dial.open && !dial.grabbed) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dial.close() } })
     Box(
-        Modifier.offset { IntOffset(x.roundToPx(), y.roundToPx()) }.size(panelW, panelH)
+        Modifier.offset { IntOffset(x.roundToPx(), top.roundToPx()) }.size(panelW, panelH)
             .graphicsLayer {
                 alpha = vis
                 // 从把手那一行往上下展开
-                transformOrigin = TransformOrigin(.5f, ((with(d) { rel.y + dial.anchor.height / 2f } - y.toPx()) / panelH.toPx()).coerceIn(0f, 1f))
+                transformOrigin = TransformOrigin(.5f, (line / panelH).coerceIn(0f, 1f))
                 scaleY = .35f + .65f * vis
                 shadowElevation = 18f * vis
             }
             .background(p.pop).nbf(1.dp, p.k).clipToBounds()
             .fmWheel(dial),
     ) {
-        // 正中间那一档的底色条和左边强调色竖线
-        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(item).background(p.k.copy(alpha = .1f)))
-        Box(Modifier.align(Alignment.CenterStart).width(3.dp).height(item).background(p.p))
+        // 当前档的底色条和左边强调色竖线
+        Box(Modifier.offset(y = line - item / 2).fillMaxWidth().height(item).background(p.k.copy(alpha = .1f)))
+        Box(Modifier.offset(y = line - item / 2).width(3.dp).height(item).background(p.p))
         val pos = dial.pos.value
         modes.forEachIndexed { i, m ->
             val dist = i - pos
             if (abs(dist) > half + .9f) return@forEachIndexed
             val k = (abs(dist) / (half + .5f)).coerceIn(0f, 1f)
             Box(
-                Modifier.align(Alignment.Center).fillMaxWidth().height(item)
+                Modifier.offset(y = line - item / 2).fillMaxWidth().height(item)
                     .graphicsLayer {
                         translationY = dist * item.toPx()
                         alpha = 1f - .75f * k
@@ -273,7 +276,8 @@ private fun Modifier.fmWheel(dial: FmDialState): Modifier = composed {
         }
         // 上下两头淡出
         val edge = p.pop
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(item).background(Brush.verticalGradient(listOf(edge, edge.copy(alpha = 0f)))))
+        val topFade = minOf(item, line - item / 2)
+        if (topFade > 2.dp) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topFade).background(Brush.verticalGradient(listOf(edge, edge.copy(alpha = 0f)))))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(item).background(Brush.verticalGradient(listOf(edge.copy(alpha = 0f), edge))))
     }
 }
