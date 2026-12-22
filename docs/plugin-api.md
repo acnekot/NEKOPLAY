@@ -257,7 +257,7 @@ nk.registerFeature({
 | 类型 | 字段 |
 |---|---|
 | Track | `id`、`title`、`artist`、`album?`、`duration`（毫秒）、`cover?`、`artists?: [{id, name}]`、`albumId?`、`vip?` |
-| Playlist | `id`、`name`、`count?`、`cover?`、`liked?`、`mine?`、`desc?` |
+| Playlist | `id`、`name`、`count?`、`cover?`、`liked?`、`mine?`、`desc?`、`creator?`（创建者昵称）、`creatorAvatar?`（创建者头像，曲库里显示在封面右下角） |
 | Album | `id`、`name`、`cover?`、`artist?`、`year?`、`count?` |
 
 ### 常用能力方法
@@ -274,6 +274,7 @@ nk.registerFeature({
 | `comments(id, page)` / `commentFloor(...)` / `commentLike(...)` / `commentPost(...)` | 评论与楼中楼互动 |
 | `track(id)` | 单曲信息（可选）：返回曲目对象；没有这首返回 `null`，要登录返回 `{ error: 'login' }`。跨设备接力时本体用它确认歌曲存在，见 [插件底座接口](plugin-api-base.md) |
 | `songWiki(id)` | 歌曲百科（可选）：返回 `{items: [{title, values?: [string], text?}], url?}`。`values` 是短值（曲风、语种、BPM…），`text` 是长文字（简介）；`url` 是完整百科网页。实现了就会在歌曲菜单里出现「音乐百科」 |
+| `playlistInfo(id)` / `updatePlaylist(id, {name, desc})` / `playlistCover(id, jpegBase64)` / `reorderPlaylist(id, ids)` | 编辑自己建的歌单（可选，宿主 `playlist.edit`）：`playlistInfo` 返回 `{name, cover?, desc}`；`updatePlaylist` 改名称和简介；`playlistCover` 收到长边不超过 800 的 jpg（base64），自己上传并设成封面；`reorderPlaylist` 收到完整的新曲目顺序。实现了哪项，歌单编辑页就显示哪项；删歌和删除歌单仍用 `editPlaylist(id, 'del', ids)` / `deletePlaylist(id)` |
 | `account()` / `user(uid)` / `myPlaylists()` / `like(id, on)` / `signin()` | 账号、主页、收藏与签到。`account()` 返回 `{uid, name, avatar}` 表示登录着，返回 `null` 表示**没登录**；**抛错**表示这次没查成（网络、风控），宿主会继续显示上次的账号和歌单并自动重试，所以登录失效要返回 `null`，不要抛错 |
 | `loginModes()` / `loginQr(mode)` / `loginCheck(key)` / `loginWeb(opt)` / `loginWebDone(url, cookie?)` / `setCookie(raw)` / `logout()` | 扫码 / 内嵌网页（支持地址拦截 `done` 或自动捕获 `cookieUrl` + `cookieMatch` + `clearCookie`）/ Cookie 通用登录 |
 
@@ -400,7 +401,8 @@ nk.registerMeters({
 ## 宿主 API（`nk`）
 
 ```js
-const r = await nk.http({ url, method, headers, json, form, body, redirect, binary, timeout });
+const r = await nk.http({ url, method, headers, json, form, body, bodyBase64, redirect, binary, timeout });
+// bodyBase64：二进制请求体（上传图片这类），宿主解码后原样发出，Content-Type 默认 application/octet-stream（net.bodyBase64）
 // r = { status, url, headers: { [lowerName]: string[] }, body | bodyBase64 }
 // 便捷方法：r.header('content-type') / r.cookies() / r.json()
 

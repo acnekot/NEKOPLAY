@@ -85,7 +85,7 @@ import kotlin.math.roundToInt
         if (net && liked != null) item { ListRow({ LikedCover(liked.cover, 56.dp, Modifier.heroAnchor("pl:${liked.id}", liked.cover, "我喜欢")) }, "我喜欢", "${two(liked.count)} 首") { SharedHero.capture("pl:${liked.id}", liked.cover, "我喜欢"); nav.push(Page.Detail("liked", liked.id, "我喜欢", liked.cover)) } }
         item { ListRow({ RecentCover(rec.firstOrNull()?.cover, 56.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
         // 本地下载和本机扫到的歌合成一个入口，进去再分「全部 / 下载 / 本机」
-        if (Features.on("dl") || Features.on("local")) item { ListRow({ IconCover(NIcons.disc, 56.dp) }, "本地音乐", localMeta()) { nav.push(Page.Local) } }
+        if (Features.on("dl") || Features.on("local")) item { ListRow({ LocalMusicCover(56.dp) }, "本地音乐", localMeta()) { nav.push(Page.Local) } }
         if (Features.on("stats")) item { ListRow({ IconCover(NIcons.chart, 56.dp) }, "听歌统计", statsMeta()) { nav.push(Page.Stats) } }
         if (Features.on("recog")) item { ListRow({ IconCover(NIcons.mic, 56.dp) }, "听歌识曲", recogMeta()) { nav.push(Page.Recognize) } }
         PluginBridge.entries("nav").forEach { e ->
@@ -179,9 +179,9 @@ import kotlin.math.roundToInt
             }
         }
         if (made.isNotEmpty()) item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("CREATED", 12.dp) { T(trKnown("${two(made.size)} 个"), 13, c.s, mono = true) } } }
-        items(made, key = { it.id }, contentType = { "pl" }) { p -> ListRow({ Cover(p.cover, 56.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", onLong = { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+        items(made, key = { it.id }, contentType = { "pl" }) { p -> ListRow({ PlaylistCover(p.cover, 56.dp, p.name, p.creatorAvatar ?: prof?.avatar, Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, playlistMeta(p, prof?.name), onLong = { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
         if (faved.isNotEmpty()) item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("COLLECTED", 12.dp) { T(trKnown("${two(faved.size)} 个"), 13, c.s, mono = true) } } }
-        items(faved, key = { it.id }, contentType = { "pl" }) { p -> ListRow({ Cover(p.cover, 56.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "歌单 · ${two(p.count)} 首", onLong = { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+        items(faved, key = { it.id }, contentType = { "pl" }) { p -> ListRow({ PlaylistCover(p.cover, 56.dp, p.name, p.creatorAvatar, Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, playlistMeta(p, prof?.name), onLong = { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
         // 没有任何插件：本体只剩本地功能
         if (main == null) item {
             Column(Modifier.padding(vertical = 24.dp)) {
@@ -209,7 +209,17 @@ import kotlin.math.roundToInt
     var err by remember { mutableStateOf<String?>(null) }
     val ver by Store.plVersion.collectAsState()
     val pls by Store.playlists.collectAsState()
-    val mine = (pls.firstOrNull { it.id == p.id }?.mine == true && (p.kind == "pl" || p.kind == "liked")) || p.kind == "lpl"
+    val otherPls by PluginStore.playlists.collectAsState()
+    val ownPl = if (p.kind == "pl" || p.kind == "liked") (pls + otherPls.values.flatten()).firstOrNull { it.id == p.id && it.mine } else null
+    val mine = ownPl != null || p.kind == "lpl"
+    val localLists by LocalLib.lists.collectAsState()
+    val localPl = if (p.kind == "lpl") localLists.firstOrNull { it.id == p.id } else null
+    // 编辑过名称、封面、简介后详情页跟着变：本机歌单读 LocalLib，账号歌单读刷新后的歌单列表
+    val shownTitle = localPl?.name ?: ownPl?.name?.takeIf { p.kind == "pl" } ?: p.title
+    val shownDesc = (localPl?.desc ?: ownPl?.desc.takeIf { p.kind == "pl" }).orEmpty()
+    val canEdit = remember(p.kind, p.id, ownPl, localPl != null) { PlaylistEdit.canEdit(p.kind, p.id) }
+    var editing by remember(p.id) { mutableStateOf(false) }
+    LaunchedEffect(p.id) { if (PlaylistEdit.pending == p.id) { PlaylistEdit.pending = null; if (PlaylistEdit.canEdit(p.kind, p.id)) editing = true } }
     val tracks by produceState<List<Track>?>(null, p, ver) {
         when (p.kind) {
             "daily" -> Store.daily.collect { value = it }
@@ -273,7 +283,7 @@ import kotlin.math.roundToInt
                 Tag(when (p.kind) { "daily" -> "DAILY MIX"; "pl" -> "PLAYLIST"; "recent" -> "RECENT HISTORY"; "simi" -> "SIMILAR"; "newsong" -> "NEW SONGS"; "hist" -> "DAILY MIX"; "cloud" -> "CLOUD"; "radio" -> "PODCAST"; else -> "COLLECTION" })
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.height(112.dp)) {
-                    val heroUrl = p.cover ?: list.firstOrNull()?.cover
+                    val heroUrl = (if (localPl != null) localPl.shownCover else ownPl?.cover?.takeIf { p.kind == "pl" } ?: p.cover) ?: list.firstOrNull()?.cover
                     val heroMod = Modifier.heroAnchor("pl:${p.id}", heroUrl, p.title, isTarget = true).geomReveal("pl:${p.id}")
                     when {
                         p.kind == "liked" -> LikedCover(heroUrl, 112.dp, heroMod)
@@ -282,7 +292,7 @@ import kotlin.math.roundToInt
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        T(trKnown(p.title), 24, w = 800, lines = 2, lh = 1.25f)
+                        T(trKnown(shownTitle), 24, w = 800, lines = 2, lh = 1.25f)
                         Spacer(Modifier.height(4.dp))
                         val metaText = when {
                             isRecent -> if (recentEntries.isEmpty()) "00 条" else "${two(history.size)} 条 · ${fmt((history as? RecentPages)?.duration ?: history.sumOf { it.track.durationMs })}"
@@ -297,6 +307,7 @@ import kotlin.math.roundToInt
                         if (dailyHist) { Spacer(Modifier.weight(1f)); DailyHistoryBtn(nav) }
                     }
                 }
+                if (shownDesc.isNotBlank()) { Spacer(Modifier.height(12.dp)); T(shownDesc, 13, c.s, lines = 3, lh = 1.45f) }
                 Spacer(Modifier.height(16.dp))
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { if (isRecent) playHistory() else Ctl.playList(list, 0) }
@@ -308,6 +319,7 @@ import kotlin.math.roundToInt
                             downloadSheet(nav, list)
                         }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.download, 20.dp) }
                     }
+                    if (canEdit) { Spacer(Modifier.width(10.dp)); PlaylistEditBtn { editing = true } }
                     // 别人的歌单：所在音源已登录且支持收藏能力时显示收藏按钮
                     val plSrc = if (p.kind == "pl") Plugins.get(Plugins.pidOf(p.id)) else null
                     val plLoggedIn = plSrc != null &&
@@ -391,8 +403,9 @@ import kotlin.math.roundToInt
         }
     }
     LocateBtn(dls, targetIdx)
+    if (editing && manageFrom == null) PlaylistEditView(p, onManage = { manageFrom = "" }) { editing = false }
     manageFrom?.let { from ->
-        PlaylistManageView(list, mine || p.kind == "llike", { playlistReorder(p, it) }, { playlistRemoveMany(nav, p, it) }, initialSelected = from) { manageFrom = null }
+        PlaylistManageView(list, mine || p.kind == "llike", { playlistReorder(nav, p, list, it) }, { playlistRemoveMany(nav, p, it) }, initialSelected = from) { manageFrom = null }
     }
     }
 }

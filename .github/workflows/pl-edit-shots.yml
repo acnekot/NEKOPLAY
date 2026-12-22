@@ -1,0 +1,19 @@
+name: 临时：歌单编辑截图
+on:
+  push:
+    branches: [claude/project-thread-wv9koy]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 截图
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.PlaylistEditTest' --no-daemon
+      - name: 输出
+        if: always()
+        run: |
+          for f in shots/*.png; do echo "=====$(basename $f)"; base64 -w0 "$f"; echo; done

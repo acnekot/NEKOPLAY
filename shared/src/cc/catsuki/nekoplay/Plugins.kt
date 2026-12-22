@@ -302,7 +302,7 @@ object Plugins {
         o.optJSONArray("artists")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { wrap(pid, it.opt("id")) to it.optString("name") } } ?: emptyList(),
         wrap(pid, o.opt("albumId")), vip = o.optBoolean("vip"))
     fun playlist(pid: String, o: JSONObject) = Playlist(wrap(pid, o.opt("id")), o.optString("name"), o.optInt("count"), o.optString("cover").ifEmpty { null },
-        liked = o.optBoolean("liked"), mine = o.optBoolean("mine", false), desc = o.optString("desc"))
+        liked = o.optBoolean("liked"), mine = o.optBoolean("mine", false), desc = o.optString("desc"), creator = o.optString("creator"), creatorAvatar = o.optString("creatorAvatar").ifEmpty { null })
     fun album(pid: String, o: JSONObject) = Album(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty { null }, o.optInt("count"), o.optString("year"), o.optString("artist"))
     fun artistOf(pid: String, o: JSONObject) = Artist(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty { null }, o.optString("desc"), o.optInt("songs"), o.optInt("albums"), emptyList(), o.optBoolean("followed"))
         .also { ArtistPics.note(it.id, it.pic) }
