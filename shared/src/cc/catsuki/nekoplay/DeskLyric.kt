@@ -289,8 +289,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             // 换句：新句从下面淡入
             val contentAlign = when (DeskLyric.align) { 1 -> Alignment.CenterStart; 2 -> Alignment.CenterEnd; else -> Alignment.Center }
             // 手机上换句时主句行数变了（两行变一行或反过来）：排版高度在动画开始或结束时一下变过去，
-            // 画的时候让歌词按一个平滑变化的高度 [lineH] 居中，翻译行跟着这个高度走，整体向当前的中心靠拢，不再在动画结束时跳一下。
-            // 只改绘制：窗口和点击区域照旧按排版来，动画期间窗口保持两者中较高的那个，画的东西不会跑出窗口
+            // 改成让歌词按一个平滑变化的高度 [lineH] 居中，翻译行跟着这个高度走，整体向当前的中心靠拢，不再在动画结束时跳一下。
+            // 主句框本身的大小不变：窗口和点击区域照旧按排版来，动画期间窗口保持两者中较高的那个，画的东西不会跑出窗口
             val lineH = remember { Animatable(-1f) }
             var newH by remember { mutableIntStateOf(0) }
             var boxH by remember { mutableIntStateOf(0) }
@@ -298,19 +298,28 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                 if (!compact || newH <= 0) return@LaunchedEffect
                 if (lineH.value < 0f) lineH.snapTo(newH.toFloat()) else lineH.animateTo(newH.toFloat(), Motion.standard())
             }
-            /** 高 [h] 的一块被排在 (boxH - h) / 2，改画到平滑高度里居中的位置（不往上越过顶边） */
-            fun lineShift(h: Int): Float = if (!compact || lineH.value < 0f || boxH <= 0) 0f else maxOf(0f, (lineH.value - h) / 2f) - (boxH - h) / 2f
+            // 新旧两句都在平滑高度里居中摆（不往上越过顶边）；在排版阶段读动画值，只重新摆放、不重组
+            val lineAlign = remember(contentAlign, compact) {
+                if (!compact) contentAlign
+                else object : Alignment {
+                    override fun align(size: androidx.compose.ui.unit.IntSize, space: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection): androidx.compose.ui.unit.IntOffset {
+                        val base = contentAlign.align(size, space, layoutDirection)
+                        val hv = lineH.value
+                        if (hv < 0f) return base
+                        val y = kotlin.math.round(maxOf(0f, (hv - size.height) / 2f)).toInt().coerceIn(0, maxOf(0, space.height - size.height))
+                        return androidx.compose.ui.unit.IntOffset(base.x, y)
+                    }
+                }
+            }
             fun belowShift(): Float = if (!compact || lineH.value < 0f || boxH <= 0) 0f else lineH.value - boxH
             androidx.compose.animation.AnimatedContent(text, Modifier.graphicsLayer { alpha = DeskLyric.textAlpha }.hitTrack(compact) { hit.main = it }
                 .then(if (compact) Modifier.onSizeChanged { boxH = it.height } else Modifier), transitionSpec = {
                 // 手机上不做尺寸动画：悬浮窗跟着歌词大小变，换句时只变两次
                 ((androidx.compose.animation.fadeIn(Motion.standard()) + androidx.compose.animation.slideInVertically(Motion.standard()) { it / 4 }) togetherWith
                     androidx.compose.animation.fadeOut(Motion.quick())).using(if (compact) null else androidx.compose.animation.SizeTransform())
-            }, contentAlignment = contentAlign, label = "dl") { tx ->
+            }, contentAlignment = lineAlign, label = "dl") { tx ->
                 var lay by remember { mutableStateOf<TextLayoutResult?>(null) }
-                var ownH by remember { mutableIntStateOf(0) }
-                Box(Modifier.then(if (compact) Modifier.onSizeChanged { ownH = it.height; if (tx == text) newH = it.height }
-                    .drawWithContent { translate(top = lineShift(ownH)) { this@drawWithContent.drawContent() } } else Modifier)
+                Box(Modifier.then(if (compact) Modifier.onSizeChanged { if (tx == text) newH = it.height } else Modifier)
                     .padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
                     if (DeskLyric.stroke) BasicText(tx, style = main.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(mainStrokePx, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = mainMax, overflow = TextOverflow.Ellipsis)
                     BasicText(tx, style = main.copy(color = Color.White), maxLines = mainMax, overflow = TextOverflow.Ellipsis, onTextLayout = { lay = it; if (tx == text) onMainLines(it.lineCount) })
