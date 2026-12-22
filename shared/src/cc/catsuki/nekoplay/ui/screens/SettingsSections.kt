@@ -182,7 +182,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     LaunchedEffect(nav.sheet) { bytes = withContext(Dispatchers.IO) { runCatching { loader.diskCache?.size ?: 0L }.getOrDefault(0L) } }
     val mb = "%.0f MB".format(bytes / 1048576.0)
     NavRow("图片缓存", "封面、头像等图片存在本地，翻页时不用重新加载", mb) {
-        nav.sheet = SheetSpec("图片缓存", tr("已用") + " " + mb, listOf(SheetItem("清空图片缓存", danger = true) {
+        nav.sheet = SheetSpec("图片缓存", null, listOf(SheetItem("清空图片缓存", danger = true) {
             loader.memoryCache?.clear(); loader.diskCache?.clear(); bytes = 0; nav.toast = "已清理图片缓存"
         }))
     }

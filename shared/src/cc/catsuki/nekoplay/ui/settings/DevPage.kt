@@ -136,13 +136,8 @@ private fun LazyListScope.infoGroup(tag: String, rows: List<DevInfo.Row>, copy: 
 
 @Composable private fun PluginLine(r: DevInfo.PluginRow, copy: (String, String) -> Unit) =
     Column(Modifier.fillMaxWidth().press(onLong = { copy(DevInfo.pluginLine(r) + (r.lastError?.let { "\n$it" } ?: ""), r.name) }) {}.bottomLine().padding(vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            T(r.name, 15, if (r.on) c.k else c.s, 600, lines = 1, modifier = Modifier.weight(1f))
-            T(r.version, 12, c.s, mono = true)
-        }
-        val state = listOf(tr(if (r.on) "已启用" else "已停用"), if (r.running) tr("运行中") else null).filterNotNull().joinToString(" · ")
-        T("${r.id} · api ${r.api} · ${r.kind} · $state", 11, c.s, mono = true, lines = 2, modifier = Modifier.padding(top = 3.dp))
-        if (r.perms.isNotEmpty()) T(r.perms.sorted().joinToString(", "), 11, c.s, mono = true, lines = 2, modifier = Modifier.padding(top = 2.dp))
+        // 只显示插件名（停用的灰色）；版本号、id、api、权限这些不再列成小字，长按这一行照样整段复制
+        T(r.name, 15, if (r.on) c.k else c.s, 600, lines = 2)
         if (r.errors > 0) T(tr("出错次数：") + r.errors, 12, c.bad, 600, modifier = Modifier.padding(top = 4.dp))
         r.lastError?.let { T(it, 11, c.bad, mono = true, lines = 3, lh = 1.4f, modifier = Modifier.padding(top = 2.dp)) }
     }
