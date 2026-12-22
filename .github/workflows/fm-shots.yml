@@ -1,0 +1,30 @@
+# 临时：私人 FM 电台模式拨轮出图（main 一份、本分支一份），拿到图后删掉
+name: 私人 FM 拨轮截图（临时）
+on:
+  push:
+    branches: [claude/project-thread-kqs7wu]
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { ref: main, path: _before }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 中文字体
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - name: 改动前（main）
+        working-directory: _before/desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots/before" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.FmPageTest' --no-daemon
+      - name: 改动后（本分支）
+        if: always()
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots/after" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.FmPageTest' --no-daemon
+      - name: 截图转成文本打进日志
+        if: always()
+        run: |
+          cd shots && for f in */*custom* */*dial*; do [ -f "$f" ] || continue; echo "==SHOT $f"; base64 -w 100 "$f"; echo "==END"; done
