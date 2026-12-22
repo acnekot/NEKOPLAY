@@ -14,9 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -29,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.pow
 
 // ======================= 私人 FM =======================
 // 背景从封面主色淡出；中间是一叠唱片卡：当前这首在最上面，后两首从右边露出一角。
@@ -94,15 +97,37 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
     }
 }
 
-/** 背景光晕的颜色：封面主色，深色主题压暗、浅色主题提亮 */
+/**
+ * 背景光晕的颜色：封面主色，深色主题压暗、浅色主题提亮。
+ * 取色是异步的：新封面的颜色没算出来（或取色失败）时停在上一首的颜色上，不先闪回主题色再变过去。
+ */
 @Composable private fun fmGlow(cover: String?): Color {
     val p = c
-    val seed by produceState<Int?>(null, cover, Monet.algo) { value = cover?.let { Monet.fromCover(it) } }
+    var seed by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(cover, Monet.algo) { cover?.let { Monet.fromCover(it) }?.let { seed = it } }
     val target = remember(seed, p.dark) {
         seed?.let { val (h, s) = Monet.hueSat(it); Monet.hsl(h, s.coerceIn(.22f, .7f), if (p.dark) .32f else .72f) }
-    } ?: p.p.copy(alpha = .6f)
-    val col by animateColorAsState(target, tween(700), label = "fmGlow")
+    } ?: p.p
+    val col by animateColorAsState(target, tween(if (AnimStyle.off) 0 else 900), label = "fmGlow")
     return col
+}
+
+/**
+ * 光晕的纵向渐变：顶上 0..[FM_GLOW_IN] 从淡到浓（不在返回栏下面切出一条硬边），
+ * 再用 smoothstep 曲线一路淡到 [FM_GLOW_END]，多取几个点，免得线性渐变在结尾处看得出一条色带。
+ */
+private const val FM_GLOW_IN = .06f
+private const val FM_GLOW_END = .78f
+internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
+    fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    val out = ArrayList<Pair<Float, Float>>()
+    out += 0f to peak * .45f
+    out += FM_GLOW_IN to peak
+    for (k in 1..n) {
+        val y = FM_GLOW_IN + (FM_GLOW_END - FM_GLOW_IN) * k / n
+        out += y to peak * (1f - smooth((y - FM_GLOW_IN) / (FM_GLOW_END - FM_GLOW_IN)))
+    }
+    return out.toTypedArray()
 }
 
 @Composable fun FmPage() {
@@ -130,48 +155,56 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
         open = { if (cur != null) { SharedHero.capture("now:${cur.id}", cur.cover, cur.title, tag = "fm"); nav.lyrics = false; nav.player = true } },
     )
     val glow = fmGlow(cur?.cover)
+    // 电台模式（插件给了才有）：进页面读一次
+    LaunchedEffect(Unit) { FmModes.refresh() }
+    val modes = FmModes.list
+    // 后面几首的封面主色先算好放进缓存，切过去时背景直接开始渐变，不用等取色
+    LaunchedEffect(ahead.map { it.id }) { ahead.forEach { t -> t.cover?.let { runCatching { Monet.fromCover(it) } } } }
+    val peak = if (p.dark) .55f else .6f
+    // 后面露出来的卡往背景色里压：用页面底色混一点光晕色，卡片退到背景里，不发灰
+    val dim = lerp(p.page, glow, .3f)
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
-        drawRect(Brush.verticalGradient(0f to glow.copy(alpha = if (p.dark) .55f else .6f), .62f to glow.copy(alpha = 0f)))
+        drawRect(Brush.verticalGradient(*fmGlowStops(peak).map { (y, a) -> y to glow.copy(alpha = a) }.toTypedArray()))
     }) {
         val wide = maxWidth >= 720.dp && maxHeight >= 420.dp
         if (wide) {
             val big = minOf(maxHeight - 120.dp, maxWidth - 500.dp, 460.dp).coerceAtLeast(200.dp)
             Row(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { FmStack(st, cur, ahead, big, on, deck, acts) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { FmStack(st, cur, ahead, big, on, deck, acts, dim) }
                 Spacer(Modifier.width(36.dp))
                 Column(Modifier.width(380.dp).fillMaxHeight()) {
                     FmHeader(st, cur, nav)
+                    if (modes.isNotEmpty()) { Spacer(Modifier.height(14.dp)); FmModeRow(modes) }
                     Spacer(Modifier.weight(1f))
                     FmInfo(cur, on, acts, nav)
                     Spacer(Modifier.height(14.dp))
                     FmProgress(cur)
                     Spacer(Modifier.height(18.dp))
-                    FmDock(st, cur, prev != null, acts)
+                    FmDock(st, cur, prev != null, acts, on)
                     Spacer(Modifier.height(24.dp))
                     FmAhead(ahead, acts)
                     Spacer(Modifier.weight(1f))
-                    FmHint(cur, mouse = true)
                 }
             }
         } else {
-            // 顶部 + 歌名区 + 进度 + 底部按钮 + 提示大约占 360dp，剩下的给卡片；右边留 34dp 给露出来的后两张
-            val big = minOf(maxWidth - Sz.PAGE * 2 - 34.dp, maxHeight - 372.dp, 420.dp).coerceAtLeast(168.dp)
+            // 顶部 + 歌名区 + 进度 + 底部按钮大约占 340dp（有电台模式再加一行），剩下的给卡片；右边留 34dp 给露出来的后两张
+            val modeH = if (modes.isNotEmpty()) Sz.CHIP + 12.dp else 0.dp
+            val big = minOf(maxWidth - Sz.PAGE * 2 - 34.dp, maxHeight - 344.dp - modeH, 420.dp).coerceAtLeast(168.dp)
             Column(Modifier.fillMaxSize().padding(horizontal = Sz.PAGE), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(14.dp))
                 FmHeader(st, cur, nav)
+                if (modes.isNotEmpty()) { Spacer(Modifier.height(12.dp)); FmModeRow(modes) }
                 // 封面和歌名进度贴成一组靠上，按钮压到底部拇指区，多出的高度都留在两组中间
                 Spacer(Modifier.height(20.dp))
                 Spacer(Modifier.weight(.35f))
-                FmStack(st, cur, ahead, big, on, deck, acts)
+                FmStack(st, cur, ahead, big, on, deck, acts, dim)
                 Spacer(Modifier.height(24.dp))
                 FmInfo(cur, on, acts, nav)
                 Spacer(Modifier.height(10.dp))
                 FmProgress(cur)
                 Spacer(Modifier.height(16.dp))
                 Spacer(Modifier.weight(1f))
-                FmDock(st, cur, prev != null, acts)
-                Spacer(Modifier.height(12.dp))
-                FmHint(cur, mouse = false)
+                FmDock(st, cur, prev != null, acts, on)
                 Spacer(Modifier.height(Sz.PAGE))
             }
         }
@@ -183,8 +216,12 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
 
 internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () -> Unit, val like: () -> Unit, val play: () -> Unit, val open: () -> Unit)
 
-/** 一叠卡：当前这首在最上，后两首往右错开、缩小、压暗 */
-@Composable private fun FmStack(st: PlayState, cur: Track?, ahead: List<Track>, big: Dp, liked: Boolean, deck: FmDeck, acts: FmActs) {
+/**
+ * 一叠卡：当前这首在最上，后两首往右错开、缩小、往背景色里压。
+ * 层级 depth 是动画值，压暗、缩放、错位都跟着它走：切到下一首时后面那张一路亮起来、放大、挪到前面，
+ * 不会在换到最上层的那一帧突然变亮；新补进来的最后一张淡入。
+ */
+@Composable private fun FmStack(st: PlayState, cur: Track?, ahead: List<Track>, big: Dp, liked: Boolean, deck: FmDeck, acts: FmActs, dim: Color) {
     val p = c
     val peek = 17.dp
     val d = LocalDensity.current
@@ -208,26 +245,41 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
         for (i in cards.indices.reversed()) {
             val t = cards[i]
             key(t.id) {
-                val depth by animateFloatAsState(i.toFloat(), if (AnimStyle.off) tween<Float>(0) else spring<Float>(.8f, 380f), label = "fmDepth")
-                if (i == 0) FmTopCard(t, big, liked, deck, acts)
-                else Box(Modifier.zIndex(-depth).graphicsLayer {
-                    val sc = 1f - .085f * depth
+                val depth by animateFloatAsState(i.toFloat(), if (AnimStyle.off) tween<Float>(0) else spring<Float>(.85f, 260f), label = "fmDepth")
+                // 第一次出现在叠里的卡淡入（换歌后从最后面补进来的那张）
+                val enter = remember { Animatable(if (i == 0 || AnimStyle.off) 1f else 0f) }
+                LaunchedEffect(Unit) { if (enter.value < 1f) enter.animateTo(1f, tween(360)) }
+                val layer = Modifier.graphicsLayer {
+                    // 最上面那张被拖开时，第二张跟着往前补一点（压暗也跟着退一点）
+                    val e = fmDepthOf(depth, i, deck)
+                    val sc = 1f - .085f * e
                     scaleX = sc; scaleY = sc
-                    translationX = peek.toPx() * depth + size.width * (1f - sc) / 2f
-                    // 最上面那张被拖开时，后面这张慢慢往前补位
-                    val pull = (abs(deck.dx.value) / deck.card).coerceIn(0f, 1f) + (deck.dy.value / deck.card).coerceIn(0f, 1f)
-                    if (i == 1) { val s2 = sc + .085f * pull.coerceAtMost(1f) * .6f; scaleX = s2; scaleY = s2 }
-                }) {
-                    Cover(t.cover, big, t.title, decodeSize = 256.dp)
-                    Box(Modifier.matchParentSize().background(p.page.copy(alpha = (.32f * depth).coerceAtMost(.6f))))
+                    translationX = peek.toPx() * e + size.width * (1f - sc) / 2f
+                    alpha = enter.value
+                }.drawWithContent {
+                    drawContent()
+                    val e = fmDepthOf(depth, i, deck)
+                    if (e > .001f) drawRect(dim, alpha = fmDimOf(e))
                 }
+                if (i == 0) FmTopCard(t, big, liked, deck, acts, Modifier.zIndex(-depth).then(layer))
+                else Box(Modifier.zIndex(-depth).then(layer)) { Cover(t.cover, big, t.title, decodeSize = 256.dp) }
             }
         }
     }
 }
 
+/** 卡片在叠里的实际层级：第二张在最上面那张被拖开时往前补位，最多补 0.6 层 */
+private fun fmDepthOf(depth: Float, i: Int, deck: FmDeck): Float {
+    if (i != 1) return depth
+    val pull = ((abs(deck.dx.value) / deck.card).coerceIn(0f, 1f) + (deck.dy.value / deck.card).coerceIn(0f, 1f)).coerceAtMost(1f)
+    return (depth - .6f * pull).coerceAtLeast(0f)
+}
+
+/** 层级对应的压暗程度：第二张 40%，第三张 62%，往背景色里退 */
+internal fun fmDimOf(depth: Float): Float = (1f - .6f.pow(depth.coerceAtLeast(0f))).coerceIn(0f, .7f)
+
 /** 最上面那张：跟手拖动、按方向显示提示章，双击喜欢冒心 */
-@Composable private fun FmTopCard(t: Track, big: Dp, liked: Boolean, deck: FmDeck, acts: FmActs) {
+@Composable private fun FmTopCard(t: Track, big: Dp, liked: Boolean, deck: FmDeck, acts: FmActs, layer: Modifier) {
     val p = c
     val h = LocalHapticFeedback.current
     val burst = remember { Animatable(0f) }
@@ -238,8 +290,9 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
         h.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(if (AnimStyle.off) 0 else 620)) }
     }
-    // 手势挂在不动的外框上，跟手位移只画在里层，指针坐标不会跟着卡片一起跑
-    Box(Modifier.size(big).zIndex(1f)
+    // 手势挂在不动的外框上，跟手位移只画在里层，指针坐标不会跟着卡片一起跑；
+    // 层级动画（从第二张升上来时的缩放、错位、压暗）挂在外框上，只在换歌那一下动
+    Box(layer.size(big)
         .pointerInput(t.id) {
             val vt = VelocityTracker()
             var armed = FmSwipe.NONE
