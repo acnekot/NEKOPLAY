@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay
 
+import java.io.File
 import kotlin.math.roundToLong
 
 data class StorageSummary(
@@ -82,5 +83,94 @@ object StorageReveal {
         if (p >= 1f) return to
         if (p <= 0f) return from
         return (from + (to - from).toDouble() * p).roundToLong().coerceAtLeast(0L)
+    }
+}
+
+/** 应用内占用的分类（绘制顺序就是这里的顺序，图例另按大小排） */
+enum class AppPart(val label: String) {
+    AUDIO("歌曲缓存"),
+    IMAGE("图片缓存"),
+    OTHER_CACHE("其他缓存"),
+    DOWNLOAD("下载的歌曲"),
+    LIBRARY("歌单与播放记录"),
+    PLUGIN("插件"),
+    MIX("混音数据"),
+    SKIN("皮肤与字体"),
+    SETTINGS("设置与其他数据"),
+    LOG("崩溃日志"),
+}
+
+/** 应用内占用统计：按目录归类累加文件大小（纯文件遍历，调用方放到 IO 线程） */
+object AppUsageScan {
+    private val filesParts = mapOf(
+        "cache" to AppPart.LIBRARY,
+        "plugins" to AppPart.PLUGIN,
+        "mix" to AppPart.MIX,
+        "skins" to AppPart.SKIN,
+        "fonts" to AppPart.SKIN,
+        "playlist_covers" to AppPart.SKIN,
+        "bg.jpg" to AppPart.SKIN,
+        "crash" to AppPart.LOG,
+    )
+    private val cacheParts = mapOf("audio" to AppPart.AUDIO, "img" to AppPart.IMAGE)
+
+    /**
+     * [extras] 是平台放在 files/cache 之外的设置、数据库文件（计入「设置与其他数据」）；
+     * 下载目录落在 files 里时跳过，下载大小统一用 [downloadBytes]，避免重复计算。
+     */
+    fun scan(
+        filesDir: File?,
+        cacheDir: File?,
+        extras: List<File>,
+        downloadDir: File?,
+        downloadBytes: Long,
+    ): Map<AppPart, Long> {
+        val out = LinkedHashMap<AppPart, Long>()
+        AppPart.entries.forEach { out[it] = 0L }
+        val skip = downloadDir?.let { canon(it) }
+        fun add(part: AppPart, f: File) { out[part] = out.getValue(part) + sizeOf(f, skip) }
+        filesDir?.listFiles()?.forEach { f -> add(filesParts[f.name] ?: AppPart.SETTINGS, f) }
+        cacheDir?.listFiles()?.forEach { f -> add(cacheParts[f.name] ?: AppPart.OTHER_CACHE, f) }
+        extras.forEach { add(AppPart.SETTINGS, it) }
+        out[AppPart.DOWNLOAD] = out.getValue(AppPart.DOWNLOAD) + downloadBytes.coerceAtLeast(0L)
+        return out
+    }
+
+    /** 文件或整个目录的大小；不跟随符号链接，跳过 [skip] 指向的目录 */
+    fun sizeOf(f: File, skip: String? = null): Long = runCatching {
+        if (!f.exists()) return@runCatching 0L
+        if (skip != null && canon(f) == skip) return@runCatching 0L
+        if (!f.isDirectory) return@runCatching f.length().coerceAtLeast(0L)
+        if (isLink(f)) return@runCatching 0L
+        var sum = 0L
+        f.listFiles()?.forEach { sum += sizeOf(it, skip) }
+        sum
+    }.getOrDefault(0L)
+
+    private fun canon(f: File): String = runCatching { f.canonicalPath }.getOrDefault(f.absolutePath)
+    private fun isLink(f: File): Boolean = runCatching {
+        val parent = f.parentFile ?: return@runCatching false
+        canon(f) != File(File(canon(parent)), f.name).path
+    }.getOrDefault(false)
+
+    fun total(parts: Map<AppPart, Long>): Long = parts.values.sumOf { it.coerceAtLeast(0L) }
+
+    /** 图例：去掉 0 字节的分类，按大小从大到小 */
+    fun legend(parts: Map<AppPart, Long>): List<Pair<AppPart, Long>> =
+        parts.entries.filter { it.value > 0L }.sortedByDescending { it.value }.map { it.key to it.value }
+
+    /**
+     * 每个分类在环上的占比（按 [AppPart] 顺序，和为 1；全部为 0 时全是 0）。
+     * 非零分类至少给 [minFrac] 的可见弧段，再按比例把其它段压回去。
+     */
+    fun fractions(parts: Map<AppPart, Long>, minFrac: Float = .012f): Map<AppPart, Float> {
+        val total = total(parts)
+        if (total <= 0L) return AppPart.entries.associateWith { 0f }
+        val raw = AppPart.entries.associateWith { (parts[it] ?: 0L).coerceAtLeast(0L).toFloat() / total }
+        val small = raw.filterValues { it > 0f && it < minFrac }.keys
+        val boosted = small.size * minFrac
+        val restSum = raw.filterKeys { it !in small }.values.sum()
+        val scale = if (restSum > 0f) ((1f - boosted) / restSum).coerceAtLeast(0f) else 0f
+        return raw.mapValues { (k, v) -> if (k in small) minFrac else v * scale }
     }
 }

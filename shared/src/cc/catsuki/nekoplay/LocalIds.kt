@@ -54,6 +54,7 @@ internal class LocalIds {
                 LyricOffset.set(old, 0L)
             }
         }
+        LyricPick.migrateLocalIds(this)
         LyricCache.migrateLocalIds(this)
         VolumeNorm.migrateLocalIds(this)
     }

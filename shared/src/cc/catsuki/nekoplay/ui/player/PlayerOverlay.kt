@@ -233,7 +233,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f); val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
                     val w = boxW
                     val bottomPad = with(d) { WindowInsets.navigationBars.getBottom(d).toFloat() }
-                    val ctrlH = with(d) { 156.dp.toPx() } + bottomPad; val stripH = with(d) { playerMeterStripH().toPx() } // 仪表带开着时封面让出它的高度
+                    // 经典控制区里播放键一排默认 48dp，换成别的样式的播放键（更高的圆键）时控制区跟着长高
+                    val trioExtra = if (PlayerLayout.disc) 0.dp else (playTrioHeight(PlayerLayout.ctrlFor(0)) - 48.dp).coerceAtLeast(0.dp)
+                    val ctrlH = with(d) { (156.dp + trioExtra).toPx() } + bottomPad; val stripH = with(d) { playerMeterStripH().toPx() } // 仪表带开着时封面让出它的高度
                     val free = boxH - ctrlH - stripH
                     val dp = with(d) { 1.dp.toPx() }
                     // 下面要留给歌名、歌手、音质三行；矮屏这三行各只占一行，封面左右只留 12dp
@@ -380,7 +382,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 val bottom = PlayerLayout.keys(true, "bottom")
                 val lyCh = LocalLyricChrome.current // 歌词页自动隐藏控件：宽屏整页都是歌词，没碰就淡出进度条和播放键
                 Box(Modifier.fillMaxWidth().skinNode("player.controls").graphicsLayer { alpha = 1f - (lyCh?.hide() ?: 0f) }.lyricChromeGuard(lyCh)) {
-                    Controls(t, st, if (bottom.isEmpty()) null else ({ Spacer(Modifier.weight(1f)); SlotRow(true, "bottom", bx); Spacer(Modifier.weight(1f)) })) }
+                    Controls(t, st, row = if (bottom.isEmpty()) null else ({ Spacer(Modifier.weight(1f)); SlotRow(true, "bottom", bx); Spacer(Modifier.weight(1f)) })) }
             }
             // 按钮竖栏：贴在封面区右边、和控制条底部对齐，往上排
             // 自动隐藏（电脑默认开、平板默认关）：鼠标靠近才淡入；触屏隐藏时点一下 / 划过先呼出，这一下不触发按钮（SideReveal.kt）

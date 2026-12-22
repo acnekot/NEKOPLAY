@@ -29,6 +29,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -289,7 +290,11 @@ private class DeskLyricWindow(private val ctx: Context) {
             .pointerInput(Unit) { detectTapGestures { onTap() } }) {
             val state = rememberOverlayTreeState(spec, maxWidth.value.toInt(), maxHeight.value.toInt())
             LaunchedEffect(state.fallback) { if (state.fallback && DeskLyric.styleKey == spec.fullKey) { DeskLyric.styleKey = ""; DeskLyric.save() } }
-            state.tree?.let { t -> PluginOverlayTreeContent(spec, t, hover, DeskLyric.locked) { act -> dispatchPluginExtAction(spec.pid, act, null, spec.id) } }
+            state.tree?.let { t ->
+                Box(Modifier.fillMaxSize().deskLyricEnter(rise = false)) {
+                    PluginOverlayTreeContent(spec, t, hover, DeskLyric.locked) { act -> dispatchPluginExtAction(spec.pid, act, null, spec.id) }
+                }
+            }
         }
     }
 
