@@ -87,6 +87,9 @@ internal object EngineCache {
 internal object EngineFm {
     private var fmJob: kotlinx.coroutines.Job? = null
 
+    /** 换电台模式时把还在要的那一批停掉，免得旧模式的歌又接到队列后面 */
+    fun cancel() { fmJob?.cancel(); fmJob = null }
+
     fun start(
         scope: kotlinx.coroutines.CoroutineScope,
         setState: (List<Track>) -> Unit,

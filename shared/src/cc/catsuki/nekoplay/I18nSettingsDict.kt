@@ -256,6 +256,10 @@ internal object I18nSettingsDict {
             "The NEKOPLAY bar at the top of the phone screen (search and the profile menu). When it's off, Settings and Search are at the bottom of the Library",
         "顶栏关着时从这里搜歌" to "Search for music here while the top bar is off",
         "顶栏可以在 设置 → 布局 里打开" to "Turn the top bar back on in Settings → Layout",
+        // SettingsLayout.kt（歌曲列表：VIP 标识位置、歌单序号）
+        "歌曲列表" to "Song Lists", "VIP 标识位置" to "VIP Tag Position",
+        "歌名后" to "After Title", "歌手前" to "Before Artist", "行尾" to "Row End", "不显示" to "Hidden",
+        "歌单显示序号" to "Show Track Numbers",
         // BgColor.kt（全局背景色）
         "背景色" to "Background Color",
         "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着莫奈取色时以莫奈为准" to
@@ -521,6 +525,10 @@ internal object I18nSettingsDict {
             "スマホ画面の一番上にある NEKOPLAY のバー（検索とプロフィールメニュー）。オフにすると、設定と検索はライブラリの一番下から開けます",
         "顶栏关着时从这里搜歌" to "トップバーがオフの間はここから検索します",
         "顶栏可以在 设置 → 布局 里打开" to "トップバーは 設定 → レイアウト で元に戻せます",
+        // SettingsLayout.kt（歌曲列表：VIP 标识位置、歌单序号）
+        "歌曲列表" to "曲リスト", "VIP 标识位置" to "VIP マークの位置",
+        "歌名后" to "曲名の後", "歌手前" to "アーティストの前", "行尾" to "行末", "不显示" to "表示しない",
+        "歌单显示序号" to "トラック番号を表示",
         // BgColor.kt（全局背景色）
         "背景色" to "背景色",
         "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着莫奈取色时以莫奈为准" to

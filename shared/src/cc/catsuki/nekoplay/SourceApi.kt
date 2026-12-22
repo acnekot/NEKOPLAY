@@ -36,7 +36,11 @@ data class Artist(val id: String, val name: String, val pic: String?, val brief:
 data class Album(val id: String, val name: String, val pic: String?, val size: Int, val year: String, val artist: String = "")
 data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int, val followed: Boolean = false)
 
-data class Playlist(val id: String, val name: String, val count: Int, val cover: String?, val liked: Boolean = false, val mine: Boolean = true, val desc: String = "")
+/** creator / creatorAvatar：创建者昵称和头像（曲库列表的副信息和封面右下角的小头像），插件不给时为空 */
+data class Playlist(
+    val id: String, val name: String, val count: Int, val cover: String?, val liked: Boolean = false, val mine: Boolean = true, val desc: String = "",
+    val creator: String = "", val creatorAvatar: String? = null,
+)
 data class Profile(val uid: String, val name: String, val avatar: String)
 data class Comment(val id: Long, val user: String, val uid: String, val avatar: String?, val content: String, val liked: Int, val time: Long, val reply: String?, val replies: Int = 0, val likedByMe: Boolean = false)
 data class Mv(val id: String, val name: String, val cover: String?, val artist: String, val durationMs: Long, val plays: Long)
@@ -45,7 +49,13 @@ data class LyricData(val lrc: String, val tr: String?, val yrc: String?)
 data class UserBrief(val uid: String, val name: String, val avatar: String?, val signature: String)
 /** trial：只能放试听片段时给用户看的提示 */
 data class Stream(val url: String, val format: String, val kbps: Int, val level: String, val trial: String? = null)
-class SourceError(msg: String, val code: String = ErrCode.FAILED) : Exception(msg)
+open class SourceError(msg: String, val code: String = ErrCode.FAILED) : Exception(msg)
+/** 要的歌手（以后也可以是别的东西）确实不存在：id 无效、已下架，或这个 id 是普通用户 */
+class GoneError(msg: String) : SourceError(msg, ErrCode.NOT_FOUND)
+/** 关注 / 粉丝列表里的一项：普通用户进用户页，[artist] 为 true 的进歌手页 */
+data class FollowItem(val id: String, val name: String, val avatar: String?, val signature: String, val artist: Boolean = false)
+/** 关注 / 粉丝的一页：[cursor] 是插件给的下一页游标，原样传回去 */
+data class FollowChunk(val items: List<FollowItem>, val more: Boolean, val cursor: Any? = null)
 
 /** 旧名兼容：早期只接一个音源时叫 Ncm / NcmError，现在是所有音源插件的统一调用层 */
 @Deprecated("改用 SourceError", ReplaceWith("SourceError"))
@@ -123,11 +133,37 @@ object SourceApi {
     suspend fun user(uid: String): User = (Plugins.callFor(uid, "user", Plugins.raw(uid)) as? JSONObject)?.let { Plugins.userOf(Plugins.pidOf(uid), it) }
         ?: throw SourceError("这个音源没有用户主页", ErrCode.UNSUPPORTED)
     suspend fun userPlaylists(uid: String): List<Playlist> = arr(Plugins.callFor(uid, "userPlaylists", Plugins.raw(uid))).map { Plugins.playlist(Plugins.pidOf(uid), it) }
+    /** 用户的关注（[fans] 为 false）或粉丝（true）分页；插件没有 userFollows / userFans 时报不支持 */
+    suspend fun userFollows(uid: String, fans: Boolean, offset: Int, limit: Int = 30, cursor: Any? = null): FollowChunk {
+        val fn = if (fans) "userFans" else "userFollows"
+        val r = Plugins.callFor(uid, fn, Plugins.raw(uid), offset, limit, cursor) ?: run {
+            if (Plugins.ofOrNull(uid)?.has(fn) == true) return FollowChunk(emptyList(), false)
+            throw SourceError(if (fans) "这个音源没有粉丝列表" else "这个音源没有关注列表", ErrCode.UNSUPPORTED)
+        }
+        val pid = Plugins.pidOf(uid)
+        return when (r) {
+            is JSONObject -> FollowChunk(arr(r.opt("items")).map { Plugins.followOf(pid, it) }.filter { it.id.isNotEmpty() }, r.optBoolean("more"), r.opt("cursor")?.takeIf { it != JSONObject.NULL })
+            else -> FollowChunk(arr(r).map { Plugins.followOf(pid, it) }.filter { it.id.isNotEmpty() }, false)
+        }
+    }
 
     // ---------- 发现（交给提供这个功能的插件） ----------
     private suspend fun listFrom(cap: String, what: String, vararg a: Any?): Pair<String, Any?> { val s = need(cap, what); return s.id to s.call(cap, *a) }
     suspend fun daily(): List<Track> = listFrom("daily", "每日推荐").let { (p, v) -> tracks(p, v) }
-    suspend fun fm(): List<Track> = listFrom("fm", "私人 FM").let { (p, v) -> tracks(p, v) }
+    /** 私人 FM：插件给了电台模式（fmModes）时，把选中的模式 id 传给 fm(mode)；没选或插件没有模式就照旧调 fm() */
+    suspend fun fm(): List<Track> {
+        val s = need("fm", "私人 FM")
+        val mode = FmModes.selected(s.id)?.takeIf { s.has("fmModes") }
+        return tracks(s.id, if (mode != null) s.call("fm", mode) else s.call("fm"))
+    }
+    /** 提供私人 FM 的插件有哪些电台模式：[{id, name}]，插件没实现 fmModes 就是空的 */
+    suspend fun fmModes(): Pair<String, List<FmMode>>? {
+        val s = Plugins.provider("fm") ?: return null
+        if (!s.has("fmModes")) return s.id to emptyList()
+        val l = arr(runCatching { s.call("fmModes") }.getOrNull()).map { j -> FmMode(j.optString("id"), j.optString("name"), j.optString("desc")) }
+            .filter { it.id.isNotEmpty() && it.name.isNotEmpty() }.distinctBy { it.id }
+        return s.id to l
+    }
     suspend fun fmTrash(id: String) { Plugins.callFor(id, "fmTrash", Plugins.raw(id)) }
     suspend fun toplists(): List<Playlist> = listFrom("toplists", "排行榜").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
     suspend fun recPlaylists(): List<Playlist> = listFrom("recPlaylists", "推荐歌单").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
@@ -207,6 +243,21 @@ object SourceApi {
         return Plugins.wrap(m.id, m.call("createPlaylist", name, private))
     }
     suspend fun deletePlaylist(id: String) { Plugins.callFor(id, "deletePlaylist", Plugins.raw(id)) }
+    /** 自建歌单的名称、封面、简介（编辑页用） */
+    suspend fun playlistInfo(id: String): PlaylistInfo? {
+        val o = Plugins.callFor(id, "playlistInfo", Plugins.raw(id)) as? JSONObject ?: return null
+        return PlaylistInfo(o.optString("name"), o.optString("cover").ifEmpty { null }, o.optString("desc"))
+    }
+    /** 改歌单名称和简介 */
+    suspend fun updatePlaylist(id: String, name: String, desc: String) {
+        Plugins.callFor(id, "updatePlaylist", Plugins.raw(id), JSONObject().put("name", name).put("desc", desc))
+    }
+    /** 换歌单封面：jpg 图片的 base64 */
+    suspend fun playlistCover(id: String, jpegBase64: String) { Plugins.callFor(id, "playlistCover", Plugins.raw(id), jpegBase64) }
+    /** 把歌单曲目顺序同步到账号：ids 是完整的新顺序 */
+    suspend fun reorderPlaylist(pid: String, ids: List<String>) {
+        Plugins.callFor(pid, "reorderPlaylist", Plugins.raw(pid), JSONArray(ids.filter { Plugins.pidOf(it) == Plugins.pidOf(pid) }.map { Plugins.raw(it) }))
+    }
     /** 往歌单加 / 删歌：op = add / del */
     suspend fun playlistTracks(pid: String, op: String, ids: List<String>) {
         Plugins.callFor(pid, "editPlaylist", Plugins.raw(pid), op, JSONArray(ids.filter { Plugins.pidOf(it) == Plugins.pidOf(pid) }.map { Plugins.raw(it) }))
@@ -242,5 +293,7 @@ object SourceApi {
 }
 
 /** 歌曲百科的一项：标题 + 若干短值（标签、语种…）或一段长文字（简介） */
+class PlaylistInfo(val name: String, val cover: String?, val desc: String)
+
 class WikiEntry(val title: String, val values: List<String>, val text: String)
 class SongWiki(val entries: List<WikiEntry>, val url: String?)

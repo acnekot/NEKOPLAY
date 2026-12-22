@@ -22,8 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.ui.settings.downloadSheet
 
-// 私人 FM 页的零件：顶部、歌名和喜欢键、进度、底部按钮、接下来、手势提示（卡片叠在 Fm.kt）
+// 私人 FM 页的零件：顶部、歌名和喜欢键、进度、底部按钮、接下来、撤销条（卡片叠在 Fm.kt）
 
 /** 顶部：PERSONAL FM 小标签 + ON AIR 指示灯 + 大标题；右边「打开播放页」 */
 @Composable internal fun FmHeader(st: PlayState, cur: Track?, nav: Nav) {
@@ -39,6 +40,14 @@ import androidx.compose.ui.unit.dp
             T(tr("私人 FM"), Fs.HERO, w = 800, lh = 1.15f)
         }
         if (cur != null) LinkBtn("打开播放页", color = p.k) { nav.lyrics = false; nav.player = true }
+    }
+}
+
+/** 电台模式：一排小标签，点了换模式（正在放的这首不断，后面的歌换成新模式的） */
+@Composable internal fun FmModeRow(modes: List<FmMode>) {
+    val cur = FmModes.current
+    androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(modes.size, key = { modes[it].id }) { i -> ChipBtn(modes[i].name, modes[i].id == cur) { FmModes.choose(modes[i].id) } }
     }
 }
 
@@ -63,12 +72,15 @@ import androidx.compose.ui.unit.dp
             Spacer(Modifier.height(2.dp))
             T(cur?.artist ?: tr("点封面或下方播放键开始"), Fs.SUB, p.s, lines = 1, modifier = Modifier.press { if (cur != null) openArtists(nav, cur) })
         }
-        Spacer(Modifier.width(12.dp))
-        val heartScale by animateFloatAsState(if (liked) 1f else .9f, spring(.45f, 600f), label = "fmHeart")
-        Box(Modifier.size(52.dp).graphicsLayer { alpha = if (cur == null) .3f else 1f }
-            .then(if (liked) Modifier.background(p.p.copy(alpha = .14f)) else Modifier).nbf(1.dp, if (liked) p.p else p.k)
-            .press(.92f, true) { acts.like() }, contentAlignment = Alignment.Center) {
-            Box(Modifier.graphicsLayer { scaleX = heartScale; scaleY = heartScale }) { NIcon(if (liked) NIcons.heart else NIcons.heartLine, 24.dp, if (liked) p.p else p.k) }
+        // 喜欢放进底栏了，这里就不重复放
+        if (FmDockLayout.titleHeart) {
+            Spacer(Modifier.width(12.dp))
+            val heartScale by animateFloatAsState(if (liked) 1f else .9f, spring(.45f, 600f), label = "fmHeart")
+            Box(Modifier.size(52.dp).graphicsLayer { alpha = if (cur == null) .3f else 1f }
+                .then(if (liked) Modifier.background(p.p.copy(alpha = .14f)) else Modifier).nbf(1.dp, if (liked) p.p else p.k)
+                .press(.92f, true) { acts.like() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.graphicsLayer { scaleX = heartScale; scaleY = heartScale }) { NIcon(if (liked) NIcons.heart else NIcons.heartLine, 24.dp, if (liked) p.p else p.k) }
+            }
         }
     }
 }
@@ -82,29 +94,47 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-/** 控制区：上一首（窄一点）/ 不喜欢 / 播放（加宽、主色）/ 下一首 */
-@Composable internal fun FmDock(st: PlayState, cur: Track?, hasPrev: Boolean, acts: FmActs) {
+/**
+ * 控制区：按 设置 → 播放页布局 → 私人 FM 里排好的顺序画，默认 上一首（窄一点）/ 不喜欢 / 播放（加宽、主色）/ 下一首。
+ * 按钮多了（最多 5 个）播放键也跟着收窄一点，图标在上、字在下的格式不变。
+ */
+@Composable internal fun FmDock(st: PlayState, cur: Track?, hasPrev: Boolean, acts: FmActs, liked: Boolean = false) {
     val p = c
+    val nav = LocalNav.current
     val playing = st.fm && st.playing
-    Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(Sz.GAP)) {
-        DockBtn(NIcons.prev, tr("上一首"), hasPrev, Modifier.weight(.85f), onClick = acts.prev)
-        DockBtn(NIcons.trash, tr("不喜欢"), cur != null, Modifier.weight(1f), onClick = acts.trash)
-        Box(Modifier.weight(1.5f).fillMaxHeight().press(.96f, true) { acts.play() }.background(p.p), contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                NIcon(if (playing) NIcons.pause else NIcons.play, 22.dp, Color.White)
-                Spacer(Modifier.width(10.dp))
-                T(tr(when { playing -> "暂停"; st.fm -> "继续播放"; else -> "开始收听" }), Fs.BODY, Color.White, 800)
+    val keys = FmDockLayout.shown()
+    val crowded = keys.size >= 5
+    Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(if (crowded) 8.dp else Sz.GAP)) {
+        keys.forEach { k ->
+            when (k) {
+                "play" -> Box(Modifier.weight(if (crowded) 1.3f else 1.5f).fillMaxHeight().press(.96f, true) { acts.play() }.background(p.p), contentAlignment = Alignment.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        NIcon(if (playing) NIcons.pause else NIcons.play, 22.dp, Color.White)
+                        if (!crowded) {
+                            Spacer(Modifier.width(10.dp))
+                            T(tr(when { playing -> "暂停"; st.fm -> "继续播放"; else -> "开始收听" }), Fs.BODY, Color.White, 800)
+                        }
+                    }
+                }
+                "prev" -> DockBtn(NIcons.prev, tr("上一首"), hasPrev, Modifier.weight(.85f), onClick = acts.prev)
+                "trash" -> DockBtn(NIcons.trash, tr("不喜欢"), cur != null, Modifier.weight(1f), onClick = acts.trash)
+                "next" -> DockBtn(NIcons.next, tr("下一首"), cur != null, Modifier.weight(1f), onClick = acts.next)
+                "like" -> DockBtn(if (liked) NIcons.heart else NIcons.heartLine, tr("喜欢"), cur != null, Modifier.weight(1f), tint = if (liked) p.p else null, onClick = acts.like)
+                // 评论在播放页里展开：先开播放页再拉出评论
+                "comment" -> DockBtn(NIcons.comment, tr("评论"), cur != null, Modifier.weight(1f)) { if (cur != null) { acts.open(); nav.comments = cur } }
+                "queue" -> DockBtn(NIcons.queue, tr("播放列表"), cur != null, Modifier.weight(1f)) { nav.queue = true }
+                "dl" -> DockBtn(NIcons.download, tr("下载"), cur != null, Modifier.weight(1f)) { if (cur != null) downloadSheet(nav, listOf(cur)) }
+                "more" -> DockBtn(NIcons.more, tr("更多"), cur != null, Modifier.weight(1f)) { if (cur != null) playerMore(nav, cur) }
             }
         }
-        DockBtn(NIcons.next, tr("下一首"), cur != null, Modifier.weight(1f), onClick = acts.next)
     }
 }
 
-@Composable private fun DockBtn(icon: String, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+@Composable private fun DockBtn(icon: String, label: String, enabled: Boolean, modifier: Modifier, tint: Color? = null, onClick: () -> Unit) {
     val p = c
-    Column(modifier.fillMaxHeight().graphicsLayer { alpha = if (enabled) 1f else .3f }.nbf(1.dp, p.k).press(.94f, true) { if (enabled) onClick() },
+    Column(modifier.fillMaxHeight().graphicsLayer { alpha = if (enabled) 1f else .3f }.nbf(1.dp, tint ?: p.k).press(.94f, true) { if (enabled) onClick() },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        NIcon(icon, 20.dp, p.k)
+        NIcon(icon, 20.dp, tint ?: p.k)
         Spacer(Modifier.height(5.dp))
         T(label, Fs.TAG, p.s, 700, lines = 1)
     }
@@ -129,13 +159,6 @@ import androidx.compose.ui.unit.dp
             }
         }
     }
-}
-
-/** 手势提示：一行等宽小字 */
-@Composable internal fun FmHint(cur: Track?, mouse: Boolean) {
-    if (cur == null) return
-    val txt = if (mouse) tr("拖动封面：← 跳过 · → 喜欢 · ↓ 不喜欢 · 双击 喜欢") else tr("← 跳过 · ↓ 不喜欢 · 喜欢 →")
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { T(txt, Fs.TAG, c.s, mono = true, ls = .04f) }
 }
 
 /** 不喜欢之后的撤销条：哪首、撤销键，底下一根细条倒数 5 秒 */

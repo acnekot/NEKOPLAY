@@ -29,6 +29,8 @@ object PluginFeatures {
         "errors.code", "async.cancel", "meta.i18n", "features.levels",
         // 播放设备面板（#107）
         "player.cast",
+        // 编辑自建歌单：nk.http 的 bodyBase64 二进制请求体（传封面图），宿主会调 playlistInfo / updatePlaylist / playlistCover / reorderPlaylist
+        "net.bodyBase64", "playlist.edit",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

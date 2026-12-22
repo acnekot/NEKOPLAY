@@ -129,6 +129,8 @@ internal object I18nDict {
         "导出样式 JSON" to "Export JSON", "导入样式 JSON" to "Import JSON", "歌词字号" to "Lyric Font Size",
         "当前句位置" to "Active Line Anchor", "歌词对齐" to "Lyric Alignment", "当前句指示条" to "Active Line Indicator",
         "逐字高亮" to "Word-by-Word Highlight", "远处歌词模糊" to "Depth Blur",
+        "歌词页自动隐藏控件" to "Auto-Hide Controls on Lyrics",
+        "播放时几秒没碰就淡出进度条和播放键，点一下或动一下鼠标回来" to "While playing, the progress bar and buttons fade out after a few idle seconds; tap or move the mouse to bring them back",
         "通知栏歌词" to "Notification Lyrics", "桌面歌词" to "Desktop Lyrics", "锁定桌面歌词" to "Lock Desktop Lyrics", "桌面歌词设置" to "Desktop Lyric Settings",
         "锁定后不能拖动且点击穿透" to "When locked, lyrics cannot be dragged and clicks pass through",
         "悬停 3 秒显示解锁按钮" to "Show Unlock Button After Hovering for 3 Seconds",
@@ -180,7 +182,7 @@ internal object I18nDict {
         "WebDAV 备份" to "WebDAV Backup", "备份到网盘" to "Back Up", "从网盘恢复" to "Restore", "处理中…" to "Working…",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "Drag for live GPU zoom preview; release for crisp native density",
     ) + I18nPluginDict.en + I18nPlayerDict.en + I18nNotifyDict.en + I18nMixDict.en + I18nMixSetDict.en + I18nSettingsDict.en + I18nQualityDict.en + I18nDevDict.en + I18nCrashDict.en +
-        I18nOnboardDict.en + I18nSpotifyDict.en
+        I18nOnboardDict.en + I18nSpotifyDict.en + I18nPeopleDict.en
 
     val ja: Map<String, String> = mapOf(
         // ナビゲーション
@@ -307,6 +309,7 @@ internal object I18nDict {
         "导出样式 JSON" to "JSON を書き出し", "导入样式 JSON" to "JSON を読み込み", "歌词字号" to "歌詞サイズ",
         "当前句位置" to "現在行の位置", "歌词对齐" to "歌詞の揃え", "当前句指示条" to "現在行インジケーター",
         "逐字高亮" to "カラオケ逐字表示", "远处歌词模糊" to "遠景ぼかし",
+        "歌词页自动隐藏控件" to "歌詞画面で操作ボタンを自動非表示", "播放时几秒没碰就淡出进度条和播放键，点一下或动一下鼠标回来" to "再生中、数秒操作がないとシークバーと再生ボタンを隠し、タップかマウス移動で再表示",
         "通知栏歌词" to "通知歌詞", "桌面歌词" to "デスクトップ歌詞", "锁定桌面歌词" to "デスクトップ歌詞をロック", "桌面歌词设置" to "デスクトップ歌詞の設定",
         "锁定后不能拖动且点击穿透" to "ロック中はドラッグできず、クリックは背後のウィンドウに届きます",
         "悬停 3 秒显示解锁按钮" to "3 秒間マウスを重ねるとロック解除ボタンを表示",
@@ -358,7 +361,7 @@ internal object I18nDict {
         "WebDAV 备份" to "WebDAV バックアップ", "备份到网盘" to "バックアップ", "从网盘恢复" to "復元", "处理中…" to "処理中…",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "ドラッグ中は GPU でリアルタイム拡大縮小し、離すとネイティブ描画に切替えます",
     ) + I18nPluginDict.ja + I18nPlayerDict.ja + I18nNotifyDict.ja + I18nMixDict.ja + I18nMixSetDict.ja + I18nSettingsDict.ja + I18nQualityDict.ja + I18nDevDict.ja + I18nCrashDict.ja +
-        I18nOnboardDict.ja + I18nSpotifyDict.ja
+        I18nOnboardDict.ja + I18nSpotifyDict.ja + I18nPeopleDict.ja
 
     /** 繁體中文慣用語詞映射（優先於字表轉換） */
     val zhTw: Map<String, String> = mapOf(

@@ -257,7 +257,7 @@ nk.registerFeature({
 | 类型 | 字段 |
 |---|---|
 | Track | `id`、`title`、`artist`、`album?`、`duration`（毫秒）、`cover?`、`artists?: [{id, name}]`、`albumId?`、`vip?` |
-| Playlist | `id`、`name`、`count?`、`cover?`、`liked?`、`mine?`、`desc?` |
+| Playlist | `id`、`name`、`count?`、`cover?`、`liked?`、`mine?`、`desc?`、`creator?`（创建者昵称）、`creatorAvatar?`（创建者头像，曲库里显示在封面右下角） |
 | Album | `id`、`name`、`cover?`、`artist?`、`year?`、`count?` |
 
 ### 常用能力方法
@@ -266,14 +266,17 @@ nk.registerFeature({
 | `search(q, type, page)` | 按 `@search` 声明的类型分页搜索 |
 | `stream(id, quality)` | 返回 `{url, ext?, kbps?, level?, trial?, message?}` 或 `{error}` |
 | `lyric(id)` | 返回 `{lrc, tr?, yrc?}` |
-| `playlist(id)` / `album(id)` / `artist(id)` / `artistAlbums(id, page)` | 歌单、专辑、歌手详情 |
+| `playlist(id)` / `album(id)` / `artist(id)` / `artistAlbums(id, page)` | 歌单、专辑、歌手详情。没有这位歌手（id 不存在、已下架）时 `artist(id)` 返回 `null`，本体显示「歌手不存在」页；网络出错照常抛错 |
 | `toplists()` / `newAlbums()` / `newSongs()` / `daily()` / `fm()` / `recPlaylists()` / `square(cat, page)` | 首页与发现模块 |
 | `historyDates()` / `historySongs(date)` | 历史日推（可选）：日期列表（`YYYY-MM-DD`）和那天的歌。实现了就会在每日推荐页出现「历史日推」 |
 | `dailyStyles()` / `dailyStyleSongs()` / `setDailyStyle(group, tags)` | 风格日推（可选）：`dailyStyles()` 返回 `[{id, name, tags: [{id, name}]}]`，一组是曲风、情绪这类分类，一次只能选同一组里的标签；`dailyStyleSongs()` 返回 `{items: [Track], picked: {group, tags: [id]} \| null}`；`setDailyStyle` 保存选择。实现了就会在每日推荐页出现「风格日推」 |
+| `fmModes()` | 私人 FM 电台模式（可选）：返回 `[{id, name}]`，比如「推荐」「熟悉」「探索」。实现了就会在私人 FM 页标题下面出现一排模式标签，用户选了以后宿主调 `fm(mode)`，`mode` 是选中项的 `id`（没选过就照旧调 `fm()`，插件自己按默认推荐给歌）；没实现的插件也照旧调 `fm()`。换模式时当前这首接着放，后面排着的换成新模式的歌 |
 | `heartbeat(id, playlistId)` | 心动模式（可选）：以歌曲 `id` 为起点从歌单里挑歌并夹着相似推荐，返回 `[Track]`，不在歌单里、推荐进来的曲目加 `rec: true`（队列里标「荐」）。实现了并且宿主找得到这个音源的「我喜欢」歌单时，播放模式里会多出「心动模式」；快放完时宿主以最后一首为起点再要一批 |
 | `comments(id, page)` / `commentFloor(...)` / `commentLike(...)` / `commentPost(...)` | 评论与楼中楼互动 |
 | `track(id)` | 单曲信息（可选）：返回曲目对象；没有这首返回 `null`，要登录返回 `{ error: 'login' }`。跨设备接力时本体用它确认歌曲存在，见 [插件底座接口](plugin-api-base.md) |
 | `songWiki(id)` | 歌曲百科（可选）：返回 `{items: [{title, values?: [string], text?}], url?}`。`values` 是短值（曲风、语种、BPM…），`text` 是长文字（简介）；`url` 是完整百科网页。实现了就会在歌曲菜单里出现「音乐百科」 |
+| `playlistInfo(id)` / `updatePlaylist(id, {name, desc})` / `playlistCover(id, jpegBase64)` / `reorderPlaylist(id, ids)` | 编辑自己建的歌单（可选，宿主 `playlist.edit`）：`playlistInfo` 返回 `{name, cover?, desc}`；`updatePlaylist` 改名称和简介；`playlistCover` 收到长边不超过 800 的 jpg（base64），自己上传并设成封面；`reorderPlaylist` 收到完整的新曲目顺序。实现了哪项，歌单编辑页就显示哪项；删歌和删除歌单仍用 `editPlaylist(id, 'del', ids)` / `deletePlaylist(id)` |
+| `userFollows(uid, offset, limit, cursor)` / `userFans(uid, offset, limit, cursor)` | 用户的关注 / 粉丝列表（可选）：返回 `{items, more, cursor?}`，`items` 里每项是 `{uid, name, avatar?, signature?}`；是歌手的写 `{kind: 'artist', id, name, cover?}`，点了进歌手页。`offset` 是已经拿到的条数；接口按游标翻页的，把下一页的游标放进 `cursor`，本体下次原样传回来。实现了，用户主页上的「关注」「粉丝」就能点进去 |
 | `account()` / `user(uid)` / `myPlaylists()` / `like(id, on)` / `signin()` | 账号、主页、收藏与签到。`account()` 返回 `{uid, name, avatar}` 表示登录着，返回 `null` 表示**没登录**；**抛错**表示这次没查成（网络、风控），宿主会继续显示上次的账号和歌单并自动重试，所以登录失效要返回 `null`，不要抛错 |
 | `loginModes()` / `loginQr(mode)` / `loginCheck(key)` / `loginWeb(opt)` / `loginWebDone(url, cookie?)` / `setCookie(raw)` / `logout()` | 扫码 / 内嵌网页（支持地址拦截 `done` 或自动捕获 `cookieUrl` + `cookieMatch` + `clearCookie`）/ Cookie 通用登录 |
 
@@ -400,7 +403,8 @@ nk.registerMeters({
 ## 宿主 API（`nk`）
 
 ```js
-const r = await nk.http({ url, method, headers, json, form, body, redirect, binary, timeout });
+const r = await nk.http({ url, method, headers, json, form, body, bodyBase64, redirect, binary, timeout });
+// bodyBase64：二进制请求体（上传图片这类），宿主解码后原样发出，Content-Type 默认 application/octet-stream（net.bodyBase64）
 // r = { status, url, headers: { [lowerName]: string[] }, body | bodyBase64 }
 // 便捷方法：r.header('content-type') / r.cookies() / r.json()
 
