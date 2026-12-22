@@ -40,6 +40,19 @@ object AudioOut {
 
     fun update(r: Route) { if (r != route) route = r }
 
+    /** 能直接切换的系统输出（安卓：本机扬声器、已连的蓝牙、有线 / USB 耳机）；iOS 走 AirPlay 选择器，这里一直为空 */
+    var outputs by mutableStateOf<List<Route>>(emptyList())
+        private set
+    fun setOutputs(list: List<Route>) { if (list != outputs) outputs = list }
+    /** 平台接上：把本应用的声音切到这一路 */
+    var chooser: ((Route) -> Unit)? = null
+    /** 平台接上：重新读一遍输出（打开设备面板时） */
+    var refresher: (() -> Unit)? = null
+    fun choose(r: Route) { chooser?.invoke(r) }
+    fun refresh() { refresher?.invoke() }
+    /** 声音没从本机扬声器出（蓝牙、耳机、车载、AirPlay） */
+    val external: Boolean get() = route.kind != LOCAL
+
     /** 这台 AirPlay 设备记住的歌词微调（毫秒，正数 = 歌词提前）；不是 AirPlay 时 0 */
     fun tuneOf(r: Route): Long {
         if (!r.airplay) return 0L

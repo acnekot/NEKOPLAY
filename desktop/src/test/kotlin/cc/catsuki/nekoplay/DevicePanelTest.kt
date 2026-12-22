@@ -25,6 +25,7 @@ import kotlin.test.assertTrue
 class DevicePanelTest {
     @BeforeTest fun setUp() { TestEnv.init(); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList() }
     @AfterTest fun tearDown() {
+        AudioOut.setOutputs(emptyList()); AudioOut.update(AudioOut.Route()); AudioOut.chooser = null
         Plugins.delete("_cast107"); Plugins.delete("_r107"); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList()
     }
 
@@ -132,5 +133,49 @@ class DevicePanelTest {
         Remote.select(Remote.sessions.value.single().key)
         Remote.update(s, sid, JSONObject().put("connected", false).put("error", "网络断了"))
         shot("offline")
+    }
+
+    private val speaker = AudioOut.Route(AudioOut.LOCAL, "", "2")
+    private val buds = AudioOut.Route(AudioOut.BLUETOOTH, "SPACE TRAVEL 2 ULTRA", "41")
+
+    /** 系统输出（安卓）：点哪一路就交给平台去切，切完平台再报新的当前输出；只剩扬声器时不算「外接」 */
+    @Test fun systemOutputsPickAndReport() {
+        val picked = mutableListOf<AudioOut.Route>()
+        AudioOut.chooser = { picked += it; AudioOut.update(it) }
+        AudioOut.setOutputs(listOf(speaker, buds)); AudioOut.update(buds)
+        assertTrue(AudioOut.external, "走蓝牙算外接输出")
+        AudioOut.choose(speaker)
+        assertEquals(listOf(speaker), picked)
+        assertEquals(speaker, AudioOut.route)
+        assertFalse(AudioOut.external)
+        AudioOut.chooser = null
+        AudioOut.choose(buds)
+        assertEquals(speaker, AudioOut.route, "平台没接上时点了也不变")
+    }
+
+    /** 蓝牙耳机在出声 / 切回扬声器，各渲染一张（深浅色）；设了 SHOT_DIR 时存图 */
+    @Test fun rendersSystemOutputs() {
+        val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
+        fun shot(name: String, pal: Pal) {
+            val nav = Nav().apply { devices = true }
+            val scene = ImageComposeScene(412 * 2, 860 * 2, Density(2f)) {
+                CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
+                    Box(Modifier.fillMaxSize().background(pal.page)) { DevicePanel(false) }
+                }
+            }
+            try {
+                var img = scene.render(0)
+                repeat(30) { img = scene.render((it + 1) * 50_000_000L) }
+                System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() }.resolve("devices-$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            } finally { scene.close() }
+        }
+        try {
+            AudioOut.setOutputs(listOf(speaker, buds))
+            for ((pal, mode) in listOf(Dark to "dark", Light to "light")) {
+                AudioOut.update(buds); shot("bt-$mode", pal)
+                AudioOut.update(speaker); shot("speaker-$mode", pal)
+            }
+        } finally { I18n.set(keepLang) }
     }
 }
