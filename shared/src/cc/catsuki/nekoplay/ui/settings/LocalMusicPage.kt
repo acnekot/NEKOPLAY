@@ -13,8 +13,8 @@ import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.Downloads
 import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Features
-import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.LocalMusic
+import cc.catsuki.nekoplay.LocalMusicCover
 import cc.catsuki.nekoplay.LocalNav
 import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.NIcons
@@ -72,9 +72,20 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
-                Tag("LOCAL"); Spacer(Modifier.height(4.dp))
-                T(tr("本地音乐"), Fs.HERO, w = 800, lh = 1.3f)
-                T(trKnown("${two(all.size)} 首") + (if (dlOn && scanOn) " · " + tr("下载") + " " + two(dlCount) + " · " + tr("本机") + " " + two(scanCount) else ""), 12, p.s, mono = true, ls = .04f)
+                // 和歌单详情页一样的头部：左边封面块，右边标题、曲目数、来源
+                Tag("LOCAL"); Spacer(Modifier.height(12.dp))
+                Row(Modifier.height(112.dp)) {
+                    LocalMusicCover(112.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        T(tr("本地音乐"), 24, w = 800, lines = 2, lh = 1.25f)
+                        Spacer(Modifier.height(4.dp))
+                        val split = if (dlOn && scanOn) " · " + tr("下载") + " " + two(dlCount) + " · " + tr("本机") + " " + two(scanCount) else ""
+                        T(trKnown("${two(all.size)} 首") + split, 12, p.s, mono = true, ls = .04f)
+                        Spacer(Modifier.weight(1f))
+                        T(tr("本机"), 13, p.s)
+                    }
+                }
                 if (segs.size > 1) {
                     Spacer(Modifier.height(14.dp))
                     ChipRow(segs.map { when (it) { LocalSeg.DL -> tr("下载"); LocalSeg.SCAN -> tr("本机"); else -> tr("全部") } }, segs.indexOf(seg)) { seg = segs[it] }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -209,6 +210,11 @@ object NIcons {
     const val monitor = "s|M3 4h18v12H3zM8 20h8M12 16v4"
     const val database = "s|M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"
     const val chip = "s|M7 7h10v10H7zM10 10h4v4h-4zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"
+    // 编辑：铅笔
+    const val edit = "s|M4 20h4L19.5 8.5l-4-4L4 16zM13.5 6.5l4 4"
+    // 本地音乐：手机 / 硬盘里放着一个音符
+    const val localPhone = "s|M7 2.5h10v19H7zM10.5 18.5h3M13 7v5.6M13 7l2.5 1.2M13 12.6a1.6 1.6 0 1 1 -3.2 0a1.6 1.6 0 1 1 3.2 0"
+    const val localDisk = "s|M3 13.5l3-8.5h12l3 8.5V19H3zM3 13.5h18M16 16.3h2M12 5.8v4.4M12 5.8l2.2 1M12 10.2a1.4 1.4 0 1 1 -2.8 0a1.4 1.4 0 1 1 2.8 0"
     const val info = "s|M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v6M12 7v1"
 }
 private val iconCache = HashMap<String, ImageVector>()
@@ -372,6 +378,9 @@ internal val LocalPlayerArtwork = compositionLocalOf<PlayerArtwork?> { null }
 
 fun two(n: Int) = n.toString().padStart(2, '0')
 fun fmt(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; return if (h > 0) "$h:${two((t % 3600 / 60).toInt())}:${two((t % 60).toInt())}" else "${two((t / 60).toInt())}:${two((t % 60).toInt())}" }
+/** 曲库歌单行的副信息：自建的「72 首 · 创建者」，收藏的「歌单 · 72 首 · 创建者」；插件没给创建者时，自建歌单用账号昵称 */
+fun playlistMeta(pl: Playlist, owner: String? = null) =
+    listOf(if (pl.mine) "" else "歌单", "${two(pl.count)} 首", pl.creator.ifEmpty { if (pl.mine) owner.orEmpty() else "" }).filter { it.isNotEmpty() }.joinToString(" · ")
 fun listMeta(l: List<Track>) = "${two(l.size)} 首 · ${fmt(l.sumOf { it.durationMs })}"
 
 @Composable fun Avatar(size: Dp, font: Int) {
@@ -404,6 +413,26 @@ fun listMeta(l: List<Track>) = "${two(l.size)} 首 · ${fmt(l.sumOf { it.duratio
         }
     }
 }
+
+/** 曲库里的歌单封面：右下角放创建者的小圆头像（和「我喜欢」的爱心角标同一个位置）；没有头像时只画封面 */
+@Composable fun PlaylistCover(url: String?, size: Dp, title: String, avatar: String?, modifier: Modifier = Modifier) {
+    Box(modifier.size(size)) {
+        Cover(url, size, title)
+        if (!avatar.isNullOrBlank()) {
+            val badge = (size.value * .34f).coerceIn(18f, 40f).dp
+            val px = with(LocalDensity.current) { badge.roundToPx() }.coerceAtLeast(1).let { if (it <= 96) 96 else 160 }
+            val ctx = coil3.compose.LocalPlatformContext.current
+            val req = remember(avatar, px) { coil3.request.ImageRequest.Builder(ctx).data(img(avatar, px)).size(px).build() }
+            Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(badge).clip(CircleShape).background(c.ph).border(1.dp, c.page, CircleShape)) {
+                AsyncImage(req, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            }
+        }
+    }
+}
+
+/** 「本地音乐」的封面：主题色底上画手机（电脑上是硬盘）和音符，跟着主题色和深浅色走 */
+@Composable fun LocalMusicCover(size: Dp, modifier: Modifier = Modifier) =
+    Box(modifier) { IconCover(if (Plat.isDesktop) NIcons.localDisk else NIcons.localPhone, size, filled = true, iconSize = if (size > 80.dp) 52.dp else 28.dp) }
 
 /** 「我喜欢」：歌单封面 + 爱心角标 */
 @Composable fun LikedCover(url: String?, size: Dp, modifier: Modifier = Modifier) = BadgeCover(url, size, NIcons.heart, true, modifier)

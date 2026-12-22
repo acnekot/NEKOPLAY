@@ -140,7 +140,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.pluginLibrary(nav: Nav, excep
                 Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow(s.name.uppercase(), 12.dp) { acc[s.id]?.let { T(it, 13, c.s) } } }
                 if (acc[s.id] == null && s.canLogin) ListRow({ IconCover(NIcons.chevronRight, 56.dp) }, "登录${s.name}", "登录后在这里看到它的歌单") { nav.push(Page.PluginLogin(s.id)) }
                 (pls[s.id] ?: emptyList()).forEach { pl ->
-                    ListRow({ if (pl.liked) LikedCover(pl.cover, 56.dp) else Cover(pl.cover, 56.dp, pl.name) }, pl.name, (if (pl.mine) "" else "歌单 · ") + "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
+                    ListRow({ if (pl.liked) LikedCover(pl.cover, 56.dp) else PlaylistCover(pl.cover, 56.dp, pl.name, pl.creatorAvatar) }, pl.name, if (pl.liked) "${two(pl.count)} 首" else playlistMeta(pl, acc[s.id])) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
                 }
             }
         }

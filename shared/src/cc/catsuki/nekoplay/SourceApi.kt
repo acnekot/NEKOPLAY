@@ -36,7 +36,11 @@ data class Artist(val id: String, val name: String, val pic: String?, val brief:
 data class Album(val id: String, val name: String, val pic: String?, val size: Int, val year: String, val artist: String = "")
 data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int, val followed: Boolean = false)
 
-data class Playlist(val id: String, val name: String, val count: Int, val cover: String?, val liked: Boolean = false, val mine: Boolean = true, val desc: String = "")
+/** creator / creatorAvatar：创建者昵称和头像（曲库列表的副信息和封面右下角的小头像），插件不给时为空 */
+data class Playlist(
+    val id: String, val name: String, val count: Int, val cover: String?, val liked: Boolean = false, val mine: Boolean = true, val desc: String = "",
+    val creator: String = "", val creatorAvatar: String? = null,
+)
 data class Profile(val uid: String, val name: String, val avatar: String)
 data class Comment(val id: Long, val user: String, val uid: String, val avatar: String?, val content: String, val liked: Int, val time: Long, val reply: String?, val replies: Int = 0, val likedByMe: Boolean = false)
 data class Mv(val id: String, val name: String, val cover: String?, val artist: String, val durationMs: Long, val plays: Long)
@@ -239,6 +243,21 @@ object SourceApi {
         return Plugins.wrap(m.id, m.call("createPlaylist", name, private))
     }
     suspend fun deletePlaylist(id: String) { Plugins.callFor(id, "deletePlaylist", Plugins.raw(id)) }
+    /** 自建歌单的名称、封面、简介（编辑页用） */
+    suspend fun playlistInfo(id: String): PlaylistInfo? {
+        val o = Plugins.callFor(id, "playlistInfo", Plugins.raw(id)) as? JSONObject ?: return null
+        return PlaylistInfo(o.optString("name"), o.optString("cover").ifEmpty { null }, o.optString("desc"))
+    }
+    /** 改歌单名称和简介 */
+    suspend fun updatePlaylist(id: String, name: String, desc: String) {
+        Plugins.callFor(id, "updatePlaylist", Plugins.raw(id), JSONObject().put("name", name).put("desc", desc))
+    }
+    /** 换歌单封面：jpg 图片的 base64 */
+    suspend fun playlistCover(id: String, jpegBase64: String) { Plugins.callFor(id, "playlistCover", Plugins.raw(id), jpegBase64) }
+    /** 把歌单曲目顺序同步到账号：ids 是完整的新顺序 */
+    suspend fun reorderPlaylist(pid: String, ids: List<String>) {
+        Plugins.callFor(pid, "reorderPlaylist", Plugins.raw(pid), JSONArray(ids.filter { Plugins.pidOf(it) == Plugins.pidOf(pid) }.map { Plugins.raw(it) }))
+    }
     /** 往歌单加 / 删歌：op = add / del */
     suspend fun playlistTracks(pid: String, op: String, ids: List<String>) {
         Plugins.callFor(pid, "editPlaylist", Plugins.raw(pid), op, JSONArray(ids.filter { Plugins.pidOf(it) == Plugins.pidOf(pid) }.map { Plugins.raw(it) }))
@@ -274,5 +293,7 @@ object SourceApi {
 }
 
 /** 歌曲百科的一项：标题 + 若干短值（标签、语种…）或一段长文字（简介） */
+class PlaylistInfo(val name: String, val cover: String?, val desc: String)
+
 class WikiEntry(val title: String, val values: List<String>, val text: String)
 class SongWiki(val entries: List<WikiEntry>, val url: String?)
