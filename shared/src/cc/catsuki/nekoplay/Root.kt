@@ -51,6 +51,8 @@ sealed interface Page {
     data class Artist(val id: String, val name: String) : Page
     data class Album(val id: String, val name: String, val cover: String? = null) : Page
     data class User(val uid: String, val name: String = "") : Page
+    /** 用户的关注（[fans] 为 false）或粉丝列表；[total] 是主页上显示的人数 */
+    data class Follows(val uid: String, val name: String, val fans: Boolean, val total: Int = 0) : Page
     data class Playlists(val kind: String, val arg: String, val title: String) : Page
     data object Square : Page
     data object NewAlbums : Page
