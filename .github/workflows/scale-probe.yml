@@ -1,4 +1,4 @@
-name: 临时：歌词缩放逐帧数据
+name: 临时：歌词换句逐帧对比
 on:
   push:
     branches: [claude/project-thread-ozj08u]
@@ -9,13 +9,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [head, f41e4a3]
+        ref: [head, 59278f9]
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - name: 切到对比版本
+      - name: 切到对比版本（只换主代码，测试用本分支的）
         if: matrix.ref != 'head'
         run: |
           cp desktop/src/test/kotlin/cc/catsuki/nekoplay/LyricScaleMotionTest.kt /tmp/
@@ -24,6 +24,9 @@ jobs:
       - name: 逐帧量
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.LyricScaleMotionTest' --no-daemon -q || true
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.LyricScaleMotionTest' --no-daemon || true
       - name: 输出
-        run: cat shots/*.csv || true
+        run: |
+          cat shots/*.csv || true
+          for f in shots/*.png; do echo "===PNG $f"; base64 -w0 "$f"; echo; echo "===END"; done
+          cat desktop/build/test-results/test/*LyricScaleMotion*.xml | grep -A3 "<failure" | head -40 || true

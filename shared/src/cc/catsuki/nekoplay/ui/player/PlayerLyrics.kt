@@ -191,7 +191,19 @@ val LocalLyricsActive = compositionLocalOf { true }
             Unit
         }
     }
+    // 顶部一窄条渐隐：换句时滚出去的上一句（顶部停靠时就是刚唱完的那句）从这里淡出，不在边上被一刀切成半截。
+    // 渐隐带只盖住歌词列上方的留白，停稳的当前句 / 上一句碰不到它。
+    val fadePx = with(LocalDensity.current) { LYRIC_TOP_FADE.dp.toPx() }
     Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { fullHeight = it.height }
+        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = fadePx),
+                size = androidx.compose.ui.geometry.Size(size.width, fadePx),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
+        }
         .then(if (onBlank == null) Modifier else Modifier.pointerInput(onBlank) { detectTapGestures { onBlank() } })
         .pointerInput(l, cur) {
             awaitPointerEventScope {
@@ -366,3 +378,6 @@ val LocalLyricsActive = compositionLocalOf { true }
 
 /** 歌词列右边留白：放大的当前句已经按放大后的宽度换行，这里只留一点边 */
 internal const val LYRIC_END_PAD = 16
+
+/** 歌词列顶部渐隐带的高度（dp）：歌词列上边留白 8dp，渐隐到 10dp 为止，停稳的行不受影响 */
+internal const val LYRIC_TOP_FADE = 10
