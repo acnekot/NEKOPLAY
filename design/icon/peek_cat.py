@@ -43,7 +43,8 @@ L=int(round(cx-SZ/2)); T=int(round(cy-SZ/2))
 layer=big.crop((L,T,L+SZ,T+SZ)).resize((S,S),Image.LANCZOS)
 layer.save("shape.png")
 a=layer.split()[3].filter(ImageFilter.GaussianBlur(48)); sh=Image.new("RGBA",(S,S),(0,0,0,0)); sh.putalpha(a.point(lambda v:int(v*.36)))
-out=Image.new("RGBA",(S,S),(0,0,0,0)); out.alpha_composite(sh,(40,80)); out.alpha_composite(layer)
+# 投影只往下错开、左右对称，猫看起来才是正中间（原来往右下错开会把视觉重心拉向左边）
+out=Image.new("RGBA",(S,S),(0,0,0,0)); out.alpha_composite(sh,(0,60)); out.alpha_composite(layer)
 fgl=out.resize((W,W),Image.LANCZOS); fgl.save("fg.png")
 full=Image.alpha_composite(Image.new("RGBA",(W,W),BG),fgl)
 mk=Image.new("L",(W*4,W*4),0); ImageDraw.Draw(mk).rounded_rectangle([0,0,W*4-1,W*4-1],int(W*4*.225),fill=255)
@@ -51,7 +52,7 @@ r=Image.new("RGBA",(W,W),(0,0,0,0)); r.paste(full,(0,0),mk.resize((W,W),Image.LA
 
 # 平面矢量稿（没有透视和阴影，只用来看造型、改设计；出图以上面的 png 为准）
 if P==0:
-    k2=s*Z*sc/2/S*W/s   # 1 个矢量单位在 1024 图里的大小
+    k2=Z*sc*W/S   # 1 个矢量单位在 1024 图里的大小
     ox=W/2-(hx+s/2)*k2; oy=top*W-hy*k2 if chin>2 else W/2-(hy+s*chin/2)*k2
     f=lambda x,y:f"{ox+x*k2:.1f},{oy+y*k2:.1f}"
     e="".join(f'<rect x="{ox+x*k2:.1f}" y="{oy+y*k2:.1f}" width="{ew*k2:.1f}" height="{eh*k2:.1f}" fill="#FFFFFF"/>' for x,y,ew,eh in eyes)

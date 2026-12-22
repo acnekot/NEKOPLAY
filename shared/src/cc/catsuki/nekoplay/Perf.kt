@@ -17,7 +17,10 @@ import java.io.File
 data class PerfStat(
     val cpu: Float? = null,
     val cpuPeak: Float? = null,
+    /** 屏幕上真正能显示出来的帧数：GPU 跟不上时按 GPU 每秒画得完几帧算 */
     val fps: Int? = null,
+    /** 应用交给系统的帧数；只在比 [fps] 多（GPU 跟不上、多出来的帧画不完）时才有值 */
+    val drawnFps: Int? = null,
     val frameMs: Float? = null,
     val gpuMs: Float? = null,
     val jank: Int? = null,
@@ -57,6 +60,19 @@ object Perf {
         }
     }
 
+    /**
+     * 安卓一帧算不算卡：CPU 这段（从预定垂直同步到交出这一帧）超过截止时间，或者 GPU 画这一帧就超过截止时间。
+     * 以前只看 CPU 这段，GPU 画不完的帧不算掉帧，浮窗显示 120 帧、屏幕上实际只有 30 多帧
+     */
+    fun late(totalNs: Long, gpuNs: Long, deadlineNs: Long) = totalNs > deadlineNs || gpuNs > deadlineNs
+
+    /**
+     * 每秒真正显示得出来的帧数：GPU 一帧接一帧地画，一秒最多画完 1 秒 ÷ 平均每帧 GPU 耗时 帧；
+     * 应用交出去的帧比这多时，多出来的屏幕上看不到
+     */
+    fun shownFps(frames: Int, gpuNs: Long): Int =
+        if (frames <= 0 || gpuNs <= 1_000_000_000L) frames else (frames * 1_000_000_000L / gpuNs).toInt().coerceAtLeast(1)
+
     /** 平台每渲染一帧调用一次：总耗时、GPU 耗时、是否超时（卡顿） */
     fun frame(totalNs: Long, gpuNs: Long, late: Boolean) {
         synchronized(lock) {
@@ -95,7 +111,8 @@ object Perf {
 
     private fun sample(cpu: Float?, peak: Float, mem: Long?, heap: Long) = PerfStat(
         cpu = cpu, cpuPeak = cpu?.let { peak },
-        fps = if (framed) frames else null,
+        fps = if (framed) shownFps(frames, gpuNs) else null,
+        drawnFps = if (framed) frames.takeIf { it > shownFps(frames, gpuNs) } else null,
         frameMs = if (framed) (if (frames == 0) 0f else totalNs / frames / 1e6f) else null,
         gpuMs = if (gpuTimed) (if (frames == 0) 0f else gpuNs / frames / 1e6f) else null,
         jank = if (framed) jank else null,
@@ -127,7 +144,7 @@ object Perf {
         val mem = if (desktop) s.pss?.let { m -> "RSS ${m}MB" + (s.heapMb?.let { "（堆 ${it}MB）" } ?: "") }
             else s.pss?.let { "内存 ${it}MB" }
         return rows(
-            listOf(s.cpu?.let { "CPU %.1f%%（峰值 %.0f%%）".format(it, s.cpuPeak ?: it) }, s.fps?.let { "$it 帧/秒" }),
+            listOf(s.cpu?.let { "CPU %.1f%%（峰值 %.0f%%）".format(it, s.cpuPeak ?: it) }, s.fps?.let { "$it 帧/秒" + (s.drawnFps?.let { d -> "（交出 $d 帧，GPU 来不及画）" } ?: "") }),
             listOf(s.frameMs?.let { "每帧间隔 %.1fms".format(it) }, s.gpuMs?.let { "GPU %.1fms".format(it) }, s.jank?.let { "掉帧 $it/秒" }),
             listOf(mem, s.coldStartMs?.let { "启动 ${it}ms" }, s.gpu?.let { "GPU $it" }),
         )
@@ -135,7 +152,7 @@ object Perf {
 
     /** 左下角性能浮窗（更紧凑），规则同 [line] */
     fun overlayText(s: PerfStat): String = rows(
-        listOf(s.cpu?.let { "CPU %.0f%%".format(it) }, s.fps?.let { "${it}fps" }),
+        listOf(s.cpu?.let { "CPU %.0f%%".format(it) }, s.fps?.let { "${it}fps" + (s.drawnFps?.let { d -> "（交出$d）" } ?: "") }),
         listOf(s.frameMs?.let { "帧 %.1fms".format(it) }, s.gpuMs?.let { "GPU %.1fms".format(it) }, s.jank?.let { "掉帧$it/s" }),
         listOf(s.gpu?.let { "GPU $it" }, s.pss?.let { "内存 ${it}M" }),
         sep = "  ",

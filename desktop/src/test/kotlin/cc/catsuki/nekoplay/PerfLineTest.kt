@@ -50,4 +50,21 @@ class PerfLineTest {
         assertTrue(Perf.overlayUseful(PerfStat()))
         assertTrue(Perf.overlayUseful(PerfStat(pss = 100, sampled = true)))
     }
+
+    /** GPU 跟不上时：浮窗按 GPU 画得完的帧数显示，交出去的帧数放在括号里，GPU 超时的帧也算掉帧 */
+    @Test fun gpuBoundFramesCount() {
+        // 120 帧、每帧 GPU 28ms：一秒只画得完 35 帧左右
+        assertEquals(35, Perf.shownFps(120, 120 * 28_000_000L))
+        assertEquals(120, Perf.shownFps(120, 120 * 4_000_000L))
+        assertEquals(0, Perf.shownFps(0, 0))
+        assertTrue(Perf.late(totalNs = 5_000_000, gpuNs = 28_000_000, deadlineNs = 8_333_333))
+        assertTrue(Perf.late(totalNs = 12_000_000, gpuNs = 0, deadlineNs = 8_333_333))
+        assertFalse(Perf.late(totalNs = 5_000_000, gpuNs = 4_000_000, deadlineNs = 8_333_333))
+        val s = android.copy(fps = 35, drawnFps = 120, gpuMs = 28f, jank = 118)
+        assertEquals(
+            "CPU 12.3%（峰值 40%）· 35 帧/秒（交出 120 帧，GPU 来不及画）\n每帧间隔 16.7ms · GPU 28.0ms · 掉帧 118/秒\n内存 300MB · 启动 800ms · GPU 35%",
+            Perf.line(s, desktop = false),
+        )
+        assertTrue(Perf.overlayText(s).startsWith("CPU 12%  35fps（交出120）"))
+    }
 }

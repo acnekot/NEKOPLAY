@@ -34,6 +34,7 @@ class PeopleListsTest {
 
     @AfterTest fun tearDown() {
         artistPageFetch = keepArtist; userPageFetch = keepUser; userPlsFetch = keepPls; followsFetch = keepFollows; followListCaps = keepCaps
+        PageMemo.clear()
     }
 
     @Test fun goneOnlyWhenTheArtistIsMissing() {

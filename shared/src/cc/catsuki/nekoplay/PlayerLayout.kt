@@ -48,6 +48,14 @@ object PlayerLayout {
     /** 旧版只存了 player_cover 开关，一起写上，降级回旧版本时仍是对的样式 */
     fun setStyle(v: Int) { styleIdx = v.coerceIn(0, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_style", styleIdx).putBoolean("player_cover", style == 1).apply() }
     fun useCover(v: Boolean) = setStyle(if (v) 1 else 0)
+
+    /** 播放控件样式（上一首 / 播放 / 下一首那一组，见 PlayTrio.kt）：-1 跟随播放页样式，0..4 用 STYLES 里那一套；两边的按钮仍归播放页自己 */
+    val CTRL_STYLES = listOf("跟随播放页") + STYLES
+    private var ctrlIdx by mutableIntStateOf(-1)
+    val ctrl get() = ctrlIdx
+    fun setCtrl(v: Int) { ctrlIdx = v.coerceIn(-1, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_ctrl", ctrlIdx).apply() }
+    /** 播放页 host（0 经典 / 宽屏也是 0）实际用哪套播放键：跟随时就是它自己那套 */
+    fun ctrlFor(host: Int) = ctrlIdx.takeIf { it >= 0 } ?: host
     var phone by mutableStateOf(PHONE_DEF)
     var pc by mutableStateOf(PC_DEF)
 
@@ -87,6 +95,7 @@ object PlayerLayout {
         }
         pc = dec(k.getString("lay_pc2", null)) ?: PC_DEF
         styleIdx = k.getInt("player_style", if (k.getBoolean("player_cover", false)) 1 else 0).coerceIn(0, STYLES.lastIndex)
+        ctrlIdx = k.getInt("player_ctrl", -1).coerceIn(-1, STYLES.lastIndex)
         // 0.x 存下的布局里没有设备按钮：放到顶栏 / 竖栏最前面（没有远端会话时不显示）
         if (!k.getBoolean("lay_dev", false)) {
             if (slotOf(false, "device") == "hide") phone = phone + ("top" to listOf("device") + phone["top"].orEmpty())

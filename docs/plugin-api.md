@@ -202,7 +202,7 @@ nk.registerFeature({
 | `quality` | 音质（只在播放页「更多」） | `style` | 播放器样式（只在播放页「更多」） |
 | `sleep` | 定时关闭（只在播放页「更多」） | `playSettings` | 播放设置（只在播放页「更多」） |
 | `mix` | 混音过渡（只在播放页「更多」，有下一首且设备支持时） | `pinTop` | 置顶（只在歌单里长按） |
-| `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | | |
+| `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | `lyricSource` | 歌词来源（有音源插件时） |
 
 播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `artist` `album` `similar` `quality` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。长按菜单不变。
 
@@ -265,12 +265,12 @@ nk.registerFeature({
 |---|---|
 | `search(q, type, page)` | 按 `@search` 声明的类型分页搜索 |
 | `stream(id, quality)` | 返回 `{url, ext?, kbps?, level?, trial?, message?}` 或 `{error}` |
-| `lyric(id)` | 返回 `{lrc, tr?, yrc?}` |
+| `lyric(id)` | 返回 `{lrc, tr?, yrc?}`。曲目菜单「歌词来源」会用每个音源的 `search(q, 'track')` 找同一首歌（按歌名、歌手、时长打分），再调它的 `lyric`，所以实现了这两个、`@search` 里有 `track` 的音源都会出现在歌词来源里 |
 | `playlist(id)` / `album(id)` / `artist(id)` / `artistAlbums(id, page)` | 歌单、专辑、歌手详情。没有这位歌手（id 不存在、已下架）时 `artist(id)` 返回 `null`，本体显示「歌手不存在」页；网络出错照常抛错 |
 | `toplists()` / `newAlbums()` / `newSongs()` / `daily()` / `fm()` / `recPlaylists()` / `square(cat, page)` | 首页与发现模块 |
 | `historyDates()` / `historySongs(date)` | 历史日推（可选）：日期列表（`YYYY-MM-DD`）和那天的歌。实现了就会在每日推荐页出现「历史日推」 |
 | `dailyStyles()` / `dailyStyleSongs()` / `setDailyStyle(group, tags)` | 风格日推（可选）：`dailyStyles()` 返回 `[{id, name, tags: [{id, name}]}]`，一组是曲风、情绪这类分类，一次只能选同一组里的标签；`dailyStyleSongs()` 返回 `{items: [Track], picked: {group, tags: [id]} \| null}`；`setDailyStyle` 保存选择。实现了就会在每日推荐页出现「风格日推」 |
-| `fmModes()` | 私人 FM 电台模式（可选）：返回 `[{id, name}]`，比如「推荐」「熟悉」「探索」。实现了就会在私人 FM 页标题下面出现一排模式标签，用户选了以后宿主调 `fm(mode)`，`mode` 是选中项的 `id`（没选过就照旧调 `fm()`，插件自己按默认推荐给歌）；没实现的插件也照旧调 `fm()`。换模式时当前这首接着放，后面排着的换成新模式的歌 |
+| `fmModes()` | 私人 FM 电台模式（可选）：返回 `[{id, name}]`，比如「推荐」「熟悉」「探索」。实现了就会在私人 FM 页标题旁出现模式拨轮，用户选了以后宿主调 `fm(mode)`，`mode` 是选中项的 `id`（没选过就照旧调 `fm()`，插件自己按默认推荐给歌）；没实现的插件也照旧调 `fm()`。换模式时当前这首接着放，后面排着的换成新模式的歌 |
 | `heartbeat(id, playlistId)` | 心动模式（可选）：以歌曲 `id` 为起点从歌单里挑歌并夹着相似推荐，返回 `[Track]`，不在歌单里、推荐进来的曲目加 `rec: true`（队列里标「荐」）。实现了并且宿主找得到这个音源的「我喜欢」歌单时，播放模式里会多出「心动模式」；快放完时宿主以最后一首为起点再要一批 |
 | `comments(id, page)` / `commentFloor(...)` / `commentLike(...)` / `commentPost(...)` | 评论与楼中楼互动 |
 | `track(id)` | 单曲信息（可选）：返回曲目对象；没有这首返回 `null`，要登录返回 `{ error: 'login' }`。跨设备接力时本体用它确认歌曲存在，见 [插件底座接口](plugin-api-base.md) |
