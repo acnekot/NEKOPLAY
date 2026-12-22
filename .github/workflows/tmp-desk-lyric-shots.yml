@@ -1,0 +1,31 @@
+# 临时：给 PR #256 出手机换句前后对比逐帧截图，出完图就删
+name: tmp desk lyric shots
+on:
+  push:
+    branches: [claude/project-thread-ikohdh]
+    paths: [.github/workflows/tmp-desk-lyric-shots.yml]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 中文字体
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk && fc-cache -f
+      - name: 修复后
+        working-directory: desktop
+        env: { DESK_LYRIC_ENTER_SHOTS: "${{ github.workspace }}/.shots/desk-lines/after" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.DeskLyricEnterTest' --no-daemon
+      - name: 修复前
+        env: { DESK_LYRIC_ENTER_SHOTS: "${{ github.workspace }}/.shots/desk-lines/before" }
+        run: |
+          git checkout 52b1ebc -- shared/src/cc/catsuki/nekoplay/DeskLyric.kt
+          cd desktop && ./gradlew test --tests 'cc.catsuki.nekoplay.DeskLyricEnterTest.phoneLineCountChangeHasNoJump' --no-daemon || true
+          cd .. && git checkout HEAD -- shared/src/cc/catsuki/nekoplay/DeskLyric.kt
+      - name: 提交截图
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add .shots/desk-lines && git commit -m "临时：手机换句前后对比截图" && git push

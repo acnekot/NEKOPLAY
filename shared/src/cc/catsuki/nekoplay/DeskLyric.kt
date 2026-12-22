@@ -14,8 +14,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -286,13 +288,30 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             if (!compact) { bar(); Spacer(Modifier.height(2.dp)) }
             // 换句：新句从下面淡入
             val contentAlign = when (DeskLyric.align) { 1 -> Alignment.CenterStart; 2 -> Alignment.CenterEnd; else -> Alignment.Center }
-            androidx.compose.animation.AnimatedContent(text, Modifier.graphicsLayer { alpha = DeskLyric.textAlpha }.hitTrack(compact) { hit.main = it }, transitionSpec = {
+            // 手机上换句时主句行数变了（两行变一行或反过来）：排版高度在动画开始或结束时一下变过去，
+            // 画的时候让歌词按一个平滑变化的高度 [lineH] 居中，翻译行跟着这个高度走，整体向当前的中心靠拢，不再在动画结束时跳一下。
+            // 只改绘制：窗口和点击区域照旧按排版来，动画期间窗口保持两者中较高的那个，画的东西不会跑出窗口
+            val lineH = remember { Animatable(-1f) }
+            var newH by remember { mutableIntStateOf(0) }
+            var boxH by remember { mutableIntStateOf(0) }
+            LaunchedEffect(newH) {
+                if (!compact || newH <= 0) return@LaunchedEffect
+                if (lineH.value < 0f) lineH.snapTo(newH.toFloat()) else lineH.animateTo(newH.toFloat(), Motion.standard())
+            }
+            /** 高 [h] 的一块被排在 (boxH - h) / 2，改画到平滑高度里居中的位置（不往上越过顶边） */
+            fun lineShift(h: Int): Float = if (!compact || lineH.value < 0f || boxH <= 0) 0f else maxOf(0f, (lineH.value - h) / 2f) - (boxH - h) / 2f
+            fun belowShift(): Float = if (!compact || lineH.value < 0f || boxH <= 0) 0f else lineH.value - boxH
+            androidx.compose.animation.AnimatedContent(text, Modifier.graphicsLayer { alpha = DeskLyric.textAlpha }.hitTrack(compact) { hit.main = it }
+                .then(if (compact) Modifier.onSizeChanged { boxH = it.height } else Modifier), transitionSpec = {
                 // 手机上不做尺寸动画：悬浮窗跟着歌词大小变，换句时只变两次
                 ((androidx.compose.animation.fadeIn(Motion.standard()) + androidx.compose.animation.slideInVertically(Motion.standard()) { it / 4 }) togetherWith
                     androidx.compose.animation.fadeOut(Motion.quick())).using(if (compact) null else androidx.compose.animation.SizeTransform())
             }, contentAlignment = contentAlign, label = "dl") { tx ->
                 var lay by remember { mutableStateOf<TextLayoutResult?>(null) }
-                Box(Modifier.padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
+                var ownH by remember { mutableIntStateOf(0) }
+                Box(Modifier.then(if (compact) Modifier.onSizeChanged { ownH = it.height; if (tx == text) newH = it.height }
+                    .drawWithContent { translate(top = lineShift(ownH)) { this@drawWithContent.drawContent() } } else Modifier)
+                    .padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
                     if (DeskLyric.stroke) BasicText(tx, style = main.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(mainStrokePx, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = mainMax, overflow = TextOverflow.Ellipsis)
                     BasicText(tx, style = main.copy(color = Color.White), maxLines = mainMax, overflow = TextOverflow.Ellipsis, onTextLayout = { lay = it; if (tx == text) onMainLines(it.lineCount) })
                     BasicText(tx, style = main.copy(color = accent), maxLines = mainMax, overflow = TextOverflow.Ellipsis, modifier = Modifier.drawWithContent {
@@ -342,7 +361,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                 val showSub = sub.isNotEmpty()
                 val subText = if (showSub) sub else " "
                 // 翻译 / 下一句跟着主句一起换：淡入并从下面浮上来一点；不做尺寸动画，免得窗口和点击区域跟着抖
-                androidx.compose.animation.AnimatedContent(subText, Modifier.padding(top = 2.dp).hitTrack(compact) { hit.sub = it }.graphicsLayer { alpha = if (showSub) DeskLyric.textAlpha else 0f },
+                androidx.compose.animation.AnimatedContent(subText, Modifier.padding(top = 2.dp).hitTrack(compact) { hit.sub = it }
+                    .drawWithContent { translate(top = belowShift()) { this@drawWithContent.drawContent() } }.graphicsLayer { alpha = if (showSub) DeskLyric.textAlpha else 0f },
                     transitionSpec = {
                         ((androidx.compose.animation.fadeIn(Motion.standard()) + androidx.compose.animation.slideInVertically(Motion.standard()) { it / 3 }) togetherWith
                             androidx.compose.animation.fadeOut(Motion.quick())).using(null)
@@ -353,7 +373,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                     }
                 }
             }
-            if (compact) { Spacer(Modifier.height(4.dp)); bar() }
+            if (compact) { Spacer(Modifier.height(4.dp)); Column(Modifier.fillMaxWidth().drawWithContent { translate(top = belowShift()) { this@drawWithContent.drawContent() } }) { bar() } }
         }
     }
 }
