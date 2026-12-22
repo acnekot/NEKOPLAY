@@ -1,4 +1,4 @@
-# 临时：给 PR #256 出手机换句前后对比逐帧截图，出完图就删
+# 临时（第二版，补上取旧提交）：给 PR #256 出手机换句前后对比逐帧截图，出完图就删
 name: tmp desk lyric shots
 on:
   push:
@@ -22,7 +22,8 @@ jobs:
       - name: 修复前
         env: { DESK_LYRIC_ENTER_SHOTS: "${{ github.workspace }}/.shots/desk-lines/before" }
         run: |
-          git checkout 52b1ebc -- shared/src/cc/catsuki/nekoplay/DeskLyric.kt
+          git fetch -q --depth=1 origin 52b1ebc4e177a6c4b46fee3c82d9e4e623670402
+          git checkout FETCH_HEAD -- shared/src/cc/catsuki/nekoplay/DeskLyric.kt
           cd desktop && ./gradlew test --tests 'cc.catsuki.nekoplay.DeskLyricEnterTest.phoneLineCountChangeHasNoJump' --no-daemon || true
           cd .. && git checkout HEAD -- shared/src/cc/catsuki/nekoplay/DeskLyric.kt
       - name: 提交截图
