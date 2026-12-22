@@ -196,13 +196,10 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
             CompositionLocalProvider(LocalPal provides p.copy(p = Color.White.copy(alpha = .9f), l3 = Color.White.copy(alpha = .2f))) { ScrubBar(t.durationMs) { scrub = it } }
             CoverTimeRow(t.durationMs, scrub, st)
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            val ctl = PlayerLayout.ctrlFor(1)
+            Row(Modifier.fillMaxWidth().height(maxOf(72.dp, playTrioHeight(ctl))), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (sl.mode) PBtn("mode", x) else Spacer(Modifier.width(44.dp))
-                if (st.fm) CtlIcon(NIcons.trash, 26) { Ctl.fmTrash(); nav.toast = tr("不再推荐这首") } else CtlIcon(NIcons.prevFill, 30) { Ctl.prev() }
-                Box(Modifier.size(72.dp).press(.92f, true) { Ctl.toggle() }, contentAlignment = Alignment.Center) {
-                    if (st.loading && st.want && !st.playing) LoadingDots() else NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 44.dp, p.k)
-                }
-                CtlIcon(NIcons.nextFill, 30) { Ctl.next() }
+                PlayTrio(ctl, st)
                 if (sl.queue) PBtn("queue", x) else Spacer(Modifier.width(44.dp))
             }
             if (sl.extra.isNotEmpty()) Row(Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -212,9 +209,6 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
         }
     }
 }
-
-@Composable private fun CtlIcon(icon: String, size: Int, onClick: () -> Unit) =
-    Box(Modifier.size(56.dp).press(.88f, true, onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, size.dp, c.k) }
 
 /** 进度条下面：左边当前时间，中间音质（点了换音质），右边总时长 */
 @Composable private fun CoverTimeRow(durMs: Long, scrub: Float?, st: PlayState) {
@@ -231,48 +225,30 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
     }
 }
 
-@Composable internal fun Controls(t: Track, st: PlayState, row: (@Composable RowScope.() -> Unit)? = null) {
-    val nav = LocalNav.current
+/** 经典布局的控制区：进度条、时间、播放键一排（样式按 设置 → 播放控件样式，ctl 见 PlayerLayout.ctrlFor），row 是下面的按钮行 */
+@Composable internal fun Controls(t: Track, st: PlayState, ctl: Int = PlayerLayout.ctrlFor(0), row: (@Composable RowScope.() -> Unit)? = null) {
     var scrub by remember { mutableStateOf<Float?>(null) }
     Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
         ScrubBar(t.durationMs) { scrub = it }
         Spacer(Modifier.height(2.dp)); TimeRow(t.durationMs, scrub)
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (st.fm) SquareBtn(NIcons.trash) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else SquareBtn(NIcons.prev, scrubDir = -1) { Ctl.prev() }
-            Spacer(Modifier.width(10.dp))
-            // 长条播放键跟随皮肤的 primary 按钮（圆角 / 渐变 / 阴影）；没开皮肤时仍是纯色直角
-            val wideSb = rememberSkinButton("btn.playwide", "primary", active = st.playing, defaultBg = c.p, defaultFg = Color.White)
-            Row(Modifier.weight(1f).fillMaxHeight().press(.98f, true) { Ctl.toggle() }
-                .then(if (SkinStore.active() != null) wideSb.modifier else Modifier.background(c.p)).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                val lbl = when {
-                    ScrubController.dir > 0 -> "快进 >> %.1f×".format(ScrubController.rate)
-                    ScrubController.dir < 0 -> "快退 << %.1f×".format(ScrubController.rate)
-                    st.loading && st.want && !st.playing -> tr("加载中")
-                    st.playing -> tr("暂停")
-                    else -> tr("播放")
-                }
-                T(lbl, 15, Color.White, 700, modifier = Modifier.weight(1f))
-                if (st.loading && st.want && !st.playing) LoadingDots() else NIcon(if (st.playing) NIcons.pause else NIcons.play, 20.dp, Color.White)
-            }
-            Spacer(Modifier.width(10.dp))
-            SquareBtn(NIcons.next, scrubDir = 1) { Ctl.next() }
-        }
+        // 经典那套撑满整行；别的样式三个键按等距摆开
+        Row(Modifier.fillMaxWidth().height(playTrioHeight(ctl)), horizontalArrangement = if (ctl == 0) Arrangement.Start else Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically) { PlayTrio(ctl, st, sides = false) }
         if (row != null) { Spacer(Modifier.height(10.dp)); Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, content = row) }
     }
 }
 
 /** 缓冲超过 0.4 秒才显示加载点（仅在 graphicsLayer 读动画值，0 重组） */
-@Composable internal fun LoadingDots() {
+@Composable internal fun LoadingDots(color: Color = Color.White) {
     var show by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(400); show = true }
-    if (!show) NIcon(NIcons.play, 22.dp, Color.White)
+    if (!show) NIcon(NIcons.play, 22.dp, color)
     else {
         val a = androidx.compose.animation.core.rememberInfiniteTransition(label = "ld")
             .animateFloat(.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(500), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(3) { Box(Modifier.size(5.dp).graphicsLayer { val v = a.value; alpha = if (it == 1) 1.3f - v else v }.background(Color.White)) }
+            repeat(3) { Box(Modifier.size(5.dp).graphicsLayer { val v = a.value; alpha = if (it == 1) 1.3f - v else v }.background(color)) }
         }
     }
 }
