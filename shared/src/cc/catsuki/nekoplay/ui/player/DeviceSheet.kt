@@ -35,6 +35,12 @@ private const val CAST_ICON = "s|M3 6h18v11H3zM8 21h8M5 3.5c4.5-1.5 9.5-1.5 14 0
 private const val BT_ICON = "s|M7 7l10 10-5 4V3l5 4L7 17"
 /** AirPlay（屏幕 + 三角） */
 private const val AIRPLAY_ICON = "s|M6 17H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2M12 15l5 6H7z"
+/** 耳机（蓝牙 / 有线 / USB 输出） */
+private const val HEADPHONE_ICON = "s|M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v6H4zM17 15h3v6h-3z"
+/** 手机扬声器 */
+private const val SPEAKER_ICON = "s|M7 2h10v20H7zM11 18h2"
+/** 车载 */
+private const val CAR_ICON = "s|M5 16V11l2-5h10l2 5v5zM3 16h18v3H3zM7.5 13.5h.01M16.5 13.5h.01"
 private const val VOL_ICON = "s|M4 9h4l5-4v14l-5-4H4zM16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.7 3 2.7 8 0 11"
 
 /**
@@ -62,7 +68,7 @@ object DeviceVolume {
     val nav = LocalNav.current
     val p = c
     val spotify = nav.player && PlayerLayout.spotify && !wide
-    LaunchedEffect(nav.devices) { if (nav.devices) CastTargets.refresh() }
+    LaunchedEffect(nav.devices) { if (nav.devices) { CastTargets.refresh(); AudioOut.refresh() } }
     AnimatedVisibility(nav.devices, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
         Box(Modifier.fillMaxSize().background(Color(0x80000000)).pointerInput(Unit) { detectTapGestures { nav.devices = false } })
     }
@@ -101,6 +107,8 @@ object DeviceVolume {
     val casts by CastTargets.devices.collectAsState()
     val searching by CastTargets.searching.collectAsState()
     val panels = Plat.impl.systemPanels
+    val outs = AudioOut.outputs
+    val route = AudioOut.route
     Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (spotify) T("Connect", 22, p.k, 800, modifier = Modifier.weight(1f))
         else NavLabel("NOW PLAYING ON", modifier = Modifier.weight(1f))
@@ -109,13 +117,15 @@ object DeviceVolume {
     // 当前设备
     val a = cur
     val col = when { a == null -> p.k; a.connected -> p.p; else -> p.bad }
+    // 本机播放、声音走蓝牙 / 耳机 / 车载时，这里直接显示那台输出设备
+    val viaOut = a == null && route.kind in OUT_KINDS
     val info = if (spotify) Modifier.padding(horizontal = Sz.PAGE).clip(RoundedCornerShape(14.dp)).background(p.l1) else Modifier
     Row(Modifier.fillMaxWidth().then(info).padding(horizontal = Sz.PAGE).padding(top = if (spotify) 8.dp else 0.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(Sz.HIT).background(p.l2), contentAlignment = Alignment.Center) { NIcon(DEVICE_ICON, 22.dp, col) }
+        Box(Modifier.size(Sz.HIT).background(p.l2), contentAlignment = Alignment.Center) { NIcon(if (viaOut) outIcon(route.kind) else DEVICE_ICON, 22.dp, if (viaOut) p.p else col) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            T(a?.name ?: DeviceIdentity.name, Fs.TITLE, p.k, 700)
+            T(a?.name ?: if (viaOut) outName(route) else DeviceIdentity.name, Fs.TITLE, p.k, 700)
             if (spotify) {
                 val song by Now.state.collectAsState()
                 song.current?.let { T(it.title + " · " + it.artist, 13, if (p.dark) Color(0xFF1ED760) else Color(0xFF087638), 600) }
@@ -130,7 +140,14 @@ object DeviceVolume {
         T(tr("选择设备"), Fs.SUB, p.s, 700)
         if (searching) { Spacer(Modifier.width(8.dp)); Spinner(12.dp) }
     }
-    DeviceRow(DEVICE_ICON, tr("这台设备"), DeviceIdentity.name, on = a == null) { Remote.select(null) }
+    DeviceRow(DEVICE_ICON, tr("这台设备"), DeviceIdentity.name, on = a == null && outs.size < 2) { Remote.select(null) }
+    // 这台设备的声音从哪出（安卓）：已连的蓝牙 / 耳机和本机扬声器都列在下面，点一下就切过去；只有扬声器时不列
+    if (outs.size > 1) outs.forEach { o ->
+        DeviceRow(outIcon(o.kind), outName(o), null, on = a == null && o.id == route.id, indent = true) {
+            if (a != null) Remote.select(null)
+            AudioOut.choose(o)
+        }
+    }
     list.forEach { s ->
         val sub = (if (!s.connected) tr("已断开") else if (s.cast) sessionStatus(s) else tr("已连接")) + s.error.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
         DeviceRow(DEVICE_ICON, s.name, sub, on = a?.key == s.key, bad = !s.connected) { Remote.select(s.key) }
@@ -159,10 +176,36 @@ object DeviceVolume {
     }
 }
 
-/** 本机播放时的状态：声音走 AirPlay 时写出那台设备 */
+/** 本机播放时的状态：声音走 AirPlay 时写出那台设备，走蓝牙 / 耳机 / 车载时写明走的哪一路 */
 private fun localStatus(): String {
     val r = AudioOut.route
-    return if (r.airplay) tr("正在通过 AirPlay 播放") + " · " + r.name else tr("正在本机播放")
+    return when (r.kind) {
+        AudioOut.AIRPLAY -> tr("正在通过 AirPlay 播放") + " · " + r.name
+        AudioOut.BLUETOOTH -> tr("正在通过蓝牙播放")
+        AudioOut.WIRED -> tr("正在通过耳机播放")
+        AudioOut.CAR -> tr("正在通过车载音响播放")
+        else -> tr("正在本机播放")
+    }
+}
+
+/** 设备面板直接显示成「输出设备」的几种输出（AirPlay 另有一行） */
+private val OUT_KINDS = setOf(AudioOut.BLUETOOTH, AudioOut.WIRED, AudioOut.CAR)
+
+private fun outIcon(kind: String) = when (kind) {
+    AudioOut.BLUETOOTH, AudioOut.WIRED -> HEADPHONE_ICON
+    AudioOut.CAR -> CAR_ICON
+    AudioOut.AIRPLAY -> AIRPLAY_ICON
+    else -> SPEAKER_ICON
+}
+
+/** 输出的名字：系统没给名字时按种类叫（本机扬声器、有线耳机…） */
+private fun outName(r: AudioOut.Route) = r.name.ifEmpty {
+    when (r.kind) {
+        AudioOut.BLUETOOTH -> tr("蓝牙设备")
+        AudioOut.WIRED -> tr("有线耳机")
+        AudioOut.CAR -> tr("车载音响")
+        else -> tr("本机扬声器")
+    }
 }
 
 /** AirPlay 设备的歌词微调：系统已经按缓冲补偿过，听着还差一点时再调，每台设备单独记 */
@@ -178,10 +221,13 @@ private fun localStatus(): String {
 }
 
 /** 一行设备：图标 + 名字 / 说明 + 右边的勾或 › */
-@Composable private fun DeviceRow(icon: String, title: String, sub: String?, on: Boolean = false, bad: Boolean = false, chevron: Boolean = false, onClick: () -> Unit) {
+@Composable private fun DeviceRow(icon: String, title: String, sub: String?, on: Boolean = false, bad: Boolean = false, chevron: Boolean = false,
+                                  indent: Boolean = false, onClick: () -> Unit) {
     val p = c
     val fg = when { bad -> p.bad; on -> p.p; else -> p.k }
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).press(onClick = onClick).padding(horizontal = Sz.PAGE), verticalAlignment = Alignment.CenterVertically) {
+    // indent：「这台设备」下面的输出，往里缩一格、矮一点
+    Row(Modifier.fillMaxWidth().heightIn(min = if (indent) 48.dp else 56.dp).press(onClick = onClick)
+        .padding(start = Sz.PAGE + if (indent) Sz.HIT * .5f else 0.dp, end = Sz.PAGE), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(Sz.HIT), contentAlignment = Alignment.Center) { NIcon(icon, 20.dp, fg) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -228,7 +274,7 @@ private fun sessionStatus(a: Remote.Session): String =
     val cur by Remote.active.collectAsState()
     // iOS 能选 AirPlay，按钮一直在；迷你播放条上只在正在用 AirPlay 时出现，免得挤
     val air = AudioOut.route.airplay
-    if (list.isEmpty() && cur == null && !CastTargets.available && !air && !(AudioOut.pickable && !mini)) return
+    if (list.isEmpty() && cur == null && !CastTargets.available && !air && !(AudioOut.pickable && !mini) && !(AudioOut.outputs.size > 1 && !mini)) return
     val col = when { cur == null -> if (air) c.p else c.k; cur!!.connected -> c.p; else -> c.bad }
     Row(modifier.height(size).press(haptic = true) { deviceSheet(nav) }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(size * .5f), contentAlignment = Alignment.Center) { NIcon(DEVICE_ICON, size * .5f, col) }
