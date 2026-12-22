@@ -127,7 +127,20 @@ object SourceApi {
     // ---------- 发现（交给提供这个功能的插件） ----------
     private suspend fun listFrom(cap: String, what: String, vararg a: Any?): Pair<String, Any?> { val s = need(cap, what); return s.id to s.call(cap, *a) }
     suspend fun daily(): List<Track> = listFrom("daily", "每日推荐").let { (p, v) -> tracks(p, v) }
-    suspend fun fm(): List<Track> = listFrom("fm", "私人 FM").let { (p, v) -> tracks(p, v) }
+    /** 私人 FM：插件给了电台模式（fmModes）时，把选中的模式 id 传给 fm(mode)；没选或插件没有模式就照旧调 fm() */
+    suspend fun fm(): List<Track> {
+        val s = need("fm", "私人 FM")
+        val mode = FmModes.selected(s.id)?.takeIf { s.has("fmModes") }
+        return tracks(s.id, if (mode != null) s.call("fm", mode) else s.call("fm"))
+    }
+    /** 提供私人 FM 的插件有哪些电台模式：[{id, name}]，插件没实现 fmModes 就是空的 */
+    suspend fun fmModes(): Pair<String, List<FmMode>>? {
+        val s = Plugins.provider("fm") ?: return null
+        if (!s.has("fmModes")) return s.id to emptyList()
+        val l = arr(runCatching { s.call("fmModes") }.getOrNull()).map { j -> FmMode(j.optString("id"), j.optString("name"), j.optString("desc")) }
+            .filter { it.id.isNotEmpty() && it.name.isNotEmpty() }.distinctBy { it.id }
+        return s.id to l
+    }
     suspend fun fmTrash(id: String) { Plugins.callFor(id, "fmTrash", Plugins.raw(id)) }
     suspend fun toplists(): List<Playlist> = listFrom("toplists", "排行榜").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
     suspend fun recPlaylists(): List<Playlist> = listFrom("recPlaylists", "推荐歌单").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
