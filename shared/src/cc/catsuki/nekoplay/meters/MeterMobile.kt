@@ -44,21 +44,20 @@ fun MeterPreset.loudnessMeter(specs: Map<String, MeterSpec>): MeterSpec? =
     val loud = remember(preset.key, specs.keys) { preset.loudnessMeter(specs) }
     val pager = rememberPagerState { ids.size.coerceAtLeast(1) }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().height(STRIP_METER_H).background(p.l1)) {
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxHeight()) { i ->
+        Row(Modifier.fillMaxWidth().height(STRIP_METER_H), horizontalArrangement = Arrangement.spacedBy(METER_GAP)) {
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxHeight().meterTile(12.dp)) { i ->
                 MeterCell(specs[ids.getOrNull(i)], Modifier.fillMaxSize().press(onClick = onOpen), label = false)
             }
-            if (loud != null) {
-                Box(Modifier.width(1.dp).fillMaxHeight().background(p.l2))
-                CompactLoudness(loud, Modifier.width(84.dp).fillMaxHeight().press(onClick = onOpen))
-            }
+            if (loud != null) CompactLoudness(loud, Modifier.width(84.dp).fillMaxHeight().meterTile(12.dp).press(onClick = onOpen))
         }
-        // 仪表名当页码：一眼知道现在看的是什么，点名字直接切过去
-        if (ids.size > 1) Row(Modifier.fillMaxWidth().height(STRIP_TABS_H), verticalAlignment = Alignment.CenterVertically) {
+        // 仪表名当页码：一眼知道现在看的是什么，点名字直接切过去；当前那个用强调色小圆点标出来
+        if (ids.size > 1) Row(Modifier.fillMaxWidth().height(STRIP_TABS_H).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             ids.forEachIndexed { i, id ->
                 val on = i == pager.currentPage
-                T((specs[id]?.title ?: id).uppercase(), 9, if (on) p.k else p.s.copy(alpha = .6f), if (on) 800 else 600, mono = true, ls = .08f,
-                    modifier = Modifier.press { scope.launch { pager.animateScrollToPage(i) } }.padding(end = 14.dp, top = 4.dp, bottom = 4.dp))
+                Row(Modifier.press { scope.launch { pager.animateScrollToPage(i) } }.padding(end = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (on) Box(Modifier.padding(end = 5.dp).size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.p))
+                    T(specs[id]?.title ?: id, 10, if (on) p.k else p.s.copy(alpha = .7f), if (on) 700 else 500)
+                }
             }
         }
     }
@@ -96,29 +95,26 @@ private val STRIP_GAP = 26.dp
     val loud = preset.loudnessMeter(specs)
     val rest = preset.allMeters.mapNotNull { specs[it] }.filter { it.type != "loudness" }
     val square = setOf("stereometer", "oscilloscope")
-    Column(modifier.verticalScrollIfNeeded()) {
-        if (loud != null) { MeterCell(loud, Modifier.fillMaxWidth().height(132.dp)); Divider() }
+    Column(modifier.verticalScrollIfNeeded().padding(vertical = METER_GAP), verticalArrangement = Arrangement.spacedBy(METER_GAP * 1.5f)) {
+        if (loud != null) MeterCell(loud, Modifier.fillMaxWidth().height(132.dp).meterTile(14.dp))
         var i = 0
         while (i < rest.size) {
             val s = rest[i]
             val next = rest.getOrNull(i + 1)
             if (s.type in square && next != null && next.type in square) {
-                Row(Modifier.fillMaxWidth().height(170.dp)) {
-                    MeterCell(s, Modifier.weight(1f).fillMaxHeight())
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(p.l2))
-                    MeterCell(next, Modifier.weight(1f).fillMaxHeight())
+                Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(METER_GAP * 1.5f)) {
+                    MeterCell(s, Modifier.weight(1f).fillMaxHeight().meterTile(14.dp))
+                    MeterCell(next, Modifier.weight(1f).fillMaxHeight().meterTile(14.dp))
                 }
                 i += 2
             } else {
-                val h = when (s.type) { "spectrum" -> 190.dp; "spectrogram" -> 170.dp; "waveform" -> 120.dp; else -> 160.dp }
-                MeterCell(s, Modifier.fillMaxWidth().height(h)); i++
+                val h = when (s.type) { "spectrum" -> 200.dp; "spectrogram" -> 170.dp; "waveform" -> 120.dp; else -> 160.dp }
+                MeterCell(s, Modifier.fillMaxWidth().height(h).meterTile(14.dp)); i++
             }
-            Divider()
         }
     }
 }
 
-@Composable private fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(c.l2))
 @Composable private fun Modifier.verticalScrollIfNeeded() = this.then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))
 
 /** 迷你播放条顶边的细波形（最近 3 秒，单色） */
@@ -174,7 +170,7 @@ private val STRIP_GAP = 26.dp
                 }
                 key(preset.key) {
                     if (Screen.landscape) MeterBarView(preset, specs, Modifier.fillMaxWidth().weight(1f))
-                    else MeterPageView(preset, specs, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 6.dp))
+                    else MeterPageView(preset, specs, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp))
                 }
             }
         }
