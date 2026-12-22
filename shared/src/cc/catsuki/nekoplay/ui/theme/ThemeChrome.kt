@@ -65,7 +65,8 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
             }
             2 -> T(tr("搜索"), Fs.PAGE, w = 800, modifier = Modifier.weight(1f))
             else -> {
-                T(tr("你的曲库"), Fs.PAGE, w = 800, modifier = Modifier.weight(1f))
+                // 曲库页自己有大标题，顶栏只留头像和搜索
+                Spacer(Modifier.weight(1f))
                 Box(Modifier.size(44.dp).press(.92f) { nav.tab = 2 }, contentAlignment = Alignment.Center) { NIcon(NIcons.search, 22.dp, p.k) }
             }
         }
@@ -197,4 +198,3 @@ private fun Modifier.swipeSkip(fm: Boolean, onDx: (Float) -> Unit): Modifier = p
 /** 宽屏侧栏的选中底：Spotify / YT Music 用圆角浅底块，其它主题仍是主色块 */
 internal fun sideHighlight(p: Pal): Color = if (AppTheme.custom) p.sheet else p.p
 internal fun sideOnFg(p: Pal): Color = if (AppTheme.custom) p.k else Color.White
-

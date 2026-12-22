@@ -79,6 +79,21 @@ class AppThemeTest {
         assertEquals(1, Plat.prefs("ui").getInt("look", 0))
     }
 
+    @Test fun customBgSwitchKeepsValues() {
+        TestEnv.init()
+        BgColor.set(true, 0xFF101820.toInt())
+        try {
+            CustomBg.set(false)
+            assertNull(BgColor.active(true), "关掉总开关不用自定义底色")
+            assertEquals(Dark, BgColor.apply(Dark))
+            assertEquals(0xFF101820.toInt(), BgColor.of(true), "设过的值还在")
+            CustomBg.set(true)
+            assertEquals(0xFF101820.toInt(), BgColor.active(true))
+            CustomBg.on = false; CustomBg.load()
+            assertTrue(CustomBg.on)
+        } finally { CustomBg.set(true); BgColor.reset() }
+    }
+
     @Test fun fontFileChecks() {
         assertFalse(CustomFont.looksLikeFont(ByteArray(200)))
         assertFalse(CustomFont.looksLikeFont("hello world, this is not a font at all, really not one".repeat(3).toByteArray()))

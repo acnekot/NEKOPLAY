@@ -134,7 +134,7 @@ object ThemePref {
     val customPal = SkinStore.activePal()
     // 设置里自定义的深色 / 浅色背景色在这一层换掉底色，所有页面和播放页样式都读这套配色
     // 外观主题（Spotify / YT Music）自带配色，完整皮肤的配色优先
-    val base = remember(customPal, dark, BgColor.light, BgColor.dark, AppTheme.id) { BgColor.apply(customPal ?: AppTheme.pal(dark) ?: if (dark) Dark else Light) }
+    val base = remember(customPal, dark, BgColor.light, BgColor.dark, CustomBg.on, AppTheme.id) { BgColor.apply(customPal ?: AppTheme.pal(dark) ?: if (dark) Dark else Light) }
     // 全局缩放：拖窗期间通过 UiScalePreview 做纯 GPU 实时响应（0 重组），停手 180ms 后无缝原子落位到原生 LocalDensity
     val d = androidx.compose.ui.platform.LocalDensity.current
     val winInfo = androidx.compose.ui.platform.LocalWindowInfo.current
@@ -187,7 +187,7 @@ object ThemePref {
 @Composable fun Modifier.backdrop(): Modifier {
     val p = c
     if (AppTheme.custom && SkinStore.activePal() == null) return background(p.page)
-    if (SkinStore.activePal() != null || Monet.on || BgColor.of(p.dark) != null) return if (p.dark) background(p.page) else drawWithCache {
+    if (SkinStore.activePal() != null || Monet.on || BgColor.active(p.dark) != null) return if (p.dark) background(p.page) else drawWithCache {
         val bg = Brush.linearGradient(listOf(p.bar, p.page, p.sheet), Offset(size.width * .37f, 0f), Offset(size.width * .63f, size.height))
         onDrawBehind { drawRect(bg) }
     }

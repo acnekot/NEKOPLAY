@@ -52,7 +52,7 @@ object Bg {
     var scale by mutableFloatStateOf(1f)     // 1..4
     var ox by mutableFloatStateOf(0f)        // 相对宽度
     var oy by mutableFloatStateOf(0f)        // 相对高度
-    val on get() = Features.on("bg") && image != null
+    val on get() = Features.on("bg") && image != null && CustomBg.on
     private lateinit var file: File
     private lateinit var prefs: KV
 

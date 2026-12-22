@@ -26,7 +26,9 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
         }
         SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
     }
-    item { BgColorSettings() }
+    // 自定义背景总开关：背景色和背景图片一起开关，关掉时设过的值留着
+    item { SwitchRow("自定义背景", null, CustomBg.on) { CustomBg.set(it) } }
+    if (CustomBg.on) item { BgColorSettings() }
     item {
         SetLine("主题与皮肤", "一键切换配色主题或完整皮肤；制作、导入导出在皮肤工坊（长按自定义项可删除）") {
             SkinPickerRow()
@@ -65,7 +67,7 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
     }
     item { FontSettings() }
     if (Features.on("monet")) item { MonetSettings() }
-    if (Features.on("bg")) item { NavRow("自定义背景", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
+    if (Features.on("bg") && CustomBg.on) item { NavRow("背景图片", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
     if (Features.on("bg") && Bg.on) item {
         SetLine("栏位不透明度", "有自定义背景时，侧边栏、顶栏、播放条的不透明度") {
             Row(verticalAlignment = Alignment.CenterVertically) {
