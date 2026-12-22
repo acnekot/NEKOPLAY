@@ -262,7 +262,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
             Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            NekoAboutIcon(96.dp, onLongPress = { CatWidget.dock() })
+            AboutCat(96.dp)
             Spacer(Modifier.height(12.dp))
             T("NEKOPLAY", 22, p.k, 900)
             // 连点版本号解锁开发者选项（和安卓系统「关于手机」一样）；最后几下提示还差几下

@@ -25,8 +25,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -210,41 +208,5 @@ private val IconCatInk = Color(0xFF111318)
                 translationY = 80.dp.toPx() + (1f - i) * 10.dp.toPx() - m * 22.dp.toPx()
             },
         )
-    }
-}
-
-/** 关于页 logo：只画 NEKOPLAY 几何黑猫（跟随主题墨色，深色模式下自动变浅），轻点会眨眼 */
-@Composable fun NekoAboutIcon(size: androidx.compose.ui.unit.Dp = 112.dp, onLongPress: (() -> Unit)? = null) {
-    val p = c
-    val scope = rememberCoroutineScope()
-    val blink = remember { Animatable(1f) }
-    val catPath = remember { Path() }
-    if (onLongPress != null) DisposableEffect(Unit) { onDispose { CatWidget.home = null } }
-    Canvas(
-        Modifier.size(size).then(if (onLongPress != null) Modifier.onGloballyPositioned { CatWidget.home = it.boundsInRoot() } else Modifier)
-            .pointerInput(onLongPress) {
-            detectTapGestures(onLongPress = onLongPress?.let { f -> { _ -> f() } }) {
-                scope.launch {
-                    blink.animateTo(0.08f, tween(65))
-                    blink.animateTo(1f, tween(110, easing = SplashEase))
-                }
-            }
-        }
-    ) {
-        // 猫头跑去角落当挂件了：这里留空
-        if (onLongPress != null && CatWidget.docked) return@Canvas
-        val s = minOf(this.size.width, this.size.height)
-        val ox = (this.size.width - s) * 0.5f
-        val oy = (this.size.height - s) * 0.5f
-        catHeadPath(catPath, ox, oy, s)
-        drawPath(catPath, p.k)
-
-        // 眼睛与应用图标一致：直角竖长方形，宽约为猫身宽的 11.9%、高约 15.8%（高宽比约 4:3）
-        val ew = s * 0.083f
-        val eh = (s * 0.110f * blink.value).coerceAtLeast(1.8f)
-        val ey = oy + s * 0.575f - eh * 0.5f
-        val eye = p.page
-        drawRect(eye, Offset(ox + s * 0.348f - ew * 0.5f, ey), Size(ew, eh))
-        drawRect(eye, Offset(ox + s * 0.652f - ew * 0.5f, ey), Size(ew, eh))
     }
 }
