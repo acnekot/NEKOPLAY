@@ -1,0 +1,19 @@
+name: 临时：关于页彩蛋截图
+on:
+  push:
+    branches: [claude/project-thread-mt2exf]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 跑彩蛋测试
+        working-directory: desktop
+        run: chmod +x gradlew && ./gradlew test --tests '*CatWidgetTest*' --no-daemon
+      - name: 截图进日志
+        if: always()
+        working-directory: desktop
+        run: |
+          for f in build/cat-widget/*.png; do echo "==PNG $(basename $f)"; base64 -w0 "$f"; echo; echo "==END"; done
