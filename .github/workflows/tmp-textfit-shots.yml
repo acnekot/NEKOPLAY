@@ -1,0 +1,18 @@
+name: 临时：省略号修复出图
+on:
+  push:
+    branches: [claude/project-thread-8dau70]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 出图
+        working-directory: desktop
+        env: { NEKO_SHOTS: "${{ github.workspace }}/shots" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.TextFitShotTest' --tests 'cc.catsuki.nekoplay.DailyTabSwapTest' --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: textfit-shots, path: shots }

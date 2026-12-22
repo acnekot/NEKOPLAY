@@ -109,7 +109,7 @@ import kotlinx.coroutines.withContext
         if (plugRows.isEmpty()) item { T(tr("没有安装插件"), 13, c.s, modifier = Modifier.padding(vertical = 10.dp)) }
         items(plugRows, key = { "plug" + it.id }) { r -> PluginLine(r, copy) }
         if (!Debug.on && plugRows.isNotEmpty()) item {
-            T(tr("打开调试模式后才会记录插件的出错次数"), 12, c.s, lines = 2, modifier = Modifier.padding(top = 8.dp))
+            if (LocalRowSubs.current) T(tr("打开调试模式后才会记录插件的出错次数"), 12, c.s, lines = 2, modifier = Modifier.padding(top = 8.dp))
         }
 
         item { Group("EXIT") }
