@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 class DevicePanelTest {
     @BeforeTest fun setUp() { TestEnv.init(); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList() }
     @AfterTest fun tearDown() {
-        AudioOut.setOutputs(emptyList()); AudioOut.update(AudioOut.Route()); AudioOut.chooser = null
+        AudioOut.reportOutputs(emptyList()); AudioOut.update(AudioOut.Route()); AudioOut.chooser = null
         Plugins.delete("_cast107"); Plugins.delete("_r107"); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList()
     }
 
@@ -142,7 +142,7 @@ class DevicePanelTest {
     @Test fun systemOutputsPickAndReport() {
         val picked = mutableListOf<AudioOut.Route>()
         AudioOut.chooser = { picked += it; AudioOut.update(it) }
-        AudioOut.setOutputs(listOf(speaker, buds)); AudioOut.update(buds)
+        AudioOut.reportOutputs(listOf(speaker, buds)); AudioOut.update(buds)
         assertTrue(AudioOut.external, "走蓝牙算外接输出")
         AudioOut.choose(speaker)
         assertEquals(listOf(speaker), picked)
@@ -171,7 +171,7 @@ class DevicePanelTest {
             } finally { scene.close() }
         }
         try {
-            AudioOut.setOutputs(listOf(speaker, buds))
+            AudioOut.reportOutputs(listOf(speaker, buds))
             for ((pal, mode) in listOf(Dark to "dark", Light to "light")) {
                 AudioOut.update(buds); shot("bt-$mode", pal)
                 AudioOut.update(speaker); shot("speaker-$mode", pal)

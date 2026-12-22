@@ -43,7 +43,7 @@ object AudioOut {
     /** 能直接切换的系统输出（安卓：本机扬声器、已连的蓝牙、有线 / USB 耳机）；iOS 走 AirPlay 选择器，这里一直为空 */
     var outputs by mutableStateOf<List<Route>>(emptyList())
         private set
-    fun setOutputs(list: List<Route>) { if (list != outputs) outputs = list }
+    fun reportOutputs(list: List<Route>) { if (list != outputs) outputs = list }
     /** 平台接上：把本应用的声音切到这一路 */
     var chooser: ((Route) -> Unit)? = null
     /** 平台接上：重新读一遍输出（打开设备面板时） */

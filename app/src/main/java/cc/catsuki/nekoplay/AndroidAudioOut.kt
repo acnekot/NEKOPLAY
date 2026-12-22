@@ -100,7 +100,7 @@ object AndroidAudioOut {
         val list = outs.sortedBy { if (kindOf(it.type) == AudioOut.LOCAL) 0 else 1 }
             .map { toRoute(it) }.distinctBy { it.kind + "|" + it.name }
             .map { r -> if (now != null && r.kind == kindOf(now.type) && r.name == toRoute(now).name) toRoute(now) else r }
-        AudioOut.setOutputs(list)
+        AudioOut.reportOutputs(list)
         AudioOut.update(now?.let { toRoute(it) } ?: AudioOut.Route())
     }
 
