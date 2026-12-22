@@ -30,7 +30,7 @@ object CustomFont {
     /** 文件头：TrueType 00010000 / 'true'，OpenType 'OTTO'，字体集 'ttcf' */
     fun looksLikeFont(b: ByteArray): Boolean {
         if (b.size < 64) return false
-        val tag = String(b, 0, 4, Charsets.ISO_8859_1)
+        val tag = latin1(b, 0, 4)
         return tag == "OTTO" || tag == "true" || tag == "ttcf" || (b[0].toInt() == 0 && b[1].toInt() == 1 && b[2].toInt() == 0 && b[3].toInt() == 0)
     }
 
@@ -59,20 +59,27 @@ object CustomFont {
         if (Typo.sans == 2) Typo.set(1)
     }
 
+    // iOS 上没有 java.nio 的字符集，两种编码手动解
+    private fun latin1(b: ByteArray, at: Int, len: Int) = buildString { for (i in at until at + len) append((b[i].toInt() and 0xFF).toChar()) }
+    private fun utf16be(b: ByteArray, at: Int, len: Int) = buildString {
+        var i = at
+        while (i + 1 < at + len) { append((((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)).toChar()); i += 2 }
+    }
+
     /** 从 name 表读字体全名（ID 4，没有就用家族名 ID 1）；读不出来返回 null */
     internal fun fontName(b: ByteArray): String? = runCatching {
         fun u16(o: Int) = ((b[o].toInt() and 0xFF) shl 8) or (b[o + 1].toInt() and 0xFF)
         fun u32(o: Int) = (u16(o).toLong() shl 16) or u16(o + 2).toLong()
-        val base = if (String(b, 0, 4, Charsets.ISO_8859_1) == "ttcf") u32(12).toInt() else 0
+        val base = if (latin1(b, 0, 4) == "ttcf") u32(12).toInt() else 0
         val n = u16(base + 4)
-        val tbl = (0 until n).map { base + 12 + it * 16 }.firstOrNull { String(b, it, 4, Charsets.ISO_8859_1) == "name" } ?: return null
+        val tbl = (0 until n).map { base + 12 + it * 16 }.firstOrNull { latin1(b, it, 4) == "name" } ?: return null
         val off = u32(tbl + 8).toInt()
         val count = u16(off + 2); val strs = off + u16(off + 4)
         val recs = (0 until count).map { off + 6 + it * 12 }
         fun read(id: Int): String? {
             val r = recs.filter { u16(it + 6) == id }.sortedBy { if (u16(it) == 3) 0 else 1 }.firstOrNull() ?: return null
             val len = u16(r + 8); val at = strs + u16(r + 10)
-            return if (u16(r) == 3 || u16(r) == 0) String(b, at, len, Charsets.UTF_16BE) else String(b, at, len, Charsets.ISO_8859_1)
+            return if (u16(r) == 3 || u16(r) == 0) utf16be(b, at, len) else latin1(b, at, len)
         }
         (read(4) ?: read(1))?.trim()?.takeIf { it.isNotEmpty() }?.take(40)
     }.getOrNull()
