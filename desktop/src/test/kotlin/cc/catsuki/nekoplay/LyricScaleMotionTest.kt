@@ -29,15 +29,19 @@ class LyricScaleMotionTest {
     /** 一帧里两句的宽度和亮度，以及歌词列最上面一行像素的亮度 */
     class Sample(val wOld: Int, val aOld: Float, val wNew: Int, val aNew: Float, val edge: Float)
 
-    class Case(val name: String, val style: Int, val anchor: Int = 1, val tr: Boolean = false, val fast: Boolean = false)
+    class Case(val name: String, val style: Int, val anchor: Int = 1, val tr: Boolean = false, val fast: Boolean = false, val karaoke: Boolean = false)
 
-    private fun lines(tr: Boolean) = (0 until 30).map { i ->
-        LyricLine(i * 4000L, "M".repeat(1 + (i % 6) * 2), if (tr) "m".repeat(2 + (i % 4) * 3) else null)
+    private fun lines(tr: Boolean, words: Boolean) = (0 until 30).map { i ->
+        val text = "M".repeat(1 + (i % 6) * 2)
+        LyricLine(
+            i * 4000L, text, if (tr) "m".repeat(2 + (i % 4) * 3) else null,
+            if (words) text.mapIndexed { k, ch -> Word(i * 4000L + k * 200L, 200L, ch.toString()) } else null,
+        )
     }
 
     private fun setup(c: Case) {
         LyricPref.style = c.style; LyricPref.anchor = c.anchor; LyricPref.accentBar = false
-        UiPref.karaoke = false; UiPref.lyricBlur = false; Screen.wide = false
+        UiPref.karaoke = c.karaoke; UiPref.lyricBlur = false; Screen.wide = false
         when (c.style) {
             1 -> { LyricPref.align = 0; LyricPref.gap = 28; LyricPref.scrollMs = 580; LyricPref.staggerMs = 0; LyricPref.activeScale = 1.06f }
             3 -> { LyricPref.align = 0; LyricPref.gap = 30; LyricPref.scrollMs = 540; LyricPref.staggerMs = 50; LyricPref.activeScale = 1.04f }
@@ -64,7 +68,7 @@ class LyricScaleMotionTest {
     /** 从第 4 句换到第 5 句（[Case.fast] 时 100ms 后再换到第 6 句），返回换句前一帧 + 之后 [count] 帧 */
     private fun record(c: Case, count: Int = 45): Pair<List<Sample>, List<PixelMap>> {
         setup(c)
-        val l = lines(c.tr)
+        val l = lines(c.tr, c.karaoke)
         val cur = mutableIntStateOf(4)
         val pal = Dark
         val scene = ImageComposeScene(w, h, Density(dens)) {
@@ -148,13 +152,26 @@ class LyricScaleMotionTest {
         }
     }
 
+    /** 逐字歌词：刚换上的当前句还没唱的字慢慢暗下去，不会一换句整句先暗一大截再亮起来 */
+    @Test fun karaokeLineDoesNotFlashDark() {
+        TestEnv.init()
+        keepPrefs {
+            for (c in listOf(Case("karaoke", 0, karaoke = true), Case("karaoke-glide", 1, karaoke = true))) {
+                val a = record(c, 40).first.map { it.aNew }
+                for (f in 1 until a.size) {
+                    assertTrue(a[f] > a[f - 1] - a[0] * .2f, "${c.name}：第 $f 帧当前句一下暗了（${a.subList(maxOf(0, f - 2), minOf(a.size, f + 3)).map { "%.2f".format(it) }}）")
+                }
+            }
+        }
+    }
+
     @Test fun shots() {
         val dir = System.getenv("SHOT_DIR") ?: return
         TestEnv.init()
         val out = File(dir).apply { mkdirs() }
         keepPrefs {
             val csv = StringBuilder("case,frame,w_old,a_old,w_new,a_new,edge\n")
-            val cases = listOf(Case("flow", 0), Case("glide", 1), Case("amll", 3), Case("top-tr", 0, anchor = 0, tr = true), Case("second-tr", 0, anchor = 1, tr = true), Case("flow-fast", 0, fast = true))
+            val cases = listOf(Case("flow", 0), Case("glide", 1), Case("amll", 3), Case("top-tr", 0, anchor = 0, tr = true), Case("second-tr", 0, anchor = 1, tr = true), Case("flow-fast", 0, fast = true), Case("karaoke", 0, karaoke = true))
             for (c in cases) {
                 val (s, shots) = record(c, 30)
                 s.forEachIndexed { i, x -> csv.append("${c.name},$i,${x.wOld},${"%.3f".format(x.aOld)},${x.wNew},${"%.3f".format(x.aNew)},${"%.3f".format(x.edge)}\n") }
