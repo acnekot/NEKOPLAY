@@ -63,7 +63,7 @@ class FmShotsTest {
                 val nav = Nav()
                 val s = ImageComposeScene((412 * 2f).toInt(), (892 * 2f).toInt(), Density(2f)) {
                     CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
-                        Box(Modifier.fillMaxSize().background(pal.page)) { FmPage() }
+                        Box(Modifier.fillMaxSize().background(pal.page)) { PageContent(Page.Fm) }
                     }
                 }
                 fun save(name: String, t: Long) { File(dir, "fm-$tag-$name.png").writeBytes(s.render(t * 1_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes) }

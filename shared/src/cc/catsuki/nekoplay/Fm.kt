@@ -59,6 +59,8 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
     }
 }
 
+private const val NO_CARRY = 99f
+
 /** 最上面那张卡的位移：拖动跟手、松手飞出或弹回；歌换了再复位 */
 @Stable private class FmDeck(private val scope: CoroutineScope) {
     val dx = Animatable(0f)
@@ -67,6 +69,11 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
     var gone by mutableStateOf<String?>(null)
     var card = 1f
     val busy get() = gone != null
+    /**
+     * 飞出去那一刻第二张卡已经被拖到的层级（拖满是 0.4）。换歌后它升成最上面那张，层级从这里接着往 0 走，
+     * 不会先跳回 1 再往前；不是拖 / 按钮飞走的换歌（自动下一首）用不到，过一会儿清掉。
+     */
+    var carry by mutableFloatStateOf(NO_CARRY)
 
     fun drag(x: Float, y: Float) { scope.launch { dx.snapTo(dx.value + x); dy.snapTo(dy.value + y) } }
 
@@ -83,9 +90,10 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
             val spec = tween<Float>(if (AnimStyle.off) 0 else 210, easing = FastOutLinearInEasing)
             val a = launch { dx.animateTo(ux * card * 1.35f, spec) }
             dy.animateTo(uy * card * 1.25f, spec); a.join()
+            carry = 1f - .6f * ((abs(dx.value) + dy.value.coerceAtLeast(0f)) / card).coerceIn(0f, 1f)
             action()
             delay(1500)
-            if (gone == id) { gone = null; settle() }
+            if (gone == id) { gone = null; carry = NO_CARRY; settle() }
         }
     }
 
@@ -93,8 +101,11 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
     suspend fun arrived(back: Boolean) {
         gone = null
         dy.snapTo(0f)
-        if (back && !AnimStyle.off) { dx.snapTo(-card * 1.1f); dx.animateTo(0f, spring(.8f, 300f)) } else dx.snapTo(0f)
+        if (back && !AnimStyle.off) { carry = NO_CARRY; dx.snapTo(-card * 1.1f); dx.animateTo(0f, spring(.8f, 300f)) } else dx.snapTo(0f)
     }
+
+    /** 升上来的那张走完层级动画以后清掉 [carry] */
+    suspend fun settled() { delay(700); carry = NO_CARRY }
 }
 
 /**
@@ -143,7 +154,7 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
     val scope = rememberCoroutineScope()
     val deck = remember { FmDeck(scope) }
     var lastIndex by remember { mutableIntStateOf(st.index) }
-    LaunchedEffect(cur?.id) { deck.arrived(st.index < lastIndex); lastIndex = st.index }
+    LaunchedEffect(cur?.id) { deck.arrived(st.index < lastIndex); lastIndex = st.index; deck.settled() }
     val toast: (String) -> Unit = { nav.toast = it }
     val on = cur != null && cur.id in liked
     val acts = FmActs(
@@ -268,8 +279,9 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
     }
 }
 
-/** 卡片在叠里的实际层级：第二张在最上面那张被拖开时往前补位，最多补 0.6 层 */
+/** 卡片在叠里的实际层级：第二张在最上面那张被拖开时往前补位，最多补 0.6 层；升到最上面时从补到的位置接着走 */
 private fun fmDepthOf(depth: Float, i: Int, deck: FmDeck): Float {
+    if (i == 0) return minOf(depth, deck.carry)
     if (i != 1) return depth
     val pull = ((abs(deck.dx.value) / deck.card).coerceIn(0f, 1f) + (deck.dy.value / deck.card).coerceIn(0f, 1f)).coerceAtMost(1f)
     return (depth - .6f * pull).coerceAtLeast(0f)
