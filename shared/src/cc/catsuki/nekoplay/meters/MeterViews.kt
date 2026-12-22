@@ -7,23 +7,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-import kotlin.math.ln
 import kotlin.math.log2
-import kotlin.math.max
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 // ---------- 颜色：十六进制，或者主题变量（跟随皮肤和深浅色） ----------
@@ -62,38 +55,35 @@ fun noteOf(f: Float): String {
     val n = midi.roundToInt(); val cents = ((midi - n) * 100).roundToInt()
     return "${NOTES[((n % 12) + 12) % 12]}${n / 12 - 1} ${if (cents >= 0) "+" else ""}$cents¢"
 }
-private fun fmtHz(f: Float) = if (f >= 1000) "${(f / 100).roundToInt() / 10f} kHz" else "${f.roundToInt()} Hz"
+internal fun fmtHz(f: Float) = if (f >= 1000) "${(f / 100).roundToInt() / 10f} kHz" else "${f.roundToInt()} Hz"
 
-/** 仪表条：一排仪表，拖动分隔线调宽度（宽度按预设存，插件更新不会覆盖） */
+/** 仪表条：一排圆角仪表块，块之间的空隙就是拖动手柄（左右拖调宽度，宽度按预设存，插件更新不会覆盖） */
 @Composable fun MeterBarView(preset: MeterPreset, specs: Map<String, MeterSpec>, modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { MeterEngine.acquire(); onDispose { MeterEngine.release() } }
     val p = c
     val weights = remember(preset.key) { mutableStateListOf<Float>().apply { preset.items.forEachIndexed { i, it -> add(MeterBar.weight(preset, i, it.weight)) } } }
     var totalW by remember { mutableFloatStateOf(1f) }
-    Box(modifier.background(p.page)) {
+    Box(modifier.background(p.page).padding(METER_GAP)) {
         Row(Modifier.fillMaxSize().onWidth { totalW = it }) {
             preset.items.forEachIndexed { i, item ->
                 Box(Modifier.weight(weights[i]).fillMaxHeight()) {
                     when (item) {
-                        is BarItem.One -> MeterCell(specs[item.meter], Modifier.fillMaxSize())
-                        is BarItem.Stack -> Column(Modifier.fillMaxSize()) {
-                            item.meters.forEachIndexed { j, m ->
-                                if (j > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(p.l2))
-                                MeterCell(specs[m], Modifier.fillMaxWidth().weight(1f))
-                            }
+                        is BarItem.One -> MeterCell(specs[item.meter], Modifier.fillMaxSize().meterTile())
+                        is BarItem.Stack -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(METER_GAP)) {
+                            item.meters.forEach { m -> MeterCell(specs[m], Modifier.fillMaxWidth().weight(1f).meterTile()) }
                         }
                     }
                 }
                 if (i < preset.items.lastIndex) {
-                    // 分隔线：左右拖动在相邻两格之间挪宽度
-                    Box(Modifier.width(5.dp).fillMaxHeight().pointerInput(i) {
+                    // 两块之间的空隙：左右拖动在相邻两格之间挪宽度
+                    Box(Modifier.width(METER_GAP).fillMaxHeight().pointerInput(i) {
                         detectHorizontalDragGestures(onDragEnd = { MeterBar.setWeight(preset, i, weights[i]); MeterBar.setWeight(preset, i + 1, weights[i + 1]) }) { _, dx ->
                             val sum = weights.sum()
                             val dw = dx / totalW * sum
                             val a = weights[i] + dw; val b = weights[i + 1] - dw
                             if (a > sum * 0.04f && b > sum * 0.04f) { weights[i] = a; weights[i + 1] = b }
                         }
-                    }, contentAlignment = Alignment.Center) { Box(Modifier.width(1.dp).fillMaxHeight().background(p.l2)) }
+                    })
                 }
             }
         }
@@ -101,22 +91,32 @@ private fun fmtHz(f: Float) = if (f >= 1000) "${(f / 100).roundToInt() / 10f} kH
     }
 }
 
-private fun Modifier.onWidth(f: (Float) -> Unit) = this.onSizeChanged { f(it.width.toFloat()) }
+/** 仪表块之间的空隙 */
+internal val METER_GAP = 6.dp
+
+/** 仪表块：无边框风格的浅色底块 + 圆角（跟着深浅色和外观主题的配色走） */
+@Composable internal fun Modifier.meterTile(radius: androidx.compose.ui.unit.Dp = 10.dp): Modifier =
+    clip(androidx.compose.foundation.shape.RoundedCornerShape(radius)).background(c.l1)
+
+internal fun Modifier.onWidth(f: (Float) -> Unit) = this.onSizeChanged { f(it.width.toFloat()) }
 
 /** 一格仪表：左上角小标题 + 本体积木 */
 @Composable fun MeterCell(spec: MeterSpec?, modifier: Modifier, label: Boolean = true) {
     val p = c
-    Box(modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+    val showLabel = label && spec?.options?.optBoolean("label", true) == true
+    Box(modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
         if (spec == null) { T("?", 11, p.s, mono = true, modifier = Modifier.align(Alignment.Center)); return@Box }
+        // 有标题时仪表往下让出一行，标题不再压在图上
+        val body = Modifier.fillMaxSize().padding(top = if (showLabel && spec.type != "loudness") 14.dp else 0.dp)
         when (spec.type) {
-            "spectrum" -> SpectrumMeter(spec, Modifier.fillMaxSize())
-            "spectrogram" -> SpectrogramMeter(spec, Modifier.fillMaxSize())
-            "waveform" -> WaveformMeter(spec, Modifier.fillMaxSize())
-            "oscilloscope" -> ScopeMeter(spec, Modifier.fillMaxSize())
-            "stereometer" -> StereoMeter(spec, Modifier.fillMaxSize())
-            "loudness" -> LoudnessMeter(spec, Modifier.fillMaxSize())
+            "spectrum" -> SpectrumMeter(spec, body)
+            "spectrogram" -> SpectrogramMeter(spec, body)
+            "waveform" -> WaveformMeter(spec, body)
+            "oscilloscope" -> ScopeMeter(spec, body)
+            "stereometer" -> StereoMeter(spec, body)
+            "loudness" -> LoudnessMeter(spec, body)
         }
-        if (label && spec.options.optBoolean("label", true)) T(spec.title.uppercase(), 9, p.s, 700, mono = true, ls = .08f, modifier = Modifier.align(Alignment.TopStart))
+        if (showLabel) T(spec.title, 10, p.s, 600, modifier = Modifier.align(Alignment.TopStart))
     }
 }
 
@@ -125,80 +125,7 @@ private fun Modifier.onWidth(f: (Float) -> Unit) = this.onSizeChanged { f(it.wid
     // 每个仪表一个独立图层：每帧重画只重录自己，不连带父布局（播放页有模糊背景，连带重录很贵）
     Canvas(modifier.graphicsLayer {}) { MeterEngine.tick; MeterEngine.frame?.let { draw(it) } }
 
-// ---------- Spectrum：对数频率、倾斜、平滑、峰值保持、悬停读数 ----------
-@Composable fun SpectrumMeter(spec: MeterSpec, modifier: Modifier) {
-    val o = spec.options; val cs = spec.colors
-    val line = cs.color("line", c.p); val fillTop = cs.color("fill", line.copy(alpha = .35f)); val grid = cs.color("grid", c.l1)
-    val holdC = cs.color("hold", c.s.copy(alpha = .7f))
-    val lo = o.optJSONArray("range")?.optDouble(0, -90.0)?.toFloat() ?: -90f
-    val hi = o.optJSONArray("range")?.optDouble(1, 0.0)?.toFloat() ?: 0f
-    val slope = o.optDouble("slope", 4.5).toFloat()
-    val release = o.optDouble("release", 40.0).toFloat() // dB / 秒
-    val hold = o.optBoolean("hold", true)
-    val style = o.optString("style", "fill")
-    val smooth = remember { FloatArray(MeterEngine.FFT_N / 2) { -120f } }
-    val peak = remember { FloatArray(MeterEngine.FFT_N / 2) { -120f } }
-    var hover by remember { mutableStateOf<Float?>(null) }
-    var wPx by remember { mutableFloatStateOf(1f) }
-    val p = c
-    Box(modifier.onWidth { wPx = it }.pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                val e = awaitPointerEvent()
-                // 鼠标移出 / 手指抬起时收起读数（手机上按住拖动看读数）
-                hover = if (e.type == PointerEventType.Exit || e.type == PointerEventType.Release) null else e.changes.firstOrNull()?.position?.x
-            }
-        }
-    }) {
-        MeterCanvas(Modifier.fillMaxSize()) { f ->
-            val w = size.width; val h = size.height
-            val sr = f.sampleRate
-            fun xOf(hz: Float) = (ln(hz / 20f) / ln(1000f)) * w
-            fun yOf(db: Float) = h * (1 - ((db - lo) / (hi - lo)).coerceIn(0f, 1f))
-            for (g in listOf(50f, 100f, 200f, 500f, 1000f, 2000f, 5000f, 10000f)) drawLine(grid, Offset(xOf(g), 0f), Offset(xOf(g), h))
-            val dec = release * MeterEngine.intervalMs / 1000f
-            val n = f.spectrum.size
-            for (i in 1 until n) {
-                val hz = i.toFloat() * sr / (n * 2)
-                val v = f.spectrum[i] + slope * log2(max(hz, 1f) / 1000f)
-                smooth[i] = if (v > smooth[i]) v else smooth[i] - dec
-                peak[i] = if (smooth[i] > peak[i]) smooth[i] else peak[i] - dec * 0.15f
-            }
-            // 每个像素列取该列覆盖频段的最大值（低频不足一个 bin 时线性插值）
-            val cols = w.toInt().coerceAtLeast(2)
-            val path = Path(); val holdPath = Path()
-            for (x in 0..cols) {
-                val f0 = 20f * 1000f.pow(x.toFloat() / cols); val f1 = 20f * 1000f.pow((x + 1).toFloat() / cols)
-                val b0 = f0 * n * 2 / sr; val b1 = f1 * n * 2 / sr
-                var v: Float; var pv: Float
-                if (b1 - b0 < 1f) {
-                    val i = b0.toInt().coerceIn(1, n - 2); val t = b0 - i
-                    v = smooth[i] + (smooth[i + 1] - smooth[i]) * t; pv = peak[i] + (peak[i + 1] - peak[i]) * t
-                } else {
-                    v = -200f; pv = -200f
-                    for (i in b0.toInt().coerceIn(1, n - 1)..b1.toInt().coerceIn(1, n - 1)) { v = max(v, smooth[i]); pv = max(pv, peak[i]) }
-                }
-                val y = yOf(v); val yp = yOf(pv)
-                if (x == 0) { path.moveTo(0f, y); holdPath.moveTo(0f, yp) } else { path.lineTo(x.toFloat(), y); holdPath.lineTo(x.toFloat(), yp) }
-            }
-            if (style == "fill") {
-                val fp = Path().apply { addPath(path); lineTo(w, h); lineTo(0f, h); close() }
-                drawPath(fp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(fillTop, fillTop.copy(alpha = 0f))))
-            }
-            drawPath(path, line, style = Stroke(1.4f))
-            if (hold) drawPath(holdPath, holdC, style = Stroke(1f))
-            hover?.let { hx -> drawLine(p.s.copy(alpha = .6f), Offset(hx, 0f), Offset(hx, h)) }
-        }
-        hover?.let { hx ->
-            // 悬停读数：频率 · 音高 · 电平
-            val hz = 20f * 1000f.pow((hx / wPx).coerceIn(0f, 1f))
-            val fr = MeterEngine.frame
-            val db = fr?.let { val i = (hz * it.spectrum.size * 2 / it.sampleRate).toInt().coerceIn(1, it.spectrum.size - 1); smooth[i] } ?: -120f
-            val tagMod = Modifier.align(Alignment.TopEnd).background(p.page.copy(alpha = .8f)).padding(horizontal = 4.dp)
-            T("${fmtHz(hz)} · ${noteOf(hz)} · ${db.roundToInt()} dB", 10, p.k, 600, mono = true, modifier = tagMod)
-        }
-    }
-}
+// ---------- Spectrum：见 MeterSpectrum.kt（柱状 / 曲线 / 倒影） ----------
 
 // ---------- Spectrogram：瀑布式频谱图（从右往左滚） ----------
 @Composable fun SpectrogramMeter(spec: MeterSpec, modifier: Modifier) {
