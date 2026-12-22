@@ -108,6 +108,8 @@ class DesktopPlat : PlatImpl {
         if (total > 0L) StorageStats(total, avail.coerceIn(0L, total)) else null
     }.getOrNull()
 
+    override fun appDataExtras(): List<File> = home.listFiles { f -> f.isFile && f.extension == "properties" }?.toList().orEmpty()
+
     override fun decodeImage(bytes: ByteArray, maxSide: Int): ImageBitmap? {
         val img = org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
         val m = maxOf(img.width, img.height)

@@ -1,0 +1,19 @@
+name: storage-shots (temp)
+on:
+  push:
+    branches: [claude/project-thread-3d0qv5]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - name: shots
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
+        run: chmod +x gradlew && ./gradlew ktlintCheck test --tests 'cc.catsuki.nekoplay.StorageAppViewTest' --tests 'cc.catsuki.nekoplay.StorageStatsTest' --tests 'cc.catsuki.nekoplay.I18nCoverageTest' --tests 'cc.catsuki.nekoplay.SettingsDedupeTest' --no-daemon
+      - name: dump
+        if: always()
+        run: for f in .shots/*.png; do echo "===BEGIN $(basename $f)"; base64 -w0 "$f"; echo; echo "===END"; done
