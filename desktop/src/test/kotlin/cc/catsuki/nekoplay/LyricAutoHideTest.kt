@@ -74,7 +74,7 @@ class LyricAutoHideTest {
         val q = listOf("雨后的街角" to "林间", "风停在海边" to "南岸乐队").mapIndexed { i, (n, a) -> Track("lh$i", n, a, "专辑", 214_000L, null) }
         val lines = listOf("街灯一盏一盏亮起来", "雨停在你走过的转角", "我把伞留在了门口", "等风把云吹散", "就能看见你说的那片海", "海风吹过旧码头",
             "船笛声慢慢走远", "你说夏天还会回来", "我在原地数着浪花", "一遍一遍", "直到天色变蓝", "街灯一盏一盏熄灭")
-            .mapIndexed { i, a -> LyricLine(i * 6_000L, a, null) }
+            .mapIndexed { i, a -> LyricLine(i * 6_000L, a, if (i % 3 == 1) "translation line ${i + 1}" else null) } // 有译文时 YT Music 才有翻译按钮
         LyricCache::class.java.getDeclaredMethod("put", String::class.java, List::class.java).apply { isAccessible = true }.invoke(LyricCache, "lh0", lines)
         val keep = Engine.state.value; val keepPos = Engine.position.value
         val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
