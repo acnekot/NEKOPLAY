@@ -171,6 +171,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         val avail = stat.availableBytes
         if (total > 0L) StorageStats(total, avail.coerceIn(0L, total)) else null
     }.getOrNull()
+    override fun appDataExtras(): List<File> = filesDir.parentFile?.let { listOf(File(it, "shared_prefs"), File(it, "databases")) }.orEmpty()
     override fun mediaScan(f: File) { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.absolutePath), null, null) }
     private val kvs = HashMap<String, KV>()
     override fun prefs(name: String): KV = kvs.getOrPut(name) { SpKV(ctx.getSharedPreferences(name, Context.MODE_PRIVATE)) }
