@@ -30,10 +30,13 @@ import kotlinx.coroutines.launch
 
 // ======================= 操作菜单（底部弹出） =======================
 @Composable fun ArtistPage(pg: Page.Artist) {
+    // 本地 / WebDAV 歌曲的歌手、空 id 没有歌手页
+    var gone by remember(pg.id) { mutableStateOf(!Plugins.isPlugin(pg.id) || pg.id == "0") }
+    if (gone) { ArtistGonePage(); return }
     val nav = LocalNav.current
     val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
-    val info by produceState<Artist?>(null, pg.id) { try { value = SourceApi.artist(pg.id) } catch (e: Exception) { err = e.message } }
+    val info by produceState<Artist?>(null, pg.id) { try { value = artistPageFetch(pg.id) } catch (e: Exception) { if (artistGone(e)) gone = true else err = e.message } }
     val albums by produceState<List<Album>>(emptyList(), pg.id) { runCatching { value = SourceApi.artistAlbums(pg.id) } }
     val mvs by produceState<List<Mv>>(emptyList(), pg.id) { runCatching { value = SourceApi.artistMvs(pg.id) } }
     val simi by produceState<List<Artist>>(emptyList(), pg.id) { if (SourceApi.loggedIn) runCatching { value = SourceApi.simiArtists(pg.id) } }
@@ -203,17 +206,18 @@ import kotlinx.coroutines.launch
     val canRecord = src?.has("playRecord") == true
     val canSubArtists = src?.has("subArtists") == true
     val canFollow = src?.has("followUser") == true
+    val (canFollows, canFans) = followListCaps(pg.uid)
     var err by remember(pg.uid) { mutableStateOf<String?>(null) }
     val u by produceState<User?>(null, pg.uid, canUser) {
         if (!canUser) {
             value = User(pg.uid, if (isMe) me.name else pg.name, if (isMe) me.avatar.ifEmpty { null } else null, null, "${src.name}未提供详细主页信息", 0, 0, 0, 0, false)
             return@produceState
         }
-        try { value = SourceApi.user(pg.uid) } catch (e: Exception) { err = e.message }
+        try { value = userPageFetch(pg.uid) } catch (e: Exception) { err = e.message }
     }
     val pls by produceState<List<Playlist>?>(null, pg.uid, canPls) {
         if (!canPls) { value = if (isMe) Store.playlists.value else emptyList(); return@produceState }
-        runCatching { value = SourceApi.userPlaylists(pg.uid) }.onFailure { value = if (isMe) Store.playlists.value else emptyList() }
+        runCatching { value = userPlsFetch(pg.uid) }.onFailure { value = if (isMe) Store.playlists.value else emptyList() }
     }
     val p = c
     val liked = pls?.firstOrNull { it.liked }
@@ -245,8 +249,15 @@ import kotlinx.coroutines.launch
                     if (canUser) {
                         Spacer(Modifier.height(16.dp))
                         Column(Modifier.topLine()) {
-                            Row { UStat("关注", two(u?.follows ?: 0), false, false); UStat("粉丝", two(u?.fans ?: 0), true, false) }
-                            Row { UStat("听歌", "${u?.listened ?: 0} 首", false, true); UStat("歌单", "${two(made.size)} 个", true, true) }
+                            val uname = u?.name ?: pg.name
+                            Row {
+                                UStat("关注", two(u?.follows ?: 0), false, false, if (canFollows) ({ nav.push(Page.Follows(pg.uid, uname, false, u?.follows ?: 0)) }) else null)
+                                UStat("粉丝", two(u?.fans ?: 0), true, false, if (canFans) ({ nav.push(Page.Follows(pg.uid, uname, true, u?.fans ?: 0)) }) else null)
+                            }
+                            Row {
+                                UStat("听歌", "${u?.listened ?: 0} 首", false, true)
+                                UStat("歌单", "${two(made.size)} 个", true, true, if (!pls.isNullOrEmpty()) ({ nav.push(Page.Playlists("user", pg.uid, if (isMe) "我的歌单" else "TA 的歌单")) }) else null)
+                            }
                         }
                     }
                 }
@@ -269,10 +280,16 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable private fun RowScope.UStat(k: String, v: String, left: Boolean, top: Boolean) {
+/** 主页上的一格数字；能点的（关注、粉丝、歌单）标签后面带个小箭头 */
+@Composable private fun RowScope.UStat(k: String, v: String, left: Boolean, top: Boolean, onClick: (() -> Unit)? = null) {
     val p = c
-    Column(Modifier.weight(1f).drawBehindLines(p.l2, left, top).padding(start = if (left) 16.dp else 0.dp, top = 12.dp, bottom = 12.dp)) {
-        T(k, 11, p.s, mono = true, ls = .08f); T(v, 24, mono = true)
+    Column(Modifier.weight(1f).drawBehindLines(p.l2, left, top).then(if (onClick != null) Modifier.press(onClick = onClick) else Modifier)
+        .padding(start = if (left) 16.dp else 0.dp, top = 12.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T(k, 11, p.s, mono = true, ls = .08f)
+            if (onClick != null) { Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 12.dp, p.s) }
+        }
+        T(v, 24, mono = true)
     }
 }
 
