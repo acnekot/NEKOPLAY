@@ -82,7 +82,8 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
 }
 
 /** 可选中的标签（chip 档）：32 高，选中时墨色底；筛选行、分段切换共用 */
-@Composable fun ChipBtn(label: String, on: Boolean, modifier: Modifier = Modifier, border: Boolean = true, onClick: () -> Unit) {
+/** [pad] 是左右内边距；[fit] 时（等宽格子里）字放不下先缩字号，不截成省略号 */
+@Composable fun ChipBtn(label: String, on: Boolean, modifier: Modifier = Modifier, border: Boolean = true, pad: Dp = Sz.CHIP_PAD, fit: Boolean = false, onClick: () -> Unit) {
     val p = c
     val bg = androidx.compose.animation.animateColorAsState(if (on) p.k else Color.Transparent, Motion.standard(), label = "chip")
     // 选中时文字轻放大 5%，和变色一起过渡（#101 统一风格时丢了，补回）
@@ -92,8 +93,10 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
         .then(if (skinShape != null) Modifier.clip(skinShape) else Modifier)
         .drawBehind { drawRect(bg.value) }
         .then(if (border) Modifier.nbf(1.dp, p.k) else Modifier)
-        .padding(horizontal = Sz.CHIP_PAD), contentAlignment = Alignment.Center) {
-        Box(Modifier.graphicsLayer { val sc = 1f + .05f * selA.value; scaleX = sc; scaleY = sc }) { T(trKnown(label), Fs.SUB, if (on) p.tagFg else p.k, 700, lines = 1) }
+        .padding(horizontal = pad), contentAlignment = Alignment.Center) {
+        Box(Modifier.graphicsLayer { val sc = 1f + .05f * selA.value; scaleX = sc; scaleY = sc }) {
+            T(trKnown(label), Fs.SUB, if (on) p.tagFg else p.k, 700, lines = 1, fitMin = if (fit) Fs.TAG - 1 else null)
+        }
     }
 }
 

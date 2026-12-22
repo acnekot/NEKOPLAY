@@ -62,13 +62,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // ---------------- 配色：和 Flutter 版 tokens 完全一致 ----------------
+/** [fitMin] 不为空时：放不下先把字号往下缩（最小到 fitMin），缩到底还放不下才出省略号 */
 @Composable fun T(text: String, size: Number = 15, color: Color = c.k, w: Int = 400, mono: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier,
-                  ls: Float = 0f, lh: Float = 0f, underline: Boolean = false, align: androidx.compose.ui.text.style.TextAlign? = null) {
+                  ls: Float = 0f, lh: Float = 0f, underline: Boolean = false, align: androidx.compose.ui.text.style.TextAlign? = null, fitMin: Number? = null) {
     val sz = if (size is Int) Fs.snap(size).toFloat() else size.toFloat()
     BasicText(text, modifier, TextStyle(color = color, fontSize = sz.sp, fontWeight = FontWeight(w), fontFamily = if (mono) Mono else Typo.family,
         letterSpacing = (ls * sz).sp, lineHeight = if (lh > 0) (sz * lh).sp else androidx.compose.ui.unit.TextUnit.Unspecified,
         textDecoration = if (underline) TextDecoration.Underline else null, textAlign = align ?: androidx.compose.ui.text.style.TextAlign.Unspecified),
-        maxLines = lines, overflow = TextOverflow.Ellipsis)
+        maxLines = lines, overflow = TextOverflow.Ellipsis,
+        autoSize = fitMin?.let { androidx.compose.foundation.text.TextAutoSize.StepBased(it.toFloat().sp, sz.sp, .5f.sp) })
 }
 
 /** 按下：变淡到 0.7，按钮再缩到 0.96；松手弹回（和 Flutter 版 Tap 一致） */
