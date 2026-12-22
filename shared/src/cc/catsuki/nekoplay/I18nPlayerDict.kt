@@ -12,6 +12,8 @@ internal object I18nPlayerDict {
         "歌词翻译字号" to "Lyric translation size",
         "只改译文，原文大小不变；拖到最左边是默认大小" to "Only changes the translation; the original lyrics keep their size. Drag all the way left for the default size",
         "正在通过 AirPlay 播放" to "Playing via AirPlay", "当前输出" to "Output", "歌词同步" to "Lyrics sync", "按系统补偿" to "System timing",
+        "正在通过蓝牙播放" to "Playing via Bluetooth", "正在通过耳机播放" to "Playing via headphones", "正在通过车载音响播放" to "Playing via car audio",
+        "本机扬声器" to "Phone speaker", "蓝牙设备" to "Bluetooth device", "有线耳机" to "Wired headphones", "车载音响" to "Car audio",
         "提前 0.1 秒" to "0.1s earlier", "推后 0.1 秒" to "0.1s later",
         "浅色" to "Light", "深色" to "Dark", "跟随系统，现在是深色" to "Following system (dark now)", "跟随系统，现在是浅色" to "Following system (light now)",
         "界面用浅色还是深色" to "Light or dark interface", "图片缓存" to "Image cache", "清空图片缓存" to "Clear image cache", "已用" to "Used",
@@ -19,7 +21,7 @@ internal object I18nPlayerDict {
         "下载、本地音乐、播放缓存、图片缓存" to "Downloads, local music, playback and image cache",
         "始终使用手机布局" to "Always use phone layout",
         "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局" to "Center the phone interface. Turn off to switch layouts automatically based on window width.",
-        "唱片" to "Vinyl", "主题布局" to "App Layout", "歌词布局" to "Lyrics Layout", "其他布局" to "Other Layout", "播放页按钮" to "Player buttons",
+        "唱片" to "Vinyl", "播放控件样式" to "Playback controls", "跟随播放页" to "Match player", "主题布局" to "App Layout", "歌词布局" to "Lyrics Layout", "其他布局" to "Other Layout", "播放页按钮" to "Player buttons",
         "主题布局、播放页布局、歌词布局、其他布局" to "App, player, lyrics and other layouts", "迷你播放条和底栏" to "Mini player and tab bar",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to
             "NEKOPLAY: three-button mini player, filled tab bar. Vinyl: one-line title, spinning record, ring progress button, tinted tab",
@@ -45,6 +47,10 @@ internal object I18nPlayerDict {
         "跳过" to "Skip", "已不喜欢" to "Disliked ", "撤销" to "Undo",
         "底部按钮" to "Bottom buttons", "必选" to "Required", "拿掉" to "Remove", "加到底栏" to "Add to bar",
         "底部最多放 5 个按钮" to "The bar holds up to 5 buttons", "「喜欢」放进底栏后，歌名右边的喜欢键就不显示了" to "With Like in the bar, the like button next to the title is hidden",
+        // 歌词来源（多音源歌词聚合和搜索）
+        "歌词来源" to "Lyrics source", "已换回歌曲自己的歌词" to "Switched back to this song's own lyrics", "已换成「%s」的歌词" to "Now using lyrics from %s",
+        "这首没有歌词" to "No lyrics for this one", "各个音源都没找到这首歌的歌词" to "None of your sources has lyrics for this song", "本地歌词" to "Local lyrics",
+        "没有搜到" to "No results", "逐字" to "Word sync", "歌名、歌手" to "Title, artist",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -57,6 +63,8 @@ internal object I18nPlayerDict {
         "歌词翻译字号" to "歌詞の翻訳の文字サイズ",
         "只改译文，原文大小不变；拖到最左边是默认大小" to "翻訳だけを変更し、原文のサイズは変わりません。左端までドラッグすると既定のサイズです",
         "正在通过 AirPlay 播放" to "AirPlay で再生中", "当前输出" to "出力先", "歌词同步" to "歌詞の同期", "按系统补偿" to "システムに合わせる",
+        "正在通过蓝牙播放" to "Bluetooth で再生中", "正在通过耳机播放" to "ヘッドホンで再生中", "正在通过车载音响播放" to "カーオーディオで再生中",
+        "本机扬声器" to "本体スピーカー", "蓝牙设备" to "Bluetooth デバイス", "有线耳机" to "有線ヘッドホン", "车载音响" to "カーオーディオ",
         "提前 0.1 秒" to "0.1 秒早く", "推后 0.1 秒" to "0.1 秒遅く",
         "浅色" to "ライト", "深色" to "ダーク", "跟随系统，现在是深色" to "システムに従う（現在ダーク）", "跟随系统，现在是浅色" to "システムに従う（現在ライト）",
         "界面用浅色还是深色" to "ライトかダークか", "图片缓存" to "画像キャッシュ", "清空图片缓存" to "画像キャッシュを削除", "已用" to "使用量",
@@ -64,7 +72,7 @@ internal object I18nPlayerDict {
         "下载、本地音乐、播放缓存、图片缓存" to "ダウンロード、ローカル音楽、再生・画像キャッシュ",
         "始终使用手机布局" to "常にスマホレイアウトを使用",
         "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局" to "スマホ画面を中央に表示します。オフにするとウィンドウ幅に応じて自動で切り替わります。",
-        "唱片" to "レコード", "主题布局" to "アプリのレイアウト", "歌词布局" to "歌詞のレイアウト", "其他布局" to "その他のレイアウト", "播放页按钮" to "再生画面のボタン",
+        "唱片" to "レコード", "播放控件样式" to "再生ボタンのスタイル", "跟随播放页" to "再生画面に合わせる", "主题布局" to "アプリのレイアウト", "歌词布局" to "歌詞のレイアウト", "其他布局" to "その他のレイアウト", "播放页按钮" to "再生画面のボタン",
         "主题布局、播放页布局、歌词布局、其他布局" to "アプリ・再生画面・歌詞・その他のレイアウト", "迷你播放条和底栏" to "ミニプレーヤーとタブバー",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to
             "NEKOPLAY：3 ボタンのミニプレーヤーと塗りつぶしタブ。レコード：1 行の曲名、回転するレコード、リング状の再生ボタン、選択中だけ色付け",
@@ -89,5 +97,8 @@ internal object I18nPlayerDict {
         "跳过" to "スキップ", "已不喜欢" to "好みじゃないにしました", "撤销" to "元に戻す",
         "底部按钮" to "下部のボタン", "必选" to "必須", "拿掉" to "外す", "加到底栏" to "バーに追加",
         "底部最多放 5 个按钮" to "バーに置けるのは 5 個までです", "「喜欢」放进底栏后，歌名右边的喜欢键就不显示了" to "「お気に入り」をバーに置くと、曲名の横のお気に入りボタンは表示されません",
+        "歌词来源" to "歌詞の提供元", "已换回歌曲自己的歌词" to "この曲の元の歌詞に戻しました", "已换成「%s」的歌词" to "%s の歌詞に切り替えました",
+        "这首没有歌词" to "この曲には歌詞がありません", "各个音源都没找到这首歌的歌词" to "どの音源にもこの曲の歌詞が見つかりません", "本地歌词" to "ローカルの歌詞",
+        "没有搜到" to "見つかりません", "逐字" to "単語同期", "歌名、歌手" to "曲名、アーティスト",
     )
 }

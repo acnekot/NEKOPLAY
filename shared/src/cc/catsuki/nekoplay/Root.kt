@@ -295,7 +295,6 @@ object Boot {
             }
             }
             SharedHeroHost()
-            CatWidgetLayer(hidden = (nav.player && !wide) || nav.queue, bottomGap = if (hasTrack) 150.dp else 90.dp)
             SkinLayersOverlay("global", 100f..399f)
             OnboardLayer(if (chrome != null) 60.dp else 0.dp)
             if (nav.menu) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { nav.menu = false } })

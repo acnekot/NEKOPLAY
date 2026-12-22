@@ -114,6 +114,7 @@ class FmPageTest {
         data class Shot(
             val tag: String, val pal: Pal, val look: Int, val fm: Boolean, val w: Int, val h: Int, val dens: Float,
             val drag: Offset? = null, val liked: Boolean = false, val undo: Boolean = false, val custom: Boolean = false,
+            val dial: Boolean = false,
         )
         val shots = listOf(
             Shot("phone-dark", Dark, 1, true, 412, 892, 2f),
@@ -129,6 +130,10 @@ class FmPageTest {
             Shot("phone-custom-dark", Dark, 1, true, 412, 892, 2f, custom = true),
             Shot("phone-custom-light", Light, 1, true, 412, 892, 2f, liked = true, custom = true),
             Shot("wide-custom-dark", Dark, 1, true, 1280, 800, 1.5f, custom = true),
+            // 电台模式拨轮：按住把手 → 往上推两档 → 松手吸附、换成「探索」→ 收起
+            Shot("phone-dial-dark", Dark, 1, true, 412, 892, 2f, custom = true, dial = true),
+            Shot("phone-dial-light", Light, 1, true, 412, 892, 2f, custom = true, dial = true),
+            Shot("wide-dial-dark", Dark, 1, true, 1280, 800, 1.5f, custom = true, dial = true),
         )
         val modes = listOf("推荐" to "DEFAULT", "熟悉" to "FAMILIAR", "探索" to "EXPLORE", "运动" to "SCENE_RCMD:EXERCISE", "专注" to "SCENE_RCMD:FOCUS", "夜晚" to "SCENE_RCMD:NIGHT_EMO")
             .map { (n, id) -> FmMode(id, n) }
@@ -160,8 +165,37 @@ class FmPageTest {
                         for (i in 1..6) { s.sendPointerEvent(PointerEventType.Move, from + step * (i * sh.dens), timeMillis = t, type = PointerType.Touch); s.pump(t, t); t += 16 }
                         s.pump(t, t + 200); t += 216
                     }
-                    val img = s.render(t * 1_000_000)
-                    dir?.let { File(it, "fm-${sh.tag}.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                    fun save(name: String) { val img = s.render(t * 1_000_000); dir?.let { File(it, "fm-$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) } }
+                    if (sh.dial) {
+                        Plat.prefs("ui").edit().remove("fm_mode_netease").apply()
+                        val dial = fmDialLast!!
+                        val item = 40f * sh.dens
+                        val from = dial.anchor.center
+                        save("${sh.tag}-0-closed")
+                        s.sendPointerEvent(PointerEventType.Press, from, timeMillis = t, type = PointerType.Touch)
+                        s.pump(t, t + 800); t += 816
+                        assertTrue(dial.open && dial.grabbed, "按住够久拨轮展开")
+                        save("${sh.tag}-1-hold")
+                        // 往上推：每帧 8px，推满两档
+                        var y = from.y
+                        var k = 0
+                        while (y > from.y - item * 2f) {
+                            y -= 8f; k++
+                            s.sendPointerEvent(PointerEventType.Move, Offset(from.x, y), timeMillis = t, type = PointerType.Touch); s.pump(t, t); t += 16
+                            if (k == (item / 8f).toInt() + 2) save("${sh.tag}-2-drag-one")
+                        }
+                        s.pump(t, t + 32); t += 48
+                        save("${sh.tag}-3-drag-two")
+                        assertEquals(2, dial.index, "推了两档")
+                        s.sendPointerEvent(PointerEventType.Release, Offset(from.x, y), timeMillis = t, type = PointerType.Touch)
+                        s.pump(t, t + 160); t += 176
+                        save("${sh.tag}-4-release")
+                        assertEquals("EXPLORE", FmModes.current, "松手换成第三档")
+                        s.pump(t, t + 900); t += 916
+                        assertFalse(dial.open, "换好后自动收起")
+                        save("${sh.tag}-5-closed")
+                        Plat.prefs("ui").edit().remove("fm_mode_netease").apply()
+                    } else save(sh.tag)
                 } finally { s.close() }
             }
         } finally {
