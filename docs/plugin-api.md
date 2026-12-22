@@ -202,7 +202,7 @@ nk.registerFeature({
 | `quality` | 音质（只在播放页「更多」） | `style` | 播放器样式（只在播放页「更多」） |
 | `sleep` | 定时关闭（只在播放页「更多」） | `playSettings` | 播放设置（只在播放页「更多」） |
 | `mix` | 混音过渡（只在播放页「更多」，有下一首且设备支持时） | `pinTop` | 置顶（只在歌单里长按） |
-| `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | | |
+| `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | `lyricSource` | 歌词来源（有音源插件时） |
 
 播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `artist` `album` `similar` `quality` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。长按菜单不变。
 
@@ -265,7 +265,7 @@ nk.registerFeature({
 |---|---|
 | `search(q, type, page)` | 按 `@search` 声明的类型分页搜索 |
 | `stream(id, quality)` | 返回 `{url, ext?, kbps?, level?, trial?, message?}` 或 `{error}` |
-| `lyric(id)` | 返回 `{lrc, tr?, yrc?}` |
+| `lyric(id)` | 返回 `{lrc, tr?, yrc?}`。曲目菜单「歌词来源」会用每个音源的 `search(q, 'track')` 找同一首歌（按歌名、歌手、时长打分），再调它的 `lyric`，所以实现了这两个、`@search` 里有 `track` 的音源都会出现在歌词来源里 |
 | `playlist(id)` / `album(id)` / `artist(id)` / `artistAlbums(id, page)` | 歌单、专辑、歌手详情。没有这位歌手（id 不存在、已下架）时 `artist(id)` 返回 `null`，本体显示「歌手不存在」页；网络出错照常抛错 |
 | `toplists()` / `newAlbums()` / `newSongs()` / `daily()` / `fm()` / `recPlaylists()` / `square(cat, page)` | 首页与发现模块 |
 | `historyDates()` / `historySongs(date)` | 历史日推（可选）：日期列表（`YYYY-MM-DD`）和那天的歌。实现了就会在每日推荐页出现「历史日推」 |

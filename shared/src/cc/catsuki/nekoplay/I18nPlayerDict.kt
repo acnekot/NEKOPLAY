@@ -45,6 +45,10 @@ internal object I18nPlayerDict {
         "跳过" to "Skip", "已不喜欢" to "Disliked ", "撤销" to "Undo",
         "底部按钮" to "Bottom buttons", "必选" to "Required", "拿掉" to "Remove", "加到底栏" to "Add to bar",
         "底部最多放 5 个按钮" to "The bar holds up to 5 buttons", "「喜欢」放进底栏后，歌名右边的喜欢键就不显示了" to "With Like in the bar, the like button next to the title is hidden",
+        // 歌词来源（多音源歌词聚合和搜索）
+        "歌词来源" to "Lyrics source", "已换回歌曲自己的歌词" to "Switched back to this song's own lyrics", "已换成「%s」的歌词" to "Now using lyrics from %s",
+        "这首没有歌词" to "No lyrics for this one", "各个音源都没找到这首歌的歌词" to "None of your sources has lyrics for this song", "本地歌词" to "Local lyrics",
+        "没有搜到" to "No results", "逐字" to "Word sync", "歌名、歌手" to "Title, artist",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -89,5 +93,8 @@ internal object I18nPlayerDict {
         "跳过" to "スキップ", "已不喜欢" to "好みじゃないにしました", "撤销" to "元に戻す",
         "底部按钮" to "下部のボタン", "必选" to "必須", "拿掉" to "外す", "加到底栏" to "バーに追加",
         "底部最多放 5 个按钮" to "バーに置けるのは 5 個までです", "「喜欢」放进底栏后，歌名右边的喜欢键就不显示了" to "「お気に入り」をバーに置くと、曲名の横のお気に入りボタンは表示されません",
+        "歌词来源" to "歌詞の提供元", "已换回歌曲自己的歌词" to "この曲の元の歌詞に戻しました", "已换成「%s」的歌词" to "%s の歌詞に切り替えました",
+        "这首没有歌词" to "この曲には歌詞がありません", "各个音源都没找到这首歌的歌词" to "どの音源にもこの曲の歌詞が見つかりません", "本地歌词" to "ローカルの歌詞",
+        "没有搜到" to "見つかりません", "逐字" to "単語同期", "歌名、歌手" to "曲名、アーティスト",
     )
 }

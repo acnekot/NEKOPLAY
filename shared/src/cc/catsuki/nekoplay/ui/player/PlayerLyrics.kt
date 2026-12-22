@@ -50,7 +50,12 @@ import kotlinx.coroutines.launch
     LaunchedEffect(id) {
         if (id == null) return@LaunchedEffect
         if (st.value == null) st.value = runCatching { LyricCache.get(id) }.getOrDefault(emptyList())
-        LyricCache.rev.collect { LyricCache.peek(id)?.let { if (it !== st.value) st.value = it } }
+        LyricCache.rev.collect {
+            val hit = LyricCache.peek(id)
+            if (hit != null) { if (hit !== st.value) st.value = hit; return@collect }
+            // 换了歌词来源：先显示加载中，再按新来源重新取
+            if (LyricCache.isDropped(id)) { st.value = null; st.value = runCatching { LyricCache.get(id) }.getOrDefault(emptyList()) }
+        }
     }
     return st
 }
