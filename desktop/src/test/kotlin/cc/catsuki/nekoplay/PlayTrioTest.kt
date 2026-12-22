@@ -17,7 +17,8 @@ import kotlin.test.assertEquals
 
 /** 播放控件样式：设置存得住、跟随时用播放页自己那套；五种播放页 × 五套播放键都画得出来（设了 SHOT_DIR 时出图） */
 class PlayTrioTest {
-    @AfterTest fun tearDown() { PlayerLayout.setCtrl(-1); PlayerLayout.setStyle(0) }
+    // 画过宽屏后 Screen.wide 会留成 true，后面按手机布局量位置的测试（PlayerSheetTest 等）就会错，这里收回
+    @AfterTest fun tearDown() { PlayerLayout.setCtrl(-1); PlayerLayout.setStyle(0); Screen.wide = false }
 
     @Test fun ctrlSavesAndFollows() {
         TestEnv.init()
@@ -45,7 +46,7 @@ class PlayTrioTest {
         val saved = Engine.state.value
         try {
             Engine.state.value = PlayState(q, 0)
-            for (wide in listOf(false, true)) for (host in if (wide) listOf(0) else PlayerLayout.STYLES.indices.toList()) for (ctl in PlayerLayout.STYLES.indices) {
+            for (wide in listOf(true, false)) for (host in if (wide) listOf(0) else PlayerLayout.STYLES.indices.toList()) for (ctl in PlayerLayout.STYLES.indices) {
                 Plat.impl = if (wide) real else phone
                 PlayerLayout.setStyle(host); PlayerLayout.setCtrl(ctl)
                 PlayerBus.openSeq.value = 0
