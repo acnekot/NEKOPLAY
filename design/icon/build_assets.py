@@ -1,8 +1,9 @@
-# 用 peek_cat.py 生成各平台图标：python3 build_assets.py（在 design/icon 下运行）
+# 用 peek_cat.py 生成各平台图标：python3 build_assets.py（在 design/icon 下运行，只需要 Pillow 和 numpy）
 import subprocess, os
 from PIL import Image
-R = "../.."; ARGS = ["2.38", "0", ".64", ".825"]
-run = lambda *a: subprocess.run(["python3", "peek_cat.py", *ARGS, *a], check=True)
+R = "../.."; SC, ANG, CHIN = "2.2", "0", ".92"
+# pad：四周多留的比例；安卓自适应前景用 .16，让猫头（含耳尖和下巴两角）整个落在圆形遮罩里
+run = lambda pad="0": subprocess.run(["python3", "peek_cat.py", SC, ANG, pad, CHIN], check=True)
 BG = (232, 229, 221, 255)
 
 # 1) 完整图标（圆角）+ 无圆角方图
@@ -15,11 +16,17 @@ pad = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0)); pad.alpha_composite(full.re
 pad.save(f"{R}/desktop/icons/icon.png"); pad.resize((256, 256), Image.LANCZOS).save(f"{R}/desktop/src/main/resources/icon.png")
 pad.save(f"{R}/desktop/icons/icon.ico", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
 pad.save(f"{R}/desktop/icons/icon.icns")
+# Windows 商店（MSIX）磁贴和 README 里用的图
+A = f"{R}/desktop/msix/Assets"
+for name, (w, h, n) in {"Square150x150Logo": (150, 150, 150), "Wide310x150Logo": (310, 150, 150), "StoreLogo": (50, 50, 50),
+                         "Square44x44Logo": (44, 44, 44), "Square44x44Logo.targetsize-44_altform-unplated": (44, 44, 44)}.items():
+    t = Image.new("RGBA", (w, h), (0, 0, 0, 0)); t.alpha_composite(pad.resize((n, n), Image.LANCZOS), ((w - n) // 2, (h - n) // 2)); t.save(f"{A}/{name}.png")
+full.save(f"{R}/docs/demo/icon.png")
 # iOS：不带圆角、不透明的方图（系统自己切圆角）
 square.convert("RGB").save(f"{R}/ios/iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
 
 # 2) 安卓自适应图标：前景多留一点边
-run(".05"); afg = Image.open("fg.png").convert("RGBA"); shape = Image.open("shape.png").convert("RGBA")
+run(".16"); afg = Image.open("fg.png").convert("RGBA"); shape = Image.open("shape.png").convert("RGBA")
 # 单色图标：只要黑色部分（眼睛留空）
 a = shape.split()[3]; dark = shape.convert("L").point(lambda v: 255 if v < 128 else 0)
 from PIL import ImageChops

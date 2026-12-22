@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.ListenSave
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SwitchRow
 import cc.catsuki.nekoplay.T
@@ -52,7 +53,7 @@ fun ListenSavePage() {
             }
         }
         item {
-            Column(Modifier.padding(top = 18.dp)) {
+            if (LocalRowSubs.current) Column(Modifier.padding(top = 18.dp)) {
                 T(
                     tr("开启后播放过程中缓存完的歌曲自动保存为本地文件，不会额外消耗流量。"),
                     12,

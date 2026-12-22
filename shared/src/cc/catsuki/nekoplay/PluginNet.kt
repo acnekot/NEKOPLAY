@@ -88,18 +88,20 @@ object PluginNet {
         }
     }
 
-    /** {url, method, headers{}, body(字符串), form{}, json(对象), redirect:false, binary:true, timeout(秒)} → {status, url, headers{小写名:[值]}, body | bodyBase64} */
+    /** {url, method, headers{}, body(字符串), bodyBase64(二进制请求体), form{}, json(对象), redirect:false, binary:true, timeout(秒)} → {status, url, headers{小写名:[值]}, body | bodyBase64} */
     @OptIn(ExperimentalEncodingApi::class)
     suspend fun http(s: JsSource, o: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         var url = o.getString("url")
         check(s, url)
         val hs = o.optJSONObject("headers") ?: JSONObject()
         val ctype = hs.optString("Content-Type").ifEmpty { hs.optString("content-type") }
-        var method = o.optString("method", "").uppercase().ifEmpty { if (o.has("body") || o.has("form") || o.has("json")) "POST" else "GET" }
+        var method = o.optString("method", "").uppercase().ifEmpty { if (o.has("body") || o.has("bodyBase64") || o.has("form") || o.has("json")) "POST" else "GET" }
         var body: RequestBody? = when {
             o.has("form") -> FormBody.Builder().apply { val f = o.getJSONObject("form"); f.keys().forEach { k -> add(k, f.optString(k)) } }.build()
             o.has("json") -> o.get("json").toString().toRequestBody("application/json".toMediaType())
             o.has("body") -> o.getString("body").toRequestBody((ctype.ifEmpty { "text/plain" }).toMediaType())
+            // 二进制请求体（上传图片这类）：插件传 base64，宿主解码后原样发出
+            o.has("bodyBase64") -> Base64.decode(o.getString("bodyBase64")).toRequestBody((ctype.ifEmpty { "application/octet-stream" }).toMediaType())
             method == "POST" || method == "PUT" || method == "PATCH" -> "".toRequestBody((ctype.ifEmpty { "application/x-www-form-urlencoded" }).toMediaType())
             else -> null
         }

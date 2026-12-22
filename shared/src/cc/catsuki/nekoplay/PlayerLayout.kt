@@ -177,14 +177,17 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
 @Composable fun PlayerLayoutPage() {
     val nav = LocalNav.current
     val p = c
-    var isPc by remember { mutableStateOf(Plat.isDesktop) }
+    // 0 手机 / 竖屏，1 PC 宽屏 / 横屏，2 私人 FM 底部按钮
+    var tab by remember { mutableIntStateOf(if (Plat.isDesktop) 1 else 0) }
+    val isPc = tab == 1
     LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp)) {
         item {
-            ChipRow(listOf(if (Plat.isDesktop) "手机 / 侧拉" else "竖屏", if (Plat.isDesktop) "PC 宽屏" else "横屏 / 平板"), if (isPc) 1 else 0) { isPc = it == 1 }
+            ChipRow(listOf(if (Plat.isDesktop) "手机 / 侧拉" else "竖屏", if (Plat.isDesktop) "PC 宽屏" else "横屏 / 平板", "私人 FM"), tab) { tab = it }
             Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { if (isPc) PcPreview() else PhonePreview() }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { when (tab) { 1 -> PcPreview(); 2 -> FmPreview(); else -> PhonePreview() } }
             Spacer(Modifier.height(6.dp))
         }
+        if (tab == 2) { fmDockItems(nav); return@LazyColumn }
         PlayerLayout.slots(isPc).forEach { (slot, label) ->
             val ks = if (slot == "hide") PlayerLayout.hidden(isPc) else PlayerLayout.keys(isPc, slot)
             item(key = "$isPc$slot") { Box(Modifier.padding(top = 18.dp, bottom = 6.dp)) { Tag(label.uppercase()) } }
@@ -253,5 +256,65 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
         Spacer(Modifier.width(6.dp))
         Column(Modifier.width(18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { PlayerLayout.keys(true, "side").forEach { Mini(it) } }
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { Bar(90.dp, 8.dp, .55f); repeat(6) { Bar((70 - it * 6).dp, 6.dp, .2f) } }
+    }
+}
+
+// ======================= 设置 → 播放页布局 → 私人 FM =======================
+/** 私人 FM 底部按钮：上面是底栏里的（可上下挪、可拿掉，播放键拿不掉），下面是没放进去的（点「加到底栏」） */
+private fun androidx.compose.foundation.lazy.LazyListScope.fmDockItems(nav: Nav) {
+    val shown = FmDockLayout.shown()
+    val hidden = FmDockLayout.hidden()
+    item(key = "fm-shown") { Box(Modifier.padding(top = 18.dp, bottom = 6.dp)) { Tag(tr("底部按钮").uppercase() + "  ${shown.size}/${FmDockLayout.MAX}") } }
+    shown.forEachIndexed { i, k ->
+        item(key = "fm-s-$k") {
+            val p = c
+            FmDockRow(k) {
+                Box(Modifier.size(40.dp).press { FmDockLayout.shift(k, -1) }, contentAlignment = Alignment.Center) { NIcon(NIcons.up, 16.dp, if (i > 0) p.k else p.s.copy(alpha = .4f)) }
+                Box(Modifier.size(40.dp).press { FmDockLayout.shift(k, 1) }, contentAlignment = Alignment.Center) { NIcon(NIcons.down, 16.dp, if (i < shown.size - 1) p.k else p.s.copy(alpha = .4f)) }
+                if (k == "play") T(tr("必选"), 13, p.s, modifier = Modifier.padding(horizontal = 8.dp))
+                else LinkBtn("拿掉", 13) { FmDockLayout.remove(k) }
+            }
+        }
+    }
+    item(key = "fm-hidden") { Box(Modifier.padding(top = 18.dp, bottom = 6.dp)) { Tag(tr("不显示").uppercase()) } }
+    if (hidden.isEmpty()) item(key = "fm-h-e") { T(tr("空"), 13, c.s, modifier = Modifier.padding(vertical = 8.dp)) }
+    hidden.forEach { k ->
+        item(key = "fm-h-$k") {
+            FmDockRow(k) { LinkBtn("加到底栏", 13) { if (!FmDockLayout.add(k)) nav.toast = tr("底部最多放 5 个按钮") } }
+        }
+    }
+    item(key = "fm-note") { T(tr("「喜欢」放进底栏后，歌名右边的喜欢键就不显示了"), 13, c.s, modifier = Modifier.padding(top = 14.dp)) }
+    item(key = "fm-reset") { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, c.bad) { FmDockLayout.reset(); nav.toast = "已恢复默认" } } }
+}
+
+@Composable private fun FmDockRow(k: String, actions: @Composable RowScope.() -> Unit) {
+    val b = FmDockLayout.btn(k)
+    Row(Modifier.fillMaxWidth().height(52.dp).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(b.icon, 14.dp) }
+        Spacer(Modifier.width(12.dp))
+        T(tr(b.name), 16, modifier = Modifier.weight(1f))
+        actions()
+    }
+}
+
+/** 预览：一块封面、歌名、进度，底下按顺序排的按钮，播放键是主色块 */
+@Composable private fun FmPreview() {
+    val p = c
+    Column(Modifier.width(170.dp).nbf(2.dp, p.k).padding(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Bar(30.dp, 6.dp, .5f); Spacer(Modifier.width(4.dp)); Box(Modifier.size(5.dp).background(p.bad)) }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth(.86f).aspectRatio(1f).background(p.k.copy(alpha = .12f)))
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Bar(80.dp, 8.dp, .5f); Spacer(Modifier.height(3.dp)); Bar(50.dp) }
+            if (FmDockLayout.titleHeart) Box(Modifier.size(16.dp).nbf(1.dp, p.k), contentAlignment = Alignment.Center) { NIcon(NIcons.heartLine, 10.dp) }
+        }
+        Spacer(Modifier.height(8.dp)); Bar(154.dp, 2.dp, .4f); Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().height(22.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            FmDockLayout.shown().forEach { k ->
+                if (k == "play") Box(Modifier.weight(1.5f).fillMaxHeight().background(p.p), contentAlignment = Alignment.Center) { NIcon(NIcons.play, 11.dp, Color.White) }
+                else Box(Modifier.weight(1f).fillMaxHeight().nbf(1.dp, p.k), contentAlignment = Alignment.Center) { NIcon(FmDockLayout.btn(k).icon, 11.dp) }
+            }
+        }
     }
 }

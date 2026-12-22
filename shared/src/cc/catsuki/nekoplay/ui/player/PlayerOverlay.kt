@@ -150,12 +150,14 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             else motion.rebound()
         }
         val wideP = Screen.wide; val coverOn = PlayerLayout.cover && !wideP; val ytmOn = PlayerLayout.ytm && !wideP; val spOn = PlayerLayout.spotify && !wideP
+        // 歌词页自动隐藏控件（设置 → 歌词，默认关）：手机在歌词页、宽屏整页都是歌词时，播放中几秒没碰就淡出控件（LyricChrome.kt）
+        val chrome = rememberLyricChrome(UiPref.lyricAutoHide && nav.player && t != null && st.playing && nav.comments == null && (nav.lyrics || wideP))
         val spScroll = if (spOn && t != null) rememberScrollState() else null
         // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动；YT Music 样式上划是拉开播放队列
         val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics && !ytmOn && !spOn
         val openCm: () -> Unit = { Now.state.value.current?.let { nav.comments = it } }
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
-        Box(Modifier.fillMaxSize().onSizeChanged { motion.height = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
+        Box(Modifier.fillMaxSize().lyricChromePoke(chrome).onSizeChanged { motion.height = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
             val dv = if (zoom && !sheet) motion.dragPx else 0f
             if (dv > 0.5f) {
                 val remain = (1f - dv / (size.height * 0.7f)).coerceIn(0f, 1f)
@@ -178,7 +180,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!coverOn && !ytmOn && !spOn) BgLayer()
             val artwork = if (zoom) t?.cover?.let { remember(it) { PlayerArtwork(it) } } else null
-            CompositionLocalProvider(LocalPlayerArtwork provides artwork, LocalPlayerLyrics provides lyrics) {
+            CompositionLocalProvider(LocalPlayerArtwork provides artwork, LocalPlayerLyrics provides lyrics, LocalLyricChrome provides chrome) {
             // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
@@ -232,7 +234,13 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     val discAngle = if (PlayerLayout.disc) rememberDiscAngle(st.playing) else null
                     // 歌词列
                     // 保留整块上划热区，切到歌词时才排版正文
-                    Box(Modifier.fillMaxWidth().height(with(d) { (free - 68 * dp).coerceAtLeast(0f).toDp() }).offset(y = 68.dp).skinNode("player.lyrics")
+                    // 控件自动隐藏时歌词往下长到控件原来的位置（只在布局阶段读进度）
+                    val lyExtra = ctrlH + stripH - bottomPad
+                    Box(Modifier.fillMaxWidth().layout { m, c ->
+                        val h = (free - 68 * dp + lyExtra * chrome.hide()).coerceAtLeast(0f).toInt()
+                        val pl = m.measure(c.copy(minHeight = h, maxHeight = h))
+                        layout(pl.width, h) { pl.place(0, 0) }
+                    }.offset(y = 68.dp).skinNode("player.lyrics")
                         .graphicsLayer { alpha = ((ltState.value - .7f) / .3f).coerceIn(0f, 1f).let { it * it } }
                         .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(swipeCm, catchAll = true, onOpen = openCm))) {
                         Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false }
@@ -299,7 +307,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     }) { T(t.title, 16, w = 800, lh = 1.25f, lines = 2, modifier = Modifier.press(onLong = { copy(t.title, "歌名") }) {}); T(t.artist, 13, p.s, lh = 1.3f, modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) }) }
                     PlayerMeterStrip(Modifier.align(Alignment.BottomCenter), ctrlH, free - nowTop - coverNow) { ltState.value } // 仪表带：在歌名和控制组之间居中
                     val bx = BtnCtx(t, st, showTr) { showTr = !showTr }
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(d) { ctrlH.toDp() }).skinNode("player.controls")) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(d) { ctrlH.toDp() }).skinNode("player.controls")
+                        .graphicsLayer { val h = chrome.hide(); alpha = 1f - h; translationY = h * 24.dp.toPx() }.lyricChromeGuard(chrome)) {
                         if (PlayerLayout.disc) DiscControls(t, st, bx)
                         else Controls(t, st) { SlotRow(false, "left", bx); Spacer(Modifier.weight(1f)); SlotRow(false, "right", bx) }
                     }
@@ -359,7 +368,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 }
                 Spacer(Modifier.height(10.dp))
                 val bottom = PlayerLayout.keys(true, "bottom")
-                Box(Modifier.fillMaxWidth().skinNode("player.controls")) {
+                val lyCh = LocalLyricChrome.current // 歌词页自动隐藏控件：宽屏整页都是歌词，没碰就淡出进度条和播放键
+                Box(Modifier.fillMaxWidth().skinNode("player.controls").graphicsLayer { alpha = 1f - (lyCh?.hide() ?: 0f) }.lyricChromeGuard(lyCh)) {
                     Controls(t, st, if (bottom.isEmpty()) null else ({ Spacer(Modifier.weight(1f)); SlotRow(true, "bottom", bx); Spacer(Modifier.weight(1f)) })) }
             }
             // 按钮竖栏：贴在封面区右边、和控制条底部对齐，往上排

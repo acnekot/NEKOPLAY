@@ -12,6 +12,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+/**
+ * 风格推荐这一页上次拿到的结果（同一天、同一个账号）：在「默认推荐 / 风格推荐」之间来回切时直接显示，
+ * 不再先闪一下「选择风格」和 LOADING、再整列表重新入场
+ */
+private object StyleCache {
+    var key: String? = null
+    var groups: List<StyleGroup>? = null
+    var songs: List<Track>? = null
+    var picked: StylePick? = null
+    fun keyNow(): String {
+        val main = Plugins.main()?.id.orEmpty()
+        return main + "|" + PluginStore.accounts.value[main].orEmpty().hashCode() + "|" + Stats.today()
+    }
+    /** 拿这次的缓存；换了天或账号就清掉 */
+    fun take(k: String): StyleCache { if (key != k) { key = k; groups = null; songs = null; picked = null }; return this }
+}
+
 /** 风格推荐最多选几个标签（和网易云 App 一样） */
 const val STYLE_MAX_TAGS = 5
 
@@ -25,16 +42,26 @@ const val STYLE_MAX_TAGS = 5
     val p = c
     val st by Now.state.collectAsState()
     val scope = rememberCoroutineScope()
+    val ck = remember { StyleCache.keyNow() }
+    val cache = remember { StyleCache.take(ck) }
     var rev by remember { mutableIntStateOf(0) }
-    var groups by remember { mutableStateOf<List<StyleGroup>?>(null) }
-    var songs by remember { mutableStateOf<List<Track>?>(null) }
-    var picked by remember { mutableStateOf<StylePick?>(null) }
+    var groups by remember { mutableStateOf(cache.groups) }
+    var songs by remember { mutableStateOf(cache.songs) }
+    var picked by remember { mutableStateOf(cache.picked) }
     var err by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { try { groups = SourceApi.dailyStyles() } catch (e: Exception) { err = e.message; groups = emptyList() } }
+    LaunchedEffect(Unit) {
+        if (groups != null) return@LaunchedEffect
+        try { val g = SourceApi.dailyStyles(); groups = g; StyleCache.take(ck).groups = g } catch (e: Exception) { err = e.message; groups = emptyList() }
+    }
     LaunchedEffect(rev) {
+        // 第一次进来有今天的缓存就直接用；确认了新风格（rev 变了）才重新拿
+        if (rev == 0 && songs != null) return@LaunchedEffect
         songs = null
-        try { val (l, pk) = SourceApi.dailyStyleSongs(); songs = l; picked = pk; err = null } catch (e: Exception) { err = e.message; songs = emptyList() }
+        try {
+            val (l, pk) = SourceApi.dailyStyleSongs(); songs = l; picked = pk; err = null
+            StyleCache.take(ck).also { it.songs = l; it.picked = pk }
+        } catch (e: Exception) { err = e.message; songs = emptyList() }
     }
     // 还没选过风格：直接打开选择面板
     LaunchedEffect(songs, picked) { if (songs != null && picked == null && err == null) open = true }
@@ -59,7 +86,8 @@ const val STYLE_MAX_TAGS = 5
                 val gs = groups.orEmpty()
                 if (open && gs.isNotEmpty()) StylePanel(gs, picked, onCancel = { open = false }) { g, tags ->
                     scope.launch {
-                        try { SourceApi.setDailyStyle(g, tags); open = false; rev++ }
+                        // 保存成功马上把上面那一条换成新选的风格，不用等歌单拿回来才变
+                        try { SourceApi.setDailyStyle(g, tags); picked = StylePick(g, tags); open = false; rev++ }
                         catch (e: Exception) { nav.toast = tr("保存失败：") + e.message }
                     }
                 }
@@ -78,7 +106,7 @@ const val STYLE_MAX_TAGS = 5
 }
 
 /** 风格选择面板：组标签 + 四列标签格 + 取消 / 确认 */
-@Composable private fun StylePanel(groups: List<StyleGroup>, picked: StylePick?, onCancel: () -> Unit, onOk: (String, List<String>) -> Unit) {
+@Composable internal fun StylePanel(groups: List<StyleGroup>, picked: StylePick?, onCancel: () -> Unit, onOk: (String, List<String>) -> Unit) {
     val nav = LocalNav.current
     val p = c
     var gi by remember(groups, picked) { mutableIntStateOf(groups.indexOfFirst { it.id == picked?.group }.coerceAtLeast(0)) }
@@ -96,7 +124,8 @@ const val STYLE_MAX_TAGS = 5
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (id, name) ->
                     val on = selGroup == g.id && id in sel
-                    ChipBtn(name, on, Modifier.weight(1f)) {
+                    // 四列等宽格子：左右只留 6dp，「嘻哈/说唱」「华语流行」这类长名字放得下；再长就缩字号，不出省略号
+                    ChipBtn(name, on, Modifier.weight(1f), pad = 6.dp, fit = true) {
                         when {
                             selGroup != g.id -> { selGroup = g.id; sel = listOf(id) }
                             on -> sel = sel - id
@@ -129,6 +158,15 @@ const val STYLE_MAX_TAGS = 5
         }
     }
 }
+
+/**
+ * 每日推荐的「默认推荐 / 风格推荐」两个标签页：切换时只换下面的内容，顶部返回栏和标签条位置不变。
+ * 以前按进新页面那样整页横滑，两页一样的标签条会跟着左右晃一下
+ */
+fun Page?.isDailyTab() = this == Page.DailyStyle || (this is Page.Detail && kind == "daily")
+
+/** 两页之间是不是「默认推荐 ↔ 风格推荐」切换（只淡入淡出，不横滑） */
+fun dailyTabSwap(from: Page?, to: Page?) = from != to && from.isDailyTab() && to.isDailyTab()
 
 /** 每日推荐页能不能进「历史日推」（音源支持、已登录时才有） */
 fun dailyHistoryOn() = SourceApi.loggedIn && HomeSrc.has("historyDates")

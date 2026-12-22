@@ -15,7 +15,11 @@ import java.io.File
  * 本地歌单的 id 是「lpl:编号」。
  */
 object LocalLib {
-    class LocalList(val id: String, val name: String, val tracks: List<Track>, val created: Long)
+    /** cover：自己选的封面（本机图片文件地址），null 时用第一首歌的封面；desc：简介 */
+    data class LocalList(val id: String, val name: String, val tracks: List<Track>, val created: Long, val cover: String? = null, val desc: String = "") {
+        /** 歌单卡片和详情页显示的封面；备份恢复到别的设备时自选封面的文件可能不在，退回第一首歌的封面 */
+        val shownCover get() = cover?.takeIf { runCatching { File(java.net.URI(it)).exists() }.getOrDefault(false) } ?: tracks.firstOrNull { it.cover != null }?.cover
+    }
 
     val liked = MutableStateFlow<List<Track>>(emptyList())
     val lists = MutableStateFlow<List<LocalList>>(emptyList())
@@ -27,7 +31,9 @@ object LocalLib {
             if (!file.exists()) return
             val o = JSONObject(file.readText())
             liked.value = tracks(o.optJSONArray("liked"))
-            lists.value = o.optJSONArray("lists")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { LocalList(it.getString("id"), it.optString("name"), tracks(it.optJSONArray("tracks")), it.optLong("at")) } } ?: emptyList()
+            lists.value = o.optJSONArray("lists")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map {
+                LocalList(it.getString("id"), it.optString("name"), tracks(it.optJSONArray("tracks")), it.optLong("at"), it.optString("cover").ifEmpty { null }, it.optString("desc"))
+            } } ?: emptyList()
         }.logFailure("LocalLib.load")
     }
     private fun tracks(a: JSONArray?) = a?.let { (0 until it.length()).map { i -> Track.fromJson(it.getJSONObject(i)) } } ?: emptyList()
@@ -35,7 +41,7 @@ object LocalLib {
         val favorites = liked.value.map(ids::track)
         val next = lists.value.map { l ->
             val tracks = l.tracks.map(ids::track)
-            if (tracks == l.tracks) l else LocalList(l.id, l.name, tracks, l.created)
+            if (tracks == l.tracks) l else l.copy(tracks = tracks)
         }
         if (favorites == liked.value && next == lists.value) return
         liked.value = favorites; lists.value = next; save(immediate = true)
@@ -43,7 +49,8 @@ object LocalLib {
 
     private fun save(immediate: Boolean = false) {
         val o = JSONObject().put("liked", JSONArray(liked.value.map { it.toJson() }))
-            .put("lists", JSONArray(lists.value.map { JSONObject().put("id", it.id).put("name", it.name).put("at", it.created).put("tracks", JSONArray(it.tracks.map { t -> t.toJson() })) }))
+            .put("lists", JSONArray(lists.value.map { JSONObject().put("id", it.id).put("name", it.name).put("at", it.created).put("cover", it.cover ?: "").put("desc", it.desc)
+                .put("tracks", JSONArray(it.tracks.map { t -> t.toJson() })) }))
         // 每次保存不取消上一次，几个协程的完成顺序不定：按版本号只落盘最新的那份
         val v = nextWriteVersion()
         val write = { runCatching { file.writeTextAtomicIfNewer(v, o.toString()) }.logFailure("LocalLib.save") }
@@ -66,21 +73,40 @@ object LocalLib {
         val l = LocalList("lpl:" + System.currentTimeMillis().toString(36), name, emptyList(), System.currentTimeMillis())
         lists.value = lists.value + l; save(); return l
     }
-    fun rename(id: String, name: String) { lists.value = lists.value.map { if (it.id == id) LocalList(it.id, name, it.tracks, it.created) else it }; save() }
-    fun delete(id: String) { lists.value = lists.value.filter { it.id != id }; save() }
+    fun rename(id: String, name: String) = edit(id) { it.copy(name = name) }
+    /** 编辑歌单：名称和简介 */
+    fun update(id: String, name: String, desc: String) = edit(id) { it.copy(name = name, desc = desc) }
+    /** 换封面：bytes 为 null 时恢复成第一首歌的封面。图片缩到长边 800 存成 jpg，每次换一个文件名，免得图片缓存还显示旧图 */
+    fun setCover(id: String, bytes: ByteArray?) {
+        val old = get(id)?.cover ?: if (bytes == null) return else null
+        val uri = bytes?.let {
+            val img = Plat.impl.decodeImage(it, 800) ?: throw IllegalArgumentException("读不了这张图片")
+            val f = File(coverDir(), "${id.substringAfter(':')}_${System.currentTimeMillis().toString(36)}.jpg")
+            Plat.impl.saveJpeg(img, f)
+            f.toURI().toString()
+        }
+        edit(id) { it.copy(cover = uri) }
+        old?.let { dropCover(it) }
+    }
+    private fun coverDir() = File(Plat.impl.filesDir, "playlist_covers").apply { mkdirs() }
+    private fun dropCover(uri: String) { runCatching { val f = File(java.net.URI(uri)); if (f.parentFile == coverDir()) f.delete() } }
+    fun delete(id: String) { get(id)?.cover?.let { dropCover(it) }; lists.value = lists.value.filter { it.id != id }; save() }
+    private inline fun edit(id: String, f: (LocalList) -> LocalList) { lists.value = lists.value.map { if (it.id == id) f(it) else it }; save() }
     /** 加歌：已经在里面的跳过；返回加进去几首 */
     fun add(id: String, ts: List<Track>): Int {
         var n = 0
-        lists.value = lists.value.map { l -> if (l.id != id) l else { val have = l.tracks.map { it.id }.toSet(); val add = ts.filter { it.id !in have }; n = add.size; LocalList(l.id, l.name, l.tracks + add, l.created) } }
+        lists.value = lists.value.map { l ->
+            if (l.id != id) l else { val have = l.tracks.map { it.id }.toSet(); val add = ts.filter { it.id !in have }; n = add.size; l.copy(tracks = l.tracks + add) }
+        }
         save(); return n
     }
-    fun remove(id: String, trackId: String) { lists.value = lists.value.map { l -> if (l.id != id) l else LocalList(l.id, l.name, l.tracks.filter { it.id != trackId }, l.created) }; save() }
+    fun remove(id: String, trackId: String) { lists.value = lists.value.map { l -> if (l.id != id) l else l.copy(tracks = l.tracks.filter { it.id != trackId }) }; save() }
     fun removeMany(id: String, trackIds: Set<String>) {
         if (trackIds.isEmpty()) return
         if (id == "llike") {
             liked.value = liked.value.filter { it.id !in trackIds }
         } else {
-            lists.value = lists.value.map { l -> if (l.id != id) l else LocalList(l.id, l.name, l.tracks.filter { it.id !in trackIds }, l.created) }
+            lists.value = lists.value.map { l -> if (l.id != id) l else l.copy(tracks = l.tracks.filter { it.id !in trackIds }) }
         }
         save()
     }
@@ -91,7 +117,7 @@ object LocalLib {
             return src.filter { it.id !in set } + trackIds.mapNotNull { byId[it] }
         }
         if (id == "llike") liked.value = arrange(liked.value)
-        else lists.value = lists.value.map { l -> if (l.id != id) l else LocalList(l.id, l.name, arrange(l.tracks), l.created) }
+        else lists.value = lists.value.map { l -> if (l.id != id) l else l.copy(tracks = arrange(l.tracks)) }
         save()
     }
     fun pinTop(id: String, trackId: String) {
@@ -101,5 +127,5 @@ object LocalLib {
     }
 
     /** 给界面用的歌单卡片 */
-    fun asPlaylists() = lists.value.map { Playlist(it.id, it.name, it.tracks.size, it.tracks.firstOrNull { t -> t.cover != null }?.cover, false, true) }
+    fun asPlaylists() = lists.value.map { Playlist(it.id, it.name, it.tracks.size, it.shownCover, false, true, it.desc) }
 }
