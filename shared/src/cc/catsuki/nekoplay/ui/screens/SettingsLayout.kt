@@ -62,6 +62,14 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
     item { CommentBgSettings() }
     item { CommentEnterSettings() }
 
+    item { Group(tr("歌曲列表")) }
+    item {
+        SetLine("VIP 标识位置", null) {
+            ChipRow(listOf("歌名后", "歌手前", "行尾", "不显示").map { tr(it) }, UiPref.vipPos) { UiPref.vipPos = it; UiPref.save() }
+        }
+    }
+    item { SwitchRow("歌单显示序号", null, UiPref.trackNum) { UiPref.trackNum = it; UiPref.save() } }
+
     item { Group(tr("其他布局")) }
     item { NavRow("首页布局", "调整首页模块的顺序，或关掉不需要的", "${HomeLayout.visible.size}/${HomeLayout.ALL.size}") { nav.push(Page.HomeLayout) } }
     if (HomeSrc.options.size > 1) item {

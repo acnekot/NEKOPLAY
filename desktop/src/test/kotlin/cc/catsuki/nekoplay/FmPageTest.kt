@@ -21,8 +21,10 @@ import java.io.File
 import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-/** 私人 FM：松手手势判定；手机深浅色 / 线框主题 / 拖动中 / 撤销条 / 未开播、宽屏几种画面能画出来（设了 SHOT_DIR 时存图） */
+/** 私人 FM：松手手势判定、底部按钮布局、光晕渐变；手机深浅色 / 线框主题 / 拖动中 / 撤销条 / 未开播 / 自定义底栏 + 电台模式、宽屏几种画面能画出来（设了 SHOT_DIR 时存图） */
 class FmPageTest {
     @Test fun swipeDecision() {
         val card = 400f
@@ -35,6 +37,41 @@ class FmPageTest {
         assertEquals(FmSwipe.TRASH, fmSwipeOf(0f, 40f, 0f, 1500f, card), "快速下甩也算不喜欢")
         assertEquals(FmSwipe.NONE, fmSwipeOf(0f, -200f, 0f, -3000f, card), "往上推不触发")
         assertEquals(FmSwipe.NONE, fmSwipeOf(-5f, 0f, -3000f, 0f, card), "只是轻碰一下不算甩")
+    }
+
+    @Test fun dockLayout() {
+        TestEnv.init()
+        assertEquals(null, FmDockLayout.dec(null))
+        assertEquals(null, FmDockLayout.dec("bogus,,"))
+        assertEquals(listOf("next", "trash", "play"), FmDockLayout.dec("next,trash"), "播放键拿不掉：存的串里没有就补回去")
+        assertEquals(listOf("prev", "play", "next"), FmDockLayout.dec("prev,play,prev,next"), "重复的去掉")
+        assertEquals(5, FmDockLayout.dec("prev,trash,next,like,comment,more,play")!!.size, "超出的截掉，播放键留着")
+        assertTrue("play" in FmDockLayout.dec("prev,trash,next,like,comment,more,play")!!)
+        FmDockLayout.reset()
+        assertEquals(FmDockLayout.DEF, FmDockLayout.shown())
+        assertTrue(FmDockLayout.titleHeart)
+        assertTrue(FmDockLayout.add("like")); assertFalse(FmDockLayout.titleHeart, "喜欢放进底栏后歌名旁边不再放")
+        assertFalse(FmDockLayout.add("more"), "最多 5 个")
+        FmDockLayout.remove("play"); assertTrue("play" in FmDockLayout.shown(), "播放键拿不掉")
+        FmDockLayout.shift("like", -10); FmDockLayout.shift("like", -1)
+        assertEquals(listOf("prev", "trash", "play", "like", "next"), FmDockLayout.shown())
+        FmDockLayout.load(); assertEquals(listOf("prev", "trash", "play", "like", "next"), FmDockLayout.shown(), "存下来再读回来一样")
+        FmDockLayout.reset()
+    }
+
+    @Test fun glowFadesSmoothly() {
+        val st = fmGlowStops(.55f)
+        assertEquals(0f, st.first().first); assertEquals(0f, st.first().second, 1e-4f, "最顶上完全透明，不在返回栏下沿切出硬边")
+        assertEquals(0f, st.last().second, 1e-4f, "末端完全透明")
+        val up = st.filter { it.first <= FM_GLOW_IN }; val down = st.filter { it.first >= FM_GLOW_IN }
+        assertEquals(.55f, up.last().second, 1e-4f, "到峰值")
+        up.zipWithNext().forEach { (a, b) -> assertTrue(b.first > a.first && b.second >= a.second, "往下先变浓：$a → $b") }
+        down.zipWithNext().forEach { (a, b) -> assertTrue(b.first > a.first && b.second <= a.second, "过了峰值一路变淡：$a → $b") }
+        // smoothstep：开头和结尾两段斜率都小，中间最陡，不会在结尾处拐出一条色带
+        val drops = down.zipWithNext { a, b -> a.second - b.second }
+        assertTrue(drops.last() < drops[drops.size / 2] && drops.first() < drops[drops.size / 2])
+        assertEquals(0f, fmDimOf(0f)); assertEquals(.4f, fmDimOf(1f), 1e-4f)
+        assertTrue(fmDimOf(2f) > fmDimOf(1f) && fmDimOf(2f) <= .7f)
     }
 
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {
@@ -74,7 +111,10 @@ class FmPageTest {
         val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
         Engine.position.value = 71_000L
-        data class Shot(val tag: String, val pal: Pal, val look: Int, val fm: Boolean, val w: Int, val h: Int, val dens: Float, val drag: Offset? = null, val liked: Boolean = false, val undo: Boolean = false)
+        data class Shot(
+            val tag: String, val pal: Pal, val look: Int, val fm: Boolean, val w: Int, val h: Int, val dens: Float,
+            val drag: Offset? = null, val liked: Boolean = false, val undo: Boolean = false, val custom: Boolean = false,
+        )
         val shots = listOf(
             Shot("phone-dark", Dark, 1, true, 412, 892, 2f),
             Shot("phone-light", Light, 1, true, 412, 892, 2f, liked = true),
@@ -85,10 +125,18 @@ class FmPageTest {
             Shot("phone-undo", Dark, 1, true, 412, 892, 2f, undo = true),
             Shot("phone-start", Light, 1, false, 412, 892, 2f),
             Shot("wide-dark", Dark, 1, true, 1280, 800, 1.5f),
+            // 底栏改成 上一首 / 喜欢 / 播放 / 下一首 / 更多，并且插件给了电台模式
+            Shot("phone-custom-dark", Dark, 1, true, 412, 892, 2f, custom = true),
+            Shot("phone-custom-light", Light, 1, true, 412, 892, 2f, liked = true, custom = true),
+            Shot("wide-custom-dark", Dark, 1, true, 1280, 800, 1.5f, custom = true),
         )
+        val modes = listOf("推荐" to "DEFAULT", "熟悉" to "FAMILIAR", "探索" to "EXPLORE", "运动" to "SCENE_RCMD:EXERCISE", "专注" to "SCENE_RCMD:FOCUS", "夜晚" to "SCENE_RCMD:NIGHT_EMO")
+            .map { (n, id) -> FmMode(id, n) }
         try {
             for (sh in shots) {
                 Look.style = sh.look
+                FmDockLayout.reset()
+                if (sh.custom) { FmDockLayout.remove("trash"); FmDockLayout.add("like"); FmDockLayout.shift("like", -1); FmDockLayout.shift("like", -1); FmDockLayout.add("more") }
                 Store.likedIds.value = if (sh.liked) setOf("fm1") else emptySet()
                 // 撤销条：假装刚把上一首（index 0）标了不喜欢
                 FmTrash.pending.value = if (sh.undo) q[0] else null
@@ -100,7 +148,10 @@ class FmPageTest {
                     }
                 }
                 try {
-                    s.pump(0, 1_600)
+                    // 进页面时会去问插件有没有电台模式（测试里没有插件，会读成空的），读完再塞假的进去
+                    s.pump(0, 400)
+                    if (sh.custom) { FmModes.pid = "netease"; FmModes.list = modes } else { FmModes.pid = null; FmModes.list = emptyList() }
+                    s.pump(416, 1_600)
                     var t = 1_616L
                     sh.drag?.let { step ->
                         // 手指按在封面中间，往一个方向拖一段不松手，画出提示章
@@ -114,7 +165,7 @@ class FmPageTest {
                 } finally { s.close() }
             }
         } finally {
-            srv.stop(0); FmTrash.pending.value = null; TestEnv.init(); I18n.set(keepLang); Look.style = keepLook
+            srv.stop(0); FmTrash.pending.value = null; FmDockLayout.reset(); FmModes.pid = null; FmModes.list = emptyList(); TestEnv.init(); I18n.set(keepLang); Look.style = keepLook
             Engine.state.value = keep; Engine.position.value = keepPos; Store.likedIds.value = keepLiked
         }
     }

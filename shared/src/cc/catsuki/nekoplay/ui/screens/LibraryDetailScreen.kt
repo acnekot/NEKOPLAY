@@ -377,7 +377,7 @@ import kotlin.math.roundToInt
             }, contentType = { "track" }) { row ->
                 val i = hitIdx?.get(row) ?: row
                 val t = list[i]
-                TrackRow(t, st.current?.id == t.id, scrollState = dls, onLong = {
+                TrackRow(t, st.current?.id == t.id, scrollState = dls, num = i + 1, numDigits = list.size.toString().length, onLong = {
                     trackActions(nav, t, if (mine) p.id else null, onPinTop = { playlistPinTop(nav, p, t, list) }, onManage = { manageFrom = t.id })
                 }) { Ctl.playList(list, i) }
             }
