@@ -70,9 +70,10 @@ class PlaylistEditTest {
             assertFalse(cover2 == cover); assertFalse(file.exists(), "旧封面文件删掉")
 
             // 存盘再读回来：名称、简介、封面都在（存盘在后台协程里，等它写完）
+            // Windows 上后台写文件时读会被占用，读不到就过一会儿再读
             val until = System.currentTimeMillis() + 5_000
-            while (cover2 !in LocalLib.dump() && System.currentTimeMillis() < until) Thread.sleep(20)
-            LocalLib.load()
+            while (runCatching { cover2 !in LocalLib.dump() }.getOrDefault(true) && System.currentTimeMillis() < until) Thread.sleep(20)
+            do { LocalLib.load(); if (LocalLib.get(l.id)?.cover == cover2) break; Thread.sleep(20) } while (System.currentTimeMillis() < until)
             assertEquals("开车听的", LocalLib.get(l.id)!!.desc)
             assertEquals(cover2, LocalLib.get(l.id)!!.cover)
 
