@@ -54,6 +54,7 @@ import kotlin.math.roundToInt
 
 // ======================= 主页 =======================
 @Composable fun HomePage() {
+    if (ThemedHome()) return
     val nav = LocalNav.current
     val st by Now.state.collectAsState()
     val daily by Store.daily.collectAsState()

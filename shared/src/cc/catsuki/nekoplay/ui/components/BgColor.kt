@@ -14,6 +14,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** 自定义背景总开关（背景色和背景图片一起）：关掉回到主题默认背景，设过的颜色和图片都留着 */
+object CustomBg {
+    var on by mutableStateOf(true)
+    fun load() { on = Plat.prefs("ui").getBoolean("custom_bg_on", true) }
+    fun set(v: Boolean) { on = v; Plat.prefs("ui").edit().putBoolean("custom_bg_on", v).apply() }
+}
+
 /**
  * 全局背景色：深色、浅色模式各存一个底色（null = 用默认配色）。
  * 在配色这一层换掉页面、栏位、卡片、弹窗、占位块，所以所有页面和各播放页样式都跟着变；
@@ -27,8 +34,11 @@ object BgColor {
     val DARK_PRESETS = listOf("#000000", "#141416", "#11141C", "#1F242B", "#171624", "#181C18", "#20171B")
 
     fun of(dark: Boolean): Int? = if (dark) this.dark else light
+    /** 实际生效的底色：自定义背景总开关关着时不用（存的值留着，打开就回来） */
+    fun active(dark: Boolean): Int? = if (CustomBg.on) of(dark) else null
 
     fun load() {
+        CustomBg.load()
         val kv = Plat.prefs("ui")
         light = parse(kv.getString("bgLight", "") ?: "")
         dark = parse(kv.getString("bgDark", "") ?: "")
@@ -45,7 +55,7 @@ object BgColor {
     fun reset() { set(false, null); set(true, null) }
 
     /** 当前配色按对应模式的自定义底色改写；没设就原样返回 */
-    fun apply(base: Pal): Pal = of(base.dark)?.let { derive(base, it) } ?: base
+    fun apply(base: Pal): Pal = active(base.dark)?.let { derive(base, it) } ?: base
 
     /**
      * 纯计算：一个底色 → 页面、栏位、卡片、弹窗、占位块。

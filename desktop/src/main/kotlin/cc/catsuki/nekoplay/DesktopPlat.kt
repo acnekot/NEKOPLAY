@@ -150,6 +150,12 @@ class DesktopPlat : PlatImpl {
         return { open = true }
     }
 
+    override fun fontFrom(file: File): FontFamily? = runCatching {
+        val b = file.readBytes()
+        // 身份带上内容哈希：换了一个字体文件时 Skia 不会拿缓存里的旧字体
+        FontFamily(Font("nekoplay-custom-" + b.contentHashCode(), b))
+    }.getOrNull()
+
     @Composable override fun filePicker(onPick: (ByteArray) -> Unit): (() -> Unit)? = {
         val d = java.awt.FileDialog(null as java.awt.Frame?, "选择文件", java.awt.FileDialog.LOAD); d.isVisible = true
         if (d.file != null) onPick(File(d.directory, d.file).readBytes())

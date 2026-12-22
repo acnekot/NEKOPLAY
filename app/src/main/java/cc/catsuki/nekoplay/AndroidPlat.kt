@@ -283,6 +283,11 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         return { l.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     }
 
+    override fun fontFrom(file: File): FontFamily? = runCatching {
+        android.graphics.Typeface.createFromFile(file) // 坏文件在这里就抛出来，不等到画字时
+        FontFamily(Font(file))
+    }.getOrNull()
+
     @Composable override fun filePicker(onPick: (ByteArray) -> Unit): (() -> Unit)? {
         val c = LocalContext.current
         val l = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) c.contentResolver.openInputStream(uri)?.use { onPick(it.readBytes()) } }
