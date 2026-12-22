@@ -36,10 +36,12 @@ import kotlinx.coroutines.launch
     val nav = LocalNav.current
     val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
-    val info by produceState<Artist?>(null, pg.id) { try { value = artistPageFetch(pg.id) } catch (e: Exception) { if (artistGone(e)) gone = true else err = e.message } }
-    val albums by produceState<List<Album>>(emptyList(), pg.id) { runCatching { value = SourceApi.artistAlbums(pg.id) } }
-    val mvs by produceState<List<Mv>>(emptyList(), pg.id) { runCatching { value = SourceApi.artistMvs(pg.id) } }
-    val simi by produceState<List<Artist>>(emptyList(), pg.id) { if (SourceApi.loggedIn) runCatching { value = SourceApi.simiArtists(pg.id) } }
+    // 从专辑、MV 返回时先显示上次的结果（PageMemo），不再整页回到 LOADING
+    val info by rememberPageData<Artist>("artist:${pg.id}", { e, had -> if (artistGone(e)) gone = true else if (!had) err = e.message; null }) { artistPageFetch(pg.id) }
+    val albums = rememberPageData<List<Album>>("artistAlbums:${pg.id}") { SourceApi.artistAlbums(pg.id) }.value ?: emptyList()
+    val mvs = rememberPageData<List<Mv>>("artistMvs:${pg.id}") { SourceApi.artistMvs(pg.id) }.value ?: emptyList()
+    val login = SourceApi.loggedIn
+    val simi = rememberPageData<List<Artist>>("artistSimi:${pg.id}:$login") { if (login) SourceApi.simiArtists(pg.id) else emptyList() }.value ?: emptyList()
     var expand by remember { mutableStateOf(false) }
     val a = info
     val hot = a?.hot ?: emptyList()
@@ -141,7 +143,7 @@ import kotlinx.coroutines.launch
     val nav = LocalNav.current
     val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
-    val data by produceState<Pair<Album, List<Track>>?>(null, pg.id) { try { value = SourceApi.album(pg.id) } catch (e: Exception) { err = e.message } }
+    val data by rememberPageData<Pair<Album, List<Track>>>("album:${pg.id}", { e, had -> if (!had) err = e.message; null }) { SourceApi.album(pg.id) }
     val list = data?.second ?: emptyList()
     val al = data?.first
     val filterOn = nav.pageFilterOn && nav.stack.lastOrNull() == pg
@@ -208,16 +210,13 @@ import kotlinx.coroutines.launch
     val canFollow = src?.has("followUser") == true
     val (canFollows, canFans) = followListCaps(pg.uid)
     var err by remember(pg.uid) { mutableStateOf<String?>(null) }
-    val u by produceState<User?>(null, pg.uid, canUser) {
-        if (!canUser) {
-            value = User(pg.uid, if (isMe) me.name else pg.name, if (isMe) me.avatar.ifEmpty { null } else null, null, "${src.name}未提供详细主页信息", 0, 0, 0, 0, false)
-            return@produceState
-        }
-        try { value = userPageFetch(pg.uid) } catch (e: Exception) { err = e.message }
+    // 从关注 / 粉丝 / 歌单返回时先显示上次的资料和背景图（PageMemo），后台再刷新，不再整页回到 00 再重新加载图片
+    val u by rememberPageData<User>("user:${pg.uid}:$canUser", { e, had -> if (!had) err = e.message; null }) {
+        if (canUser) userPageFetch(pg.uid)
+        else User(pg.uid, if (isMe) me.name else pg.name, if (isMe) me.avatar.ifEmpty { null } else null, null, "${src?.name}未提供详细主页信息", 0, 0, 0, 0, false)
     }
-    val pls by produceState<List<Playlist>?>(null, pg.uid, canPls) {
-        if (!canPls) { value = if (isMe) Store.playlists.value else emptyList(); return@produceState }
-        runCatching { value = userPlsFetch(pg.uid) }.onFailure { value = if (isMe) Store.playlists.value else emptyList() }
+    val pls by rememberPageData<List<Playlist>>(userPlsKey(pg.uid, canPls), { _, had -> if (had) null else if (isMe) Store.playlists.value else emptyList() }) {
+        if (canPls) userPlsFetch(pg.uid) else if (isMe) Store.playlists.value else emptyList()
     }
     val p = c
     val liked = pls?.firstOrNull { it.liked }
