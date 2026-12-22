@@ -50,8 +50,8 @@ internal fun partColor(part: AppPart, accent: Color): Color = when (part) {
     AppPart.AUDIO -> accent
     AppPart.IMAGE -> Color(0xFF29B6F6)
     AppPart.OTHER_CACHE -> Color(0xFF90A4AE)
-    AppPart.DOWNLOAD -> RING_OTHER_USED
-    AppPart.LIBRARY -> Color(0xFF66BB6A)
+    AppPart.DOWNLOAD -> Color(0xFF66BB6A)
+    AppPart.LIBRARY -> Color(0xFF8D6E63)
     AppPart.PLUGIN -> Color(0xFFAB47BC)
     AppPart.MIX -> Color(0xFFEC407A)
     AppPart.SKIN -> Color(0xFF26A69A)
