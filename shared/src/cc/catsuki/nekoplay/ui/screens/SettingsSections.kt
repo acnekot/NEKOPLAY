@@ -140,6 +140,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     }
     item { SwitchRow("逐字高亮", "有逐字歌词的歌，当前句一个字一个字亮起来", UiPref.karaoke) { UiPref.karaoke = it; UiPref.save() } }
     item { SwitchRow("远处歌词模糊", "离当前句较远的行轻微模糊（更有层次，略耗性能）", UiPref.lyricBlur) { UiPref.lyricBlur = it; UiPref.save() } }
+    item { SwitchRow("歌词页自动隐藏控件", "播放时几秒没碰就淡出进度条和播放键，点一下或动一下鼠标回来", UiPref.lyricAutoHide) { UiPref.lyricAutoHide = it; UiPref.save() } }
     if (!Plat.isDesktop && Features.on("notify")) item { SwitchRow("通知栏歌词", "播放通知里显示当前这句歌词；也会发送状态栏歌词（魅族协议，配合状态栏歌词模块）", DeskLyric.notify) { DeskLyric.notify = it; DeskLyric.save() } }
     if (Features.on("desk")) item {
         val toggle = rememberDeskToggle(nav)

@@ -176,6 +176,9 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
             } else Spacer(Modifier.width(44.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
+        // 歌词页自动隐藏控件：进度条和播放键往下收、淡出，歌词区跟着变高
+        val chrome = LocalLyricChrome.current
+        Column(Modifier.fillMaxWidth().lyricChromeCollapse({ chrome?.hide() ?: 0f }).lyricChromeGuard(chrome)) {
         SpProgress(t)
         Row(Modifier.fillMaxWidth().height(80.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically) {
@@ -184,6 +187,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
                 NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 28.dp, spOnK(sp))
             }
             Box(Modifier.size(52.dp).holdScrub(1, haptic = true, scale = .88f) { Ctl.next() }, contentAlignment = Alignment.Center) { NIcon(NIcons.nextFill, 28.dp) }
+        }
         }
         Spacer(Modifier.height(bottom))
     }
