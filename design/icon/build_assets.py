@@ -1,7 +1,7 @@
 # 用 peek_cat.py 生成各平台图标：python3 build_assets.py（在 design/icon 下运行，只需要 Pillow 和 numpy）
 import subprocess, os
 from PIL import Image
-R = "../.."; SC, ANG, CHIN, TOP = "2.38", "0", "4.5", ".40"
+R = "../.."; SC, ANG, CHIN, TOP = "2.38", "0", "4.5", ".32"
 # pad：四周多留的比例；安卓自适应前景用 .25，启动器只显示中间 72/108，这样看到的构图和桌面图标一样，耳尖离圆形遮罩还有余量
 run = lambda pad="0": subprocess.run(["python3", "peek_cat.py", SC, ANG, pad, CHIN, TOP], check=True)
 BG = (232, 229, 221, 255)
