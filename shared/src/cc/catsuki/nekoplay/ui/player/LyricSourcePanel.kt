@@ -105,8 +105,8 @@ private suspend fun searchLyrics(q: String, t: Track): List<LyricCandidate> = ly
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(name, Fs.BODY, if (on) p.p else p.k, 700)
-                if (cand?.words == true) { Spacer(Modifier.width(8.dp)); Tag(tr("逐字")) }
-                if (cand?.translated == true) { Spacer(Modifier.width(6.dp)); Tag(tr("翻译")) }
+                if (cand?.words == true) { Spacer(Modifier.width(8.dp)); SourceTag(tr("逐字")) }
+                if (cand?.translated == true) { Spacer(Modifier.width(6.dp)); SourceTag(tr("翻译")) }
             }
             if (cand != null) {
                 T(listOf(cand.track.title, cand.track.artist).filter { it.isNotBlank() }.joinToString(" · "), Fs.META, p.s, lines = 1)
@@ -121,7 +121,7 @@ private suspend fun searchLyrics(q: String, t: Track): List<LyricCandidate> = ly
     }
 }
 
-@Composable private fun Tag(text: String) {
+@Composable private fun SourceTag(text: String) {
     val p = c
     Box(Modifier.background(p.l1).padding(horizontal = 6.dp, vertical = 1.dp)) { T(text, Fs.TAG, p.s, 700, ls = .04f) }
 }
