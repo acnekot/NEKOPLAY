@@ -182,7 +182,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     LaunchedEffect(nav.sheet) { bytes = withContext(Dispatchers.IO) { runCatching { loader.diskCache?.size ?: 0L }.getOrDefault(0L) } }
     val mb = "%.0f MB".format(bytes / 1048576.0)
     NavRow("图片缓存", "封面、头像等图片存在本地，翻页时不用重新加载", mb) {
-        nav.sheet = SheetSpec("图片缓存", tr("已用") + " " + mb, listOf(SheetItem("清空图片缓存", danger = true) {
+        nav.sheet = SheetSpec("图片缓存", null, listOf(SheetItem("清空图片缓存", danger = true) {
             loader.memoryCache?.clear(); loader.diskCache?.clear(); bytes = 0; nav.toast = "已清理图片缓存"
         }))
     }
@@ -199,12 +199,9 @@ internal fun LazyListScope.settingsAdvSection(
 ) {
     item { Group("PERFORMANCE") }
     item {
-        // 看得到这一行时才让性能采样跑起来
+        // 设置页不再显示性能数据那一行小字（以前没采到时只剩一个「…」），要看数据开下面的性能浮窗；
+        // 采样照样在这一页跑，用来判断这台设备读不读得到、给不给浮窗开关
         DisposableEffect(Unit) { Perf.watchers.value++; onDispose { Perf.watchers.value-- } }
-        // 读不到的项（如 iOS 的 GPU）整项不显示；还没采到第一次时先占位
-        val ps by Perf.stat.collectAsState()
-        val line = if (ps.sampled) Perf.line(ps) else "…"
-        if (line.isNotEmpty()) T(line, 11, p.s, mono = true, lines = 3, lh = 1.5f, modifier = Modifier.padding(vertical = 10.dp))
     }
     item {
         val ps by Perf.stat.collectAsState()
@@ -224,8 +221,7 @@ internal fun LazyListScope.settingsAdvSection(
         // 和其他设置行同一套尺寸：标题在左，当前占用放右边，点「分析」后的结果接在下面
         Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = RowSz.PAD_V)) {
             Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H - RowSz.PAD_V * 2), verticalAlignment = Alignment.CenterVertically) {
-                T(tr("内存占用"), 16, modifier = Modifier.weight(1f))
-                T(mem, 13, p.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP, end = 10.dp).widthIn(max = RowSz.VALUE_MAX))
+                TitleValue(tr("内存占用"), mem, Modifier.weight(1f).padding(end = 10.dp))
                 LinkBtn("分析", 14) { scope.launch { onAnalysis(withContext(Dispatchers.IO) { Plat.impl.memAnalysis() }) } }
             }
             if (analysis.isNotEmpty()) T(analysis, 11, p.k, mono = true, lines = 8, lh = 1.4f, modifier = Modifier.padding(top = 6.dp))
@@ -320,14 +316,13 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
         Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = RowSz.PAD_V)) {
             // 标题在左，检查结果放右边（和其他行的值同一位置），按钮在最右
             Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H - RowSz.PAD_V * 2), verticalAlignment = Alignment.CenterVertically) {
-                T(tr("检查更新"), 16, modifier = Modifier.weight(1f))
-                T(trKnown(when {
+                TitleValue(tr("检查更新"), trKnown(when {
                     Updater.checking -> "正在检查…"
                     Updater.error != null -> "检查失败：${Updater.error}"
                     info == null -> "还没检查"
                     info.found -> "有新版本：${info.title}"
                     else -> "已经是最新（${info.title}）"
-                }), 13, if (info?.found == true) p.p else p.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP, end = 10.dp).widthIn(max = RowSz.VALUE_MAX))
+                }), Modifier.weight(1f).padding(end = 10.dp), valueColor = if (info?.found == true) p.p else p.s)
                 LinkBtn("检查", 14) { if (!Updater.checking) scope.launch { runCatching { Updater.check() }.onSuccess { if (it.found) Updater.dialog = it } } }
             }
             if (info != null && info.found) {
@@ -336,7 +331,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
                     info.url?.let { u -> PrimaryBar("下载", NIcons.download, Modifier.weight(1f)) { runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }; Spacer(Modifier.width(8.dp)) }
                     OutlineBtn("查看页面") { runCatching { uri.openUri(info.page) } }
                 }
-                if (Updater.nightly) T(tr("预发布包包含最新修复与试验功能，直接下载对应平台安装包即可"), 11, p.s, modifier = Modifier.padding(top = 6.dp))
+                if (Updater.nightly && LocalRowSubs.current) T(tr("预发布包包含最新修复与试验功能，直接下载对应平台安装包即可"), 11, p.s, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
