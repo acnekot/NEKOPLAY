@@ -51,7 +51,7 @@ r=Image.new("RGBA",(W,W),(0,0,0,0)); r.paste(full,(0,0),mk.resize((W,W),Image.LA
 
 # 平面矢量稿（没有透视和阴影，只用来看造型、改设计；出图以上面的 png 为准）
 if P==0:
-    k2=s*Z*sc/2/S*W/s   # 1 个矢量单位在 1024 图里的大小
+    k2=Z*sc*W/S   # 1 个矢量单位在 1024 图里的大小
     ox=W/2-(hx+s/2)*k2; oy=top*W-hy*k2 if chin>2 else W/2-(hy+s*chin/2)*k2
     f=lambda x,y:f"{ox+x*k2:.1f},{oy+y*k2:.1f}"
     e="".join(f'<rect x="{ox+x*k2:.1f}" y="{oy+y*k2:.1f}" width="{ew*k2:.1f}" height="{eh*k2:.1f}" fill="#FFFFFF"/>' for x,y,ew,eh in eyes)

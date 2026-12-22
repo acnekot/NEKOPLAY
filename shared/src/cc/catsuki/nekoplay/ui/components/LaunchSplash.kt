@@ -45,7 +45,7 @@ private val IconTileBg = Color(0xFFE6E4DC)
 private val IconCatInk = Color(0xFF111318)
 
 /**
- * 手机冷启动封面动效：从 NEKOPLAY 猫耳应用图标柔和眨眼后展开为视口，平滑过渡到主界面。
+ * 手机冷启动封面动效：NEKOPLAY 应用图标里的黑猫从图标底边正中探上来、眨一下眼，随后图标展开为视口，平滑过渡到主界面。
  * 全程纯 Canvas + graphicsLayer 绘制阶段驱动，0 重组，播放结束后自动卸载零常驻开销；轻触可立即跳过。
  */
 @Composable fun MobileLaunchCover(reveal: Animatable<Float, *>, onDone: () -> Unit) {
@@ -53,6 +53,7 @@ private val IconCatInk = Color(0xFF111318)
     val scope = rememberCoroutineScope()
     val intro = remember { Animatable(0f) }
     val blink = remember { Animatable(1f) }
+    val rise = remember { Animatable(0f) }
     val morph = remember { Animatable(0f) }
     val catPath = remember { Path() }
     val clipIconPath = remember { Path() }
@@ -66,9 +67,10 @@ private val IconCatInk = Color(0xFF111318)
             return@LaunchedEffect
         }
         val speed = Anim.f.coerceIn(0.85f, 1.5f)
-        // 阶段 1：图标轻弹落位 + 猫眼轻眨一下，让静态启动图标「活」起来
+        // 阶段 1：图标轻弹落位，猫从图标底边探上来，再轻眨一下眼，让静态启动图标「活」起来
         launch { intro.animateTo(1f, tween((170 / speed).toInt().coerceAtLeast(90), easing = SplashEase)) }
-        delay((85 / speed).toLong())
+        rise.animateTo(1f, tween((260 / speed).toInt().coerceAtLeast(150), easing = SplashEase))
+        delay((30 / speed).toLong())
         blink.animateTo(0.10f, tween((65 / speed).toInt().coerceAtLeast(40)))
         blink.animateTo(1f, tween((85 / speed).toInt().coerceAtLeast(50), easing = SplashEase))
         delay((55 / speed).toLong())
@@ -96,9 +98,10 @@ private val IconCatInk = Color(0xFF111318)
             if (skipped) return@detectTapGestures
             skipped = true
             scope.launch {
+                val j0 = launch { rise.snapTo(1f) }
                 val j1 = launch { morph.animateTo(1f, tween(180, easing = SplashEase)) }
                 val j2 = launch { reveal.animateTo(1f, tween(180, easing = SplashEase)) }
-                j1.join(); j2.join()
+                j0.join(); j1.join(); j2.join()
                 LaunchSplashState.done = true
                 onDone()
             }
@@ -110,6 +113,7 @@ private val IconCatInk = Color(0xFF111318)
             val m = morph.value
             val i = intro.value
             val eyeScaleY = blink.value
+            val r = rise.value
 
             // 1. 全屏主题底幕（随图标视口展开淡出）
             val veilAlpha = (1f - ((m - 0.14f) / 0.72f).coerceIn(0f, 1f))
@@ -149,24 +153,27 @@ private val IconCatInk = Color(0xFF111318)
                 clipPath(clipIconPath) {
                     drawRect(IconTileBg.copy(alpha = iconAlpha), Offset(ix, iy), Size(iconSide, iconSide))
 
-                    // 精确还原应用图标里的几何黑猫剪影（右下探头 + 双尖耳）
+                    // 精确还原应用图标里的几何黑猫剪影（左右居中、身子连到图标底边、双尖耳成 M 形，上边略窄有一点透视）
+                    // 探上来时整只猫往下错开，超出图标的部分被圆角方框裁掉
+                    val dy = iconSide * 0.42f * (1f - r)
+                    val cy = iy + dy
                     catPath.reset()
-                    catPath.moveTo(ix + iconSide * 0.36f, iy + iconSide * 1.02f)
-                    catPath.lineTo(ix + iconSide * 0.36f, iy + iconSide * 0.37f)
-                    catPath.lineTo(ix + iconSide * 0.555f, iy + iconSide * 0.56f)
-                    catPath.lineTo(ix + iconSide * 0.735f, iy + iconSide * 0.56f)
-                    catPath.lineTo(ix + iconSide * 0.93f, iy + iconSide * 0.37f)
-                    catPath.lineTo(ix + iconSide * 0.93f, iy + iconSide * 1.02f)
+                    catPath.moveTo(ix + iconSide * 0.214f, cy + iconSide * 1.02f)
+                    catPath.lineTo(ix + iconSide * 0.220f, cy + iconSide * 0.321f)
+                    catPath.lineTo(ix + iconSide * 0.412f, cy + iconSide * 0.507f)
+                    catPath.lineTo(ix + iconSide * 0.595f, cy + iconSide * 0.507f)
+                    catPath.lineTo(ix + iconSide * 0.787f, cy + iconSide * 0.321f)
+                    catPath.lineTo(ix + iconSide * 0.792f, cy + iconSide * 1.02f)
                     catPath.close()
                     drawPath(catPath, IconCatInk.copy(alpha = iconAlpha))
 
                     // 双方形白眼（眨眼时纵向压扁）
-                    val ew = iconSide * 0.074f
-                    val eh = (iconSide * 0.098f * eyeScaleY).coerceAtLeast(1.5f)
-                    val ey = iy + iconSide * 0.735f - eh * 0.5f
+                    val ew = iconSide * 0.068f
+                    val eh = (iconSide * 0.089f * eyeScaleY).coerceAtLeast(1.5f)
+                    val ey = cy + iconSide * 0.687f - eh * 0.5f
                     val eyeColor = Color.White.copy(alpha = iconAlpha)
-                    drawRect(eyeColor, Offset(ix + iconSide * 0.52f - ew * 0.5f, ey), Size(ew, eh))
-                    drawRect(eyeColor, Offset(ix + iconSide * 0.77f - ew * 0.5f, ey), Size(ew, eh))
+                    drawRect(eyeColor, Offset(ix + iconSide * 0.377f - ew * 0.5f, ey), Size(ew, eh))
+                    drawRect(eyeColor, Offset(ix + iconSide * 0.628f - ew * 0.5f, ey), Size(ew, eh))
                 }
                 // 图标外轮廓细线
                 drawRoundRect(
