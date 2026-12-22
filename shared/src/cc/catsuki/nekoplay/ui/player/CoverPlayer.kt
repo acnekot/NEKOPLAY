@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -185,7 +186,10 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
             }
             sl.info.forEach { PBtn(it, x) }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
+        // 歌词页自动隐藏控件：往下收、淡出，歌词区跟着变高；手势条那一截留着
+        val chrome = LocalLyricChrome.current
+        val navKeep = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+        Column(Modifier.fillMaxWidth().lyricChromeCollapse({ chrome?.hide() ?: 0f }, navKeep).lyricChromeGuard(chrome).padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
             Spacer(Modifier.height(18.dp))
             var scrub by remember { mutableStateOf<Float?>(null) }
             CompositionLocalProvider(LocalPal provides p.copy(p = Color.White.copy(alpha = .9f), l3 = Color.White.copy(alpha = .2f))) { ScrubBar(t.durationMs) { scrub = it } }

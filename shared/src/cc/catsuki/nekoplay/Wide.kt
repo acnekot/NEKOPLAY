@@ -139,6 +139,7 @@ import kotlinx.coroutines.flow.map
         val geomExp = MotionEffects.geomContainer
         AnimatedContent(top, Modifier.fillMaxSize(), transitionSpec = {
             if (AnimStyle.off || geomExp) fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())
+            else if (dailyTabSwap(initialState, targetState)) fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick())
             else if (originExp) {
                 val to = OriginBus.originTransformOrigin(useClosing = !forward)
                 if (forward) (scaleIn(Motion.page(), 0.88f, to) + fadeIn(Motion.standard())) togetherWith fadeOut(tween(80))

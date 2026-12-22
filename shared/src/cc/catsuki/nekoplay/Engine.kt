@@ -300,6 +300,13 @@ object Engine {
     private fun fmFill(then: (() -> Unit)? = null) = EngineFm.fill(scope, { state.value }, { more -> state.value = state.value.copy(queue = state.value.queue + more) }, then)
     fun fmEnsureNext() { val s = state.value; if (s.fm && s.index + 2 >= s.queue.size) fmFill() }
     fun fmTrash() { val t = state.value.current ?: return; scope.launch { runCatching { SourceApi.fmTrash(t.id) } }; next() }
+    /** 换了电台模式：保留已经听过的和正在放的，后面排着的丢掉，按新模式再要一批 */
+    fun fmRefill() {
+        val s = state.value; if (!s.fm) return
+        EngineFm.cancel()
+        state.value = s.copy(queue = s.queue.take(s.index + 1))
+        fmFill()
+    }
 
     fun next() { errStreak = 0; nextInternal() }
     private fun nextInternal() {

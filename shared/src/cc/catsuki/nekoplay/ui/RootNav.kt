@@ -144,6 +144,7 @@ import kotlinx.coroutines.launch
         Column(Modifier.fillMaxSize()) {
             AnimatedContent(pg, Modifier.weight(1f), transitionSpec = {
                 if (AnimStyle.off || geomExp) fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())
+                else if (dailyTabSwap(initialState, targetState)) fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick())
                 else if (originExp) {
                     val to = OriginBus.originTransformOrigin(useClosing = !forward)
                     if (forward) (androidx.compose.animation.scaleIn(Motion.page(), 0.84f, to) + fadeIn(Motion.page())) togetherWith

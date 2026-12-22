@@ -189,7 +189,7 @@ import kotlinx.coroutines.launch
         val rows = hitIdx ?: list.indices.toList()
         items(rows, key = { i -> rowKey(i, list[i].id) }) { i ->
             val t = list[i]
-            TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
+            TrackRow(t, st.current?.id == t.id, num = i + 1, numDigits = list.size.toString().length, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
         }
     }
 }
