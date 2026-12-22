@@ -9,13 +9,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -62,10 +63,11 @@ import kotlinx.coroutines.launch
         val indA = animateFloatAsState(if (navIdx >= 0) 1f else 0f, Motion.quick(), label = "sba")
         Box(Modifier.fillMaxWidth()) {
             // 连贯滑动的选中高亮块：切菜单时蓝色底块顺滑滑到新位置，由统一 Motion 令牌驱动
+            // Spotify / YT Music 主题：选中项是圆角浅底块、文字不反白
             if (sliding) Box(Modifier.fillMaxWidth().height(44.dp).graphicsLayer {
                 translationY = indY.value * 44.dp.toPx()
                 alpha = indA.value
-            }.background(p.p))
+            }.then(if (AppTheme.custom) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(8.dp)) else Modifier).background(sideHighlight(p)))
             Column(Modifier.fillMaxWidth()) {
                 SideItem(NIcons.home, tr("主页"), navIdx == 0, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 0 }
                 SideItem(NIcons.library, tr("曲库"), navIdx == 1, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 1 }
@@ -173,19 +175,19 @@ import kotlinx.coroutines.launch
             .then(if (deskHover) Modifier.hoverable(src) else Modifier)
             .press(interactionSource = src, onClick = onClick)
             .drawBehind {
-                if (on && !slidingBg) drawRect(p.p)
+                if (on && !slidingBg) drawRect(sideHighlight(p))
                 else if (showTint && !on && hov != null && hov.value > 0.01f) drawRect(p.k.copy(alpha = .06f * hov.value))
             }
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(shiftMod, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.graphicsLayer { val s = 1f + cGain * selAnim.value; scaleX = s; scaleY = s }) { NIcon(icon, 18.dp, if (on) Color.White else p.k) }
+            Box(Modifier.graphicsLayer { val s = 1f + cGain * selAnim.value; scaleX = s; scaleY = s }) { NIcon(icon, 18.dp, if (on) sideOnFg(p) else p.k) }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.graphicsLayer {
                 val sa = selAnim.value; val s = 1f + fGain * sa
                 scaleX = s; scaleY = s; transformOrigin = TransformOrigin(0f, 0.5f); translationX = 1.5.dp.toPx() * sa
-            }) { T(label, 15, if (on) Color.White else p.k, 700) }
+            }) { T(label, 15, if (on) sideOnFg(p) else p.k, 700) }
         }
     }
 }

@@ -79,7 +79,8 @@ import kotlinx.coroutines.flow.map
                     enter = expandHorizontally(Motion.page()) + fadeIn(Motion.standard()),
                     exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) { Sidebar() }
             }
-            PlayerBar()
+            // 设置页里不留底部播放条
+            AnimatedVisibility(!nav.inSettings) { PlayerBar() }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
         PlayerOverlay(motion)
@@ -90,6 +91,8 @@ import kotlinx.coroutines.flow.map
 @Composable private fun WideContent() {
     val nav = LocalNav.current
     val top = nav.stack.lastOrNull()
+    // 宽屏没有手机底栏的第三个标签（搜索 / 探索走侧栏），从手机布局切过来时回到主页
+    if (nav.tab == 2) SideEffect { nav.tab = 0 }
     val showHome = top == null && nav.tab == 0
     val showLib = top == null && nav.tab == 1
     var libBuilt by remember { mutableStateOf(false) }

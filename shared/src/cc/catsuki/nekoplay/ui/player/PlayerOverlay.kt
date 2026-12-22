@@ -54,6 +54,8 @@ import kotlinx.coroutines.flow.map
     val nav = LocalNav.current
     val st by Now.state.collectAsState()
     val t = st.current ?: return
+    if (AppTheme.spotify) { SpotifyMiniBar(t, st); return }
+    if (AppTheme.ytm) { YtmMiniBar(t, st); return }
     val p = c; var barW by remember { mutableFloatStateOf(1f) }
     val dens = LocalDensity.current
     // 皮肤：悬浮底栏留出边距，背景 / 边框 / 形状按皮肤画

@@ -123,6 +123,8 @@ interface PlatImpl {
     fun dirPresets(): List<Pair<String, String>> = emptyList()
     /** 弹出系统的选文件夹窗口；不支持的平台直接回调 null */
     fun pickFolder(start: String?, done: (String?) -> Unit) { done(null) }
+    /** 从字体文件建一个字体（设置 → 外观 → 字体 → 导入）；不支持的平台返回 null */
+    fun fontFrom(file: File): FontFamily? = null
     /** 本机支持的 CPU 架构，首选在前（安卓挑 arm64 / armv7 安装包用），其它平台空 */
     fun cpuAbis(): List<String> = emptyList()
     /** 能不能在应用里下载更新并调起安装（安卓、桌面）；不能的平台（iOS）仍然打开下载网页 */

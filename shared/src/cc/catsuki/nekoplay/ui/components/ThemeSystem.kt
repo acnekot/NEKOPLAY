@@ -112,7 +112,8 @@ internal val DARK_BGS = listOf("#1F242B", "#11141C", "#171624", "#181C18", "#201
                 T(if (on) "✓ " + tr("默认") else tr("系统默认"), 12, if (on) p.p else p.k, 700, lines = 1)
             }
         }
-        items(SkinStore.all, key = { it.id }) { sk ->
+        // YT Music 皮肤已经并进 外观主题 → YT Music，这里不再列出
+        items(SkinStore.all.filter { it.id != "skin_ytmusic" }, key = { it.id }) { sk ->
             val on = SkinStore.activeId == sk.id
             val pal = remember(sk, p) { sk.palette?.toPal() ?: p }
             val cardShape = sk.defaultShape.toComposeShape()
@@ -126,8 +127,6 @@ internal val DARK_BGS = listOf("#1F242B", "#11141C", "#171624", "#181C18", "#201
                     } else copy(SkinStore.exportJson(sk), "主题 JSON")
                 }) {
                     SkinStore.livePreview = null; SkinStore.select(sk.id)
-                    // YT Music 皮肤配 YT Music 样式播放页：选中时播放页一起换过去（设置 → 布局里可以再改回来）
-                    if (sk.id == "skin_ytmusic" && !PlayerLayout.ytm) { PlayerLayout.setStyle(3); nav.toast = tr("播放页也换成了 YT Music 样式") }
                     onPicked()
                 }
                     .skinSurface(sk.defaultSurface, sk.defaultBorder, sk.defaultShape, pal, fallbackBg = pal.page)

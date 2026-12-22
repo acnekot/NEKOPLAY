@@ -18,11 +18,7 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
             UiPref.save()
         }
     }
-    item {
-        SetLine("迷你播放条和底栏", "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色") {
-            ChipRow(LayoutTheme.NAMES.map { tr(it) }, LayoutTheme.style) { LayoutTheme.set(it) }
-        }
-    }
+    // 迷你播放条和底栏跟着 设置 → 外观 → 外观主题 一起换，这里不再单独选
     // 电脑版顶上是自绘标题栏（带窗口按钮），不受这个开关影响
     if (!Plat.isDesktop) item {
         SwitchRow("显示顶栏", "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索", UiPref.showTopBar) {

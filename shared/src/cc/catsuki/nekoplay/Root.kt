@@ -147,7 +147,7 @@ class Nav {
         player -> { player = false; true }
         pageFilterOn -> { clearPageFilter(); true }
         stack.isNotEmpty() -> { clearPageFilter(); stack.removeAt(stack.lastIndex); true }
-        tab == 1 -> { tab = 0; true }
+        tab != 0 -> { tab = 0; true }
         else -> false
     }
 }
@@ -169,6 +169,7 @@ object Boot {
         I18n.load(); ThemePref.load(); BgColor.load(); SkinStore.load(); Typo.load(); Look.load(); LayoutTheme.load(); LyricPref.load(); AnimStyle.load(); UiPref.load(); Vol.load(); Monet.load(); Sleep.load(); DeskLyric.load(); DiscordPref.load(); Debug.load(); Features.load(); PlayerLayout.load(); FmDockLayout.load(); SidePref.load(); DlPref.load()
         NotifyButtons.load(); Onboard.onPrefsReloaded()
         Perf.overlay.value = Plat.prefs("ui").getBoolean("perf", false)
+        AppTheme.load()
         Store.reloadLiked(); FxStore.init(); HomeLayout.init()
     }
 }
@@ -213,7 +214,7 @@ object Boot {
     LaunchedEffect(remoteNote) { remoteNote?.let { nav.toast = it; Remote.notice.value = null } }
     LaunchedEffect(nav.toastSeq) { if (nav.toast != null) { delay(2200); nav.toast = null } }
     Plat.impl.BackHandler(Updater.dialog != null || nav.input != null || nav.sheet != null || nav.devices || nav.comments != null ||
-        nav.menu || nav.queue || nav.player || nav.stack.isNotEmpty() || nav.tab == 1) {
+        nav.menu || nav.queue || nav.player || nav.stack.isNotEmpty() || nav.tab != 0) {
         if (Updater.dialog != null) Updater.dialog = null else nav.back()
     }
 
@@ -298,9 +299,13 @@ object Boot {
             SkinLayersOverlay("global", 100f..399f)
             OnboardLayer(if (chrome != null) 60.dp else 0.dp)
             if (nav.menu) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { nav.menu = false } })
-            AnimatedVisibility(nav.menu, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = if (chrome != null) 54.dp else 59.dp, end = 12.dp),
-                enter = fadeIn(Motion.standard()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .92f else 1f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
-                exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.pageScale) .95f else 1f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))) {
+            // Spotify 主题的头像在左上，菜单也从左上弹出
+            val menuLeft = AppTheme.spotify && !wide && chrome == null
+            val menuOrigin = androidx.compose.ui.graphics.TransformOrigin(if (menuLeft) 0f else 1f, 0f)
+            val menuAt = Modifier.align(if (menuLeft) Alignment.TopStart else Alignment.TopEnd).statusBarsPadding()
+            AnimatedVisibility(nav.menu, menuAt.padding(top = if (chrome != null) 54.dp else 59.dp, end = 12.dp, start = 12.dp),
+                enter = fadeIn(Motion.standard()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .92f else 1f, transformOrigin = menuOrigin),
+                exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.pageScale) .95f else 1f, transformOrigin = menuOrigin)) {
                 AccountMenu(Modifier)
             }
             if (!wide) QueueSheet()
@@ -384,7 +389,11 @@ private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
     }
 }
 
-@Composable fun TopBar() = CoverBarTint { bg ->
+@Composable fun TopBar() {
+    if (AppTheme.custom) ThemedTopBar() else NekoTopBar()
+}
+
+@Composable private fun NekoTopBar() = CoverBarTint { bg ->
     val nav = LocalNav.current
     val p = c
     Row(Modifier.fillMaxWidth().background(bg).statusBarsPadding().height(56.dp).drawBehind {
