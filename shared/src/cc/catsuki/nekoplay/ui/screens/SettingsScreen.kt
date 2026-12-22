@@ -218,7 +218,10 @@ internal object RowSz {
 }
 
 @Composable fun SwitchRow(title: String, sub: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().bottomLine().padding(vertical = RowSz.PAD_V), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().bottomLine().padding(vertical = RowSz.PAD_V),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) { T(tr(title), 16, if (enabled) c.k else c.s, lines = 2); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
         Spacer(Modifier.width(RowSz.VALUE_GAP))
         Box(Modifier.graphicsAlpha(if (enabled) 1f else .45f)) { NSwitch(on) { if (enabled) onChange(it) } }
@@ -227,7 +230,11 @@ internal object RowSz {
 private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
 
 @Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().then(if (clickable) Modifier.press(onClick = onClick) else Modifier).bottomLine().padding(vertical = RowSz.PAD_V), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem()
+            .then(if (clickable) Modifier.press(onClick = onClick) else Modifier).bottomLine().padding(vertical = RowSz.PAD_V),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         // 图标跟标题同色，跟着深浅色主题和皮肤的文字色走
         if (icon != null) { NIcon(icon, RowSz.ICON, c.k); Spacer(Modifier.width(RowSz.ICON_GAP)) }
         Column(Modifier.weight(1f)) { T(tr(title), 16, lines = 2); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
