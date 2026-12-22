@@ -32,6 +32,12 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
             ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
         }
     }
+    // 只换上一首 / 播放 / 下一首这三个键的样子，手机和宽屏共用；跟随时各播放页用自己那套（宽屏是经典）
+    item {
+        SetLine("播放控件样式", null) {
+            ChipRow(PlayerLayout.CTRL_STYLES.map { tr(it) }, PlayerLayout.ctrl + 1) { PlayerLayout.setCtrl(it - 1) }
+        }
+    }
     item { NavRow("播放页按钮", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
     item {
         if (Plat.isDesktop) SwitchRow("PC 按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }

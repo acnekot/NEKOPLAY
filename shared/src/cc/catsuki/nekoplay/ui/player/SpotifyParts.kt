@@ -13,7 +13,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.player.sleepSheet
@@ -138,17 +137,7 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
             val n = when (m) { Mode.LOOP_ALL -> Mode.SHUFFLE; Mode.SHUFFLE -> Mode.LOOP_ONE; else -> Mode.LOOP_ALL }
             Ctl.setMode(n); nav.toast = tr(n.label())
         }
-        if (st.fm) SpIcon(NIcons.trash, 26, p.k) { Ctl.fmTrash(); nav.toast = tr("不再推荐这首") }
-        else Box(Modifier.size(52.dp).holdScrub(-1, haptic = true, scale = .88f) { Ctl.prev() }, contentAlignment = Alignment.Center) {
-            NIcon(NIcons.prevFill, 30.dp, if (ScrubController.dir < 0) p.s else p.k)
-        }
-        Box(Modifier.size(68.dp).press(.92f, true) { Ctl.toggle() }.clip(CircleShape).background(p.k), contentAlignment = Alignment.Center) {
-            val wait = st.loading && st.want && !st.playing
-            Box(Modifier.graphicsLayer { alpha = if (wait) .35f else 1f }) { NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 30.dp, spOnK(sp)) }
-        }
-        Box(Modifier.size(52.dp).holdScrub(1, haptic = true, scale = .88f) { Ctl.next() }, contentAlignment = Alignment.Center) {
-            NIcon(NIcons.nextFill, 30.dp, if (ScrubController.dir > 0) p.s else p.k)
-        }
+        PlayTrio(PlayerLayout.ctrlFor(4), st) // 中间三个键，设置里可以换成别的播放页那套（PlayTrio.kt）
         val sl = Features.on("sleep") && Sleep.active
         if (Features.on("sleep")) SpIcon(SP_TIMER, 24, if (sl) sp.accent else p.k, dot = sl) { sleepSheet(nav) }
         else Spacer(Modifier.size(44.dp))

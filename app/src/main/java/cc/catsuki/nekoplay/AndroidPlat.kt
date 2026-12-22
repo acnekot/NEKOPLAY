@@ -67,7 +67,9 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     init {
         shared = ExoShared(ctx); exoAudio = ExoAudio(ctx, shared, true); exoAux = ExoAudio(ctx, shared, false)
         mixAudio = cc.catsuki.nekoplay.mix.MixAudio(arrayOf(exoAudio, exoAux))
-        LyricNotify.start(ctx) { lead }; WidgetSync.start(ctx); attachTiltSensor(ctx); watchNetwork() }
+        LyricNotify.start(ctx) { lead }; WidgetSync.start(ctx); attachTiltSensor(ctx); watchNetwork()
+        // 设备面板里显示 / 切换声音从哪出（蓝牙、耳机、扬声器）
+        AndroidAudioOut.start(ctx, exoAudio.exo, exoAux.exo) }
 
     /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络 */
     private fun watchNetwork() = runCatching {
@@ -169,6 +171,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         val avail = stat.availableBytes
         if (total > 0L) StorageStats(total, avail.coerceIn(0L, total)) else null
     }.getOrNull()
+    override fun appDataExtras(): List<File> = filesDir.parentFile?.let { listOf(File(it, "shared_prefs"), File(it, "databases")) }.orEmpty()
     override fun mediaScan(f: File) { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.absolutePath), null, null) }
     private val kvs = HashMap<String, KV>()
     override fun prefs(name: String): KV = kvs.getOrPut(name) { SpKV(ctx.getSharedPreferences(name, Context.MODE_PRIVATE)) }
