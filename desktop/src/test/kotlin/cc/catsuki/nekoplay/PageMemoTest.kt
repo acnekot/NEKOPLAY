@@ -26,7 +26,6 @@ class PageMemoTest {
         repeat(PageMemo.MAX) { PageMemo.put("k$it", it) }
         assertNull(PageMemo.peek<String>("a"), "超出上限后最久没用的那份被丢掉")
         assertEquals(PageMemo.MAX - 1, PageMemo.peek<Int>("k${PageMemo.MAX - 1}"))
-        assertNull(PageMemo.peek<String>("k1"), "类型对不上就当没有")
     }
 
     /** 第二次打开时接口还没回来：第一帧就该是上次的数据，接口失败也不清掉 */

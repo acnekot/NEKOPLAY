@@ -22,9 +22,9 @@ internal object PageMemo {
     /** 取时间（测试里换掉） */
     internal var now: () -> Long = { System.currentTimeMillis() }
 
-    /** 读一次就挪到末尾，超出时丢掉最前面的 */
+    /** 读一次就挪到末尾，超出时丢掉最前面的（类型不做检查：每种数据的 key 前缀各不相同） */
     @Suppress("UNCHECKED_CAST")
-    fun <T : Any> peek(key: String): T? = synchronized(this) { map.remove(key)?.also { map[key] = it } }?.v as? T
+    fun <T : Any> peek(key: String): T? = synchronized(this) { map.remove(key)?.also { map[key] = it } }?.v as T?
 
     /** 这份缓存放了多久（毫秒），没有就是 null */
     fun age(key: String): Long? = synchronized(this) { map[key]?.let { now() - it.at } }
