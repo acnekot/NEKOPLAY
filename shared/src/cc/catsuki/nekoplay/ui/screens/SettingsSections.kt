@@ -15,6 +15,8 @@ import kotlin.math.roundToInt
 
 /** 设置二级页分组（外观 / 歌词 / 高级 / 关于）拆分，保持 SettingsScreen 简洁可维护 */
 internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolean) {
+    // 外观主题放最上面：主页布局、底栏、迷你条、播放页和配色整套换
+    item { SetLine("外观主题", "") { AppThemePicker() } }
     // 原来是「跟随系统」「深色模式」两个开关管同一个设置，合成一行三选一
     item {
         val sub = when {
@@ -29,11 +31,6 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
         SetLine("主题与皮肤", "一键切换配色主题或完整皮肤；制作、导入导出在皮肤工坊（长按自定义项可删除）") {
             SkinPickerRow()
             Row(Modifier.padding(top = 10.dp)) { LinkBtn("皮肤工坊", 12) { nav.push(Page.SkinStudio) } }
-        }
-    }
-    item {
-        NavRow("界面风格", "BenchLab 粗线框 / 无边框（默认）；完整皮肤会用自己的边框", Look.NAMES[Look.style]) {
-            nav.sheet = SheetSpec("界面风格", null, Look.NAMES.mapIndexed { i, n -> SheetItem((if (i == Look.style) "✓  " else "    ") + n) { Look.set(i) } })
         }
     }
     if (Plat.isDesktop) item { SwitchRow("自适应大小", "按窗口宽度自动微调界面比例（以 1280 宽为基准），拖大窗口更饱满、缩窄更紧凑", UiPref.autoScale) { UiPref.autoScale = it; UiPref.save() } }
@@ -66,7 +63,7 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             }
         }
     }
-    item { NavRow("字体", "默认 Inter 无衬线；也可以改用系统字体", if (Typo.sans == 0) "系统字体" else "Inter") { Typo.set(1 - Typo.sans) } }
+    item { FontSettings() }
     if (Features.on("monet")) item { MonetSettings() }
     if (Features.on("bg")) item { NavRow("自定义背景", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
     if (Features.on("bg") && Bg.on) item {

@@ -71,16 +71,26 @@ import kotlinx.coroutines.launch
 @Composable fun Tabs() {
     val nav = LocalNav.current
     var libBuilt by remember { mutableStateOf(false) }
+    var thirdBuilt by remember { mutableStateOf(false) }
+    // 换回没有第三个标签的主题时回到主页
+    if (nav.tab == 2 && !AppTheme.thirdTab) SideEffect { nav.tab = 0 }
     if (nav.tab == 1) libBuilt = true
-    val x = animateFloatAsState(nav.tab.toFloat(), spF, label = "tab")
+    if (nav.tab == 2) thirdBuilt = true
+    // 按底栏上的视觉位置横移：Spotify / YT Music 的第三个标签排在主页和曲库中间
+    val x = animateFloatAsState(tabPos(nav.tab).toFloat(), spF, label = "tab")
     // 去掉 BoxWithConstraints：直接在 graphicsLayer 读 size.width，缩放/切 Tab 全程 0 Subcompose、0 重组
     Box(Modifier.fillMaxSize().clipToBounds()) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * x.value }) { HomePage() }
-        if (libBuilt) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (1f - x.value) }) { LibraryPage() }
+        val libPos = tabPos(1).toFloat()
+        if (libBuilt) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (libPos - x.value) }) { LibraryPage() }
+        if (thirdBuilt && AppTheme.thirdTab) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (1f - x.value) }) {
+            if (AppTheme.spotify) SearchPage() else YtmExplore()
+        }
     }
 }
 
 @Composable fun BottomNav() {
+    if (AppTheme.custom) { ThemedBottomNav(); return }
     val nav = LocalNav.current
     val p = c
     val active = nav.stack.isEmpty()
@@ -161,7 +171,7 @@ import kotlinx.coroutines.launch
                 Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(page, innerScale = false) else Modifier)) { PageContent(page) }
             }
             // 私人 FM 自己就是一整块播放控制，迷你条收起来；离开 FM 时再从底下滑出来
-            SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm)
+            SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && !nav.inSettings)
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
         }
         Box(Modifier.fillMaxHeight().width(24.dp).pointerInput(Unit) {
@@ -208,7 +218,7 @@ import kotlinx.coroutines.launch
                 NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.Dav -> "WEBDAV"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + if (page.sec == "desklyric") "DESK LYRIC" else page.sec.uppercase(); Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.LyricCard -> "CARD"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN" })
             }
             // 平板宽屏无全局顶栏、手机关掉了顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
-            if (!Plat.isDesktop && (Screen.wide || !UiPref.showTopBar) && page.supportsPageSearch()) {
+            if (!Plat.isDesktop && (Screen.wide || !UiPref.showTopBar || AppTheme.custom) && page.supportsPageSearch()) {
                 val active = nav.pageFilterOn
                 Box(Modifier.size(40.dp).press(.92f, true) { nav.togglePageFilter() }, contentAlignment = Alignment.Center) {
                     NIcon(if (active) NIcons.close else NIcons.search, if (active) 16.dp else 19.dp, if (active) c.p else c.k)
@@ -281,14 +291,15 @@ import kotlinx.coroutines.launch
     appBar: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val full = Screen.short || YtmPanel.hidesTop()
+    // Spotify / YT Music 主题的播放页盖住整屏（连顶栏一起），和它们的交互一致
+    val full = Screen.short || YtmPanel.hidesTop() || AppTheme.custom
     val motion = rememberPlayerMotion(nav)
     Box(modifier.fillMaxSize().then(if (motion.push && full) Modifier.clipToBounds() else Modifier)) {
         Column(Modifier.fillMaxSize().playerBackground(motion, full)) {
             if (appBar) {
                 val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
                 AnimatedVisibility(!hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
-                    if (UiPref.showTopBar) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding())
+                    if (UiPref.showTopBar || AppTheme.custom) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding())
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {

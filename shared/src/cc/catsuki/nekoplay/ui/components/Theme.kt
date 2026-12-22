@@ -71,13 +71,14 @@ val LocalPal = compositionLocalOf { Light }
 val c: Pal @Composable get() = LocalPal.current
 
 /** 深浅色：0 跟随系统 / 1 浅色 / 2 深色 */
-/** 主题（界面风格）：0 BenchLab 粗线框 / 1 无边框（默认，去掉所有框线和分隔线，控件改用浅色底块区分） */
+/**
+ * 界面风格：只剩无边框（去掉所有框线和分隔线，控件改用浅色底块区分）。
+ * 原来的 BenchLab 粗线框选项已删，存过 0 的老设置读进来也按无边框；style 留着给测试和皮肤预览临时切
+ */
 object Look {
-    val NAMES = listOf("BenchLab", "无边框")
     var style by mutableIntStateOf(1)
     val flat get() = style == 1
-    fun load() { style = Plat.prefs("ui").getInt("look", 1) }
-    fun set(v: Int) { style = v; Plat.prefs("ui").edit().putInt("look", v).apply() }
+    fun load() { style = 1; if (Plat.prefs("ui").getInt("look", 1) != 1) Plat.prefs("ui").edit().putInt("look", 1).apply() }
 }
 
 /** 主题布局（设置 → 布局）：迷你播放条和手机底栏的样式。0 NEKOPLAY（默认）/ 1 唱片（一行歌名 + 小唱片 + 圆环进度键，底栏只给选中项上色） */
@@ -132,7 +133,8 @@ object ThemePref {
     MonetCoverWatcher()
     val customPal = SkinStore.activePal()
     // 设置里自定义的深色 / 浅色背景色在这一层换掉底色，所有页面和播放页样式都读这套配色
-    val base = remember(customPal, dark, BgColor.light, BgColor.dark) { BgColor.apply(customPal ?: if (dark) Dark else Light) }
+    // 外观主题（Spotify / YT Music）自带配色，完整皮肤的配色优先
+    val base = remember(customPal, dark, BgColor.light, BgColor.dark, AppTheme.id) { BgColor.apply(customPal ?: AppTheme.pal(dark) ?: if (dark) Dark else Light) }
     // 全局缩放：拖窗期间通过 UiScalePreview 做纯 GPU 实时响应（0 重组），停手 180ms 后无缝原子落位到原生 LocalDensity
     val d = androidx.compose.ui.platform.LocalDensity.current
     val winInfo = androidx.compose.ui.platform.LocalWindowInfo.current
@@ -184,6 +186,7 @@ object ThemePref {
 /** 背景：深色纯平，浅色 165° 渐变 + 两个淡光斑（drawWithCache 缓存 Brush，避免每帧重算渐变） */
 @Composable fun Modifier.backdrop(): Modifier {
     val p = c
+    if (AppTheme.custom && SkinStore.activePal() == null) return background(p.page)
     if (SkinStore.activePal() != null || Monet.on || BgColor.of(p.dark) != null) return if (p.dark) background(p.page) else drawWithCache {
         val bg = Brush.linearGradient(listOf(p.bar, p.page, p.sheet), Offset(size.width * .37f, 0f), Offset(size.width * .63f, size.height))
         onDrawBehind { drawRect(bg) }
@@ -221,10 +224,15 @@ object Fs {
 
 /** 字体：1 Inter 无衬线（默认，英文数字用 Inter，中文跟系统）/ 0 系统字体 */
 object Typo {
+    /** 0 系统字体 / 1 Inter（默认）/ 2 导入的字体文件 */
     var sans by mutableIntStateOf(1)
-    fun load() { sans = Plat.prefs("ui").getInt("font2", 1) }
+    val family: FontFamily get() = when (sans) { 1 -> Inter; 2 -> CustomFont.family ?: Inter; else -> FontFamily.Default }
+    fun load() {
+        sans = Plat.prefs("ui").getInt("font2", 1)
+        val fam = CustomFont.load()
+        if (sans == 2 && fam == null) sans = 1
+    }
     fun set(v: Int) { sans = v; Plat.prefs("ui").edit().putInt("font2", v).apply() }
-    val family: FontFamily get() = if (sans == 1) Inter else FontFamily.Default
 }
 
 /** 对应 Flutter 的 NText.sans / NText.mono。lh 为行高倍数（0 = 字体默认） */

@@ -105,7 +105,8 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
 }
 
 @Composable private fun LookStep() {
-    StepTitle("外观", "深浅色、配色主题和界面风格，选了马上生效。")
+    StepTitle("外观", "外观主题、深浅色和配色，选了马上生效。")
+    SetLine("外观主题", "") { AppThemePicker() }
     val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
     val sub = when {
         SkinStore.activePal() != null -> "当前主题自带配色，切回默认主题后生效"
@@ -115,7 +116,6 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
     SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
     SetLine("主题与皮肤", "一键切换配色主题或完整皮肤") { SkinPickerRow() }
     if (Features.on("monet")) MonetSettings()
-    SetLine("界面风格", "BenchLab 粗线框，或者无边框（默认）") { ChipRow(Look.NAMES.map { tr(it) }, Look.style) { Look.set(it) } }
 }
 
 @Composable private fun MusicStep(nav: Nav) {
