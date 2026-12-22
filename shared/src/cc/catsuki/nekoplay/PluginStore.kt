@@ -119,7 +119,7 @@ object PluginStore {
     internal fun encode(st: AccountState): String = JSONObject().apply {
         st.accounts.forEach { (id, name) ->
             put(id, JSONObject().put("name", name).put("pls", JSONArray(st.playlists[id].orEmpty().map {
-                JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine)
+                JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine).put("u", it.creator).put("ua", it.creatorAvatar ?: "")
             })).put("hasPls", st.playlists.containsKey(id)))
         }
     }.toString()
@@ -131,7 +131,8 @@ object PluginStore {
             if (e.optBoolean("hasPls")) e.getJSONArray("pls").let { a ->
                 pls[id] = (0 until a.length()).map {
                     val p = a.getJSONObject(it)
-                    Playlist(p.getString("id"), p.getString("n"), p.getInt("c"), p.optString("cv").ifEmpty { null }, p.optBoolean("l"), p.optBoolean("m", true))
+                    Playlist(p.getString("id"), p.getString("n"), p.getInt("c"), p.optString("cv").ifEmpty { null }, p.optBoolean("l"), p.optBoolean("m", true),
+                        creator = p.optString("u"), creatorAvatar = p.optString("ua").ifEmpty { null })
                 }
             }
         }

@@ -58,10 +58,18 @@ internal fun playlistPinTop(nav: Nav, p: Page.Detail, track: Track, current: Lis
     nav.toast = "已置顶"
 }
 
-internal fun playlistReorder(p: Page.Detail, ordered: List<Track>) {
+/** current：拖动前界面上的顺序 */
+internal fun playlistReorder(nav: Nav, p: Page.Detail, current: List<Track>, ordered: List<Track>) {
     val ids = ordered.map { it.id }
-    if (p.kind == "lpl" || p.kind == "llike") LocalLib.reorder(p.id, ids)
-    else PlaylistOrder.saveOrder(p.id, ids)
+    if (p.kind == "lpl" || p.kind == "llike") { LocalLib.reorder(p.id, ids); return }
+    val before = current.map { it.id }
+    PlaylistOrder.saveOrder(p.id, ids)
+    // 账号里自己建的歌单：音源支持时把新顺序同步到账号；本机记的顺序照样保留，同步失败也不影响这里的显示
+    if (p.kind != "pl" || ids == before || PlaylistEdit.ownOnline(p.id) == null || Plugins.ofOrNull(p.id)?.has("reorderPlaylist") != true) return
+    Store.run {
+        try { SourceApi.reorderPlaylist(p.id, ids) }
+        catch (e: Exception) { nav.toast = "顺序只保存在本机，同步到账号失败：${e.message}" }
+    }
 }
 
 internal fun playlistRemoveMany(nav: Nav, p: Page.Detail, targets: List<Track>) {

@@ -213,7 +213,7 @@ object Store {
         File(dir, "playlists.json").takeIf { it.exists() }?.let { f ->
             runCatching {
                 val a = JSONArray(f.readText())
-                playlists.value = (0 until a.length()).map { val o = a.getJSONObject(it); Playlist(o.getString("id"), o.getString("n"), o.getInt("c"), o.optString("cv").ifEmpty { null }, o.optBoolean("l"), o.optBoolean("m", true)) }
+                playlists.value = (0 until a.length()).map { val o = a.getJSONObject(it); Playlist(o.getString("id"), o.getString("n"), o.getInt("c"), o.optString("cv").ifEmpty { null }, o.optBoolean("l"), o.optBoolean("m", true), creator = o.optString("u"), creatorAvatar = o.optString("ua").ifEmpty { null }) }
             }.logFailure("Store.loadPlaylists")
         }
         if (Plugins.main() == null) { profile.value = null; return@launch }
@@ -235,7 +235,7 @@ object Store {
     internal fun applyPlaylists(fresh: List<Playlist>): List<Playlist> {
         val l = mergeRefreshedPlaylists(playlists.value, fresh, Plugins.main()?.id)
         playlists.value = l
-        runCatching { File(dir, "playlists.json").writeTextAtomic(JSONArray(l.map { JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine) }).toString()) }.logFailure("Store.playlists")
+        runCatching { File(dir, "playlists.json").writeTextAtomic(JSONArray(l.map { JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine).put("u", it.creator).put("ua", it.creatorAvatar ?: "") }).toString()) }.logFailure("Store.playlists")
         return l
     }
 

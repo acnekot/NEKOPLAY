@@ -141,27 +141,23 @@ fun newPlaylist(nav: Nav) {
 }
 fun newLocalPlaylist(nav: Nav) { nav.input = InputSpec("新建本地歌单", "歌单名称") { name -> LocalLib.create(name); nav.toast = "已新建「$name」" } }
 
-/** 长按本地歌单：改名 / 删除 */
+/** 长按本地歌单：编辑 / 删除 */
 fun localPlaylistActions(nav: Nav, id: String, name: String) {
     nav.sheet = SheetSpec(name, "本地歌单", listOf(
-        SheetItem("改名") { nav.input = InputSpec("歌单改名", name) { n -> LocalLib.rename(id, n); nav.toast = "已改名" } },
-        SheetItem("删除歌单", danger = true) {
-            nav.sheet = SheetSpec("确定删除「$name」？", "删除后无法恢复", listOf(SheetItem("删除", danger = true) { LocalLib.delete(id); nav.toast = "已删除" }))
-        },
+        SheetItem("编辑歌单") { PlaylistEdit.openFromLibrary(nav, Page.Detail("lpl", id, name)) },
+        SheetItem("删除歌单", danger = true) { confirmDeletePlaylist(nav, "lpl", id, name) },
     ))
 }
 
 /** 曲库里长按歌单：自己的可以删除，收藏的可以取消收藏 */
 fun playlistActions(nav: Nav, pl: Playlist) {
-    nav.sheet = SheetSpec(pl.name, "${pl.count} 首", listOf(
-        if (pl.mine) SheetItem("删除歌单", danger = true) {
-            nav.sheet = SheetSpec("确定删除「${pl.name}」？", "删除后无法恢复", listOf(SheetItem("删除", danger = true) {
-                Store.run { try { SourceApi.deletePlaylist(pl.id); nav.toast = "已删除"; Store.refreshPlaylists() } catch (e: Exception) { nav.toast = "删除失败：${e.message}" } }
-            }))
-        } else SheetItem("取消收藏", danger = true) {
+    nav.sheet = SheetSpec(pl.name, "${pl.count} 首", buildList {
+        if (pl.mine && PlaylistEdit.canEdit("pl", pl.id)) add(SheetItem("编辑歌单") { PlaylistEdit.openFromLibrary(nav, Page.Detail("pl", pl.id, pl.name, pl.cover)) })
+        if (pl.mine) add(SheetItem("删除歌单", danger = true) { confirmDeletePlaylist(nav, "pl", pl.id, pl.name) })
+        else add(SheetItem("取消收藏", danger = true) {
             Store.run { try { SourceApi.subscribePlaylist(pl.id, false); nav.toast = "已取消收藏"; Store.refreshPlaylists() } catch (e: Exception) { nav.toast = "操作失败：${e.message}" } }
-        }
-    ))
+        })
+    })
 }
 
 // ======================= 文字输入框 =======================
