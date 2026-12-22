@@ -193,7 +193,10 @@ private val YtmDim = Color.White.copy(alpha = .6f)
             Box(Modifier.fillMaxSize().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
             val lines by rememberLyricLines(t.id)
             // 翻译按钮：外层只管摆在底部，胶囊本身和上面的胶囊按钮一样用 Row 定高、上下居中
-            if (lines?.any { it.tr != null } == true) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)) {
+            // 歌词页自动隐藏控件：翻译按钮跟着淡出
+            val chrome = LocalLyricChrome.current
+            if (lines?.any { it.tr != null } == true) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
+                .graphicsLayer { alpha = 1f - (chrome?.hide() ?: 0f) }.lyricChromeGuard(chrome)) {
                 Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
                     .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     NIcon(NIcons.globe, 18.dp, if (showTr) Color.White else YtmDim); Spacer(Modifier.width(8.dp))
