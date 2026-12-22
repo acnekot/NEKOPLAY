@@ -307,4 +307,6 @@ object Ctl {
     }
     fun startFm(onError: (String) -> Unit = {}) = route({ Engine.startFm(onError) }) { null }
     fun fmTrash() = route({ Engine.fmTrash() }) { null }
+    /** 换了电台模式：当前这首接着放，后面排着的换成新模式的歌（控制别的设备时那边自己的 FM 不动） */
+    fun fmRefill() { if (cur() == null) Engine.fmRefill() }
 }
