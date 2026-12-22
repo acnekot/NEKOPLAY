@@ -372,7 +372,7 @@ MiniMeters 式实时仪表。插件**只做声明**（有哪些仪表、参数�
 // @type meter
 nk.registerMeters({
   meters: [
-    { id: 'spec', type: 'spectrum', title: 'Spectrum', options: { range: [-84, -6], slope: 4.5, style: 'fill' }, colors: { line: '$accent' } },
+    { id: 'spec', type: 'spectrum', title: 'Spectrum', options: { range: [-84, -6], slope: 4.5, style: 'bars' }, colors: { line: '$accent' } },
     { id: 'lufs', type: 'loudness', options: { target: -14, big: 'S' } },
   ],
   presets: [
@@ -384,7 +384,7 @@ nk.registerMeters({
 
 | 积木 `type` | `options` | `colors` |
 |---|---|---|
-| `spectrum` | `range` [低, 高] dB、`slope` dB/oct（默认 4.5）、`release` dB/s、`hold`、`style` `fill` / `line` | `line` `fill` `hold` `grid` |
+| `spectrum` | `range` [低, 高] dB、`slope` dB/oct（默认 4.5）、`release` dB/s、`hold`、`style` `bars` 柱状（默认）/ `curve` 曲线 / `mirror` 倒影 / `line` 只画曲线（老的 `fill` 等于 `curve`）、`bands` 柱状和倒影每倍频程几根柱（默认 `auto` 按宽度挑）、`axis` 底部频率刻度（默认够高才画） | `line` `fill` `hold` `grid`（不写就跟主题：强调色、文字色、分隔色） |
 | `spectrogram` | `range`、`colWidth` 每列像素 | `map`：色带，2 个以上颜色 |
 | `waveform` | `seconds`、`color` `bands`（低 / 中 / 高三段混色）/ `mono` | `low` `mid` `high` / `line` |
 | `oscilloscope` | `window` 毫秒（过零点触发） | `line` `grid` |
