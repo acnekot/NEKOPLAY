@@ -71,7 +71,32 @@ class DeskLyricEnterTest {
         java.io.File(dir, "$name.png").writeBytes(s.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes)
     }
 
+    /** 最下面一行有字的像素行（看不到字时为 -1） */
+    private fun bottomInk(img: Image): Int {
+        val bmp = Bitmap.makeFromImage(img)
+        for (y in bmp.height - 1 downTo 0) for (x in 0 until bmp.width) if ((bmp.getColor(x, y) and 0xFFFFFF) != bg) return y
+        return -1
+    }
+
     private val openAt = listOf(0, 40, 80, 120, 160, 200, 260, 600)
+
+    /** 手机上主句从两行换成一行：翻译行一路平滑往上靠，动画结束那一下不再跳 */
+    @Test fun phoneLineCountChangeHasNoJump() {
+        TestEnv.init()
+        val keep = AnimStyle.style
+        try {
+            AnimStyle.style = 1
+            DeskLyric.lineMode = 1; DeskLyric.locked = false; DeskLyric.bgAlpha = 0f
+            val at = (992..1600 step 8).toList()
+            val f = frames(360, 140, true, at, changeAt = 1000) { Engine.position.value = 5000L }
+            val pick = listOf(992, 1000, 1080, 1160, 1240, 1320, 1400, 1600)
+            sheet("phone-lines", pick.map { f[at.indexOf(it)] })
+            val rows = f.map(::bottomInk)
+            val steps = rows.zipWithNext { a, b -> kotlin.math.abs(b - a) }
+            assertTrue(steps.max() <= 14, "翻译行在某一帧跳了 ${steps.max()} 像素：$rows")
+            assertTrue(rows.first() - rows.last() > 20, "两行变一行后翻译行应当往上移：$rows")
+        } finally { AnimStyle.style = keep }
+    }
 
     @Test fun fadesInWhenOpened() {
         TestEnv.init()
