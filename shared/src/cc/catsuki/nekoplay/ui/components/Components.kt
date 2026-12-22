@@ -360,8 +360,8 @@ internal val LocalPlayerArtwork = compositionLocalOf<PlayerArtwork?> { null }
     Box(Modifier.size(size).background(if (filled) c.p else Color.Transparent).nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(icon, iconSize, if (filled) Color.White else c.k) }
 
 /** 曲目行（高 64）：外层列表负责左右 18 的边距 */
-/** 歌名后面的小标：这首歌要会员 / 付费才能放整首 */
-@Composable fun VipTag() = Box(Modifier.border(1.dp, c.p).padding(horizontal = 4.dp, vertical = 1.dp)) { T("VIP", 9, c.p, 800, mono = true, ls = .04f) }
+/** 曲目行的小标：这首歌要会员 / 付费才能放整首；放在歌名后、歌手前还是行尾看 [UiPref.vipPos] */
+@Composable fun VipTag(modifier: Modifier = Modifier) = Box(modifier.border(1.dp, c.p).padding(horizontal = 4.dp, vertical = 1.dp)) { T("VIP", 9, c.p, 800, mono = true, ls = .04f) }
 
 /** 来源小标签：开着不止一个音源时，在歌手前面标出这首歌来自哪里 */
 @Composable fun SourceTag(t: Track) {
