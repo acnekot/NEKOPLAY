@@ -23,6 +23,7 @@ import cc.catsuki.nekoplay.CrashLog
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.Group
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Nav
 import cc.catsuki.nekoplay.NavRow
 import cc.catsuki.nekoplay.Page
@@ -57,7 +58,7 @@ import cc.catsuki.nekoplay.tr
                 Tag("CRASH LOG"); Spacer(Modifier.height(4.dp))
                 T(tr("崩溃记录"), Fs.HERO, w = 800, lh = 1.3f)
                 val intro = tr("闪退时记下的出错信息，最多保留 %d 条。点开看完整内容，长按复制；账号、Cookie 和 token 已经打码")
-                T(intro.replace("%d", "${CrashLog.KEEP}"), 13, c.s, lines = 3, lh = 1.4f)
+                if (LocalRowSubs.current) T(intro.replace("%d", "${CrashLog.KEEP}"), 13, c.s, lines = 3, lh = 1.4f)
                 Spacer(Modifier.height(10.dp)); Rule()
             }
         }

@@ -14,6 +14,7 @@ import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Now
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SheetItem
@@ -46,7 +47,7 @@ import cc.catsuki.nekoplay.two
             Column {
                 Tag("STATS"); Spacer(Modifier.height(4.dp))
                 T(tr("听歌统计"), Fs.HERO, w = 800, lh = 1.3f)
-                T(tr("只统计这台设备上的播放"), 13, p.s)
+                if (LocalRowSubs.current) T(tr("只统计这台设备上的播放"), 13, p.s)
                 Spacer(Modifier.height(14.dp))
                 ChipRow(listOf("今天", "7 天", "30 天", "全部").map { tr(it) }, range) { range = it }
                 Spacer(Modifier.height(14.dp))

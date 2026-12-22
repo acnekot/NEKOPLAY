@@ -107,7 +107,7 @@ private fun defaultKey(list: List<PluginExtV4.SettingSpec>, key: String): String
             val act = spec.action.ifEmpty { spec.key }
             val (label, on) = PluginView.actionButton(act, spec.button) { id -> PluginExtV4.overlayVisible(pid, id) }
             Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).bottomLine().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { T(tr(spec.title), 16); if (spec.desc.isNotEmpty()) T(tr(spec.desc), 13, p.s, lh = 1.4f, lines = 3) }
+                Column(Modifier.weight(1f)) { T(tr(spec.title), 16); if (spec.desc.isNotEmpty() && LocalRowSubs.current) T(tr(spec.desc), 13, p.s, lh = 1.4f, lines = 3) }
                 Spacer(Modifier.width(12.dp))
                 ChipBtn(tr(label), on) { dispatchPluginExtAction(pid, act, nav) }
             }

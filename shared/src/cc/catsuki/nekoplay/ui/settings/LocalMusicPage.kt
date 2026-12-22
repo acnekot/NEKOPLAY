@@ -16,6 +16,7 @@ import cc.catsuki.nekoplay.Features
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.LocalMusic
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.Now
 import cc.catsuki.nekoplay.OutlineBtn
@@ -103,7 +104,7 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
                                 }
                                 if (LocalMusic.folder.isNotBlank()) OutlineBtn("恢复默认") { choose("") }
                             }
-                        } else T(tr("读取手机媒体库里的歌，同名 .lrc 会当作歌词"), 13, p.s, lines = 2)
+                        } else if (LocalRowSubs.current) T(tr("读取手机媒体库里的歌，同名 .lrc 会当作歌词"), 13, p.s, lines = 2)
                         Spacer(Modifier.height(14.dp))
                         ActionRow {
                             if (!granted) PrimaryBar("允许读取音乐", NIcons.chevronRight, Modifier.weight(1f)) { ask() }

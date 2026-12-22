@@ -30,6 +30,7 @@ import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.Group
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.NavRow
 import cc.catsuki.nekoplay.Page
 import cc.catsuki.nekoplay.Plat
@@ -77,7 +78,7 @@ import kotlinx.coroutines.withContext
             Column {
                 Tag("DEVELOPER"); Spacer(Modifier.height(4.dp))
                 T(tr("开发者选项"), Fs.HERO, w = 800, lh = 1.3f)
-                T(tr("排查问题用的信息和开关；长按任意一行复制。这里不显示账号、Cookie 和 token"), 13, c.s, lines = 3, lh = 1.4f)
+                if (LocalRowSubs.current) T(tr("排查问题用的信息和开关；长按任意一行复制。这里不显示账号、Cookie 和 token"), 13, c.s, lines = 3, lh = 1.4f)
                 Spacer(Modifier.height(10.dp)); Rule()
             }
         }

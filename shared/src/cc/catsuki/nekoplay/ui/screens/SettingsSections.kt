@@ -221,15 +221,14 @@ internal fun LazyListScope.settingsAdvSection(
     }
     item { SwitchRow("省内存模式", "图片缓存变小、头像不播放动画、逐字高亮降到约 20 帧${if (Plat.isDesktop) "、最小化时释放内存" else ""}；图片缓存大小重启后生效", UiPref.lowMem) { UiPref.lowMem = it; UiPref.save() } }
     item {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp).bottomLine().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                T(tr("内存占用"), 16)
-                T(mem, 13, p.s, lines = 3, lh = 1.4f)
-                if (analysis.isNotEmpty()) T(analysis, 11, p.k, mono = true, lines = 8, lh = 1.4f)
-            }
-            Column(horizontalAlignment = Alignment.End) {
+        // 和其他设置行同一套尺寸：标题在左，当前占用放右边，点「分析」后的结果接在下面
+        Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = RowSz.PAD_V)) {
+            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H - RowSz.PAD_V * 2), verticalAlignment = Alignment.CenterVertically) {
+                T(tr("内存占用"), 16, modifier = Modifier.weight(1f))
+                T(mem, 13, p.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP, end = 10.dp).widthIn(max = RowSz.VALUE_MAX))
                 LinkBtn("分析", 14) { scope.launch { onAnalysis(withContext(Dispatchers.IO) { Plat.impl.memAnalysis() }) } }
             }
+            if (analysis.isNotEmpty()) T(analysis, 11, p.k, mono = true, lines = 8, lh = 1.4f, modifier = Modifier.padding(top = 6.dp))
         }
     }
     item { Group("DEBUG") }
@@ -242,16 +241,8 @@ private const val HOMEPAGE_URL = "https://nekoplay.catsuki.cc"
 private const val GITHUB_URL = "https://github.com/acnekot/NEKOPLAY"
 private const val LICENSE_URL = "https://github.com/acnekot/NEKOPLAY/blob/main/LICENSE"
 
-/** 关于页的信息行：和 NavRow 同一套样式（细分隔线、无卡片），左侧多一个单色线条图标，副标题用等宽字 */
-@Composable private fun AboutRow(icon: String, title: String, sub: String, trailing: String?, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).cascadeEnter().originRippleItem().press(onClick = onClick).bottomLine().padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        NIcon(icon, 20.dp, c.s)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) { T(tr(title), 16); T(sub, 13, c.s, mono = true, lh = 1.4f, lines = 3) }
-        if (trailing != null) T(tr(trailing), 13, c.s)
-        Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 16.dp, c.s)
-    }
+/** 关于页的信息行：直接用 NavRow，版本号、网址这些实际信息放右边当值显示，不再占一行小字 */
+@Composable private fun AboutRow(icon: String, title: String, info: String, onClick: () -> Unit) = NavRow(title, null, info, icon = icon, onClick = onClick)
 
 private fun devTap(nav: Nav) {
     when (val left = Debug.unlockTap()) {
@@ -286,12 +277,12 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
     item { Group("BUILD") }
     item {
         val copy = rememberCopy()
-        AboutRow(NIcons.code, "版本", buildText(), "复制") { copy("NEKOPLAY ${buildText()}", "版本号") }
+        AboutRow(NIcons.code, "版本", buildText()) { copy("NEKOPLAY ${buildText()}", "版本号") }
     }
     item {
         val copy = rememberCopy()
         val devInfo = remember { Plat.impl.deviceInfo() }
-        AboutRow(NIcons.phone, "系统", devInfo, "复制") { copy("NEKOPLAY ${buildText()}\n$devInfo", "设备信息") }
+        AboutRow(NIcons.phone, "系统", devInfo) { copy("NEKOPLAY ${buildText()}\n$devInfo", "设备信息") }
     }
 
     item { NavRow("新手向导", "重新走一遍首次打开时的设置向导", null, icon = NIcons.info) { Onboard.open() } }
@@ -304,7 +295,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
     ).forEach { (icon, title, url) ->
         item {
             val uri = androidx.compose.ui.platform.LocalUriHandler.current
-            AboutRow(icon, title, shortUrl(url), null) { runCatching { uri.openUri(url) }.onFailure { nav.toast = "打不开浏览器" } }
+            AboutRow(icon, title, shortUrl(url)) { runCatching { uri.openUri(url) }.onFailure { nav.toast = "打不开浏览器" } }
         }
     }
 
@@ -312,16 +303,12 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
     if (Edition.store) item { NavRow("更新", "此版本由 Microsoft Store 自动更新", null, clickable = false) {} }
     if (Edition.selfUpdate) item { SwitchRow("启动时检查更新", "打开应用时自动检查新版本并弹窗提醒", Updater.autoOn) { Updater.setAuto(it) } }
     if (Edition.selfUpdate) item {
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).bottomLine().padding(bottom = 12.dp)) {
-            T(tr("更新通道"), 16); T(tr("正式版：GitHub Release；测试版：GitHub Pre-release 预发布包"), 13, p.s, lines = 2, lh = 1.4f)
-            Spacer(Modifier.height(10.dp))
+        SetLine("更新通道", "正式版：GitHub Release；测试版：GitHub Pre-release 预发布包") {
             ChipRow(listOf("正式版", "测试版").map { tr(it) }, if (Updater.nightly) 1 else 0) { Updater.useNightly(it == 1) }
         }
     }
     if (Edition.selfUpdate && UpdateDownload.supported) item {
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).bottomLine().padding(bottom = 12.dp)) {
-            T(tr("下载线路"), 16); T(tr("自动：先连 GitHub，下不动再换加速镜像；镜像下的包同样核对官方 SHA-256"), 13, p.s, lines = 3, lh = 1.4f)
-            Spacer(Modifier.height(10.dp))
+        SetLine("下载线路", "自动：先连 GitHub，下不动再换加速镜像；镜像下的包同样核对官方 SHA-256") {
             val keys = listOf(UpdateMirror.AUTO, UpdateMirror.DIRECT) + UpdateMirror.all.map { it.host }
             val labels = listOf(tr("自动"), tr("仅直连")) + UpdateMirror.all.map { it.host }
             ChipRow(labels, keys.indexOf(UpdateMirror.choice).coerceAtLeast(0)) { UpdateMirror.choose(keys[it]) }
@@ -330,18 +317,17 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
     if (Edition.selfUpdate) item {
         val uri = androidx.compose.ui.platform.LocalUriHandler.current
         val info = Updater.latest
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).bottomLine().padding(bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    T(tr("检查更新"), 16)
-                    T(trKnown(when {
-                        Updater.checking -> "正在检查…"
-                        Updater.error != null -> "检查失败：${Updater.error}"
-                        info == null -> "还没检查"
-                        info.found -> "有新版本：${info.title}"
-                        else -> "已经是最新（${info.title}）"
-                    }), 13, if (info?.found == true) p.p else p.s, lines = 2, lh = 1.4f)
-                }
+        Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = RowSz.PAD_V)) {
+            // 标题在左，检查结果放右边（和其他行的值同一位置），按钮在最右
+            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H - RowSz.PAD_V * 2), verticalAlignment = Alignment.CenterVertically) {
+                T(tr("检查更新"), 16, modifier = Modifier.weight(1f))
+                T(trKnown(when {
+                    Updater.checking -> "正在检查…"
+                    Updater.error != null -> "检查失败：${Updater.error}"
+                    info == null -> "还没检查"
+                    info.found -> "有新版本：${info.title}"
+                    else -> "已经是最新（${info.title}）"
+                }), 13, if (info?.found == true) p.p else p.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP, end = 10.dp).widthIn(max = RowSz.VALUE_MAX))
                 LinkBtn("检查", 14) { if (!Updater.checking) scope.launch { runCatching { Updater.check() }.onSuccess { if (it.found) Updater.dialog = it } } }
             }
             if (info != null && info.found) {
@@ -359,9 +345,8 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
         // 发布签名公钥：git 提交与 Release 安装包都用它签名，指纹可和 gpg --fingerprint 逐段比对
         val uri = androidx.compose.ui.platform.LocalUriHandler.current
         @Suppress("DEPRECATION") val clip = androidx.compose.ui.platform.LocalClipboardManager.current
-        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).bottomLine().padding(bottom = 12.dp)) {
+        Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = 12.dp)) {
             T(tr("签名公钥（OpenPGP）"), 16)
-            T(tr("git 提交和 GitHub Release 安装包都用这把钥匙签名，可以用它校验下载的安装包是否被篡改"), 13, p.s, lines = 3, lh = 1.4f)
             T(Signing.pretty, 13, p.k, 600, mono = true, lines = 2, lh = 1.5f, modifier = Modifier.padding(top = 8.dp))
             T("ID ${Signing.longId}", 11, p.s, mono = true)
             Row(Modifier.padding(top = 8.dp)) {

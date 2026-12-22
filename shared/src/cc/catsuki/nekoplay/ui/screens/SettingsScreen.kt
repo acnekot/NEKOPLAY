@@ -55,11 +55,10 @@ import kotlinx.coroutines.withContext
                 val name = acc[s.id]
                 val retryHint = if (s.id in stale) " · " + tr("刚才没连上，稍后自动重试") else ""
                 val isMain = s.id == Plugins.main()?.id
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp).bottomLine().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        T(s.name + if (isMain) " · 主账号" else "", 16, w = 700)
-                        T(if (name == null) "未登录 · 登录后可使用它的歌单和「我喜欢」" else "已登录 · $name" + retryHint, 13, p.s, lh = 1.4f)
-                    }
+                // 和其他设置行同一套尺寸：一行标题，登录状态（账号名）放右边，不再加说明小字
+                Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).bottomLine().padding(vertical = RowSz.PAD_V), verticalAlignment = Alignment.CenterVertically) {
+                    T(s.name + if (isMain) " · " + tr("主账号") else "", 16, modifier = Modifier.weight(1f))
+                    T(if (name == null) tr("未登录") else name + retryHint, 13, p.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP, end = 10.dp).widthIn(max = RowSz.VALUE_MAX))
                     if (name == null) { if (s.canLogin) LinkBtn("登录", 14) { nav.push(Page.PluginLogin(s.id)) } }
                     else LinkBtn("退出登录", 14, p.bad) { confirmLogout(nav, s.name) { if (isMain) Store.logout() else PluginStore.logout(s.id) } }
                 }
@@ -200,20 +199,39 @@ import kotlinx.coroutines.withContext
 
 @Composable internal fun Group(tag: String) = Box(Modifier.padding(top = 22.dp, bottom = 8.dp)) { Tag(tag) }
 
+/**
+ * 设置行的说明小字默认不显示（设置页只留标题，排版更齐）；新手向导、识曲页这类需要解释的地方用
+ * [ShowRowSubs] 包起来再显示。说明文字留在调用处，没删
+ */
+val LocalRowSubs = staticCompositionLocalOf { false }
+
+@Composable fun ShowRowSubs(content: @Composable () -> Unit) = CompositionLocalProvider(LocalRowSubs provides true, content = content)
+
+/** 设置行统一的尺寸：最小高度、上下留白、图标和标题的间距、右侧值和箭头的间距 */
+internal object RowSz {
+    val MIN_H = 56.dp
+    val PAD_V = 8.dp
+    val ICON = 20.dp
+    val ICON_GAP = 14.dp
+    val VALUE_GAP = 12.dp
+    val VALUE_MAX = 220.dp
+}
+
 @Composable fun SwitchRow(title: String, sub: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).cascadeEnter().originRippleItem().bottomLine().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { T(tr(title), 16, if (enabled) c.k else c.s); if (sub != null) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().bottomLine().padding(vertical = RowSz.PAD_V), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { T(tr(title), 16, if (enabled) c.k else c.s, lines = 2); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
+        Spacer(Modifier.width(RowSz.VALUE_GAP))
         Box(Modifier.graphicsAlpha(if (enabled) 1f else .45f)) { NSwitch(on) { if (enabled) onChange(it) } }
     }
 
 private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
 
 @Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).cascadeEnter().originRippleItem().then(if (clickable) Modifier.press(onClick = onClick) else Modifier).bottomLine().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().then(if (clickable) Modifier.press(onClick = onClick) else Modifier).bottomLine().padding(vertical = RowSz.PAD_V), verticalAlignment = Alignment.CenterVertically) {
         // 图标跟标题同色，跟着深浅色主题和皮肤的文字色走
-        if (icon != null) { NIcon(icon, 20.dp, c.k); Spacer(Modifier.width(14.dp)) }
-        Column(Modifier.weight(1f)) { T(tr(title), 16); if (sub != null) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
-        if (value != null) T(trKnown(value), 13, c.s)
+        if (icon != null) { NIcon(icon, RowSz.ICON, c.k); Spacer(Modifier.width(RowSz.ICON_GAP)) }
+        Column(Modifier.weight(1f)) { T(tr(title), 16, lines = 2); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
+        if (value != null) T(trKnown(value), 13, c.s, modifier = Modifier.padding(start = RowSz.VALUE_GAP).widthIn(max = RowSz.VALUE_MAX))
         if (clickable) { Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 16.dp, c.s) }
     }
 

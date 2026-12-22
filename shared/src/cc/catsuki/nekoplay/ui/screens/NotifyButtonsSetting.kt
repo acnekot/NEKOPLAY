@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         T(NotifyButtons.label(id), 15, if (on) p.k else p.s, 700)
-                        T(NotifyButtons.desc(id), 12, p.s, lines = 2)
+                        if (LocalRowSubs.current) T(NotifyButtons.desc(id), 12, p.s, lines = 2)
                     }
                     if (on) {
                         if (i > 0) IconHit(NIcons.up) { NotifyButtons.move(id, -1) } else Spacer(Modifier.width(44.dp))

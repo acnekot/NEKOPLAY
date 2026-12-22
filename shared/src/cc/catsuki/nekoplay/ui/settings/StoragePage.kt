@@ -55,6 +55,7 @@ import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Features
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.LocalNav
+import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Page
 import cc.catsuki.nekoplay.Plat
 import cc.catsuki.nekoplay.Rule
@@ -380,7 +381,6 @@ private fun StorageCard(
                 T(actionLabel, 13, if (primaryAction) Color.White else p.k, w = 700)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        T(desc, 12, p.s, lines = 3, lh = 1.5f)
+        if (LocalRowSubs.current) { Spacer(Modifier.height(10.dp)); T(desc, 12, p.s, lines = 3, lh = 1.5f) }
     }
 }
