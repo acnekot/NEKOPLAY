@@ -302,7 +302,11 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             val lineAlign = remember(contentAlign, compact) {
                 if (!compact) contentAlign
                 else object : Alignment {
-                    override fun align(size: androidx.compose.ui.unit.IntSize, space: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection): androidx.compose.ui.unit.IntOffset {
+                    override fun align(
+                        size: androidx.compose.ui.unit.IntSize,
+                        space: androidx.compose.ui.unit.IntSize,
+                        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                    ): androidx.compose.ui.unit.IntOffset {
                         val base = contentAlign.align(size, space, layoutDirection)
                         val hv = lineH.value
                         if (hv < 0f) return base
