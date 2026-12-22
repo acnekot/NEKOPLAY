@@ -46,8 +46,9 @@ class PlayTrioTest {
         val saved = Engine.state.value
         try {
             Engine.state.value = PlayState(q, 0)
-            for (wide in listOf(true, false)) for (host in if (wide) listOf(0) else PlayerLayout.STYLES.indices.toList()) for (ctl in PlayerLayout.STYLES.indices) {
+            for (wide in listOf(false, true)) for (host in if (wide) listOf(0) else PlayerLayout.STYLES.indices.toList()) for (ctl in PlayerLayout.STYLES.indices) {
                 Plat.impl = if (wide) real else phone
+                Screen.wide = wide // 先对上这一帧的布局，不然第一帧在宽屏和手机之间切，Compose 会在摆放时出错
                 PlayerLayout.setStyle(host); PlayerLayout.setCtrl(ctl)
                 PlayerBus.openSeq.value = 0
                 val s = if (wide) ImageComposeScene(1280, 800, Density(1f)) { NekoTheme { Root() } } else ImageComposeScene(412, 860, Density(1f)) { NekoTheme { Root() } }
@@ -59,7 +60,7 @@ class PlayTrioTest {
                     repeat(12) { s.render(t); t += 50_000_000L }
                 } finally { s.close() }
             }
-        } finally { Plat.impl = real; Engine.state.value = saved; PlayerBus.openSeq.value = 0 }
+        } finally { Plat.impl = real; Screen.wide = false; Engine.state.value = saved; PlayerBus.openSeq.value = 0 }
     }
 
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {
@@ -113,6 +114,7 @@ class PlayTrioTest {
         try {
             for (sh in shots) {
                 Plat.impl = if (sh.wide) real else phone
+                Screen.wide = sh.wide
                 ThemePref.set(if (sh.dark) 2 else 1)
                 AppTheme.set(0)
                 PlayerLayout.setStyle(sh.host); PlayerLayout.setCtrl(sh.ctl)
@@ -134,7 +136,7 @@ class PlayTrioTest {
                 } finally { s.close() }
             }
         } finally {
-            srv.stop(0); Plat.impl = real; I18n.set(keepLang); ThemePref.set(0)
+            srv.stop(0); Plat.impl = real; Screen.wide = false; I18n.set(keepLang); ThemePref.set(0)
             Engine.state.value = keepState; PlayerBus.openSeq.value = 0
         }
     }
