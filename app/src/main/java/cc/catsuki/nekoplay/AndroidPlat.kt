@@ -52,7 +52,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
                 val total = m.getMetric(FrameMetrics.TOTAL_DURATION)
                 val gpu = if (Build.VERSION.SDK_INT >= 31) m.getMetric(FrameMetrics.GPU_DURATION) else 0L
                 val deadline = if (Build.VERSION.SDK_INT >= 31) m.getMetric(FrameMetrics.DEADLINE) else 16_666_667L
-                Perf.frame(total, gpu, total > deadline)
+                Perf.frame(total, gpu, Perf.late(total, gpu, deadline))
             }
             var on = false
             owner.lifecycleScope.launch {
