@@ -270,7 +270,7 @@ nk.registerFeature({
 | `toplists()` / `newAlbums()` / `newSongs()` / `daily()` / `fm()` / `recPlaylists()` / `square(cat, page)` | 首页与发现模块 |
 | `historyDates()` / `historySongs(date)` | 历史日推（可选）：日期列表（`YYYY-MM-DD`）和那天的歌。实现了就会在每日推荐页出现「历史日推」 |
 | `dailyStyles()` / `dailyStyleSongs()` / `setDailyStyle(group, tags)` | 风格日推（可选）：`dailyStyles()` 返回 `[{id, name, tags: [{id, name}]}]`，一组是曲风、情绪这类分类，一次只能选同一组里的标签；`dailyStyleSongs()` 返回 `{items: [Track], picked: {group, tags: [id]} \| null}`；`setDailyStyle` 保存选择。实现了就会在每日推荐页出现「风格日推」 |
-| `fmModes()` | 私人 FM 电台模式（可选）：返回 `[{id, name}]`，比如「推荐」「熟悉」「探索」。实现了就会在私人 FM 页标题下面出现一排模式标签，用户选了以后宿主调 `fm(mode)`，`mode` 是选中项的 `id`（没选过就照旧调 `fm()`，插件自己按默认推荐给歌）；没实现的插件也照旧调 `fm()`。换模式时当前这首接着放，后面排着的换成新模式的歌 |
+| `fmModes()` | 私人 FM 电台模式（可选）：返回 `[{id, name}]`，比如「推荐」「熟悉」「探索」。实现了就会在私人 FM 页标题旁出现模式拨轮，用户选了以后宿主调 `fm(mode)`，`mode` 是选中项的 `id`（没选过就照旧调 `fm()`，插件自己按默认推荐给歌）；没实现的插件也照旧调 `fm()`。换模式时当前这首接着放，后面排着的换成新模式的歌 |
 | `heartbeat(id, playlistId)` | 心动模式（可选）：以歌曲 `id` 为起点从歌单里挑歌并夹着相似推荐，返回 `[Track]`，不在歌单里、推荐进来的曲目加 `rec: true`（队列里标「荐」）。实现了并且宿主找得到这个音源的「我喜欢」歌单时，播放模式里会多出「心动模式」；快放完时宿主以最后一首为起点再要一批 |
 | `comments(id, page)` / `commentFloor(...)` / `commentLike(...)` / `commentPost(...)` | 评论与楼中楼互动 |
 | `track(id)` | 单曲信息（可选）：返回曲目对象；没有这首返回 `null`，要登录返回 `{ error: 'login' }`。跨设备接力时本体用它确认歌曲存在，见 [插件底座接口](plugin-api-base.md) |
