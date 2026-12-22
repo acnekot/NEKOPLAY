@@ -69,7 +69,9 @@ class PlaylistEditTest {
             val cover2 = assertNotNull(LocalLib.get(l.id)!!.cover)
             assertFalse(cover2 == cover); assertFalse(file.exists(), "旧封面文件删掉")
 
-            // 存盘再读回来：名称、简介、封面都在
+            // 存盘再读回来：名称、简介、封面都在（存盘在后台协程里，等它写完）
+            val until = System.currentTimeMillis() + 5_000
+            while (cover2 !in LocalLib.dump() && System.currentTimeMillis() < until) Thread.sleep(20)
             LocalLib.load()
             assertEquals("开车听的", LocalLib.get(l.id)!!.desc)
             assertEquals(cover2, LocalLib.get(l.id)!!.cover)
@@ -178,12 +180,14 @@ class PlaylistEditTest {
                         LikedCover(null, 56.dp)
                         rows.forEach { p -> ListRow({ PlaylistCover(p.cover, 56.dp, p.name, p.creatorAvatar) }, p.name, playlistMeta(p, "好奇猫a")) {} }
                         ListRow({ LocalMusicCover(56.dp) }, "本地音乐", "06 首") {}
+                        ListRow({ IconCover(NIcons.localPhone, 56.dp, filled = true, iconSize = 28.dp) }, "本地音乐（手机）", "06 首") {}
                     }
                 },
                 Shot("rows-light", Light, 1) {
                     Column(Modifier.padding(18.dp)) {
                         rows.forEach { p -> ListRow({ PlaylistCover(p.cover, 56.dp, p.name, p.creatorAvatar) }, p.name, playlistMeta(p, "好奇猫a")) {} }
                         ListRow({ LocalMusicCover(56.dp) }, "本地音乐", "06 首") {}
+                        ListRow({ IconCover(NIcons.localPhone, 56.dp, filled = true, iconSize = 28.dp) }, "本地音乐（手机）", "06 首") {}
                     }
                 },
             )
