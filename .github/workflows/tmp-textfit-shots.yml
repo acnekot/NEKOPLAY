@@ -2,8 +2,11 @@ name: 临时：省略号修复出图
 on:
   push:
     branches: [claude/project-thread-8dau70]
+permissions:
+  contents: write
 jobs:
   shots:
+    if: "!contains(github.event.head_commit.message, '出图结果')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -11,8 +14,10 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: 出图
         working-directory: desktop
-        env: { NEKO_SHOTS: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.TextFitShotTest' --tests 'cc.catsuki.nekoplay.DailyTabSwapTest' --no-daemon
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: textfit-shots, path: shots }
+        env: { NEKO_SHOTS: "${{ github.workspace }}/tmp-shots" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.TextFitShotTest' --no-daemon
+      - name: 把图提交回分支（之后删掉）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add tmp-shots && git commit -m "临时：出图结果" && git push
