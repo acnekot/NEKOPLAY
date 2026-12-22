@@ -26,7 +26,7 @@ class DeskLyricEnterTest {
     )
 
     /** 按毫秒时间点渲染，[at] 里每个时间点拍一帧；[change] 在 [changeAt] 毫秒时调用 */
-    private fun frames(w: Int, h: Int, compact: Boolean, at: List<Int>, changeAt: Int = -1, change: () -> Unit = {}): List<Image> {
+    private fun frames(w: Int, h: Int, compact: Boolean, at: List<Int>, changeAt: Int = -1, lines: List<LyricLine> = this.lines, change: () -> Unit = {}): List<Image> {
         val track = Track("dl_enter", "歌名", "歌手", "", 200_000, null)
         Engine.state.value = PlayState(queue = listOf(track), index = 0, playing = false)
         Engine.position.value = 1000L
@@ -88,8 +88,10 @@ class DeskLyricEnterTest {
             AnimStyle.style = 1
             DeskLyric.lineMode = 1; DeskLyric.locked = false; DeskLyric.bgAlpha = 0f
             val at = (992..1600 step 8).toList()
-            val f = frames(360, 140, true, at, changeAt = 1000) { Engine.position.value = 5000L }
-            val pick = listOf(992, 1000, 1080, 1160, 1240, 1320, 1400, 1600)
+            // 第一句够长，不管装没装中文字体都会折成两行
+            val two = listOf(LyricLine(0L, "风吹过的街道还留着你的味道，我在路口等了很久很久", lines[0].tr), lines[1])
+            val f = frames(360, 140, true, at, changeAt = 1000, lines = two) { Engine.position.value = 5000L }
+            val pick = listOf(1000, 1040, 1080, 1104, 1120, 1136, 1160, 1240)
             sheet("phone-lines", pick.map { f[at.indexOf(it)] })
             val rows = f.map(::bottomInk)
             val steps = rows.zipWithNext { a, b -> kotlin.math.abs(b - a) }
