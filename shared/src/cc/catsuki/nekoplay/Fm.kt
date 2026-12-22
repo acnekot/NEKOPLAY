@@ -124,16 +124,15 @@ private const val NO_CARRY = 99f
 }
 
 /**
- * 光晕的纵向渐变：顶上 0..[FM_GLOW_IN] 从淡到浓（不在返回栏下面切出一条硬边），
- * 再用 smoothstep 曲线一路淡到 [FM_GLOW_END]，多取几个点，免得线性渐变在结尾处看得出一条色带。
+ * 光晕的纵向渐变：最顶上（紧贴返回栏）完全透明，往下 [FM_GLOW_IN] 内慢慢浓起来，不在返回栏下沿切出一条硬边；
+ * 过了峰值再一路淡到 [FM_GLOW_END]。两段都用 smoothstep 曲线、多取几个点，免得线性渐变的拐点看得出色带。
  */
-private const val FM_GLOW_IN = .06f
-private const val FM_GLOW_END = .78f
+internal const val FM_GLOW_IN = .16f
+private const val FM_GLOW_END = .8f
 internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
     fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
     val out = ArrayList<Pair<Float, Float>>()
-    out += 0f to peak * .45f
-    out += FM_GLOW_IN to peak
+    for (k in 0..4) { val y = FM_GLOW_IN * k / 4; out += y to peak * smooth(y / FM_GLOW_IN) }
     for (k in 1..n) {
         val y = FM_GLOW_IN + (FM_GLOW_END - FM_GLOW_IN) * k / n
         out += y to peak * (1f - smooth((y - FM_GLOW_IN) / (FM_GLOW_END - FM_GLOW_IN)))

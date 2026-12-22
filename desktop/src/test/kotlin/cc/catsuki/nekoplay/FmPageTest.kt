@@ -61,12 +61,14 @@ class FmPageTest {
 
     @Test fun glowFadesSmoothly() {
         val st = fmGlowStops(.55f)
-        assertEquals(0f, st.first().first); assertEquals(0f, st.last().second, 1e-4f, "末端完全透明")
-        assertTrue(st.first().second < .55f, "最顶上比峰值淡，不在返回栏下面切出硬边")
-        val tail = st.drop(1)
-        tail.zipWithNext().forEach { (a, b) -> assertTrue(b.first > a.first && b.second <= a.second, "过了峰值一路变淡：$a → $b") }
+        assertEquals(0f, st.first().first); assertEquals(0f, st.first().second, 1e-4f, "最顶上完全透明，不在返回栏下沿切出硬边")
+        assertEquals(0f, st.last().second, 1e-4f, "末端完全透明")
+        val up = st.filter { it.first <= FM_GLOW_IN }; val down = st.filter { it.first >= FM_GLOW_IN }
+        assertEquals(.55f, up.last().second, 1e-4f, "到峰值")
+        up.zipWithNext().forEach { (a, b) -> assertTrue(b.first > a.first && b.second >= a.second, "往下先变浓：$a → $b") }
+        down.zipWithNext().forEach { (a, b) -> assertTrue(b.first > a.first && b.second <= a.second, "过了峰值一路变淡：$a → $b") }
         // smoothstep：开头和结尾两段斜率都小，中间最陡，不会在结尾处拐出一条色带
-        val drops = tail.zipWithNext { a, b -> a.second - b.second }
+        val drops = down.zipWithNext { a, b -> a.second - b.second }
         assertTrue(drops.last() < drops[drops.size / 2] && drops.first() < drops[drops.size / 2])
         assertEquals(0f, fmDimOf(0f)); assertEquals(.4f, fmDimOf(1f), 1e-4f)
         assertTrue(fmDimOf(2f) > fmDimOf(1f) && fmDimOf(2f) <= .7f)
