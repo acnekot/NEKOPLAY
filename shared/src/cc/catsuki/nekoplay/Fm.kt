@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
@@ -168,12 +170,15 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
     // 电台模式（插件给了才有）：进页面读一次
     LaunchedEffect(Unit) { FmModes.refresh() }
     val modes = FmModes.list
+    // 电台模式拨轮：标题旁一个把手，按住上下滑换档（见 FmDial.kt）
+    val dial = rememberFmDial(modes)
+    val knob: (@Composable () -> Unit)? = if (modes.isNotEmpty()) ({ FmModeKnob(modes, dial) }) else null
     // 后面几首的封面主色先算好放进缓存，切过去时背景直接开始渐变，不用等取色
     LaunchedEffect(ahead.map { it.id }) { ahead.forEach { t -> t.cover?.let { runCatching { Monet.fromCover(it) } } } }
     val peak = if (p.dark) .55f else .6f
     // 后面露出来的卡往背景色里压：用页面底色混一点光晕色，卡片退到背景里，不发灰
     val dim = lerp(p.page, glow, .3f)
-    BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { dial.root = it.boundsInRoot().topLeft }.drawBehind {
         drawRect(Brush.verticalGradient(*fmGlowStops(peak).map { (y, a) -> y to glow.copy(alpha = a) }.toTypedArray()))
     }) {
         val wide = maxWidth >= 720.dp && maxHeight >= 420.dp
@@ -183,8 +188,7 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { FmStack(st, cur, ahead, big, on, deck, acts, dim) }
                 Spacer(Modifier.width(36.dp))
                 Column(Modifier.width(380.dp).fillMaxHeight()) {
-                    FmHeader(st, cur, nav)
-                    if (modes.isNotEmpty()) { Spacer(Modifier.height(14.dp)); FmModeRow(modes) }
+                    FmHeader(st, cur, nav, knob)
                     Spacer(Modifier.weight(1f))
                     FmInfo(cur, on, acts, nav)
                     Spacer(Modifier.height(14.dp))
@@ -197,13 +201,11 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
                 }
             }
         } else {
-            // 顶部 + 歌名区 + 进度 + 底部按钮大约占 340dp（有电台模式再加一行），剩下的给卡片；右边留 34dp 给露出来的后两张
-            val modeH = if (modes.isNotEmpty()) Sz.CHIP + 12.dp else 0.dp
-            val big = minOf(maxWidth - Sz.PAGE * 2 - 34.dp, maxHeight - 344.dp - modeH, 420.dp).coerceAtLeast(168.dp)
+            // 顶部 + 歌名区 + 进度 + 底部按钮大约占 340dp，剩下的给卡片；右边留 34dp 给露出来的后两张
+            val big = minOf(maxWidth - Sz.PAGE * 2 - 34.dp, maxHeight - 344.dp, 420.dp).coerceAtLeast(168.dp)
             Column(Modifier.fillMaxSize().padding(horizontal = Sz.PAGE), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(14.dp))
-                FmHeader(st, cur, nav)
-                if (modes.isNotEmpty()) { Spacer(Modifier.height(12.dp)); FmModeRow(modes) }
+                FmHeader(st, cur, nav, knob)
                 // 封面和歌名进度贴成一组靠上，按钮压到底部拇指区，多出的高度都留在两组中间
                 Spacer(Modifier.height(20.dp))
                 Spacer(Modifier.weight(.35f))
@@ -221,6 +223,8 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
         // 下拉不喜欢后 5 秒内的撤销条：手机浮在底部按钮上方，宽屏贴右栏底部
         if (wide) FmUndo(Modifier.align(Alignment.BottomEnd).padding(end = 36.dp, bottom = 28.dp).width(380.dp))
         else FmUndo(Modifier.align(Alignment.BottomCenter).padding(start = Sz.PAGE, end = Sz.PAGE, bottom = Sz.PAGE + 102.dp).fillMaxWidth())
+        // 电台模式拨轮浮在最上面
+        FmDialOverlay(modes, dial)
     }
 }
 

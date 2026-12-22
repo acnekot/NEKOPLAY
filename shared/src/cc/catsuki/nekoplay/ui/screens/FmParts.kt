@@ -26,8 +26,8 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 
 // 私人 FM 页的零件：顶部、歌名和喜欢键、进度、底部按钮、接下来、撤销条（卡片叠在 Fm.kt）
 
-/** 顶部：PERSONAL FM 小标签 + ON AIR 指示灯 + 大标题；右边「打开播放页」 */
-@Composable internal fun FmHeader(st: PlayState, cur: Track?, nav: Nav) {
+/** 顶部：PERSONAL FM 小标签 + ON AIR 指示灯 + 大标题（后面跟电台模式把手）；右边「打开播放页」 */
+@Composable internal fun FmHeader(st: PlayState, cur: Track?, nav: Nav, knob: (@Composable () -> Unit)? = null) {
     val p = c
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
@@ -37,17 +37,13 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
                 OnAir(st.fm && st.playing)
             }
             Spacer(Modifier.height(6.dp))
-            T(tr("私人 FM"), Fs.HERO, w = 800, lh = 1.15f)
+            // 电台模式把手紧跟在标题后面（插件给了模式才有）
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T(tr("私人 FM"), Fs.HERO, w = 800, lh = 1.15f)
+                if (knob != null) { Spacer(Modifier.width(12.dp)); knob() }
+            }
         }
         if (cur != null) LinkBtn("打开播放页", color = p.k) { nav.lyrics = false; nav.player = true }
-    }
-}
-
-/** 电台模式：一排小标签，点了换模式（正在放的这首不断，后面的歌换成新模式的） */
-@Composable internal fun FmModeRow(modes: List<FmMode>) {
-    val cur = FmModes.current
-    androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(modes.size, key = { modes[it].id }) { i -> ChipBtn(modes[i].name, modes[i].id == cur) { FmModes.choose(modes[i].id) } }
     }
 }
 
