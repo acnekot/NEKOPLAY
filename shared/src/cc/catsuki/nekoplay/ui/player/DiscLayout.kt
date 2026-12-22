@@ -1,13 +1,11 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -135,7 +133,6 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
 
 /** 手机播放页控制区（唱片布局）：操作按钮一排，时间-进度-时长一排，五个播放键一排 */
 @Composable internal fun DiscControls(t: Track, st: PlayState, x: BtnCtx) {
-    val nav = LocalNav.current
     val p = c
     var scrub by remember { mutableStateOf<Float?>(null) }
     // 模式和播放列表固定在播放键两边，其余按「播放页布局」里左右槽位的顺序排在上面一排
@@ -151,16 +148,10 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
             Box(Modifier.weight(1f)) { ScrubBar(t.durationMs) { scrub = it } }
             T(fmt(t.durationMs), 11, p.s, mono = true, modifier = Modifier.width(44.dp), align = androidx.compose.ui.text.style.TextAlign.End)
         }
-        Row(Modifier.fillMaxWidth().height(68.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        val ctl = PlayerLayout.ctrlFor(2)
+        Row(Modifier.fillMaxWidth().height(maxOf(68.dp, playTrioHeight(ctl))), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             PBtn("mode", x)
-            Box(Modifier.size(48.dp).holdScrub(-1, enabled = !st.fm, haptic = true) { if (st.fm) { Ctl.fmTrash(); nav.toast = "不再推荐这首" } else Ctl.prev() },
-                contentAlignment = Alignment.Center) { NIcon(if (st.fm) NIcons.trash else NIcons.prev, 26.dp, if (ScrubController.dir < 0) p.p else p.k) }
-            Box(Modifier.size(60.dp).clip(CircleShape).border(1.5.dp, p.k, CircleShape).press(.92f, true) { Ctl.toggle() }, contentAlignment = Alignment.Center) {
-                if (st.loading && st.want && !st.playing) LoadingDots() else NIcon(if (st.playing) NIcons.pause else NIcons.play, 24.dp)
-            }
-            Box(Modifier.size(48.dp).holdScrub(1, haptic = true) { Ctl.next() }, contentAlignment = Alignment.Center) {
-                NIcon(NIcons.next, 26.dp, if (ScrubController.dir > 0) p.p else p.k)
-            }
+            PlayTrio(ctl, st)
             PBtn("queue", x)
         }
     }

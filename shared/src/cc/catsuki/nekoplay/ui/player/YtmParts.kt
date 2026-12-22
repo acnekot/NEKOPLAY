@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -103,17 +102,7 @@ private val YtmDim = Color.White.copy(alpha = .6f)
         YIcon(if (st.mode == Mode.HEARTBEAT) NIcons.modeHeart else NIcons.modeShuffle, 24, if (shuf) Color.White else YtmDim) {
             val m = if (shuf) Mode.LOOP_ALL else Mode.SHUFFLE; Ctl.setMode(m); nav.toast = tr(m.label())
         }
-        if (st.fm) YIcon(NIcons.trash, 26) { Ctl.fmTrash(); nav.toast = tr("不再推荐这首") }
-        else Box(Modifier.size(56.dp).holdScrub(-1, haptic = true, scale = .88f) { Ctl.prev() }, contentAlignment = Alignment.Center) {
-            NIcon(NIcons.prevFill, 30.dp, if (ScrubController.dir < 0) YtmDim else Color.White)
-        }
-        Box(Modifier.size(76.dp).press(.92f, true) { Ctl.toggle() }.clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-            val wait = st.loading && st.want && !st.playing
-            Box(Modifier.graphicsLayer { alpha = if (wait) .35f else 1f }) { NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 34.dp, Color.Black) }
-        }
-        Box(Modifier.size(56.dp).holdScrub(1, haptic = true, scale = .88f) { Ctl.next() }, contentAlignment = Alignment.Center) {
-            NIcon(NIcons.nextFill, 30.dp, if (ScrubController.dir > 0) YtmDim else Color.White)
-        }
+        PlayTrio(PlayerLayout.ctrlFor(3), st) // 中间三个键，设置里可以换成别的播放页那套（PlayTrio.kt）
         val one = st.mode == Mode.LOOP_ONE
         YIcon(if (one) NIcons.modeOne else NIcons.modeSeq, 24, if (one || st.mode == Mode.LOOP_ALL) Color.White else YtmDim) {
             val m = if (one) Mode.LOOP_ALL else Mode.LOOP_ONE; Ctl.setMode(m); nav.toast = tr(m.label())
