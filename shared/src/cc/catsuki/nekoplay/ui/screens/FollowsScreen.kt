@@ -38,6 +38,14 @@ internal fun artistGone(e: Throwable): Boolean = e is GoneError ||
 internal var userPageFetch: suspend (String) -> User = { SourceApi.user(it) }
 internal var userPlsFetch: suspend (String) -> List<Playlist> = { SourceApi.userPlaylists(it) }
 internal var followsFetch: suspend (Page.Follows, Int, Any?) -> FollowChunk = { pg, offset, cursor -> SourceApi.userFollows(pg.uid, pg.fans, offset, 30, cursor) }
+/** 用户歌单在 PageMemo 里的位置：用户主页和「TA 的歌单」共用，点进歌单页直接有数据 */
+internal fun userPlsKey(uid: String, can: Boolean) = "userPls:$uid:$can"
+
+/** 关注 / 粉丝列表已经翻到的位置，返回再进来接着用 */
+private class FollowsSnap(val list: List<FollowItem>, val more: Boolean, val cursor: Any?, val offset: Int)
+/** 关注 / 粉丝列表缓存多久内直接用（超过就从头重新拉，免得新关注的人一直不出现） */
+internal const val FOLLOWS_FRESH_MS = 5 * 60_000L
+
 /** 这个用户所属的音源能不能列出关注 / 粉丝 */
 internal var followListCaps: (String) -> Pair<Boolean, Boolean> = { uid ->
     Plugins.ofOrNull(uid).let { s -> (s?.has("userFollows") == true) to (s?.has("userFans") == true) }
@@ -50,13 +58,15 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
 @Composable fun FollowsPage(pg: Page.Follows) {
     val nav = LocalNav.current
     val p = c
-    val list = remember(pg) { mutableStateListOf<FollowItem>() }
-    var more by remember(pg) { mutableStateOf(true) }
+    val memoKey = "follows:${pg.uid}:${pg.fans}"
+    val snap = remember(pg) { PageMemo.peek<FollowsSnap>(memoKey)?.takeIf { (PageMemo.age(memoKey) ?: Long.MAX_VALUE) < FOLLOWS_FRESH_MS } }
+    val list = remember(pg) { mutableStateListOf<FollowItem>().apply { snap?.let { addAll(it.list) } } }
+    var more by remember(pg) { mutableStateOf(snap?.more ?: true) }
     var busy by remember(pg) { mutableStateOf(false) }
     var err by remember(pg) { mutableStateOf<String?>(null) }
-    var cursor by remember(pg) { mutableStateOf<Any?>(null) }
+    var cursor by remember(pg) { mutableStateOf(snap?.cursor) }
     // 插件那边已经给过多少条（去重前），下一页从这里开始
-    var offset by remember(pg) { mutableIntStateOf(0) }
+    var offset by remember(pg) { mutableIntStateOf(snap?.offset ?: 0) }
     val scope = rememberCoroutineScope()
     fun load() {
         if (busy || !more) return
@@ -67,11 +77,12 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
                 offset += r.items.size
                 list += r.items.filter { x -> list.none { it.id == x.id } }
                 cursor = r.cursor; more = r.more && r.items.isNotEmpty(); err = null
+                PageMemo.put(memoKey, FollowsSnap(list.toList(), more, cursor, offset))
             } catch (e: Exception) { err = e.message; more = false }
             busy = false
         }
     }
-    LaunchedEffect(pg) { load() }
+    LaunchedEffect(pg) { if (snap == null) load() }
     val ls = rememberLazyListState()
     val end = ls.nearEnd()
     LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
@@ -105,10 +116,10 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
     val me = Store.profile.value
     val isMe = me != null && pg.arg == me.uid
     var err by remember(pg) { mutableStateOf<String?>(null) }
-    val pls by produceState<List<Playlist>?>(null, pg) {
-        val can = Plugins.ofOrNull(pg.arg)?.let { it.caps.isEmpty() || it.has("userPlaylists") } ?: true
-        value = try { if (can) userPlsFetch(pg.arg) else if (isMe) Store.playlists.value else emptyList() }
-            catch (e: Exception) { if (isMe) Store.playlists.value else { err = e.message; emptyList() } }
+    val can = remember(pg.arg, Plugins.rev) { Plugins.ofOrNull(pg.arg)?.let { it.caps.isEmpty() || it.has("userPlaylists") } ?: true }
+    val onFail = { e: Exception, had: Boolean -> if (had) null else if (isMe) Store.playlists.value else { err = e.message; emptyList<Playlist>() } }
+    val pls by rememberPageData<List<Playlist>>(userPlsKey(pg.arg, can), onFail) {
+        if (can) userPlsFetch(pg.arg) else if (isMe) Store.playlists.value else emptyList()
     }
     val liked = pls?.firstOrNull { it.liked }
     val made = pls?.filter { !it.liked && it.mine } ?: emptyList()
