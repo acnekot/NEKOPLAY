@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import cc.catsuki.nekoplay.ui.screens.qualitySheet
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
