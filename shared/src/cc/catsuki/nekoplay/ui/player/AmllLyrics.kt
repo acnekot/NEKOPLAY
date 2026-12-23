@@ -282,7 +282,9 @@ import kotlinx.coroutines.launch
                 scaleX = sc; scaleY = sc
                 transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f)
             }
-            .press(interactionSource = taps, modulateAlpha = true, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
+            .press(
+                interactionSource = taps, modulateAlpha = true,
+                onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
             if (line.text.isEmpty()) {
                 AmllInterludeDots(active, line.t, nextTime, offset)
             } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
