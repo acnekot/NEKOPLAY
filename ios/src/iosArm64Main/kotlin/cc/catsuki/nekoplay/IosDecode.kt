@@ -21,13 +21,13 @@ internal object IosDecode {
         val track = asset.tracksWithMediaType(AVMediaTypeAudio).firstOrNull() as? AVAssetTrack ?: return false
         val reader = AVAssetReader.assetReaderWithAsset(asset, null) ?: return false
         val settings = mapOf<Any?, Any?>(
-            AVFormatIDKey to NSNumber.numberWithUnsignedInt(kAudioFormatLinearPCM),
-            AVLinearPCMBitDepthKey to NSNumber.numberWithInt(32),
-            AVLinearPCMIsFloatKey to NSNumber.numberWithBool(true),
-            AVLinearPCMIsNonInterleaved to NSNumber.numberWithBool(false),
-            AVLinearPCMIsBigEndianKey to NSNumber.numberWithBool(false),
-            AVSampleRateKey to NSNumber.numberWithInt(SR),
-            AVNumberOfChannelsKey to NSNumber.numberWithInt(2),
+            AVFormatIDKey to NSNumber(unsignedInt = kAudioFormatLinearPCM),
+            AVLinearPCMBitDepthKey to NSNumber(int = 32),
+            AVLinearPCMIsFloatKey to NSNumber(bool = true),
+            AVLinearPCMIsNonInterleaved to NSNumber(bool = false),
+            AVLinearPCMIsBigEndianKey to NSNumber(bool = false),
+            AVSampleRateKey to NSNumber(int = SR),
+            AVNumberOfChannelsKey to NSNumber(int = 2),
         )
         val out = AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(track, settings)
         if (!reader.canAddOutput(out)) return false
