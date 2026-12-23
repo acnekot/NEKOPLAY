@@ -59,6 +59,13 @@ class FmPageTest {
         FmDockLayout.reset()
     }
 
+    @Test fun dialFling() {
+        assertEquals(2, fmDialFling(1.8f, 0f, 80f, 6), "不甩：四舍五入到最近一档")
+        assertEquals(4, fmDialFling(2f, -1000f, 80f, 6), "往上甩：多转两档")
+        assertEquals(0, fmDialFling(1f, 3000f, 80f, 6), "往下甩到头停在第一档")
+        assertEquals(5, fmDialFling(4.6f, -5000f, 80f, 6), "往上甩到头停在最后一档")
+    }
+
     @Test fun glowFadesSmoothly() {
         val st = fmGlowStops(.55f)
         assertEquals(0f, st.first().first); assertEquals(0f, st.first().second, 1e-4f, "最顶上完全透明，不在返回栏下沿切出硬边")
@@ -130,7 +137,7 @@ class FmPageTest {
             Shot("phone-custom-dark", Dark, 1, true, 412, 892, 2f, custom = true),
             Shot("phone-custom-light", Light, 1, true, 412, 892, 2f, liked = true, custom = true),
             Shot("wide-custom-dark", Dark, 1, true, 1280, 800, 1.5f, custom = true),
-            // 电台模式拨轮：按住把手 → 往上推两档 → 松手吸附、换成「探索」→ 收起
+            // 电台模式拨轮：点一下把手展开 → 在拨轮上往上推两档 → 松手吸附、换成「探索」→ 收起
             Shot("phone-dial-dark", Dark, 1, true, 412, 892, 2f, custom = true, dial = true),
             Shot("phone-dial-light", Light, 1, true, 412, 892, 2f, custom = true, dial = true),
             Shot("wide-dial-dark", Dark, 1, true, 1280, 800, 1.5f, custom = true, dial = true),
@@ -172,26 +179,27 @@ class FmPageTest {
                         val item = 40f * sh.dens
                         val from = dial.anchor.center
                         save("${sh.tag}-0-closed")
-                        s.sendPointerEvent(PointerEventType.Press, from, timeMillis = t, type = PointerType.Touch)
-                        s.pump(t, t + 800); t += 816
-                        assertTrue(dial.open && dial.grabbed, "按住够久拨轮展开")
-                        save("${sh.tag}-1-hold")
-                        // 往上推：每帧 8px，推满两档
+                        // 点一下把手：拨轮展开
+                        s.sendPointerEvent(PointerEventType.Press, from, timeMillis = t, type = PointerType.Touch); s.pump(t, t + 48); t += 64
+                        s.sendPointerEvent(PointerEventType.Release, from, timeMillis = t, type = PointerType.Touch); s.pump(t, t + 300); t += 316
+                        assertTrue(dial.open && !dial.grabbed, "点一下拨轮展开")
+                        save("${sh.tag}-1-open")
+                        // 在拨轮上（当前档正好盖在把手上）慢慢往上推两档，不甩
+                        s.sendPointerEvent(PointerEventType.Press, from, timeMillis = t, type = PointerType.Touch); s.pump(t, t + 16); t += 32
                         var y = from.y
                         var k = 0
                         while (y > from.y - item * 2f) {
-                            y -= 8f; k++
+                            y -= 2f; k++
                             s.sendPointerEvent(PointerEventType.Move, Offset(from.x, y), timeMillis = t, type = PointerType.Touch); s.pump(t, t); t += 16
-                            if (k == (item / 8f).toInt() + 2) save("${sh.tag}-2-drag-one")
+                            if (k == (item / 2f).toInt() + 8) save("${sh.tag}-2-drag-one")
                         }
-                        s.pump(t, t + 32); t += 48
                         save("${sh.tag}-3-drag-two")
                         assertEquals(2, dial.index, "推了两档")
                         s.sendPointerEvent(PointerEventType.Release, Offset(from.x, y), timeMillis = t, type = PointerType.Touch)
                         s.pump(t, t + 160); t += 176
                         save("${sh.tag}-4-release")
                         assertEquals("EXPLORE", FmModes.current, "松手换成第三档")
-                        s.pump(t, t + 900); t += 916
+                        s.pump(t, t + 1_100); t += 1_116
                         assertFalse(dial.open, "换好后自动收起")
                         save("${sh.tag}-5-closed")
                         Plat.prefs("ui").edit().remove("fm_mode_netease").apply()
