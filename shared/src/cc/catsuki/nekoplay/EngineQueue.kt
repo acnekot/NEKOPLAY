@@ -81,6 +81,13 @@ internal object EngineCache {
         }
         return null
     }
+
+    /** 手动切音质时只认同一档的缓存：不然从无损切到极高，会一直命中已缓存的无损，看起来像切不动 */
+    fun exactLevel(id: String, targetQuality: Int, audio: Audio, prefs: KV?): Pair<String, String>? {
+        val lv = SourceApi.LEVELS.getOrNull(targetQuality) ?: return null
+        val k = key(id, lv)
+        return if (audio.isCached(k)) lv to (prefs?.getString("fmt_$k", "") ?: "") else null
+    }
 }
 
 /** 私人 FM 续播与不喜欢管理（从 Engine.kt 拆出，保持主引擎文件轻量可读） */

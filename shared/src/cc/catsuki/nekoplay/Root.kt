@@ -210,6 +210,8 @@ object Boot {
         }
     }
     LaunchedEffect(err) { if (err != null) { nav.toast = err; Engine.error.value = null } }
+    val engineNote by Engine.notice.collectAsState()
+    LaunchedEffect(engineNote) { engineNote?.let { nav.toast = it; Engine.notice.value = null } }
     val remoteNote by Remote.notice.collectAsState()
     LaunchedEffect(remoteNote) { remoteNote?.let { nav.toast = it; Remote.notice.value = null } }
     LaunchedEffect(nav.toastSeq) { if (nav.toast != null) { delay(2200); nav.toast = null } }
