@@ -75,6 +75,11 @@ interface Audio {
     fun clearCache()
     /** 音量 0..1（桌面用） */
     var volume: Float
+    /**
+     * 音量均衡：[trackId] 这首的增益（dB）。正在放的是这首就立即生效（平滑过渡由调用方分步给），
+     * 是排好的下一首就记下、接上时用。播放器打开 / 排歌时自己向 [VolumeNorm.gainDbFor] 要初始值。
+     */
+    fun setNormGain(trackId: String, db: Float) {}
     /** 效果器 / 均衡器 */
     /** 无缝播放：提前把下一首排在后面，当前这首一播完就直接接上（不经过 onEnded） */
     fun queueNext(url: String?, cacheKey: String, meta: Track) {}
@@ -194,6 +199,8 @@ interface PlatImpl {
     val tap: AudioTap? get() = null
     /** 混音过渡：把一首歌解码成单声道 float（[sr] Hz，最多 maxMs 毫秒），url 为空读播放缓存；不支持或失败返回 null（阻塞，放后台线程调） */
     fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = null
+    /** 响度分析：把开头最多 [maxMs] 的音频解成交错 float PCM 分块交给 [sink]；解不了返回 false */
+    fun decodePcm(url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean = false
     /** 麦克风（听歌识曲用）；平台不支持时为 null */
     val mic: Mic? get() = null
     /** 本机正在播放的声音（#42 内录识曲）；平台不支持时为 null */

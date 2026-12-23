@@ -80,6 +80,10 @@ class IosPlat : PlatImpl {
         return "${d.model} / ${d.systemName} ${d.systemVersion}"
     }
     override val audio: Audio by lazy { IosAudio(cacheDir) }
+    override fun decodePcm(url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean {
+        val path = (audio as? IosAudio)?.localPath(url, cacheKey) ?: return false
+        return IosDecode.stream(path, maxMs, sink)
+    }
     /** iOS / iPadOS 画中画桌面歌词（#154） */
     override val deskLyric: DeskLyricHost get() = IosPipLyric
     /** 设备面板里的 AirPlay：弹系统的输出选择器（#145） */

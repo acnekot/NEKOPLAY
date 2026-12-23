@@ -184,6 +184,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     override val audio: Audio get() = mixAudio
     override val tap: AudioTap get() = shared.tap
     override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = AndroidDecode.decode(ctx, shared.cached, url, cacheKey, sr, maxMs)
+    override fun decodePcm(url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean = AndroidDecode.stream(ctx, shared.cached, url, cacheKey, maxMs, sink)
     override val mic: Mic by lazy { AndroidMic(ctx) }
     /** #42 内录：安卓 10+ 才有 AudioPlaybackCapture */
     override val deviceAudio: DeviceAudio? by lazy { if (android.os.Build.VERSION.SDK_INT >= 29) AndroidDeviceAudio(ctx) else null }

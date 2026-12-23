@@ -81,6 +81,33 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
     @Volatile private var nextSrc: String? = null
     @Volatile private var dur = 0L
 
+    // ---------- 音量均衡 ----------
+    /** mpv 0.37+ 有 volume-gain（dB，叠在音量之后）：能当单文件选项带给排好的下一首，接上那一刻就生效 */
+    private val hasGain: Boolean by lazy { lib != null && h != null && runCatching { str("volume-gain") != null }.getOrDefault(false) }
+    @Volatile private var curId: String? = null
+    @Volatile private var nextId: String? = null
+    @Volatile private var curDb = 0f
+    @Volatile private var nextDb = 0f
+    @Volatile private var nextBaked = 0f
+    private fun dbText(db: Float) = "%.2f".format(java.util.Locale.US, db.coerceIn(-40f, 12f))
+    private fun gainOpt(db: Float) = if (hasGain) ",volume-gain=${dbText(db)}" else ""
+    private fun pushVolume() {
+        val hh = h ?: return
+        // 老版本 mpv 没有 volume-gain：乘进音量（mpv 音量最高 130%，能提升 2.3 dB）
+        val v = if (hasGain) volume else volume * VolumeNorm.linear(curDb)
+        lib!!.mpv_set_property_string(hh, "volume", "%.1f".format(java.util.Locale.US, (v * 100).coerceIn(0f, 130f)))
+    }
+    private fun pushGain() {
+        val hh = h ?: return
+        if (hasGain) lib!!.mpv_set_property_string(hh, "volume-gain", dbText(curDb)) else pushVolume()
+    }
+    override fun setNormGain(trackId: String, db: Float) {
+        when (trackId) {
+            curId -> { curDb = db; pushGain() }
+            nextId -> nextDb = db
+        }
+    }
+
     init {
         Thread {
             var lastPlaying = false; var lastBuf = false
@@ -91,7 +118,13 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
                 val paused = str("pause") == "yes"
                 val eof = str("eof-reached") == "yes"
                 val pp = str("playlist-pos")?.toIntOrNull() ?: 0
-                if (pp > 0) { cmd("playlist-remove", "0"); curSrc = nextSrc; nextSrc = null; dur = 0; java.awt.EventQueue.invokeLater { listener?.onAdvanced() } }
+                if (pp > 0) {
+                    cmd("playlist-remove", "0"); curSrc = nextSrc; nextSrc = null; dur = 0
+                    // 下一首的增益已经作为单文件选项带上了；排好之后才测完、值变了的，这里补上
+                    curId = nextId; nextId = null; curDb = nextDb
+                    if (!hasGain || nextDb != nextBaked) pushGain()
+                    java.awt.EventQueue.invokeLater { listener?.onAdvanced() }
+                }
                 val buf = str("paused-for-cache") == "yes"
                 if (!failed && System.currentTimeMillis() - openedAt > 4000 && str("idle-active") == "yes" && str("path").isNullOrEmpty()) {
                     failed = true; opened = false; playing = false
@@ -132,16 +165,16 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
         lib?.mpv_set_property_string(hh, "http-header-fields", mpvHeaderFields(hs))
     }
 
-    override fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, startMs, autoplay, onlyOnline = true)
+    override fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, startMs, autoplay, onlyOnline = true, meta)
     override fun clearOnline() {
-        opened = false; playing = false; curSrc = null; nextSrc = null; dur = 0
+        opened = false; playing = false; curSrc = null; nextSrc = null; dur = 0; curId = null; nextId = null
         cmd("stop")
         listener?.onPlaying(false)
     }
 
-    override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, startMs, autoplay, onlyOnline = false)
+    override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, startMs, autoplay, onlyOnline = false, meta)
 
-    private fun openStream(url: String?, startMs: Long, autoplay: Boolean, onlyOnline: Boolean) {
+    private fun openStream(url: String?, startMs: Long, autoplay: Boolean, onlyOnline: Boolean, meta: Track) {
         if (lib == null || h == null) throw Exception("播放内核 libmpv 加载失败" + if (lib != null) "（mpv_create 失败）" else if (loadErrors.isNotEmpty()) "（可能被安全软件误删，请在保护历史中还原）：" + loadErrors.joinToString("；") else "（程序目录里没有找到 libmpv，可能被安全软件误删）")
         if (url == null) throw Exception("桌面版暂无本地缓存")
         val ll = lib; val hh = h
@@ -153,6 +186,8 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
         val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
         ended = false; opened = true; failed = false; playing = false; resetState = true; pos = startMs; openedAt = System.currentTimeMillis()
         curSrc = src; nextSrc = null; dur = 0
+        curId = meta.id; nextId = null; curDb = VolumeNorm.gainDbFor(meta)
+        pushGain()
         mixLast.fill(Float.NaN)
         if (wantStage() != mixStage) { mixStage = !mixStage; rebuildAf() }
         synchronized(rateLock) {
@@ -166,7 +201,7 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
         }
         applyStreamHeaders(url)
         lib.mpv_set_property_string(h, "pause", if (autoplay) "no" else "yes")
-        val opts = "start=${startMs / 1000.0}" + if (onlyOnline) ",cache-on-disk=no" else ""
+        val opts = "start=${startMs / 1000.0}" + (if (onlyOnline) ",cache-on-disk=no" else "") + gainOpt(curDb)
         if (newLoadfile) cmd("loadfile", src, "replace", "-1", opts)
         else cmd("loadfile", src, "replace", opts)
     }
@@ -175,11 +210,12 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
         clearNext()
         // 请求头用 loadfile 的单文件选项带上：改全局选项会让正在放的这首在拖动 / 断线重连时用错 Referer
         val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
-        val opts = mpvFileOptions(MediaHeaders.forUrl(url))
+        nextId = meta.id; nextDb = VolumeNorm.gainDbFor(meta); nextBaked = nextDb
+        val opts = mpvFileOptions(MediaHeaders.forUrl(url)) + gainOpt(nextDb)
         nextSrc = src
         if (newLoadfile) cmd("loadfile", src, "append", "-1", opts) else cmd("loadfile", src, "append", opts)
     }
-    override fun clearNext() { nextSrc = null; if (lib == null || h == null) return; val n = str("playlist-count")?.toIntOrNull() ?: 0; for (i in n - 1 downTo 1) cmd("playlist-remove", i.toString()) }
+    override fun clearNext() { nextSrc = null; nextId = null; if (lib == null || h == null) return; val n = str("playlist-count")?.toIntOrNull() ?: 0; for (i in n - 1 downTo 1) cmd("playlist-remove", i.toString()) }
     override fun play() { h?.let { lib!!.mpv_set_property_string(it, "pause", "no") } }
     override fun pause() { playing = false; h?.let { lib!!.mpv_set_property_string(it, "pause", "yes") } }
     override fun seek(ms: Long) { cmd("seek", (ms / 1000.0).toString(), "absolute"); pos = ms; ended = false }
@@ -192,7 +228,7 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
     override fun cacheBytes() = 0L
     override fun clearCache() {}
     override var volume: Float = 1f
-        set(v) { field = v; h?.let { lib!!.mpv_set_property_string(it, "volume", (v * 100).toInt().toString()) } }
+        set(v) { field = v; pushVolume() }
 
     private val rateLock = Any()
     private var lastPitchLinked: Boolean? = null

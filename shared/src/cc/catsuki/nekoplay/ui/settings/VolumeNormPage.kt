@@ -20,6 +20,12 @@ import cc.catsuki.nekoplay.VolumeNorm
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.tr
 
+private fun fmt1(x: Float): String {
+    val t = kotlin.math.round(x * 10f).toInt()
+    val a = kotlin.math.abs(t)
+    return (if (t < 0) "-" else "") + (a / 10) + "." + (a % 10)
+}
+
 @Composable
 fun VolumeNormPage() {
     val p = c
@@ -43,12 +49,21 @@ fun VolumeNormPage() {
         item {
             Column(Modifier.padding(top = 18.dp)) {
                 T(
-                    tr("音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况"),
+                    tr("按 EBU R128 测量每首歌的响度，统一调到相近的音量，切歌时不会忽大忽小；提升时按峰值留余量，不会爆音"),
                     12,
                     p.s,
                     lines = 4,
                     lh = 1.6f,
                 )
+                VolumeNorm.currentInfo?.let { (lufs, db) ->
+                    Spacer(Modifier.height(8.dp))
+                    T(
+                        tr("当前歌曲") + "  " + fmt1(lufs) + " LUFS · " + (if (db >= 0f) "+" else "") + fmt1(db) + " dB",
+                        12,
+                        p.s,
+                        mono = true,
+                    )
+                }
             }
         }
     }

@@ -174,10 +174,10 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
 /** 全局音量（音量条和快捷键共用） */
 object Vol {
     var v by mutableFloatStateOf(1f)
-    fun effective(): Float = VolumeNorm.effectiveVolume(v)
+    /** 音量均衡的增益不在这里乘：播放器在自己的处理链里加（满音量时也能提升） */
+    fun effective(): Float = v
     fun reapply() { runCatching { Plat.impl.audio.volume = effective() } }
     fun load() {
-        VolumeNorm.onGainChanged = { reapply() }
         v = Plat.prefs("ui").getFloat("vol", 1f).takeUnless { it.isNaN() }?.coerceIn(0f, 1f) ?: 1f
         reapply()
     }

@@ -191,8 +191,8 @@ internal object I18nSettingsDict {
         "播放不同歌曲与播客时自动平衡响度" to "Automatically balance loudness across tracks and podcasts",
         "歌曲" to "Songs",
         "播客" to "Podcasts",
-        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
-            "Volume normalization automatically balances loudness across songs and podcasts so volume stays consistent",
+        "按 EBU R128 测量每首歌的响度，统一调到相近的音量，切歌时不会忽大忽小；提升时按峰值留余量，不会爆音" to
+            "Measures each track's loudness with EBU R128 and plays everything at a similar level, so volume stays steady between tracks. Boosts leave peak headroom, so nothing clips",
         "上一首直接切歌" to "Previous Always Skips Track",
         // HeadsetControl.kt
         "耳机线控切歌" to "Headset Button Track Skip",
@@ -471,8 +471,8 @@ internal object I18nSettingsDict {
         "播放不同歌曲与播客时自动平衡响度" to "楽曲やポッドキャスト間の音量を自動で均一化します",
         "歌曲" to "楽曲",
         "播客" to "ポッドキャスト",
-        "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
-            "楽曲やポッドキャストの再生時に音量を自動で調整し、曲ごとの音量差を抑えます",
+        "按 EBU R128 测量每首歌的响度，统一调到相近的音量，切歌时不会忽大忽小；提升时按峰值留余量，不会爆音" to
+            "EBU R128 で各曲のラウドネスを測定し、近い音量にそろえて曲ごとの音量差をなくします。持ち上げるときはピークに余裕を残すので音割れしません",
         "上一首直接切歌" to "前へで常に前の曲に戻る",
         // HeadsetControl.kt
         "耳机线控切歌" to "イヤホンリモコン曲送り",

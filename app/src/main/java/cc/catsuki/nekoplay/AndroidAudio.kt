@@ -75,6 +75,9 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
     private val onlineFactory get() = sh.onlineFactory
     /** 过渡用的低音 / 滤波 */
     private val mixFx = MixProcessor()
+    /** 音量均衡的增益（满音量也能提升；无缝接歌时按帧数在交界处换） */
+    private val norm = NormProcessor()
+    private var nextId: String? = null
     @Volatile private var leading = lead
     private val attrs = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
     /** 只有主播放器的声音进仪表；换主时把这台的格式补告诉 tap */
@@ -92,7 +95,7 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
         val rf = object : androidx.media3.exoplayer.DefaultRenderersFactory(c) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf(mixFx, androidx.media3.exoplayer.audio.TeeAudioProcessor(tapGate)))
+                    .setAudioProcessors(arrayOf(mixFx, norm, androidx.media3.exoplayer.audio.TeeAudioProcessor(tapGate)))
                     .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }
         exo = ExoPlayer.Builder(c, rf).setLoadControl(lc).setMediaSourceFactory(DefaultMediaSourceFactory(sh.cached))
@@ -109,6 +112,8 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
             // 无缝播放：自动接到排好的下一首 → 把上一首从播放器里拿掉，告诉 Engine
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && exo.currentMediaItemIndex > 0) {
+                    val t = Engine.state.value.queue.firstOrNull { it.id == item?.mediaId }
+                    norm.advanced(t?.let { VolumeNorm.linear(VolumeNorm.gainDbFor(it)) } ?: 1f); nextId = null
                     exo.removeMediaItems(0, exo.currentMediaItemIndex); listener?.onAdvanced()
                 }
             }
@@ -122,6 +127,8 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
             override fun seekToNextMediaItem() = Engine.next()
             override fun seekToPrevious() = Engine.prev()
             override fun seekToPreviousMediaItem() = Engine.prev()
+            // 通知栏 / 锁屏拖进度也要告诉均衡处理器新位置
+            override fun seekTo(positionMs: Long) { norm.anchor(positionMs); super.seekTo(positionMs) }
             override fun hasNextMediaItem() = true
             override fun hasPreviousMediaItem() = true
         }
@@ -136,6 +143,9 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
     override fun clearOnline() { exo.stop(); exo.clearMediaItems() }
 
     private fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track, onlineOnly: Boolean) {
+        nextId = null
+        norm.restart(VolumeNorm.linear(VolumeNorm.gainDbFor(meta)))
+        norm.anchor(startMs)
         val hls = isHls(url)
         val item = item(url, cacheKey, meta, withCacheKey = !hls && !onlineOnly)
         when {
@@ -155,6 +165,8 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
     }
     override fun queueNext(url: String?, cacheKey: String, meta: Track) {
         clearNext()
+        nextId = meta.id
+        norm.schedule(VolumeNorm.linear(VolumeNorm.gainDbFor(meta)), exo.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: -1L)
         val hls = isHls(url)
         val it = item(url, cacheKey, meta, withCacheKey = !hls)
         when {
@@ -164,10 +176,10 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
             else -> exo.addMediaItem(it)
         }
     }
-    override fun clearNext() { val n = exo.mediaItemCount; val cur = exo.currentMediaItemIndex; if (n > cur + 1) exo.removeMediaItems(cur + 1, n) }
+    override fun clearNext() { nextId = null; norm.clearNext(); val n = exo.mediaItemCount; val cur = exo.currentMediaItemIndex; if (n > cur + 1) exo.removeMediaItems(cur + 1, n) }
     override fun play() = exo.play()
     override fun pause() = exo.pause()
-    override fun seek(ms: Long) = exo.seekTo(ms)
+    override fun seek(ms: Long) { norm.anchor(ms); exo.seekTo(ms) }
     override val isPlaying get() = exo.isPlaying
     override val idle get() = exo.playbackState == Player.STATE_IDLE
     override val position get() = exo.currentPosition
@@ -179,6 +191,10 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
     override fun cacheBytes() = cache.cacheSpace
     override fun clearCache() { cache.keys.toList().forEach { cache.removeResource(it) } }
     override var volume: Float get() = exo.volume; set(v) { exo.volume = v }
+    override fun setNormGain(trackId: String, db: Float) {
+        val g = VolumeNorm.linear(db)
+        if (trackId == nextId) norm.updateNext(g) else if (trackId == exo.currentMediaItem?.mediaId) norm.setCurrent(g)
+    }
 
     // ---------- 混音过渡（MixDeck）----------
     override fun setMixFx(lowDb: Float, hpHz: Float, lpHz: Float) { mixFx.lowDb = lowDb; mixFx.hpHz = hpHz; mixFx.lpHz = lpHz }

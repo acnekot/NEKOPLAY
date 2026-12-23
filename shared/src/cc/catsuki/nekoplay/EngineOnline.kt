@@ -27,8 +27,12 @@ internal object EngineOnline {
         if (state.mode == Mode.SHUFFLE || state.queue.size < 2) return
         val track = state.queue[(state.index + 1) % state.queue.size]
         scope.launch {
+            // 下一首的响度趁这首刚开始放就测好，接上时直接用准确值
+            val local = EngineMedia.local(track, cached(track.id).takeUnless { Plat.isDesktop })
+            if (local != null) { VolumeNorm.prepare(track, local.url, local.key); return@launch }
             if (track.src == null && Downloads.file(track.id) == null && cached(track.id) == null) {
-                runCatching { SourcePlayback.resolve(track.id, quality, MediaPurpose.PRELOAD) }
+                val r = runCatching { SourcePlayback.resolve(track.id, quality, MediaPurpose.PRELOAD) }.getOrNull() ?: return@launch
+                if (!r.restricted && r.borrowed == null) r.stream?.let { VolumeNorm.prepare(track, it.url, EngineCache.key(track.id, it.level)) }
             }
         }
     }
@@ -37,6 +41,7 @@ internal object EngineOnline {
         if (result.restricted) return null // Resolve again at the playback boundary, before handing anything to audio.
         val stream = result.requireStream()
         val key = EngineCache.key(track.id, stream.level)
+        VolumeNorm.prepare(track, stream.url, key)
         audio.queueNext(stream.url, key, track)
         prefs?.edit()?.putString("fmt_$key", stream.format)?.apply()
         return stream

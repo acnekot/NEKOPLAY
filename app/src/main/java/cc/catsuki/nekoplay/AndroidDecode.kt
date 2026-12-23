@@ -37,6 +37,82 @@ internal object AndroidDecode {
         } finally { ex.release() }
     }
 
+    /** 响度分析：按原采样率解码，最多两声道，分块交给 [sink]（不重采样、不攒整首，内存只占一块） */
+    fun stream(c: Context, cached: DataSource.Factory, url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean {
+        val ex = MediaExtractor()
+        try {
+            when {
+                url != null && (url.startsWith("file:") || url.startsWith("content:")) -> ex.setDataSource(c, android.net.Uri.parse(url), null)
+                else -> ex.setDataSource(CachedSource(cached, android.net.Uri.parse(url ?: "cache://$cacheKey"), cacheKey))
+            }
+            val track = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return false
+            ex.selectTrack(track)
+            val fmt = ex.getTrackFormat(track)
+            val codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
+            try {
+                codec.configure(fmt, null, null, 0)
+                codec.start()
+                return pumpPcm(ex, codec, fmt, maxMs, sink)
+            } finally { runCatching { codec.stop() }; codec.release() }
+        } catch (_: Exception) {
+            return false
+        } finally { ex.release() }
+    }
+
+    private fun pumpPcm(ex: MediaExtractor, codec: MediaCodec, inFmt: MediaFormat, maxMs: Long, sink: PcmSink): Boolean {
+        var rate = inFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        var ch = inFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        var enc = android.media.AudioFormat.ENCODING_PCM_16BIT
+        val info = MediaCodec.BufferInfo()
+        var inDone = false
+        var told = false
+        var done = 0L
+        var shorts = ShortArray(0); var floats = FloatArray(0); var outBuf = FloatArray(0)
+        while (true) {
+            while (!inDone) {
+                val ii = codec.dequeueInputBuffer(0)
+                if (ii < 0) break
+                val buf = codec.getInputBuffer(ii)!!
+                val n = ex.readSampleData(buf, 0)
+                if (n < 0) { codec.queueInputBuffer(ii, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
+                else { codec.queueInputBuffer(ii, 0, n, ex.sampleTime, 0); ex.advance() }
+            }
+            val oi = codec.dequeueOutputBuffer(info, 5_000)
+            if (oi == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                val f = codec.outputFormat
+                rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) enc = f.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                continue
+            }
+            if (oi < 0) continue
+            val outCh = ch.coerceAtMost(2)
+            if (!told) { sink.format(rate, outCh); told = true }
+            val b = codec.getOutputBuffer(oi)!!.order(ByteOrder.nativeOrder())
+            b.position(info.offset); b.limit(info.offset + info.size)
+            val float = enc == android.media.AudioFormat.ENCODING_PCM_FLOAT
+            val bytes = if (float) 4 else 2
+            val frames = info.size / (bytes * ch)
+            val total = frames * ch
+            if (float) { if (floats.size < total) floats = FloatArray(total); b.asFloatBuffer().get(floats, 0, total) }
+            else { if (shorts.size < total) shorts = ShortArray(total); b.asShortBuffer().get(shorts, 0, total) }
+            if (outBuf.size < frames * outCh) outBuf = FloatArray(frames * outCh)
+            var i = 0; var o = 0
+            for (f in 0 until frames) {
+                for (k in 0 until ch) {
+                    val v = if (float) floats[i] else shorts[i] / 32768f
+                    if (k < outCh) outBuf[o++] = v
+                    i++
+                }
+            }
+            sink.pcm(outBuf, frames)
+            done += frames
+            val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+            codec.releaseOutputBuffer(oi, false)
+            if (eos || done * 1000 >= maxMs * rate) break
+        }
+        return told
+    }
+
     private fun pump(ex: MediaExtractor, codec: MediaCodec, inFmt: MediaFormat, sr: Int, maxMs: Long): FloatArray {
         var rate = inFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         var ch = inFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)

@@ -61,6 +61,7 @@ class IosAudio(cacheRoot: File) : Audio {
             if (nx != null) {
                 // 队列自动接到了下一首
                 cur = nx; curMeta = nextMeta; next = null; nextMeta = null; nextKey = null
+                curDb = nextDb; pushVolume()
                 goodPos = 0; suspectAt = -1.0; actedAt = uptime()
                 updateNowPlaying(); listener?.onAdvanced()
             } else listener?.onEnded()
@@ -206,6 +207,7 @@ class IosAudio(cacheRoot: File) : Audio {
         player.removeAllItems()
         next = null; nextMeta = null; nextKey = null
         cur = item; curMeta = meta; reportedError = null; lastPitchLinked = null
+        curDb = VolumeNorm.gainDbFor(meta); pushVolume()
         goodPos = startMs; suspectAt = -1.0; actedAt = uptime()
         if (item == null) { listener?.onError("没有可播放的地址"); return }
         player.insertItem(item, null)
@@ -224,7 +226,7 @@ class IosAudio(cacheRoot: File) : Audio {
         clearNext()
         val item = itemFor(url, cacheKey) ?: return
         val c = cur ?: return
-        if (player.canInsertItem(item, c)) { player.insertItem(item, c); next = item; nextMeta = meta; nextKey = url to cacheKey }
+        if (player.canInsertItem(item, c)) { player.insertItem(item, c); next = item; nextMeta = meta; nextKey = url to cacheKey; nextDb = VolumeNorm.gainDbFor(meta) }
     }
 
     override fun clearNext() { next?.let { player.removeItem(it) }; next = null; nextMeta = null; nextKey = null }
@@ -244,7 +246,26 @@ class IosAudio(cacheRoot: File) : Audio {
     override fun isCached(key: String) = cachedFile(key) != null
     override fun cacheBytes(): Long = dir.listFiles()?.sumOf { it.length() } ?: 0
     override fun clearCache() { dir.listFiles()?.forEach { it.delete() } }
-    override var volume: Float get() = player.volume; set(v) { player.volume = v }
+    // ---------- 音量均衡 ----------
+    /** 系统播放器的音量最大只到 1：均衡只能压低，不能提升 */
+    private var userVol = 1f
+    private var curDb = 0f
+    private var nextDb = 0f
+    private fun pushVolume() { player.volume = userVol * VolumeNorm.linear(curDb).coerceAtMost(1f) }
+    override var volume: Float get() = userVol; set(v) { userVol = v; pushVolume() }
+    override fun setNormGain(trackId: String, db: Float) {
+        when (trackId) {
+            curMeta?.id -> { curDb = db; pushVolume() }
+            nextMeta?.id -> nextDb = db
+        }
+    }
+
+    /** 响度分析读的本地文件：本地歌曲本身，或已经整首下载进缓存的在线歌曲（还在下载时 null） */
+    fun localPath(url: String?, key: String): String? = when {
+        url != null && url.startsWith("/") -> url
+        url != null && url.startsWith("file:") -> NSURL.URLWithString(url)?.path
+        else -> cachedFile(key)?.path
+    }
     override fun info(): AudioInfo? {
         val u = (cur?.asset as? AVURLAsset)?.URL?.absoluteString ?: return null
         val ext = u.substringBefore('?').substringAfterLast('.', "").lowercase()
