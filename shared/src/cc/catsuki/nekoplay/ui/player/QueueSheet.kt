@@ -16,7 +16,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import cc.catsuki.nekoplay.ui.settings.downloadSheet
 
 // ======================= 播放列表：当前播放 / 历史播放（#106） =======================
 
@@ -46,30 +45,22 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
     }
 }
 
-/** 一排工具：左边插槽，右边心动模式等开关、下载全部 / 存为歌单，最后是额外按钮；全是同一种图标按钮 */
+/** 一排工具：左边插槽，右边存为歌单，最后是额外按钮；全是同一种图标按钮 */
 @Composable private fun QueueTools(
     tracks: List<Track>, name: String,
-    lead: @Composable RowScope.() -> Unit = {}, pre: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {},
+    lead: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {},
 ) {
     val nav = LocalNav.current
     Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead() }
-        pre()
-        if (Features.on("dl") && tracks.any { !it.local }) BarIcon(NIcons.download) { downloadSheet(nav, tracks.filter { !it.local }) }
         if (tracks.isNotEmpty()) BarIcon(NIcons.plus) { saveAsPlaylist(nav, tracks, name) }
         tail()
     }
 }
 
-/** 工具条图标：一样大、一样的次要色；on 时主色，下面点一个小点 */
-@Composable private fun BarIcon(icon: String, on: Boolean = false, onClick: () -> Unit) {
-    val p = c
-    val col by androidx.compose.animation.animateColorAsState(if (on) p.p else p.s, Motion.standard(), label = "barIcon")
-    Box(Modifier.size(Sz.HIT).press(onClick = onClick), contentAlignment = Alignment.Center) {
-        NIcon(icon, 20.dp, col)
-        if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp).background(p.p, androidx.compose.foundation.shape.CircleShape))
-    }
-}
+/** 工具条图标：一样大、一样的次要色 */
+@Composable private fun BarIcon(icon: String, onClick: () -> Unit) =
+    Box(Modifier.size(Sz.HIT).press(onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, 20.dp, c.s) }
 
 /** 把整张列表存成本地歌单（不同音源的歌也能放在一起） */
 internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
@@ -97,9 +88,6 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
                 NIcon(NIcons.chevronRight, 14.dp, p.s)
             }
         }
-    }, pre = {
-        if (hbOn || (!Now.remote && Heartbeat.available(st.current)))
-            BarIcon(NIcons.modeHeart, hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
     }) { if (st.queue.size > 1) BarIcon(NIcons.queueClear) { Ctl.clearUpcoming(); nav.toast = tr("已清空待播") } }
     val rec by Heartbeat.recommended.collectAsState()
     val info by Engine.info.collectAsState()
