@@ -175,6 +175,7 @@ class FmPageTest {
                     fun save(name: String) { val img = s.render(t * 1_000_000); dir?.let { File(it, "fm-$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) } }
                     if (sh.dial) {
                         Plat.prefs("ui").edit().remove("fm_mode_netease").apply()
+                        fmDialNoIdleHide = true
                         val dial = fmDialLast!!
                         val item = 40f * sh.dens
                         val from = dial.anchor.center
@@ -202,12 +203,13 @@ class FmPageTest {
                         s.pump(t, t + 1_100); t += 1_116
                         assertFalse(dial.open, "换好后自动收起")
                         save("${sh.tag}-5-closed")
+                        fmDialNoIdleHide = false
                         Plat.prefs("ui").edit().remove("fm_mode_netease").apply()
                     } else save(sh.tag)
                 } finally { s.close() }
             }
         } finally {
-            srv.stop(0); FmTrash.pending.value = null; FmDockLayout.reset(); FmModes.pid = null; FmModes.list = emptyList(); TestEnv.init(); I18n.set(keepLang); Look.style = keepLook
+            srv.stop(0); fmDialNoIdleHide = false; FmTrash.pending.value = null; FmDockLayout.reset(); FmModes.pid = null; FmModes.list = emptyList(); TestEnv.init(); I18n.set(keepLang); Look.style = keepLook
             Engine.state.value = keep; Engine.position.value = keepPos; Store.likedIds.value = keepLiked
         }
     }

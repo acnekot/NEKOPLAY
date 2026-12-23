@@ -77,7 +77,7 @@ internal const val FM_DIAL_ROWS = 5
     fun close() { hideJob?.cancel(); grabbed = false; open = false }
 
     /** 过 [ms] 毫秒没动静就收起 */
-    fun autoHide(ms: Long = 2600) { hideJob?.cancel(); hideJob = scope.launch { delay(ms); if (!grabbed) open = false } }
+    fun autoHide(ms: Long = 2600) { hideJob?.cancel(); if (fmDialNoIdleHide) return; hideJob = scope.launch { delay(ms); if (!grabbed) open = false } }
 
     /** 手指按在拨轮上开始拖：停掉收起和还没生效的滚轮换档，开始跟手 */
     fun startDrag() {
@@ -137,6 +137,9 @@ internal fun fmDialIndex(pos: Float, count: Int) = pos.roundToInt().coerceIn(0, 
 /** 松手停在哪一档：当前位置加上按速度多转的（每秒 1000px 大约多转 0.18 秒那么远），四舍五入 */
 internal fun fmDialFling(pos: Float, vy: Float, itemPx: Float, count: Int): Int =
     fmDialIndex(pos - vy / itemPx * .18f, count)
+
+/** 测试用：截图场景里协程的 delay 不按真实时间走，点开后的闲置收起会立刻触发，测试时关掉它 */
+internal var fmDialNoIdleHide = false
 
 /** 测试取用：最近一个 FM 页的拨轮 */
 internal var fmDialLast: FmDialState? = null
