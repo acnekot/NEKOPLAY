@@ -272,7 +272,7 @@ fun openArtists(nav: Nav, t: Track) {
 // ======================= 歌手页 =======================
 
 fun cellQualitySheet(nav: Nav) {
-    nav.sheet = SheetSpec("流量音质", "用手机流量时自动换成这个档位，省流量", listOf(SheetItem((if (Engine.qualityCell < 0) "✓  " else "    ") + "和 Wi-Fi 一样") { Engine.changeCellQuality(-1); nav.toast = "流量音质：和 Wi-Fi 一样" }) +
+    nav.sheet = SheetSpec("流量音质", null, listOf(SheetItem((if (Engine.qualityCell < 0) "✓  " else "    ") + "和 Wi-Fi 一样") { Engine.changeCellQuality(-1); nav.toast = "流量音质：和 Wi-Fi 一样" }) +
         SourceApi.LEVEL_LABELS.mapIndexed { i, l ->
             SheetItem((if (i == Engine.qualityCell) "✓  " else "    ") + l) { Engine.changeCellQuality(i); nav.toast = "流量音质：" + AudioQuality.name(i) }
         }.reversed())

@@ -7,7 +7,6 @@ internal object I18nQualityDict {
         "单声道" to "Mono", "已缓存" to "Cached", "音质读取中" to "Reading quality…",
         "选择音质；拿不到时自动降一档" to "Choose quality; falls back one level if unavailable",
         "在线播放的档位，拿不到时自动降一档" to "Streaming quality; falls back one level if unavailable",
-        "用手机流量时自动换成这个档位，省流量" to "Switch to this quality on mobile data to save data",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -15,6 +14,5 @@ internal object I18nQualityDict {
         "单声道" to "モノラル", "已缓存" to "キャッシュ済み", "音质读取中" to "音質を取得中…",
         "选择音质；拿不到时自动降一档" to "音質を選択（取得できない場合は 1 段階下げます）",
         "在线播放的档位，拿不到时自动降一档" to "ストリーミング音質（取得できない場合は 1 段階下げます）",
-        "用手机流量时自动换成这个档位，省流量" to "モバイル通信時はこの音質に切り替えて通信量を節約",
     )
 }
