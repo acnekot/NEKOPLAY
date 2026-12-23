@@ -260,6 +260,8 @@ import kotlinx.coroutines.launch
         .graphicsLayer {
             translationY = off() + manual.value
             alpha = if (readyState.value) alphaAnim.value else 0f
+            // 逐行乘透明度，不开离屏缓冲：离屏缓冲只有这一行的大小，正在缩回去的大字和超出行框的笔画会被裁掉
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
         }
         .then(if (blurDp > 0.1.dp) lyricRowBlur(blurDp, line, showTr, centered, barOn, gapDp, scaleAnim, targetScale, taps) {
             off().takeIf { it == restingOff() && manual.value == 0f }
@@ -278,7 +280,7 @@ import kotlinx.coroutines.launch
                 scaleX = sc; scaleY = sc
                 transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f)
             }
-            .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
+            .press(interactionSource = taps, modulateAlpha = true, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
             if (line.text.isEmpty()) {
                 AmllInterludeDots(active, line.t, nextTime, offset)
             } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {

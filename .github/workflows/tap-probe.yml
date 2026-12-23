@@ -1,0 +1,31 @@
+name: 临时：点歌词跳转逐帧对比
+on:
+  push:
+    branches: [claude/project-thread-ozj08u]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [head, ade797d]
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 切到对比版本（只换主代码，测试用本分支的）
+        if: matrix.ref != 'head'
+        run: |
+          cp desktop/src/test/kotlin/cc/catsuki/nekoplay/LyricTapClipTest.kt /tmp/
+          git checkout ${{ matrix.ref }}
+          cp /tmp/LyricTapClipTest.kt desktop/src/test/kotlin/cc/catsuki/nekoplay/
+      - name: 逐帧量
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.LyricTapClipTest' --tests 'cc.catsuki.nekoplay.LyricScaleMotionTest' --no-daemon || true
+      - name: 输出
+        run: |
+          cat shots/*.csv || true
+          for f in shots/*.png; do echo "===PNG $f"; base64 -w0 "$f"; echo; echo "===END"; done
+          cat desktop/build/test-results/test/*.xml | grep -o 'failure message="[^"]*' | head -20 || true

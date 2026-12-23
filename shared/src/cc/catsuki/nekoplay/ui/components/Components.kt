@@ -87,6 +87,8 @@ import kotlin.math.roundToInt
     haptic: Boolean = false,
     onLong: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
+    /** 按下变淡时逐个绘制乘透明度，不开离屏缓冲（离屏缓冲按控件大小裁剪，超出边界的内容会被切掉，歌词行用） */
+    modulateAlpha: Boolean = false,
     onClick: () -> Unit,
 ): Modifier {
     val src = interactionSource ?: remember { MutableInteractionSource() }
@@ -129,6 +131,7 @@ import kotlin.math.roundToInt
         val v = prog?.value ?: 0f
         if (v > 0.001f) {
             alpha = 1f - 0.28f * v
+            if (modulateAlpha) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             if (effScale < 0.999f) {
                 val sc = 1f - (1f - effScale) * v
                 scaleX = sc; scaleY = sc

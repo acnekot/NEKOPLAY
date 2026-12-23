@@ -293,6 +293,8 @@ val LocalLyricsActive = compositionLocalOf { true }
         .graphicsLayer {
             translationY = shift()
             alpha = if (visible()) a.value else 0f
+            // 逐行乘透明度，不开离屏缓冲：离屏缓冲只有这一行的大小，正在缩回去的大字和超出行框的笔画会被裁掉
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
         }
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
@@ -304,7 +306,7 @@ val LocalLyricsActive = compositionLocalOf { true }
             if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
                 .graphicsLayer { scaleX = big.value; scaleY = big.value; transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f) }
-                .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
+                .press(interactionSource = taps, modulateAlpha = true, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
                 if (line.text.isEmpty()) {
                     InterludeDots(isCur, line.t, nextTime, offset)
                 } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
