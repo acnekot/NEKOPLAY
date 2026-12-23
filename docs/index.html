@@ -364,6 +364,21 @@
     .stage-frame img.mobile-shot {
       max-height: 560px;
     }
+    .mobile-grid {
+      display: none;
+      width: 100%;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      transition: opacity .16s ease;
+    }
+    .mobile-grid.show { display: grid; }
+    .stage-frame .mobile-grid img {
+      width: 100%;
+      max-height: none;
+    }
+    @media (max-width: 760px) {
+      .mobile-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    }
     .stage-foot {
       display: flex;
       align-items: center;
@@ -623,6 +638,14 @@
       <div class="stage">
         <div class="stage-frame">
           <img id="demoImg" src="demo/desktop-home-light.png" alt="NEKOPLAY 桌面主页">
+          <div class="mobile-grid" id="mobileGrid">
+            <img src="demo/mobile/1-home.jpg" alt="移动端 · 主页" loading="lazy">
+            <img src="demo/mobile/2-player.jpg" alt="移动端 · 正在播放" loading="lazy">
+            <img src="demo/mobile/3-albums.jpg" alt="移动端 · 曲库专辑" loading="lazy">
+            <img src="demo/mobile/4-local.jpg" alt="移动端 · 本地音乐" loading="lazy">
+            <img src="demo/mobile/5-search.jpg" alt="移动端 · 搜索" loading="lazy">
+            <img src="demo/mobile/6-audio-match.jpg" alt="移动端 · 听歌识曲" loading="lazy">
+          </div>
         </div>
         <div class="stage-foot">
           <div><strong id="demoTitle">桌面端 · 宽屏主页</strong> — <span id="demoDesc">无边框色块分层，支持首页模块自由排序、左侧歌单栏与底部播控栏。</span></div>
@@ -967,16 +990,17 @@
         mobile: false
       },
       {
-        src: 'demo/mobile-home.png',
+        grid: true,
         title: '移动端 · 响应式布局',
         desc: '与桌面端共用同一份 Compose 代码，窗口收窄或运行于手机时自动切换为底部导航。',
-        res: '780 × 1688',
+        res: '780 × 1648 × 6',
         mobile: true
       }
     ];
     let cur = 0;
     const tabs = [...document.querySelectorAll('.tab-btn')];
     const demoImg = document.getElementById('demoImg');
+    const mobileGrid = document.getElementById('mobileGrid');
     const demoTitle = document.getElementById('demoTitle');
     const demoDesc = document.getElementById('demoDesc');
     const demoRes = document.getElementById('demoRes');
@@ -991,11 +1015,20 @@
       });
       heroProg.style.width = `${((cur + 1) / demos.length) * 100}%`;
       demoImg.style.opacity = '0.3';
+      mobileGrid.style.opacity = '0.3';
       setTimeout(() => {
-        demoImg.src = d.src;
-        demoImg.classList.toggle('mobile-shot', d.mobile);
+        if (d.grid) {
+          demoImg.style.display = 'none';
+          mobileGrid.classList.add('show');
+        } else {
+          mobileGrid.classList.remove('show');
+          demoImg.style.display = '';
+          demoImg.src = d.src;
+          demoImg.classList.toggle('mobile-shot', d.mobile);
+        }
         demoText();
         demoImg.style.opacity = '1';
+        mobileGrid.style.opacity = '1';
       }, 90);
     }
     function demoText() {
