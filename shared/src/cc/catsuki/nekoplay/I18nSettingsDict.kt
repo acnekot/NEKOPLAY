@@ -193,6 +193,7 @@ internal object I18nSettingsDict {
         "播客" to "Podcasts",
         "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
             "Volume normalization automatically balances loudness across songs and podcasts so volume stays consistent",
+        "上一首直接切歌" to "Previous Always Skips Track",
         // HeadsetControl.kt
         "耳机线控切歌" to "Headset Button Track Skip",
         "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to
@@ -472,6 +473,7 @@ internal object I18nSettingsDict {
         "播客" to "ポッドキャスト",
         "音量均衡可以在播放不同歌曲、播客时，自动平衡音量大小，不会出现音量忽高忽低的情况" to
             "楽曲やポッドキャストの再生時に音量を自動で調整し、曲ごとの音量差を抑えます",
+        "上一首直接切歌" to "前へで常に前の曲に戻る",
         // HeadsetControl.kt
         "耳机线控切歌" to "イヤホンリモコン曲送り",
         "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）" to
