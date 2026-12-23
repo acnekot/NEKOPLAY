@@ -220,7 +220,7 @@ object Engine {
         if (sec >= 30 || (t.durationMs > 0 && sec * 2000 >= t.durationMs)) {
             ListenSave.onTrackPlayed(t, restricted = retryOnline || borrowed != null, quality = q)
         }
-        if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:")) scope.launch { SourceApi.scrobble(id, sec) }
+        if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:") && !id.startsWith("cd:")) scope.launch { SourceApi.scrobble(id, sec) }
     }
 
     /** [checkQuality] ≥ 0：用户刚手动切到这一档，只认同档缓存，放起来后核对实际档位 */

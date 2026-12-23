@@ -58,6 +58,8 @@ object LyricCache {
                 }.getOrNull()?.let { LyricData(it, null, null) }
             }
             id.startsWith("dav:") -> DavMusic.lyric(id)?.let { LyricData(it, null, null) }
+            // CD：查到歌名后到各音源里找同一首歌的歌词
+            id.startsWith("cd:") -> CdLib.lyric(id)
             else -> runCatching { SourceApi.lyricRaw(id) }.getOrElse { settle(id, emptyList()); throw it }
         } ?: return@run emptyList<LyricLine>().also { settle(id, it) }
         val lines = withContext(Dispatchers.Default) { parse(raw) }

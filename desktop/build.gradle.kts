@@ -80,7 +80,7 @@ compose.desktop {
             packageVersion = appVersion
             description = "NEKOPLAY music player" // 安装包元数据用英文：WiX 默认代码页处理不了中文
             vendor = "acnekot"
-            modules("jdk.unsupported", "jdk.management", "jdk.jsobject", "jdk.xml.dom") // jdk.management：性能浮窗读 CPU
+            modules("jdk.unsupported", "jdk.management", "jdk.jsobject", "jdk.xml.dom", "jdk.charsets") // jdk.management：性能浮窗读 CPU；jdk.charsets：CD-Text 的 GBK / Shift-JIS
             // 播放内核 libmpv：打包时放进 resources/<系统>/（由 GitHub Actions 下载），装好就能直接播放
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             windows {

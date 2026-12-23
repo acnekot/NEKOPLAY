@@ -115,6 +115,15 @@ import kotlinx.coroutines.launch
                     if (Features.on("local") || Features.on("dl")) item {
                         SideList(tr("本地音乐"), top == Page.Local || top == Page.DlList, { IconCover(NIcons.disc, 32.dp, iconSize = 16.dp) }) { nav.stack.clear(); nav.push(Page.Local) }
                     }
+                    // 电脑有光驱时才有 CD 入口；放进音乐 CD 后显示专辑封面
+                    if (CdLib.available) item {
+                        val cdDrives by CdLib.drives.collectAsState()
+                        val cdDiscs by CdLib.discs.collectAsState()
+                        val cd = cdDiscs.values.firstOrNull()
+                        if (cdDrives.isNotEmpty()) SideList(cd?.album?.title?.ifBlank { null } ?: tr("CD"), top == Page.Cd, {
+                            if (cd?.cover != null) Cover(cd.cover, 32.dp, cd.title, decodeSize = 64.dp) else IconCover(NIcons.disc, 32.dp, iconSize = 16.dp)
+                        }) { nav.stack.clear(); nav.push(Page.Cd) }
+                    }
                     items(pls.filter { !it.liked }, key = { "sp" + it.id }, contentType = { "pl" }) { pl ->
                         SideList(
                             pl.name,
