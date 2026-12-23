@@ -27,6 +27,7 @@ object Features {
     private val ALL = listOf(
         F("local", "本地音乐", "扫描并播放本机的音乐文件", group = "library"),
         F("davmusic", "WebDAV 音乐", "直接播放网盘（WebDAV）里的歌", group = "library"),
+        F("cd", "CD 播放", "读光驱里的音乐 CD，联网查专辑、封面和歌词", desktop = true, group = "library", supported = { Plat.impl.cd != null }),
         F("dl", "本地下载", "按音质下载歌曲与歌词；下载管理页", group = "library"),
         F("fx", "效果器与均衡器", "10 段均衡器、低音增强、环绕与响度", group = "audio", supported = { Plat.impl.supportsFx }),
         F("vst", "外部音频插件 (Beta)", "桌面端加载外部音频插件与悬浮窗口", desktop = true, group = "audio", supported = { Plat.impl.vst != null }),

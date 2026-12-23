@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cc.catsuki.nekoplay.ui.settings.cdMeta
 import cc.catsuki.nekoplay.ui.settings.dirSheet
 import cc.catsuki.nekoplay.ui.settings.downloadSheet
 import cc.catsuki.nekoplay.ui.settings.menu
@@ -90,6 +91,12 @@ import kotlin.math.roundToInt
         if (Features.on("recog")) item { ListRow({ IconCover(NIcons.mic, 56.dp) }, "听歌识曲", recogMeta()) { nav.push(Page.Recognize) } }
         PluginBridge.entries("nav").forEach { e ->
             item(key = "pe_${e.pid}_${e.id}") { ListRow({ IconCover(pluginIcon(e.icon), 56.dp) }, e.title, Plugins.nameOf(e.pid)) { nav.push(Page.PluginPage(e.pid, e.route)) } }
+        }
+        if (CdLib.available) item {
+            val cdDrives by CdLib.drives.collectAsState()
+            val cdDiscs by CdLib.discs.collectAsState()
+            val cd = cdDiscs.values.firstOrNull()
+            if (cdDrives.isNotEmpty()) ListRow({ if (cd?.cover != null) Cover(cd.cover, 56.dp, cd.title) else IconCover(NIcons.disc, 56.dp) }, "CD", cdMeta()) { nav.push(Page.Cd) }
         }
         if (Features.on("davmusic")) item { ListRow({ IconCover(NIcons.cloud, 56.dp) }, "WebDAV 音乐", if (DavMusic.ready) "浏览网盘里的歌" else "填好地址后直接播放网盘里的歌") { nav.push(Page.Dav) } }
         // 本机的喜欢和歌单：不需要账号

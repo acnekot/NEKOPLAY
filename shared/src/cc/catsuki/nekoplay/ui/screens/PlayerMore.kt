@@ -23,7 +23,7 @@ data class SheetAction(val id: String, val label: String, val icon: String, val 
 data class SheetChip(val label: String, val run: () -> Unit)
 
 /** 播放页「更多」里排在最前面的内置项，其余项按长按菜单的顺序跟在后面 */
-internal val PLAYER_MORE_ORDER = listOf("artist", "album", "similar", "quality", "effects", "style", "mix", "sleep", "playSettings")
+internal val PLAYER_MORE_ORDER = listOf("artist", "album", "similar", "quality", "usbExclusive", "effects", "style", "mix", "sleep", "playSettings")
 /** 放进头部大按钮、不再在列表里重复的项 */
 internal val PLAYER_MORE_BIG = setOf("addToPlaylist", "download", "deleteDownload")
 
@@ -53,12 +53,14 @@ fun playerMore(nav: Nav, t: Track) {
         head = SheetHead(t.cover, t.title, t.artist, onSub = { nav.sheet = null; openArtists(nav, t) }, actions = big))
 }
 
-/** 只在播放页「更多」里有的项：音质、播放器样式、定时关闭、播放设置；歌手行加「关注」 */
+/** 只在播放页「更多」里有的项：音质、独占 USB 通道、播放器样式、定时关闭、播放设置；歌手行加「关注」 */
 private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = buildList {
     if (!t.local) {
         val q = AudioQuality.name(Engine.quality)
         add("quality" to SheetItem("音质：$q", icon = NIcons.cloud) { qualitySheet(nav) })
     }
+    // 独占 USB 通道（安卓）：开关和声卡状态在单独的面板里
+    if (UsbExclusive.available) add("usbExclusive" to SheetItem(usbExclusiveLabel(), icon = USB_ICON) { usbExclusiveSheet(nav) })
     add("style" to SheetItem("播放器样式", icon = NIcons.phone) { nav.player = false; nav.push(Page.BtnLayout) })
     val hasNext = Engine.state.value.let { it.index + 1 < it.queue.size }
     if (cc.catsuki.nekoplay.mix.MixPlanner.supported && hasNext) add("mix" to SheetItem("混音过渡", icon = NIcons.disc) { nav.player = false; nav.push(Page.Mix()) })

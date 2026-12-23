@@ -82,9 +82,9 @@ internal object I18nDict {
         "在网页中查看完整百科" to "View full wiki on the web",
         "加载失败：" to "Failed to load: ",
         "在线歌单" to "Online playlist", "本机" to "On device", "本地" to "Local", "收藏" to "Collect", "已收藏" to "Collected",
-        "单曲" to "Tracks", "专辑" to "Albums", "歌手" to "Artists", "歌单" to "Playlists", "用户" to "Users", "歌词" to "Lyrics",
+        "综合" to "Top", "单曲" to "Tracks", "专辑" to "Albums", "歌手" to "Artists", "歌单" to "Playlists", "用户" to "Users", "歌词" to "Lyrics",
         // 播放与歌词
-        "列表循环" to "Repeat All", "单曲循环" to "Repeat One", "清空待播" to "Clear Up Next",
+        "列表循环" to "Repeat All", "单曲循环" to "Repeat One", "清空待播" to "Clear Up Next", "已清空待播" to "Up next cleared",
         "热门" to "Hot", "最新" to "Latest", "回复" to "Reply", "收起回复" to "Hide replies", "加载更多回复" to "Load more replies",
         "登录后才能评论" to "Sign in to comment", "说点什么…" to "Write a comment…", "刚刚" to "Just now",
         "等待下载" to "Queued", "已下载" to "Downloaded", "已经下载过了" to "Already downloaded",
@@ -182,7 +182,7 @@ internal object I18nDict {
         "WebDAV 备份" to "WebDAV Backup", "备份到网盘" to "Back Up", "从网盘恢复" to "Restore", "处理中…" to "Working…",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "Drag for live GPU zoom preview; release for crisp native density",
     ) + I18nPluginDict.en + I18nPlayerDict.en + I18nNotifyDict.en + I18nMixDict.en + I18nMixSetDict.en + I18nSettingsDict.en + I18nQualityDict.en + I18nDevDict.en + I18nCrashDict.en +
-        I18nOnboardDict.en + I18nSpotifyDict.en + I18nPeopleDict.en + I18nThemeDict.en + I18nUpdateDict.en
+        I18nOnboardDict.en + I18nSpotifyDict.en + I18nPeopleDict.en + I18nThemeDict.en + I18nUpdateDict.en + I18nCdDict.en
 
     val ja: Map<String, String> = mapOf(
         // ナビゲーション
@@ -262,9 +262,9 @@ internal object I18nDict {
         "在网页中查看完整百科" to "Web で百科全文を見る",
         "加载失败：" to "読み込みに失敗しました：",
         "在线歌单" to "オンラインリスト", "本机" to "端末内", "本地" to "ローカル", "收藏" to "保存", "已收藏" to "保存済み",
-        "单曲" to "曲", "专辑" to "アルバム", "歌手" to "アーティスト", "歌单" to "プレイリスト", "用户" to "ユーザー", "歌词" to "歌詞",
+        "综合" to "トップ", "单曲" to "曲", "专辑" to "アルバム", "歌手" to "アーティスト", "歌单" to "プレイリスト", "用户" to "ユーザー", "歌词" to "歌詞",
         // 再生・歌詞
-        "列表循环" to "全曲リピート", "单曲循环" to "1曲リピート", "清空待播" to "キューをクリア",
+        "列表循环" to "全曲リピート", "单曲循环" to "1曲リピート", "清空待播" to "キューをクリア", "已清空待播" to "キューをクリアしました",
         "热门" to "人気", "最新" to "新着", "回复" to "返信", "收起回复" to "返信を閉じる", "加载更多回复" to "さらに読み込む",
         "登录后才能评论" to "コメントするにはログインが必要です", "说点什么…" to "コメントを入力…", "刚刚" to "たった今",
         "等待下载" to "待機中", "已下载" to "保存済み", "已经下载过了" to "すでにダウンロード済みです",
@@ -361,7 +361,7 @@ internal object I18nDict {
         "WebDAV 备份" to "WebDAV バックアップ", "备份到网盘" to "バックアップ", "从网盘恢复" to "復元", "处理中…" to "処理中…",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "ドラッグ中は GPU でリアルタイム拡大縮小し、離すとネイティブ描画に切替えます",
     ) + I18nPluginDict.ja + I18nPlayerDict.ja + I18nNotifyDict.ja + I18nMixDict.ja + I18nMixSetDict.ja + I18nSettingsDict.ja + I18nQualityDict.ja + I18nDevDict.ja + I18nCrashDict.ja +
-        I18nOnboardDict.ja + I18nSpotifyDict.ja + I18nPeopleDict.ja + I18nThemeDict.ja + I18nUpdateDict.ja
+        I18nOnboardDict.ja + I18nSpotifyDict.ja + I18nPeopleDict.ja + I18nThemeDict.ja + I18nUpdateDict.ja + I18nCdDict.ja
 
     /** 繁體中文慣用語詞映射（優先於字表轉換） */
     val zhTw: Map<String, String> = mapOf(

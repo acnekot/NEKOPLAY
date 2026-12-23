@@ -10,6 +10,7 @@ internal data class EngineMedia(val url: String?, val key: String, val format: S
 
         fun local(t: Track, hit: Pair<String, String>?): EngineMedia? {
             if (t.src != null) {
+                if (t.src.startsWith("cd:")) return EngineMedia(CdLib.playUrl(t.src), "loc_${t.id}", "wav")
                 val url = if (t.src.startsWith("dav:")) DavMusic.playUrl(t.src) else t.src
                 return EngineMedia(url, "loc_${t.id}", t.src.substringAfterLast('.', "").takeIf { it.length in 2..4 }?.lowercase() ?: "")
             }

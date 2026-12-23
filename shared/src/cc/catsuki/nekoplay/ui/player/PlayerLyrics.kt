@@ -150,7 +150,7 @@ val LocalLyricsActive = compositionLocalOf { true }
         val stag = LyricPref.staggerMs
         val first = (cur - 2).coerceAtLeast(0)
         val delta = cur - prevCur
-        if (kotlin.math.abs(delta) > 3) scroll.prepareSeek(cur, target, vh)
+        if (delta != 0 && cur in l.indices) scroll.prepareSeek(cur, target, vh, tops[cur] + manual.value, far = kotlin.math.abs(delta) > 3)
         val useWave = stag > 0 && delta in 1..3
         val spec = if (stag <= 0) lyricGlide(LyricPref.scrollMs) else lyricWave(useWave)
         val mNow = manual.value
@@ -292,12 +292,14 @@ val LocalLyricsActive = compositionLocalOf { true }
     // 放大出行框的右边和上下会被切掉一截。等这一行缩回原大小再模糊
     val shrunk by remember { derivedStateOf { big.value <= 1.002f } }
     val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur && shrunk
+    val room = LyricPref.size.dp
     Box(Modifier.fillMaxWidth()
+        .lyricHeadroom(room)
         .graphicsLayer {
             translationY = shift()
             alpha = if (visible()) a.value else 0f
         }
-        .padding(bottom = gapDp),
+        .padding(top = room, bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
         val blurMod = if (blur) lyricRowBlur(1.2.dp, line, showTr, centered, barOn, gapDp, big, 1f, taps) {
             if (shift() == 0f) 0f else null
@@ -307,7 +309,9 @@ val LocalLyricsActive = compositionLocalOf { true }
             if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
                 .graphicsLayer { scaleX = big.value; scaleY = big.value; transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f) }
-                .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
+                .press(
+                    interactionSource = taps, modulateAlpha = true,
+                    onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
                 if (line.text.isEmpty()) {
                     InterludeDots(isCur, line.t, nextTime, offset)
                 } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {

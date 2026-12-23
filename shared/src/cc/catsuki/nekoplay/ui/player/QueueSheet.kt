@@ -16,7 +16,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import cc.catsuki.nekoplay.ui.settings.downloadSheet
 
 // ======================= 播放列表：当前播放 / 历史播放（#106） =======================
 
@@ -46,16 +45,22 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
     }
 }
 
-/** 一排工具：左边插槽，右边下载全部 / 存为歌单，最后是额外按钮 */
-@Composable private fun QueueTools(tracks: List<Track>, name: String, lead: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {}) {
+/** 一排工具：左边插槽，右边存为歌单，最后是额外按钮；全是同一种图标按钮 */
+@Composable private fun QueueTools(
+    tracks: List<Track>, name: String,
+    lead: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {},
+) {
     val nav = LocalNav.current
     Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead() }
-        if (Features.on("dl") && tracks.any { !it.local }) IconHit(NIcons.download, 18.dp) { downloadSheet(nav, tracks.filter { !it.local }) }
-        if (tracks.isNotEmpty()) IconHit(NIcons.plus, 18.dp) { saveAsPlaylist(nav, tracks, name) }
+        if (tracks.isNotEmpty()) BarIcon(NIcons.plus) { saveAsPlaylist(nav, tracks, name) }
         tail()
     }
 }
+
+/** 工具条图标：一样大、一样的次要色 */
+@Composable private fun BarIcon(icon: String, onClick: () -> Unit) =
+    Box(Modifier.size(Sz.HIT).press(onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, 20.dp, c.s) }
 
 /** 把整张列表存成本地歌单（不同音源的歌也能放在一起） */
 internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
@@ -75,8 +80,6 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     val showSrc = src?.page() != null && !st.fm && st.mode != Mode.HEARTBEAT && !Now.remote && QueueHistory.owns(st)
     val hbOn = st.mode == Mode.HEARTBEAT
     QueueTools(st.queue, src?.name ?: tr("播放列表"), lead = {
-        if (hbOn || (!Now.remote && Heartbeat.available(st.current)))
-            SmallBtn("心动模式", icon = NIcons.modeHeart, on = hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
         // 队列来源：「专辑：xxx ›」，点了回到那一页
         if (showSrc) src?.let { s ->
             Row(Modifier.weight(1f, fill = false).heightIn(min = Sz.HIT).press { s.page()?.let { pg -> nav.queue = false; nav.player = false; nav.push(pg) } }
@@ -85,7 +88,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
                 NIcon(NIcons.chevronRight, 14.dp, p.s)
             }
         }
-    }) { if (st.queue.size > 1) { LinkBtn("清空待播") { Ctl.clearUpcoming() }; Spacer(Modifier.width(10.dp)) } }
+    }) { if (st.queue.size > 1) BarIcon(NIcons.queueClear) { Ctl.clearUpcoming(); nav.toast = tr("已清空待播") } }
     val rec by Heartbeat.recommended.collectAsState()
     val info by Engine.info.collectAsState()
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
@@ -128,7 +131,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
         }
     }
     QueueTools(sel.tracks, sel.src.name, lead = { T(tr("全部歌曲") + " ${sel.tracks.size}", Fs.SUB, p.k, 700) }) {
-        IconHit(NIcons.trash, 18.dp) { QueueHistory.remove(sel.src.key) }
+        BarIcon(NIcons.trash) { QueueHistory.remove(sel.src.key) }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = Sz.PAGE, end = Sz.PAGE, bottom = 12.dp)) {
