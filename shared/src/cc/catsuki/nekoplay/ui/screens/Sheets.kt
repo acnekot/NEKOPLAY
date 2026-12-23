@@ -339,7 +339,7 @@ fun qualitySheet(nav: Nav) {
         exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = .94f) + slideOutVertically(Motion.quick()) { it / 12 }) {
         val info = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
+            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
                 Column(Modifier.padding(20.dp)) {
                     Row(Modifier.fillMaxWidth().graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
                         PhaseBadge(UpdPhase.FOUND)

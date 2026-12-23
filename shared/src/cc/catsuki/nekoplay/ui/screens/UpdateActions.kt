@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
 
@@ -37,7 +35,7 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-/** 下载进度：圆角细条 + 下面一行（左边百分比或状态，右边大小和镜像）；失败时说明用红色 */
+/** 下载进度：细条 + 下面一行（左边百分比或状态，右边大小和镜像）；失败时说明用红色 */
 @Composable private fun UpdateProgress(s: UpdateDownload.State) {
     val p = c
     val frac = when (s) {
@@ -57,7 +55,7 @@ import androidx.compose.ui.unit.dp
     }
     val failed = s is UpdateDownload.State.Failed
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        if (!failed) Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.k.copy(alpha = .1f)).drawBehind {
+        if (!failed) Box(Modifier.fillMaxWidth().height(6.dp).background(p.k.copy(alpha = .1f)).drawBehind {
             drawRect(p.p, size = androidx.compose.ui.geometry.Size(size.width * shown, size.height))
         })
         Row(Modifier.fillMaxWidth().padding(top = if (failed) 0.dp else 8.dp), verticalAlignment = Alignment.Top) {

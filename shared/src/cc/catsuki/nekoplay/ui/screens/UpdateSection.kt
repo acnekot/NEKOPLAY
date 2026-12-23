@@ -15,12 +15,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -32,7 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * 设置 → 软件更新：顶部一张状态卡（没检查 / 检查中 / 已是最新 / 有新版 / 下载中 / 校验 / 可安装 / 失败），
+ * 设置 → 软件更新（直角，和设置页其他控件一致）：顶部一张状态卡（没检查 / 检查中 / 已是最新 / 有新版 / 下载中 / 校验 / 可安装 / 失败），
  * 下面是更新源（正式版 / 测试版两张卡片）和选项（启动时检查、下载线路）。
  * 以前这些挤在关于页底部几行里，检查结果只是一行小字。
  */
@@ -106,7 +104,7 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     val phase = if (Edition.store) UpdPhase.LATEST else updPhase(Updater.checking, Updater.error, info, dl)
     LaunchedEffect(Unit) { if (updAutoCheckOnOpen && Edition.selfUpdate && Updater.latest == null && Updater.error == null) runCheck(scope) }
     val open: (String) -> Unit = { u -> runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(p.k.copy(alpha = .06f)).animateContentSize(Motion.standard()).padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = .06f)).animateContentSize(Motion.standard()).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PhaseBadge(phase)
             Spacer(Modifier.weight(1f))
@@ -180,7 +178,7 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
     val failed = ph == UpdPhase.CHECK_FAILED || ph == UpdPhase.DL_FAILED
     val bg by animateColorAsState(if (failed) p.bad else if (strong) p.p else p.k.copy(alpha = .1f), Motion.standard(), label = "updBadge")
     val fg = if (strong) Color.White else p.k
-    Row(Modifier.clip(RoundedCornerShape(7.dp)).background(bg).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.background(bg).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         val live = ph == UpdPhase.CHECKING || ph == UpdPhase.FOUND || ph == UpdPhase.DOWNLOADING || ph == UpdPhase.VERIFYING
         val pulse = if (live && !AnimStyle.off) {
             rememberInfiniteTransition(label = "updDot").animateFloat(.35f, 1f, infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
@@ -202,12 +200,12 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
 
 @Composable private fun MetaLine(text: String) = T(text, 12, c.s, lines = 2, modifier = Modifier.padding(top = 10.dp))
 
-/** 更新内容：圆角浅底，长了在框里滚；Release 说明里的「## 标题」加粗显示，「- / *」列表换成圆点 */
+/** 更新内容：浅底方块，长了在框里滚；Release 说明里的「## 标题」加粗显示，「- / *」列表换成圆点 */
 @Composable internal fun UpdateNotes(notes: String, maxH: Int) {
     val p = c
     Column(Modifier.fillMaxWidth()) {
         T(tr("更新内容"), 12, p.s, 700, modifier = Modifier.padding(bottom = 6.dp))
-        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = maxH.dp).clip(RoundedCornerShape(10.dp)).background(p.k.copy(alpha = .05f))
+        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = maxH.dp).background(p.k.copy(alpha = .05f))
             .verticalScroll(rememberScrollState()).padding(12.dp)) {
             val lines = noteLines(notes.ifBlank { tr("包含新功能与稳定性修复，建议更新体验。") })
             lines.forEachIndexed { i, (head, text) ->
@@ -232,7 +230,7 @@ internal fun noteLines(md: String): List<Pair<Boolean, String>> = md.lines().map
 @Composable private fun SweepBar() {
     val p = c
     val x = if (AnimStyle.off) null else rememberInfiniteTransition(label = "updSweep").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "x")
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.k.copy(alpha = .1f)).drawBehind {
+    Box(Modifier.fillMaxWidth().height(6.dp).background(p.k.copy(alpha = .1f)).drawBehind {
         val seg = size.width * .32f
         val pos = (x?.value ?: .34f) * (size.width + seg) - seg
         drawRect(p.p, Offset(pos.coerceAtLeast(0f), 0f), Size((pos + seg).coerceAtMost(size.width) - pos.coerceAtLeast(0f), size.height))
@@ -257,9 +255,8 @@ private fun pickChannel(beta: Boolean, scope: CoroutineScope) {
 
 @Composable private fun ChannelCard(title: String, tag: String, icon: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = c
-    val shape = RoundedCornerShape(14.dp)
     val bg by animateColorAsState(if (on) p.p.copy(alpha = .1f) else p.k.copy(alpha = .04f), Motion.standard(), label = "chBg")
-    Column(modifier.height(104.dp).clip(shape).press(.97f, onClick = onClick).background(bg).border(if (on) 2.dp else 1.dp, if (on) p.p else p.l2, shape).padding(14.dp)) {
+    Column(modifier.height(104.dp).press(.97f, onClick = onClick).background(bg).border(if (on) 2.dp else 1.dp, if (on) p.p else p.l2).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             NIcon(icon, 20.dp, if (on) p.p else p.s)
             Spacer(Modifier.weight(1f))

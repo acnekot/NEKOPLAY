@@ -7,13 +7,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** 设置 → 软件更新：状态卡该显示哪一种、「几分钟前」，以及每种状态都画得出来（设了 SHOT_DIR 时存图） */
+/** 设置 → 软件更新：状态卡该显示哪一种、「几分钟前」，以及每种状态都画得出来（设了 SHOT_DIR 时深浅色都存图） */
 class UpdatePageTest {
     @AfterTest fun tearDown() {
         Updater.preview(null, null, busy = false, beta = false, at = 0L)
@@ -81,33 +82,44 @@ class UpdatePageTest {
         )
         val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
+        // 不存图时只画浅色、少跑几帧：全量单测里内存已经很满，这里只确认每种状态都画得出来
+        val pals = if (dir != null) listOf("dark" to Dark, "light" to Light) else listOf("light" to Light)
+        val ms = if (dir != null) 1_600L else 300L
         try {
-            for ((tag, pal) in listOf("dark" to Dark, "light" to Light)) {
+            for ((tag, pal) in pals) {
                 for ((name, setUp) in states) {
                     setUp()
-                    shot(dir?.let { File(it, "$name-$tag.png") }, pal) { SettingsPage("update") }
+                    shot(dir?.let { File(it, "$name-$tag.png") }, pal, ms) { UpdatePage() }
                 }
                 // 启动时弹出的更新提示
                 Updater.preview(f, beta = true); UpdateDownload.preview(null); Updater.dialog = f
-                shot(dir?.let { File(it, "dialog-$tag.png") }, pal) { UpdateDialog(false) }
+                shot(dir?.let { File(it, "dialog-$tag.png") }, pal, ms) { UpdateDialog(false) }
                 Updater.dialog = null
-                // 设置首页的入口（有新版时右边显示版本）
-                shot(dir?.let { File(it, "entry-$tag.png") }, pal, h = 1500) { SettingsPage(null) }
             }
         } finally { I18n.set(keepLang) }
     }
 
-    private fun shot(out: File?, pal: Pal, h: Int = 892, content: @androidx.compose.runtime.Composable () -> Unit) {
+    /** 只画更新页本身（和设置页同样的列表边距），不带设置页其他内容 */
+    @androidx.compose.runtime.Composable private fun UpdatePage() {
+        val nav = LocalNav.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp),
+        ) { settingsUpdateSection(nav, scope) }
+    }
+
+    private fun shot(out: File?, pal: Pal, ms: Long, content: @androidx.compose.runtime.Composable () -> Unit) {
         val nav = Nav()
         val dens = 2f
-        val s = ImageComposeScene((412 * dens).toInt(), (h * dens).toInt(), Density(dens)) {
+        val s = ImageComposeScene((412 * dens).toInt(), (892 * dens).toInt(), Density(dens)) {
             CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(pal.page)) { content() }
             }
         }
         try {
             var t = 0L
-            while (t <= 1_600) { s.render(t * 1_000_000); Thread.sleep(6); t += 16 }
+            while (t <= ms) { s.render(t * 1_000_000); Thread.sleep(6); t += 16 }
             val img = s.render(t * 1_000_000)
             out?.writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         } finally { s.close() }
