@@ -14,12 +14,13 @@ import kotlin.test.assertTrue
 class CdTest {
     @BeforeTest fun setup() = TestEnv.init()
 
-    /** MusicBrainz 文档里的例子：1–6 轨，导出区 242457，各轨 150 44942 61305 72755 96360 130485 */
-    private val doc = CdToc(1, 6, listOf(150, 44942, 61305, 72755, 96360, 130485).map { it - 150 }, 242457 - 150)
+    /** libdiscid 自带测试（test_put.c）的例子：1–22 轨 */
+    private val toc22 = listOf(150, 9700, 25887, 39297, 53795, 63735, 77517, 94877, 107270, 123552, 135522, 148422, 161197, 174790, 192022, 205545, 218010, 228700, 239590, 255470, 266932, 288750)
+    private val doc = CdToc(1, 22, toc22.map { it - 150 }, 303602 - 150)
 
     @Test fun musicBrainzDiscId() {
-        assertEquals("49HHV7Eb8UKF3aQiNmu1GR8vKTY-", CdId.musicBrainz(doc))
-        assertEquals("1+6+242457+150+44942+61305+72755+96360+130485", CdId.tocParam(doc))
+        assertEquals("xUp1F2NkfP8s8jaeFn_Av3jNEI4-", CdId.musicBrainz(doc))
+        assertEquals("1+22+303602+" + toc22.joinToString("+"), CdId.tocParam(doc))
     }
 
     @Test fun enhancedCdSkipsDataTrack() {
