@@ -50,6 +50,11 @@ object Engine {
     // ---------- 无缝播放 ----------
     var gapless by androidx.compose.runtime.mutableStateOf(true)
     fun changeGapless(v: Boolean) { gapless = v; prefs?.edit()?.putBoolean("gapless", v)?.apply(); if (!v) dropNext() }
+
+    // ---------- 上一首直接切歌 ----------
+    /** 打开后点上一首直接切到上一首；关着时播放超过 3 秒先回到这首开头 */
+    var prevSkipsDirect by androidx.compose.runtime.mutableStateOf(false)
+    fun changePrevSkipsDirect(v: Boolean) { prevSkipsDirect = v; prefs?.edit()?.putBoolean("prevDirect", v)?.apply() }
     private var queuedIndex = -1
     private var queuedMedia: EngineMedia? = null
     private var queuing = false
@@ -124,6 +129,7 @@ object Engine {
         qualityCell = prefs!!.getInt("qCell", -1)
         fade.load(prefs); Mix.load()
         gapless = prefs!!.getBoolean("gapless", true)
+        prevSkipsDirect = prefs!!.getBoolean("prevDirect", false)
         scope.launch {
             SourceSessions.changes.collect {
                 if (borrowed?.current() == false) load(state.value.index, audio.isPlaying && state.value.want, position.value)
@@ -326,7 +332,7 @@ object Engine {
     fun prev() {
         val s = state.value; if (s.queue.isEmpty()) return
         errStreak = 0
-        if (audio.position > 3000) { seek(0); return }
+        if (!prevSkipsDirect && audio.position > 3000) { seek(0); return }
         val target = if (s.mode == Mode.SHUFFLE) EngineHistory.popValid(s.queue.size, s.index) ?: ((s.index - 1 + s.queue.size) % s.queue.size)
         else (s.index - 1 + s.queue.size) % s.queue.size
         load(target, true)

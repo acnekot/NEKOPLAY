@@ -98,7 +98,7 @@ class EnginePropertyTest {
         TestEnv.init()
         real = Plat.impl
         Plat.impl = object : PlatImpl by real { override val audio: Audio = fake }
-        withContext(Dispatchers.Main) { Store.init(); Engine.init(); Engine.gapless = true }
+        withContext(Dispatchers.Main) { Store.init(); Engine.init(); Engine.gapless = true; Engine.prevSkipsDirect = false }
     }
 
     @AfterTest fun tearDown() { Plat.impl = real }
@@ -167,6 +167,27 @@ class EnginePropertyTest {
         }
         assertEquals(expectPos, fake.position, "播放器的进度不是用户最后要的位置\n$ctx")
         assertEquals(expectPos, Engine.position.value, "界面进度不是用户最后要的位置\n$ctx")
+    }
+
+    @Test fun prevRestartsUnlessSkipDirectIsOn() = runBlocking<Unit> {
+        for (direct in listOf(false, true)) {
+            withContext(Dispatchers.Main) {
+                Engine.prevSkipsDirect = direct
+                Engine.playList((0 until 4).map { track("p$it") }, 2)
+                Engine.state.value = Engine.state.value.copy(mode = Mode.LOOP_ALL)
+            }
+            flush()
+            withContext(Dispatchers.Main) { fake.position = 60_000L; Engine.prev() }
+            flush()
+            val ctx = "direct=$direct"
+            if (direct) assertEquals("p1", fake.current?.id, "开关打开时应直接切到上一首\n$ctx")
+            else { assertEquals("p2", fake.current?.id, "开关关闭且已播放超过 3 秒时应留在当前这首\n$ctx"); assertEquals(0L, fake.position, "应回到开头\n$ctx") }
+            // 刚开头（不到 3 秒）两种都切上一首
+            withContext(Dispatchers.Main) { fake.position = 1_000L; Engine.prev() }
+            flush()
+            assertEquals(if (direct) "p0" else "p1", fake.current?.id, "开头 3 秒内点上一首应切歌\n$ctx")
+        }
+        withContext(Dispatchers.Main) { Engine.prevSkipsDirect = false }
     }
 
     @Test fun threeFailuresInARowStopAutoSkipping() = runBlocking<Unit> {
