@@ -288,7 +288,10 @@ val LocalLyricsActive = compositionLocalOf { true }
     val a = animateFloatAsState(targetAlpha, lyricSpec(spring<Float>(1f, Anim.stiff(260f))), label = "la")
     val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec(), label = "lz")
     val taps = rememberLyricPress()
-    val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur
+    // 模糊图层按行框裁剪：点别的句跳过去时上一句一下子落到模糊的距离，可它还没缩回去，
+    // 放大出行框的右边和上下会被切掉一截。等这一行缩回原大小再模糊
+    val shrunk by remember { derivedStateOf { big.value <= 1.002f } }
+    val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur && shrunk
     Box(Modifier.fillMaxWidth()
         .graphicsLayer {
             translationY = shift()

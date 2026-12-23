@@ -254,6 +254,8 @@ import kotlinx.coroutines.launch
     // 放大缩小和这一行的滚动用同一个弹簧，一起起步、一起停稳
     val alphaAnim = animateFloatAsState(targetAlpha, lyricSpec(spring<Float>(1f, Anim.stiff(Spring.StiffnessLow))), label = "aa")
     val scaleAnim = animateFloatAsState(targetScale, amllWave().spec(), label = "as")
+    // 模糊图层按行框裁剪：上一句还比原大小大的时候先不模糊，免得放大出行框的部分被切掉
+    val overSize by remember { derivedStateOf { scaleAnim.value > 1.002f } }
     val taps = rememberLyricPress()
 
     Box(Modifier.fillMaxWidth()
@@ -261,7 +263,7 @@ import kotlinx.coroutines.launch
             translationY = off() + manual.value
             alpha = if (readyState.value) alphaAnim.value else 0f
         }
-        .then(if (blurDp > 0.1.dp) lyricRowBlur(blurDp, line, showTr, centered, barOn, gapDp, scaleAnim, targetScale, taps) {
+        .then(if (blurDp > 0.1.dp && !overSize) lyricRowBlur(blurDp, line, showTr, centered, barOn, gapDp, scaleAnim, targetScale, taps) {
             off().takeIf { it == restingOff() && manual.value == 0f }
         } else Modifier)
         .padding(bottom = gapDp),
