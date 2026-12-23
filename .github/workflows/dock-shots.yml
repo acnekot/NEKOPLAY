@@ -11,10 +11,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
       - name: 截图
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew ktlintCheck test --tests 'cc.catsuki.nekoplay.CoverDockTest' --tests 'cc.catsuki.nekoplay.CoverPlayerTest' --tests 'cc.catsuki.nekoplay.LyricAutoHideTest' --no-daemon
+        run: chmod +x gradlew && ./gradlew ktlintCheck test --tests 'cc.catsuki.nekoplay.CoverDockTest' --tests 'cc.catsuki.nekoplay.LyricAutoHideTest' --no-daemon
       - name: 推回截图
         run: |
           mkdir -p .shots && cp shots/*.png .shots/

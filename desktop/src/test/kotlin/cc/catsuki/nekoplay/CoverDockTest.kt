@@ -117,6 +117,8 @@ class CoverDockTest {
             .mapIndexed { i, a -> LyricLine(i * 5_000L, a, null) }
         LyricCache::class.java.getDeclaredMethod("put", String::class.java, List::class.java).apply { isAccessible = true }.invoke(LyricCache, track.id, lines)
         val keepState = Engine.state.value; val keepPos = Engine.position.value
+        val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
         Engine.state.value = PlayState(queue = listOf(track), index = 0, playing = true, format = "flac")
         Engine.position.value = 2_000L
         PlayerLayout.setStyle(1)
@@ -170,7 +172,7 @@ class CoverDockTest {
             assertTrue(abs(f0.width - side) < 4f && f0.left < Sz.PAGE.value * dens + 4f && f0.top > h * dens / 2f, "起点是底部的小封面：$f0")
         } finally {
             scene.close(); srv.stop(0)
-            Engine.state.value = keepState; Engine.position.value = keepPos
+            Engine.state.value = keepState; Engine.position.value = keepPos; I18n.set(keepLang)
         }
     }
 
