@@ -37,6 +37,9 @@ object UpdateDownload {
     /** null = 没在下 */
     var state by mutableStateOf<State?>(null); private set
 
+    /** 测试 / 截图用：直接摆出某个下载状态 */
+    internal fun preview(s: State?) { job?.cancel(); job = null; state = s }
+
     /** 本平台能不能在应用里下载并安装 */
     val supported: Boolean get() = Plat.impl.canInstallUpdate
 
