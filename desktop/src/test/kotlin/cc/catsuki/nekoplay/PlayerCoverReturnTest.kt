@@ -619,15 +619,18 @@ class PlayerCoverReturnTest {
         assertTrue(closing.from.width in 55f..320f, "还没放大到位就关闭，封面不应突然变大：${closing.from}")
     }
 
-    @Test fun hiddenLyricsArtworkFadesInInsteadOfFlashingFullSize() = phone(1, lyrics = true) {
+    /** 封面沉浸的歌词页：封面缩在底部歌名左边，收起时从这个小封面直接飞回底栏，不再在大封面位置凭空淡入 */
+    @Test fun closingLyricsReturnsFromDockedCover() = phone(1, lyrics = true) {
+        advance(4)
         nav.back()
         val f = returning()
+        assertEquals(48f, f.from.width, 1f, "起点是歌名左边的小封面")
+        assertTrue(f.from.top > 430f, "小封面在下面歌名那一行：${f.from}")
+        assertFalse(f.fadeFromLyrics, "小封面看得见，直接飞，不淡入")
         frame().use { image ->
-            val x = (f.from.left + f.from.width * .25f).toInt()
-            val y = (f.from.top + f.from.height * .42f).toInt()
             org.jetbrains.skia.Bitmap.makeFromImage(image).use { bmp ->
-                val c = Color(bmp.getColor(x, y))
-                assertTrue(c.red < .8f && c.blue < .8f, "歌词页上隐藏的大封面不能突然以不透明状态出现：$c")
+                val mid = Color(bmp.getColor(206, 300))
+                assertFalse(mid.red > .8f && mid.blue > .8f && mid.green < .2f, "大封面不能在歌词上面突然出现：$mid")
             }
         }
     }
