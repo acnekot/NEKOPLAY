@@ -46,34 +46,14 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
     }
 }
 
-/** 出对比图用：0 纯图标，1 轻文字，2 小方块，-1 旧样式 */
-internal var queueBarStyle = 0
-
-/** 一排工具：左边插槽，右边下载全部 / 存为歌单，最后是额外按钮 */
+/** 一排工具：左边插槽，右边心动模式等开关、下载全部 / 存为歌单，最后是额外按钮；全是同一种图标按钮 */
 @Composable private fun QueueTools(tracks: List<Track>, name: String, lead: @Composable RowScope.() -> Unit = {}, pre: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current
-    val dl = Features.on("dl") && tracks.any { !it.local }
     Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead() }
         pre()
-        when (queueBarStyle) {
-            -1 -> {
-                if (dl) IconHit(NIcons.download, 18.dp) { downloadSheet(nav, tracks.filter { !it.local }) }
-                if (tracks.isNotEmpty()) IconHit(NIcons.plus, 18.dp) { saveAsPlaylist(nav, tracks, name) }
-            }
-            1 -> {
-                if (dl) BarText("下载", NIcons.download) { downloadSheet(nav, tracks.filter { !it.local }) }
-                if (tracks.isNotEmpty()) BarText("存为歌单", NIcons.plus) { saveAsPlaylist(nav, tracks, name) }
-            }
-            2 -> {
-                if (dl) BarSquare(NIcons.download) { downloadSheet(nav, tracks.filter { !it.local }) }
-                if (tracks.isNotEmpty()) BarSquare(NIcons.plus) { saveAsPlaylist(nav, tracks, name) }
-            }
-            else -> {
-                if (dl) BarIcon(NIcons.download) { downloadSheet(nav, tracks.filter { !it.local }) }
-                if (tracks.isNotEmpty()) BarIcon(NIcons.plus) { saveAsPlaylist(nav, tracks, name) }
-            }
-        }
+        if (Features.on("dl") && tracks.any { !it.local }) BarIcon(NIcons.download) { downloadSheet(nav, tracks.filter { !it.local }) }
+        if (tracks.isNotEmpty()) BarIcon(NIcons.plus) { saveAsPlaylist(nav, tracks, name) }
         tail()
     }
 }
@@ -85,23 +65,6 @@ internal var queueBarStyle = 0
     Box(Modifier.size(Sz.HIT).press(onClick = onClick), contentAlignment = Alignment.Center) {
         NIcon(icon, 20.dp, col)
         if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp).background(p.p, androidx.compose.foundation.shape.CircleShape))
-    }
-}
-
-@Composable private fun BarText(text: String, icon: String, on: Boolean = false, onClick: () -> Unit) {
-    val p = c
-    val col = if (on) p.p else p.s
-    Row(Modifier.heightIn(min = Sz.HIT).press(onClick = onClick).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        NIcon(icon, 15.dp, col); Spacer(Modifier.width(4.dp)); T(tr(text), Fs.SUB, col, if (on) 700 else 500, lines = 1)
-    }
-}
-
-@Composable private fun BarSquare(icon: String, on: Boolean = false, onClick: () -> Unit) {
-    val p = c
-    Box(Modifier.size(Sz.HIT).press(onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(32.dp).then(if (on) Modifier.background(p.p) else Modifier.nbf(1.dp, p.l3)), contentAlignment = Alignment.Center) {
-            NIcon(icon, 17.dp, if (on) Color.White else p.k)
-        }
     }
 }
 
@@ -123,10 +86,6 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     val showSrc = src?.page() != null && !st.fm && st.mode != Mode.HEARTBEAT && !Now.remote && QueueHistory.owns(st)
     val hbOn = st.mode == Mode.HEARTBEAT
     QueueTools(st.queue, src?.name ?: tr("播放列表"), lead = {
-        if (queueBarStyle == -1 && (hbOn || (!Now.remote && Heartbeat.available(st.current))))
-            SmallBtn("心动模式", icon = NIcons.modeHeart, on = hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
-        if (queueBarStyle == 1 && (hbOn || (!Now.remote && Heartbeat.available(st.current))))
-            BarText("心动模式", NIcons.modeHeart, hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
         // 队列来源：「专辑：xxx ›」，点了回到那一页
         if (showSrc) src?.let { s ->
             Row(Modifier.weight(1f, fill = false).heightIn(min = Sz.HIT).press { s.page()?.let { pg -> nav.queue = false; nav.player = false; nav.push(pg) } }
@@ -136,18 +95,9 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
             }
         }
     }, pre = {
-        val hbShow = hbOn || (!Now.remote && Heartbeat.available(st.current))
-        val toggleHb = { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
-        if (hbShow) when (queueBarStyle) { 0 -> BarIcon(NIcons.modeHeart, hbOn, toggleHb); 2 -> BarSquare(NIcons.modeHeart, hbOn, toggleHb); else -> {} }
-    }) {
-        val clear = { Ctl.clearUpcoming(); nav.toast = tr("已清空待播") }
-        when (queueBarStyle) {
-            -1 -> if (st.queue.size > 1) { LinkBtn("清空待播") { Ctl.clearUpcoming() }; Spacer(Modifier.width(10.dp)) }
-            1 -> if (st.queue.size > 1) BarText("清空待播", NIcons.queueClear, onClick = clear)
-            2 -> if (st.queue.size > 1) BarSquare(NIcons.queueClear, onClick = clear)
-            else -> if (st.queue.size > 1) BarIcon(NIcons.queueClear, onClick = clear)
-        }
-    }
+        if (hbOn || (!Now.remote && Heartbeat.available(st.current)))
+            BarIcon(NIcons.modeHeart, hbOn) { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
+    }) { if (st.queue.size > 1) BarIcon(NIcons.queueClear) { Ctl.clearUpcoming(); nav.toast = tr("已清空待播") } }
     val rec by Heartbeat.recommended.collectAsState()
     val info by Engine.info.collectAsState()
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
@@ -190,8 +140,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
         }
     }
     QueueTools(sel.tracks, sel.src.name, lead = { T(tr("全部歌曲") + " ${sel.tracks.size}", Fs.SUB, p.k, 700) }) {
-        val del = { QueueHistory.remove(sel.src.key) }
-        when (queueBarStyle) { -1 -> IconHit(NIcons.trash, 18.dp, onClick = del); 1 -> BarText("删除", NIcons.trash, onClick = del); 2 -> BarSquare(NIcons.trash, onClick = del); else -> BarIcon(NIcons.trash, onClick = del) }
+        BarIcon(NIcons.trash) { QueueHistory.remove(sel.src.key) }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = Sz.PAGE, end = Sz.PAGE, bottom = 12.dp)) {
