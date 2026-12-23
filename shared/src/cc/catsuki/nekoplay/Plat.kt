@@ -202,6 +202,8 @@ interface PlatImpl {
     val floatRecognize: FloatRecognize? get() = null
     /** 把歌临时放到局域网上（#46 投放）；平台不支持时为 null */
     val lan: LanHost? get() = null
+    /** 电脑版读音乐 CD；没有这个能力的平台为 null */
+    val cd: CdHost? get() = null
     /** 手机桌面歌词（#53）：在其他应用上层显示歌词；电脑版的悬浮窗不走这里，不支持的平台为 null */
     val deskLyric: DeskLyricHost? get() = null
 }

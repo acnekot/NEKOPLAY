@@ -49,6 +49,8 @@ class AppGraph(
         localMusic.load()
         backup.load()
         QueueHistory.startSync()
+        // 电脑版：开始看光驱里有没有音乐 CD（手机上什么都不做）
+        CdLib.start()
     }
 
     companion object {

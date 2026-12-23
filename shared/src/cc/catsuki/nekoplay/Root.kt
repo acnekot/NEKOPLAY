@@ -78,6 +78,8 @@ sealed interface Page {
     data object ListenSave : Page
     data object Local : Page
     data object Dav : Page
+    /** 电脑版：光驱里的音乐 CD */
+    data object Cd : Page
     data object Backup : Page
     data object CrossResume : Page
     data object DebugLog : Page

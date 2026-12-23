@@ -98,7 +98,14 @@ object MixAnalysis {
 
     /** 和 Engine 排下一首同样的取地址顺序：本地文件 → 下载 → 播放缓存 → 在线（受限 / 试听 / 借用的流不分析） */
     private suspend fun media(t: Track): Pair<String?, String>? {
-        t.src?.let { return (if (it.startsWith("dav:")) DavMusic.playUrl(it) else it) to "loc_${t.id}" }
+        t.src?.let {
+            val url = when {
+                it.startsWith("dav:") -> DavMusic.playUrl(it)
+                it.startsWith("cd:") -> runCatching { cc.catsuki.nekoplay.CdLib.playUrl(it) }.getOrNull() ?: return null
+                else -> it
+            }
+            return url to "loc_${t.id}"
+        }
         Downloads.file(t.id)?.let { return it.toURI().toString() to "dl_${t.id}" }
         val hit = EngineCache.cachedLevel(t.id, Engine.q, Plat.impl.audio, Plat.prefs("ui"))
         if (hit != null && !Plat.isDesktop) return null to EngineCache.key(t.id, hit.first)
