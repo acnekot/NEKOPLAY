@@ -38,6 +38,7 @@ import coil3.SingletonImageLoader
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -49,6 +50,9 @@ import kotlin.math.roundToInt
 /** 底部细线 */
 private val SEARCH_TYPES = listOf("单曲", "专辑", "歌手", "歌单", "用户", "歌词")
 private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user", "lyric")
+/** 不选类型时的综合页：几类一起搜，每类先列几条 */
+internal const val SEARCH_ALL = -1
+internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "playlist" to 3, "user" to 3)
 
 @Composable fun SearchPage() {
     val nav = LocalNav.current
@@ -56,9 +60,11 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
     val prefs = remember { Plat.prefs("ui") }
     var history by remember { mutableStateOf(prefs.getString("history", "")!!.split('\n').filter { it.isNotBlank() }) }
     var q by remember { mutableStateOf("") }
-    var type by remember { mutableIntStateOf(0) }
+    var type by remember { mutableIntStateOf(SEARCH_ALL) }
     var res by remember { mutableStateOf<SearchRes?>(null) }
     var busy by remember { mutableStateOf(false) }
+    /** 综合页还在等的类型 */
+    var pending by remember { mutableStateOf(emptySet<String>()) }
     var sugg by remember { mutableStateOf<List<String>>(emptyList()) }
     val hot by produceState<List<String>>(emptyList()) { runCatching { value = SourceApi.hotSearch() } }
     val scope = rememberCoroutineScope()
@@ -72,9 +78,35 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
         delay(250); runCatching { sugg = SourceApi.suggest(q.trim()).take(10) }
     }
     fun saveHistory(l: List<String>) { history = l; prefs.edit().putString("history", l.joinToString("\n")).apply() }
+    /** 综合：音源支持的几类同时搜，哪类先回来先显示；全失败才提示 */
+    fun runAll(k: String, pid: String, kinds: Set<String>) {
+        val want = AGG_KINDS.map { it.first }.filter { it in kinds }
+        type = SEARCH_ALL
+        res = SearchRes(SEARCH_ALL, mine = myPlaylists(k))
+        pending = want.toSet(); busy = want.isNotEmpty()
+        if (want.isEmpty()) return
+        job = scope.launch {
+            var err: String? = null
+            coroutineScope {
+                want.forEach { kind ->
+                    launch {
+                        try {
+                            @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind) as List<Any>
+                            val cur = res; if (isActive && cur != null && cur.type == SEARCH_ALL) res = cur.plus(v, kind, 1)
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (err == null) err = e.message }
+                        if (isActive) pending = pending - kind
+                    }
+                }
+            }
+            if (isActive) { busy = false; if (res?.empty != false && err != null) nav.toast = "搜索失败：$err" }
+        }
+    }
     fun run(k: String, t: Int) {
         SearchSource.fix()
         job?.cancel()
+        pending = emptySet()
+        val sp = SearchSource.plugin
+        if (t == SEARCH_ALL && sp != null) { runAll(k, sp, Plugins.get(sp)?.searchTypes.orEmpty()); return }
         val kind = if (SearchSource.options.isEmpty()) "playlist" else SEARCH_KINDS[t]
         type = SEARCH_KINDS.indexOf(kind)
         val initial = SearchRes(type, mine = if (kind == "playlist") myPlaylists(k) else emptyList())
@@ -93,7 +125,7 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
     }
     /** 滚到底时拉下一页 */
     fun more() {
-        val r = res ?: return; if (busy || !r.more) return
+        val r = res ?: return; if (busy || !r.more || r.type == SEARCH_ALL) return
         val pid = SearchSource.plugin ?: return; val kind = SEARCH_KINDS[r.type]; val k = q.trim()
         busy = true
         job = scope.launch {
@@ -116,7 +148,7 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
             // 不要外框：只留文字输入，下方的分隔线就是边界
             Box(Modifier.weight(1f).height(44.dp), contentAlignment = Alignment.CenterStart) {
                 if (q.isEmpty()) T("SEARCH", 13, p.s, mono = true, ls = .08f)
-                BasicTextField(q, { q = it; res = null; busy = false; job?.cancel() }, Modifier.fillMaxWidth().focusRequester(fr), singleLine = true,
+                BasicTextField(q, { q = it; res = null; busy = false; pending = emptySet(); job?.cancel() }, Modifier.fillMaxWidth().focusRequester(fr), singleLine = true,
                     textStyle = TextStyle(color = p.k, fontSize = Fs.SUB.sp, fontFamily = Mono, letterSpacing = (Fs.SUB * .08f).sp), cursorBrush = SolidColor(p.p),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { go() }))
             }
@@ -132,17 +164,20 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
             itemsIndexed(SearchSource.options) { _, (l, key) ->
                 val on = key == SearchSource.key
                 SmallBtn(l, on = on, color = p.s, hit = false) {
-                    if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), if (SEARCH_KINDS[type] != "playlist" && SEARCH_KINDS[type] !in (Plugins.get(key)?.searchTypes ?: emptySet())) 0 else type) }
+                    if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), keepType(type, key)) }
                 }
             }
         }
         LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 歌单始终可以在本机搜索
             val kinds = SearchSource.plugin?.let { Plugins.get(it)?.searchTypes } ?: emptySet()
+            // 再点一下已选的类型 = 取消，回到综合
+            fun pick(i: Int) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i }
+            if (kinds.isNotEmpty()) item { ChipBtn(tr("综合"), type == SEARCH_ALL) { if (type != SEARCH_ALL) pick(SEARCH_ALL) } }
             items(SEARCH_TYPES.indices.filter { SEARCH_KINDS[it] == "playlist" || SEARCH_KINDS[it] in kinds }) { i ->
                 val l = SEARCH_TYPES[i]
                 val on = i == type
-                ChipBtn(tr(l), on) { if (!on) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i } }
+                ChipBtn(tr(l), on) { pick(if (on) SEARCH_ALL else i) }
             }
         }
         val ls = rememberLazyListState()
@@ -172,6 +207,8 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
                         }
                     }
                 }
+            } else if (r != null && r.type == SEARCH_ALL) {
+                aggResults(r, busy, pending, st.current?.id, q, nav) { run(q.trim(), it) }
             } else {
                 if (r != null && r.mine.isNotEmpty()) {
                     item { TagRow("MY PLAYLISTS", 12.dp) }
@@ -194,6 +231,64 @@ private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user"
                 }
             }
         }
+    }
+}
+
+/** 换音源时新音源不支持当前类型就回到综合 */
+private fun keepType(t: Int, pid: String) =
+    if (t == SEARCH_ALL || SEARCH_KINDS[t] == "playlist" || SEARCH_KINDS[t] in (Plugins.get(pid)?.searchTypes ?: emptySet())) t else SEARCH_ALL
+
+/** 综合页：单曲 / 歌手 / 专辑 / 我的歌单 / 歌单 / 用户 分区列出，每区「全部」进对应类型 */
+private fun LazyListScope.aggResults(r: SearchRes, busy: Boolean, pending: Set<String>, playing: String?, q: String, nav: Nav, open: (Int) -> Unit) {
+    var first = true
+    fun head(tag: String, kind: String) {
+        val top = if (first) 0.dp else 22.dp; first = false
+        item(key = "agg-$tag", contentType = "head") {
+            Box(Modifier.padding(top = top, bottom = 2.dp)) { TagRow(tag, 12.dp) { LinkBtn(tr("全部")) { open(SEARCH_KINDS.indexOf(kind)) } } }
+        }
+    }
+    fun cap(kind: String) = AGG_KINDS.first { it.first == kind }.second
+    if (r.tracks.isNotEmpty()) {
+        head("TRACKS", "track")
+        itemsIndexed(r.tracks.take(cap("track")), key = { i, t -> "at" + rowKey(i, t.id) }, contentType = { _, _ -> "track" }) { i, t ->
+            TrackRow(t, playing == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(r.tracks, i, src = QueueSrc("search", q, q)) }
+        }
+    }
+    if (r.artists.isNotEmpty()) {
+        head("ARTISTS", "artist")
+        items(r.artists.take(cap("artist")), key = { "ar" + it.id }, contentType = { "row" }) { ar ->
+            ListRow({ Cover(ar.pic, 56.dp, ar.name) }, ar.name, "${two(ar.songs)} 首 · ${two(ar.albums)} 张专辑") { nav.push(Page.Artist(ar.id, ar.name)) }
+        }
+    }
+    if (r.albums.isNotEmpty()) {
+        head("ALBUMS", "album")
+        items(r.albums.take(cap("album")), key = { "aa" + it.id }, contentType = { "row" }) { al ->
+            ListRow({ Cover(al.pic, 56.dp, al.name) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · ")) { nav.push(Page.Album(al.id, al.name, al.pic)) }
+        }
+    }
+    if (r.mine.isNotEmpty()) {
+        head("MY PLAYLISTS", "playlist")
+        items(r.mine.take(cap("playlist")), key = { "am" + it.id }, contentType = { "row" }) { pl ->
+            val route = if (pl.id.startsWith("lpl:")) "lpl" else "pl"
+            ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首 · ${Plugins.sourceName(pl.id) ?: tr("我的")}") { nav.push(Page.Detail(route, pl.id, pl.name, pl.cover)) }
+        }
+    }
+    if (r.playlists.isNotEmpty()) {
+        head("PLAYLISTS", "playlist")
+        items(r.playlists.take(cap("playlist")), key = { "ap" + it.id }, contentType = { "row" }) { pl ->
+            ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
+        }
+    }
+    if (r.users.isNotEmpty()) {
+        head("USERS", "user")
+        items(r.users.take(cap("user")), key = { "au" + it.uid }, contentType = { "row" }) { u ->
+            ListRow({ Cover(u.avatar, 56.dp, u.name) }, u.name, u.signature.ifBlank { "${Plugins.sourceName(u.uid) ?: "在线"}用户" }) { nav.push(Page.User(u.uid, u.name)) }
+        }
+    }
+    when {
+        busy && r.empty -> item(key = "agg-wait") { StatusText("SEARCHING", Modifier.padding(vertical = 18.dp)) }
+        busy && pending.isNotEmpty() -> item(key = "agg-more") { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
+        r.empty -> item(key = "agg-none") { StatusText("NO RESULTS", Modifier.padding(vertical = 24.dp)) }
     }
 }
 
