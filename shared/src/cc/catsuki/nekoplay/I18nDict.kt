@@ -82,7 +82,7 @@ internal object I18nDict {
         "在网页中查看完整百科" to "View full wiki on the web",
         "加载失败：" to "Failed to load: ",
         "在线歌单" to "Online playlist", "本机" to "On device", "本地" to "Local", "收藏" to "Collect", "已收藏" to "Collected",
-        "单曲" to "Tracks", "专辑" to "Albums", "歌手" to "Artists", "歌单" to "Playlists", "用户" to "Users", "歌词" to "Lyrics",
+        "综合" to "Top", "单曲" to "Tracks", "专辑" to "Albums", "歌手" to "Artists", "歌单" to "Playlists", "用户" to "Users", "歌词" to "Lyrics",
         // 播放与歌词
         "列表循环" to "Repeat All", "单曲循环" to "Repeat One", "清空待播" to "Clear Up Next",
         "热门" to "Hot", "最新" to "Latest", "回复" to "Reply", "收起回复" to "Hide replies", "加载更多回复" to "Load more replies",
@@ -262,7 +262,7 @@ internal object I18nDict {
         "在网页中查看完整百科" to "Web で百科全文を見る",
         "加载失败：" to "読み込みに失敗しました：",
         "在线歌单" to "オンラインリスト", "本机" to "端末内", "本地" to "ローカル", "收藏" to "保存", "已收藏" to "保存済み",
-        "单曲" to "曲", "专辑" to "アルバム", "歌手" to "アーティスト", "歌单" to "プレイリスト", "用户" to "ユーザー", "歌词" to "歌詞",
+        "综合" to "トップ", "单曲" to "曲", "专辑" to "アルバム", "歌手" to "アーティスト", "歌单" to "プレイリスト", "用户" to "ユーザー", "歌词" to "歌詞",
         // 再生・歌詞
         "列表循环" to "全曲リピート", "单曲循环" to "1曲リピート", "清空待播" to "キューをクリア",
         "热门" to "人気", "最新" to "新着", "回复" to "返信", "收起回复" to "返信を閉じる", "加载更多回复" to "さらに読み込む",
