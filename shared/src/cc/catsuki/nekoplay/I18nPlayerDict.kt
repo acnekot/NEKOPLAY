@@ -51,9 +51,31 @@ internal object I18nPlayerDict {
         "歌词来源" to "Lyrics source", "已换回歌曲自己的歌词" to "Switched back to this song's own lyrics", "已换成「%s」的歌词" to "Now using lyrics from %s",
         "这首没有歌词" to "No lyrics for this one", "各个音源都没找到这首歌的歌词" to "None of your sources has lyrics for this song", "本地歌词" to "Local lyrics",
         "没有搜到" to "No results", "逐字" to "Word sync", "歌名、歌手" to "Title, artist",
+        // 独占 USB 通道（安卓）
+        "独占 USB 通道" to "Exclusive USB output", "启用 USB 硬件独占" to "Use USB DAC exclusively", "原样直通" to "Bit-perfect",
+        "跟随采样率" to "Native sample rate", "已开启" to "On", "USB 声卡" to "USB DAC", "声卡支持" to "DAC supports",
+        "需要 Android 14 及以上" to "Requires Android 14 or later", "这台手机的系统版本还不能独占 USB 声卡" to "This phone's Android version can't use a USB DAC exclusively",
+        "尚未接入 USB 声卡" to "No USB DAC connected", "请插紧 USB 耳放 / 小尾巴，或检查 Type-C 连接" to "Plug in your USB DAC or dongle firmly, or check the USB-C connection",
+        "已接入" to "Connected:", "打开后，播放时由本应用独占声卡" to "Turn on to let NEKOPLAY take over the DAC while playing",
+        "系统没有开放 USB 独占" to "Exclusive USB isn't available", "这台手机的厂商没有给 USB 声卡开放这项设置" to "The phone maker hasn't enabled this for USB DACs",
+        "开始播放后接管声卡" to "Takes over the DAC when playback starts", "正在独占 · 原样直通" to "Exclusive · bit-perfect",
+        "跟随音源采样率" to "Following the source sample rate", "系统没开放原样直通，声音仍会经过系统混音" to "Bit-perfect isn't available, so the system mixer is still in the path",
+        "声卡不支持这首歌的格式" to "The DAC can't play this format", "这首交还系统播放" to "This song plays through the system",
+        "独占时音量由声卡控制，其他应用暂时没有声音" to "While exclusive, the DAC controls volume and other apps are silent",
     )
 
     val ja: Map<String, String> = mapOf(
+        // 独占 USB 通道（安卓）
+        "独占 USB 通道" to "USB 排他出力", "启用 USB 硬件独占" to "USB DAC を排他的に使う", "原样直通" to "ビットパーフェクト",
+        "跟随采样率" to "ネイティブのサンプルレート", "已开启" to "オン", "USB 声卡" to "USB DAC", "声卡支持" to "DAC の対応",
+        "需要 Android 14 及以上" to "Android 14 以降が必要です", "这台手机的系统版本还不能独占 USB 声卡" to "この端末の Android バージョンでは USB DAC を排他的に使えません",
+        "尚未接入 USB 声卡" to "USB DAC が接続されていません", "请插紧 USB 耳放 / 小尾巴，或检查 Type-C 连接" to "USB DAC やドングルをしっかり差し込むか、USB-C の接続を確認してください",
+        "已接入" to "接続中：", "打开后，播放时由本应用独占声卡" to "オンにすると、再生中は NEKOPLAY が DAC を排他的に使います",
+        "系统没有开放 USB 独占" to "USB 排他出力は使えません", "这台手机的厂商没有给 USB 声卡开放这项设置" to "端末メーカーが USB DAC 向けにこの設定を提供していません",
+        "开始播放后接管声卡" to "再生を始めると DAC を使います", "正在独占 · 原样直通" to "排他中・ビットパーフェクト",
+        "跟随音源采样率" to "音源のサンプルレートで出力", "系统没开放原样直通，声音仍会经过系统混音" to "ビットパーフェクトは使えないため、システムのミキサーを通ります",
+        "声卡不支持这首歌的格式" to "DAC がこの曲の形式に対応していません", "这首交还系统播放" to "この曲はシステム経由で再生します",
+        "独占时音量由声卡控制，其他应用暂时没有声音" to "排他中は DAC 側で音量を調整し、ほかのアプリの音は出ません",
         "播放页跟手下滑" to "下にスワイプして再生画面を閉じる",
         "封面过渡" to "カバーの切り替え", "放大过渡" to "ズーム", "推拉" to "プッシュ", "硬切" to "カット",
         "点播放条展开、点箭头或下拉收起时生效" to "ミニプレーヤーから開くときと、矢印や下スワイプで閉じるときに適用されます",
