@@ -17,15 +17,16 @@ jobs:
       - name: 切到对比版本（只换主代码，探针用本分支的）
         if: matrix.ref != 'head'
         run: |
-          cp desktop/src/test/kotlin/cc/catsuki/nekoplay/LyricJankProbe.kt /tmp/
+          cp desktop/src/test/kotlin/cc/catsuki/nekoplay/LyricJankProbe.kt desktop/src/test/kotlin/cc/catsuki/nekoplay/LyricBackJumpTest.kt /tmp/
           git checkout ${{ matrix.ref }}
-          cp /tmp/LyricJankProbe.kt desktop/src/test/kotlin/cc/catsuki/nekoplay/
+          cp /tmp/LyricJankProbe.kt /tmp/LyricBackJumpTest.kt desktop/src/test/kotlin/cc/catsuki/nekoplay/
       - name: 逐帧量
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew test --tests "cc.catsuki.nekoplay.LyricJankProbe" --tests "cc.catsuki.nekoplay.LyricTapClipTest" --tests "cc.catsuki.nekoplay.LyricScaleMotionTest" --tests "cc.catsuki.nekoplay.LyricScrollMotionTest" --tests "cc.catsuki.nekoplay.LyricTopAnchorTest" --tests "cc.catsuki.nekoplay.PlayerLyricLoadTest" --no-daemon || true
+        run: chmod +x gradlew && ./gradlew test --tests "cc.catsuki.nekoplay.LyricJankProbe" --tests "cc.catsuki.nekoplay.LyricBackJumpTest" --tests "cc.catsuki.nekoplay.LyricTapClipTest" --tests "cc.catsuki.nekoplay.LyricScaleMotionTest" --tests "cc.catsuki.nekoplay.LyricScrollMotionTest" --tests "cc.catsuki.nekoplay.LyricTopAnchorTest" --tests "cc.catsuki.nekoplay.PlayerLyricLoadTest" --no-daemon || true
       - name: 输出
         run: |
           cat shots/*.csv || true
+          for f in shots/*.png; do echo "===PNG $f"; base64 -w0 "$f"; echo; echo "===END"; done
           cat desktop/build/test-results/test/*.xml | grep -o 'failure message="[^"]\{0,200\}' | head -20 || true
           grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*"' desktop/build/test-results/test/*.xml || true

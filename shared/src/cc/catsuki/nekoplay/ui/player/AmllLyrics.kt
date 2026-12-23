@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
         settled = true; lastCur = cur
         if (isFirst || lyricInstant()) { l.indices.forEach { scroll.snap(it, target) }; readyState.value = true; return@LaunchedEffect }
         val delta = cur - prevCur
-        if (kotlin.math.abs(delta) > 3) scroll.prepareSeek(cur, target, vh)
+        if (delta != 0 && cur in l.indices) scroll.prepareSeek(cur, target, vh, tops[cur] + manual.value, far = kotlin.math.abs(delta) > 3)
         val useWave = delta in 1..3
         val first = (cur - 2).coerceAtLeast(0)
         val stag = LyricPref.staggerMs.coerceAtLeast(10)
@@ -258,12 +258,17 @@ import kotlinx.coroutines.launch
     val overSize by remember { derivedStateOf { scaleAnim.value > 1.002f } }
     val taps = rememberLyricPress()
 
+    val room = LyricPref.size.dp
     Box(Modifier.fillMaxWidth()
-        .graphicsLayer { translationY = off() + manual.value }
+        .lyricHeadroom(room)
+        .graphicsLayer {
+            translationY = off() + manual.value
+            alpha = if (readyState.value) alphaAnim.value else 0f
+        }
         .then(if (blurDp > 0.1.dp && !overSize) lyricRowBlur(blurDp, line, showTr, centered, barOn, gapDp, scaleAnim, targetScale, taps) {
             off().takeIf { it == restingOff() && manual.value == 0f }
         } else Modifier)
-        .padding(bottom = gapDp),
+        .padding(top = room, bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
         // 按当前句放大后的宽度换行，放大时右边不会被切
         val sMax = LyricPref.activeScale.coerceIn(1f, 1.12f)
@@ -276,10 +281,8 @@ import kotlinx.coroutines.launch
                 val sc = scaleAnim.value
                 scaleX = sc; scaleY = sc
                 transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f)
-                // 亮度和放大放在同一层：手机上半透明的图层会按自己的大小裁剪，放在整行那层时还没缩回去的上一句会被切掉上沿
-                alpha = if (readyState.value) alphaAnim.value else 0f
             }
-            .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
+            .press(interactionSource = taps, modulateAlpha = true, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
             if (line.text.isEmpty()) {
                 AmllInterludeDots(active, line.t, nextTime, offset)
             } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
