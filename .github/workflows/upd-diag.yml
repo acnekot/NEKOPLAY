@@ -1,0 +1,20 @@
+name: 临时：桌面单测排查
+on:
+  push:
+    branches: [claude/project-thread-mgmaqq]
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: actions/checkout@v5
+        with: { repository: acnekot/NEKOPLAY_PLUGINS, path: _plugins }
+      - name: 单测（逐条打印 + 每 20 秒记内存）
+        working-directory: desktop
+        env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins" }
+        run: |
+          ( while true; do echo "MEM $(date +%T) $(free -m | awk '/Mem:/{print $3"/"$2}') top: $(ps -eo rss,comm --sort=-rss | sed -n 2,3p | tr '\n' ' ')"; sleep 20; done ) &
+          chmod +x gradlew && ./gradlew test --no-daemon -I ../.github/ci-tmp/testlog.gradle
