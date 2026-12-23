@@ -50,11 +50,12 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 internal var queueBarStyle = 0
 
 /** 一排工具：左边插槽，右边下载全部 / 存为歌单，最后是额外按钮 */
-@Composable private fun QueueTools(tracks: List<Track>, name: String, lead: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {}) {
+@Composable private fun QueueTools(tracks: List<Track>, name: String, lead: @Composable RowScope.() -> Unit = {}, pre: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {}) {
     val nav = LocalNav.current
     val dl = Features.on("dl") && tracks.any { !it.local }
     Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead() }
+        pre()
         when (queueBarStyle) {
             -1 -> {
                 if (dl) IconHit(NIcons.download, 18.dp) { downloadSheet(nav, tracks.filter { !it.local }) }
@@ -134,15 +135,17 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
                 NIcon(NIcons.chevronRight, 14.dp, p.s)
             }
         }
-    }) {
+    }, pre = {
         val hbShow = hbOn || (!Now.remote && Heartbeat.available(st.current))
         val toggleHb = { Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式") }
+        if (hbShow) when (queueBarStyle) { 0 -> BarIcon(NIcons.modeHeart, hbOn, toggleHb); 2 -> BarSquare(NIcons.modeHeart, hbOn, toggleHb); else -> {} }
+    }) {
         val clear = { Ctl.clearUpcoming(); nav.toast = tr("已清空待播") }
         when (queueBarStyle) {
             -1 -> if (st.queue.size > 1) { LinkBtn("清空待播") { Ctl.clearUpcoming() }; Spacer(Modifier.width(10.dp)) }
             1 -> if (st.queue.size > 1) BarText("清空待播", NIcons.queueClear, onClick = clear)
-            2 -> { if (hbShow) BarSquare(NIcons.modeHeart, hbOn, toggleHb); if (st.queue.size > 1) BarSquare(NIcons.queueClear, onClick = clear) }
-            else -> { if (hbShow) BarIcon(NIcons.modeHeart, hbOn, toggleHb); if (st.queue.size > 1) BarIcon(NIcons.queueClear, onClick = clear) }
+            2 -> if (st.queue.size > 1) BarSquare(NIcons.queueClear, onClick = clear)
+            else -> if (st.queue.size > 1) BarIcon(NIcons.queueClear, onClick = clear)
         }
     }
     val rec by Heartbeat.recommended.collectAsState()
