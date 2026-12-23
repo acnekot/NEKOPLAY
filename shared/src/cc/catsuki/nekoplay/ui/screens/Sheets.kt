@@ -279,7 +279,7 @@ fun cellQualitySheet(nav: Nav) {
 }
 
 fun qualitySheet(nav: Nav) {
-    nav.sheet = SheetSpec("选择音质", "选中的档位拿不到时会自动降一档；无损和 Hi-Res 需要会员", SourceApi.LEVEL_LABELS.mapIndexed { i, l ->
+    nav.sheet = SheetSpec("选择音质", null, SourceApi.LEVEL_LABELS.mapIndexed { i, l ->
         SheetItem((if (i == Engine.quality) "✓  " else "    ") + l) { Engine.changeQuality(i); nav.toast = "音质：" + AudioQuality.name(i) }
     }.reversed())
 }
