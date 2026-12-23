@@ -70,11 +70,13 @@ class QualityCheckTest {
             suspend fun waitOpened(n: Int) = withTimeout(5000) { while (fake.opened.size < n) kotlinx.coroutines.delay(10) }
             suspend fun waitNotice() = withTimeout(5000) { while (Engine.notice.value == null) kotlinx.coroutines.delay(10) }
             withContext(Dispatchers.Main) { Engine.notice.value = null; Engine.changeCellQuality(-1); Engine.prepare(listOf(t), 0, 0) }
-            waitOpened(1)
+            // init 可能先恢复了别的测试留下的队列，按 prepare 之后的次数算
+            withTimeout(5000) { while (Engine.state.value.loading || fake.opened.lastOrNull() == null) kotlinx.coroutines.delay(10) }
+            val base = fake.opened.size
 
             // 本地文件：重载后说明音质不能切换
             withContext(Dispatchers.Main) { Engine.changeQuality(AudioQuality.HIRES) }
-            waitOpened(2); waitNotice()
+            waitOpened(base + 1); waitNotice()
             assertEquals("本地文件，音质不能切换", Engine.notice.value)
 
             // 用着流量又设了流量音质：不重载，直接说按流量音质播放
@@ -82,7 +84,7 @@ class QualityCheckTest {
             withContext(Dispatchers.Main) { Engine.notice.value = null; Engine.qualityCell = AudioQuality.EXHIGH; Engine.changeQuality(AudioQuality.LOSSLESS) }
             assertEquals("正在用流量，按流量音质播放：极高", Engine.notice.value)
             kotlinx.coroutines.delay(200)
-            assertEquals(2, fake.opened.size, "实际档位没变，不该重新打开")
+            assertEquals(base + 1, fake.opened.size, "实际档位没变，不该重新打开")
         } finally {
             withContext(Dispatchers.Main) { Engine.qualityCell = -1; Engine.notice.value = null }
             Plat.impl = real
