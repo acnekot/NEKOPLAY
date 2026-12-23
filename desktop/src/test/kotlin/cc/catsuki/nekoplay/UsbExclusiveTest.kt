@@ -24,8 +24,14 @@ class UsbExclusiveTest {
     private val host = object : UsbExclusive.Host { override fun apply(on: Boolean) { applied += on } }
     private val t = Track("123", "跟着我一辈子", "杜德伟", "滚石香港黄金十年", 240_000, null, artists = listOf("a1" to "杜德伟"), albumId = "77")
 
-    @BeforeTest fun setUp() { TestEnv.init(); UsbExclusive.set(false); applied.clear() }
-    @AfterTest fun tearDown() { UsbExclusive.host = null; UsbExclusive.set(false); UsbExclusive.report(UsbExclusive.Status()) }
+    private var keepLang = I18n.AUTO
+
+    @BeforeTest fun setUp() {
+        TestEnv.init(); UsbExclusive.set(false); applied.clear()
+        keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
+    }
+    @AfterTest fun tearDown() { UsbExclusive.host = null; UsbExclusive.set(false); UsbExclusive.report(UsbExclusive.Status()); I18n.set(keepLang) }
 
     @Test fun formats() {
         assertEquals("44.1 kHz · 16 bit", UsbExclusive.fmt(44_100, 16))
@@ -79,8 +85,6 @@ class UsbExclusiveTest {
 
     /** 几种状态各渲染一张（深浅色）；设了 SHOT_DIR 时存图 */
     @Test fun renders() {
-        val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
-        I18n.set(I18n.ZH_CN)
         UsbExclusive.host = host
         fun shot(name: String, pal: Pal) {
             val nav = Nav()
@@ -113,6 +117,6 @@ class UsbExclusiveTest {
             shot("no-match-dark", Dark)
             UsbExclusive.report(UsbExclusive.Status(UsbExclusive.State.OLD_SYSTEM, dac))
             shot("old-system-dark", Dark)
-        } finally { I18n.set(keepLang) }
+        } finally { UsbExclusive.set(false) }
     }
 }
