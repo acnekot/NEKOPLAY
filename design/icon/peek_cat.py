@@ -12,9 +12,12 @@ ang=float(sys.argv[2]) if len(sys.argv)>2 else 0.0
 P=float(sys.argv[3]) if len(sys.argv)>3 else 0.0     # 四周多留的比例（自适应图标用）
 chin=float(sys.argv[4]) if len(sys.argv)>4 else 4.5  # 下巴到耳尖的高度，按头宽 s 的倍数
 top=float(sys.argv[5]) if len(sys.argv)>5 else .36   # 身子连到底边时，耳尖离上边占画面的比例
+shadow=float(sys.argv[6]) if len(sys.argv)>6 else .36  # 投影浓度，0 = 不要投影
+k=float(sys.argv[7]) if len(sys.argv)>7 else .04      # 透视：上边收窄的比例，0 = 不要透视
 
 # 猫头矢量（和原来一样的方头、尖耳、方眼，只是下面封口成完整的头）
-s=260; hx,hy=330,560
+# 猫放在矢量画布正中间（hx 让猫左右居中），透视按画布中线收窄，左右两边才对称
+s=260; hx,hy=(1024-260)/2,560
 head=[(hx,hy),(hx+s*.34,hy+s*.32),(hx+s*.66,hy+s*.32),(hx+s,hy),(hx+s,hy+s*chin),(hx,hy+s*chin)]
 eyes=[(x,hy+s*.55,s*.12,s*.155) for x in (hx+s*.22,hx+s*.66)]
 # 先按 2 倍画（等同原来 rsvg-convert -z 2），再 2 倍超采样抗锯齿
@@ -25,7 +28,7 @@ for x,y,ew,eh in eyes: d.rectangle([x*Z*SS,y*Z*SS,(x+ew)*Z*SS-1,(y+eh)*Z*SS-1],f
 im=im.resize((w,h),Image.LANCZOS)
 
 # 轻微透视：收窄上边（和原来一致）
-k=.04; dst=[(w*k,0),(w*(1-k),0),(w,h),(0,h)]; src=[(0,0),(w,0),(w,h),(0,h)]
+dst=[(w*k,0),(w*(1-k),0),(w,h),(0,h)]; src=[(0,0),(w,0),(w,h),(0,h)]
 m=[]
 for (x,y),(X,Y) in zip(dst,src): m+=[[x,y,1,0,0,0,-X*x,-X*y],[0,0,0,x,y,1,-Y*x,-Y*y]]
 c=np.linalg.solve(np.array(m,float),np.array(src,float).reshape(8)).tolist()
@@ -36,13 +39,14 @@ im=im.resize((int(w*sc),int(h*sc)),Image.LANCZOS)
 ex=(hx+s*.5)*Z*sc; ey=(hy+s*.62)*Z*sc
 big=Image.new("RGBA",(S*3,S*3),(0,0,0,0)); big.alpha_composite(im,(int(S*1.5-ex),int(S*1.5-ey)))
 big=big.rotate(-ang,Image.BICUBIC,center=(S*1.5,S*1.5))
-# 左右按剪影外框居中；身子连到底边时上下按耳尖高度放，完整猫头时上下也居中
-x0,y0,x1,y1=big.split()[3].point(lambda v:255 if v>8 else 0).getbbox()
+# 左右按剪影外框居中（只量画面里看得到的那一段，耳尖往下一个画面高）；身子连到底边时上下按耳尖高度放，完整猫头时上下也居中
+x0,y0,x1,y1=big.split()[3].point(lambda v:255 if v>128 else 0).getbbox()
+x0,_,x1,_=big.crop((0,y0,big.width,min(big.height,y0+S))).split()[3].point(lambda v:255 if v>128 else 0).getbbox()
 cx=(x0+x1)/2; cy=y0-top*S+S/2 if chin>2 else (y0+y1)/2; SZ=int(S*(1+2*P))
 L=int(round(cx-SZ/2)); T=int(round(cy-SZ/2))
 layer=big.crop((L,T,L+SZ,T+SZ)).resize((S,S),Image.LANCZOS)
 layer.save("shape.png")
-a=layer.split()[3].filter(ImageFilter.GaussianBlur(48)); sh=Image.new("RGBA",(S,S),(0,0,0,0)); sh.putalpha(a.point(lambda v:int(v*.36)))
+a=layer.split()[3].filter(ImageFilter.GaussianBlur(48)); sh=Image.new("RGBA",(S,S),(0,0,0,0)); sh.putalpha(a.point(lambda v:int(v*shadow)))
 # 投影只往下错开、左右对称，猫看起来才是正中间（原来往右下错开会把视觉重心拉向左边）
 out=Image.new("RGBA",(S,S),(0,0,0,0)); out.alpha_composite(sh,(0,60)); out.alpha_composite(layer)
 fgl=out.resize((W,W),Image.LANCZOS); fgl.save("fg.png")
