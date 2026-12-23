@@ -293,10 +293,7 @@ val LocalLyricsActive = compositionLocalOf { true }
     val shrunk by remember { derivedStateOf { big.value <= 1.002f } }
     val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur && shrunk
     Box(Modifier.fillMaxWidth()
-        .graphicsLayer {
-            translationY = shift()
-            alpha = if (visible()) a.value else 0f
-        }
+        .graphicsLayer { translationY = shift() }
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
         val blurMod = if (blur) lyricRowBlur(1.2.dp, line, showTr, centered, barOn, gapDp, big, 1f, taps) {
@@ -306,7 +303,12 @@ val LocalLyricsActive = compositionLocalOf { true }
             // 指示条由整页共用的那根画（见上面的 drawBehind），这里只留出位置
             if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
-                .graphicsLayer { scaleX = big.value; scaleY = big.value; transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f) }
+                // 亮度和放大放在同一层：手机上半透明的图层会按自己的大小裁剪，亮度放在整行那层时，
+                // 换句后还没缩回去的上一句伸出行框的上沿会被切掉；放在这层，放大是作用在裁好的整句上，切不到
+                .graphicsLayer {
+                    scaleX = big.value; scaleY = big.value; transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f)
+                    alpha = if (visible()) a.value else 0f
+                }
                 .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
                 if (line.text.isEmpty()) {
                     InterludeDots(isCur, line.t, nextTime, offset)

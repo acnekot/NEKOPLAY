@@ -259,10 +259,7 @@ import kotlinx.coroutines.launch
     val taps = rememberLyricPress()
 
     Box(Modifier.fillMaxWidth()
-        .graphicsLayer {
-            translationY = off() + manual.value
-            alpha = if (readyState.value) alphaAnim.value else 0f
-        }
+        .graphicsLayer { translationY = off() + manual.value }
         .then(if (blurDp > 0.1.dp && !overSize) lyricRowBlur(blurDp, line, showTr, centered, barOn, gapDp, scaleAnim, targetScale, taps) {
             off().takeIf { it == restingOff() && manual.value == 0f }
         } else Modifier)
@@ -279,6 +276,8 @@ import kotlinx.coroutines.launch
                 val sc = scaleAnim.value
                 scaleX = sc; scaleY = sc
                 transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f)
+                // 亮度和放大放在同一层：手机上半透明的图层会按自己的大小裁剪，放在整行那层时还没缩回去的上一句会被切掉上沿
+                alpha = if (readyState.value) alphaAnim.value else 0f
             }
             .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
             if (line.text.isEmpty()) {
