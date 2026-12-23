@@ -32,16 +32,24 @@ object Updater {
     var latest by mutableStateOf<Info?>(null); private set
     var dialog by mutableStateOf<Info?>(null)
     var error by mutableStateOf<String?>(null); private set
+    /** 上次检查成功的时间（毫秒，0 = 没检查过），更新页显示「上次检查 · 几分钟前」 */
+    var lastAt by mutableStateOf(0L); private set
 
     fun load() {
         nightly = prefs.getBoolean("nightly", false)
         autoOn = prefs.getBoolean("auto", true)
         skipped = prefs.getString("skip", "") ?: ""
+        lastAt = prefs.getLong("last", 0L)
         UpdateMirror.load()
     }
     fun setAuto(v: Boolean) { autoOn = v; prefs.edit().putBoolean("auto", v).apply() }
     fun skip(title: String) { skipped = title; dialog = null; prefs.edit().putString("skip", title).apply() }
     fun useNightly(v: Boolean) { nightly = v; latest = null; error = null; prefs.edit().putBoolean("nightly", v).apply() }
+
+    /** 测试 / 截图用：直接摆出某个检查结果，不联网 */
+    internal fun preview(info: Info?, err: String? = null, busy: Boolean = false, beta: Boolean = nightly, at: Long = lastAt) {
+        latest = info; error = err; checking = busy; nightly = beta; lastAt = at
+    }
 
     /** 本机这一版的说明：正式版只显示版本号，测试版带上提交号 */
     val current: String get() = APP_VERSION + (BuildMeta.COMMIT.takeIf { it.length >= 7 }?.let { " · " + it.take(7) } ?: "")
@@ -121,7 +129,8 @@ object Updater {
         checking = true; error = null
         try {
             val info = if (nightly) checkNightly() else checkRelease()
-            latest = info; prefs.edit().putLong("last", System.currentTimeMillis()).apply()
+            lastAt = System.currentTimeMillis()
+            latest = info; prefs.edit().putLong("last", lastAt).apply()
             return info
         } catch (e: Exception) { error = e.message; throw e } finally { checking = false }
     }

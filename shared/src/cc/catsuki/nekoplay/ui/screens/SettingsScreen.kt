@@ -98,6 +98,7 @@ import kotlinx.coroutines.withContext
         if (Plat.isDesktop) item { SecRow("桌面", NIcons.monitor) { nav.push(Page.SetSub("desktop")) } }
         item { SecRow("数据", NIcons.database) { nav.push(Page.SetSub("data")) } }
         item { SecRow("高级", NIcons.chip) { nav.push(Page.SetSub("adv")) } }
+        item { NavRow("软件更新", null, updRowValue(), icon = NIcons.download) { nav.push(Page.SetSub("update")) } }
         item { NavRow("关于", null, APP_VERSION, icon = NIcons.info) { nav.push(Page.SetSub("about")) } }
        }
        "look" -> settingsLookSection(nav, p, sysDark)
@@ -188,7 +189,8 @@ import kotlinx.coroutines.withContext
         if (Features.on("stats")) item { NavRow("听歌统计", "本机的播放次数和时长", null) { nav.push(Page.Stats) } }
        }
        "adv" -> settingsAdvSection(nav, p, prefs, scope, mem, analysis) { analysis = it }
-       "about" -> settingsAboutSection(nav, p, scope)
+       "about" -> settingsAboutSection(nav, p)
+       "update" -> settingsUpdateSection(nav, scope)
       }
       if (sec != null) pluginSettingsSection(sec, p, nav)
     }
