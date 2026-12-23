@@ -86,9 +86,9 @@ class UsbExclusiveTest {
     /** 几种状态各渲染一张（深浅色）；设了 SHOT_DIR 时存图 */
     @Test fun renders() {
         UsbExclusive.host = host
-        fun shot(name: String, pal: Pal) {
+        fun shot(name: String, pal: Pal, more: Boolean = false) {
             val nav = Nav()
-            usbExclusiveSheet(nav)
+            if (more) playerMore(nav, t) else usbExclusiveSheet(nav)
             val scene = ImageComposeScene(412 * 2, 860 * 2, Density(2f)) {
                 CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
                     Box(Modifier.fillMaxSize().background(pal.page)) { ActionSheet() }
@@ -110,6 +110,7 @@ class UsbExclusiveTest {
                 shot("off-$mode", pal)
                 UsbExclusive.set(true); UsbExclusive.report(UsbExclusive.Status(UsbExclusive.State.BIT_PERFECT, dac, "44.1 kHz · 16 bit", rates))
                 shot("bit-perfect-$mode", pal)
+                shot("player-more-$mode", pal, more = true)
             }
             UsbExclusive.report(UsbExclusive.Status(UsbExclusive.State.RATE_ONLY, dac, "96 kHz · 32 bit", rates))
             shot("rate-only-dark", Dark)
