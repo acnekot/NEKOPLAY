@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [head]
+        ref: [head, ade797d]
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
@@ -23,7 +23,7 @@ jobs:
       - name: 逐帧量
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.LyricTapClipTest' --no-daemon || true
+        run: chmod +x gradlew && ./gradlew test --tests "cc.catsuki.nekoplay.LyricTapClipTest" --tests "cc.catsuki.nekoplay.LyricScaleMotionTest" --no-daemon || true
       - name: 输出
         run: |
           cat shots/*.csv || true
