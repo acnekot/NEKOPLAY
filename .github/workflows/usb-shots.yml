@@ -1,0 +1,19 @@
+# 临时：渲染独占 USB 通道面板截图（取图后删掉）
+name: usb-shots
+on:
+  push:
+    branches: [claude/project-thread-yvu79u]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 渲染
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.UsbExclusiveTest' --tests 'cc.catsuki.nekoplay.PlayerMoreTest' --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: usb-shots, path: .shots }

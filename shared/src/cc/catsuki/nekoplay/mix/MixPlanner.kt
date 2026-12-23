@@ -37,8 +37,8 @@ object MixPlanner {
 
     /** 这台设备能不能做过渡（要两台播放器；iOS 暂不支持） */
     val supported: Boolean get() = Plat.impl.audio is MixAudio
-    /** 开着并且这台设备支持 */
-    val active: Boolean get() = on && supported
+    /** 开着并且这台设备支持；独占 USB 声卡时只能有一路声音，不做过渡 */
+    val active: Boolean get() = on && supported && !UsbExclusive.engaged
 
     fun load() {
         on = prefs.getBoolean("on", false)
@@ -80,7 +80,8 @@ object MixPlanner {
 
     /** 开着并且支持时，给 out → inn 算过渡；关着返回 null（照旧无缝 / 淡入淡出） */
     fun plan(out: Track, inn: Track, outDurMs: Long): MixPlan? {
-        if (!on) return null
+        // 独占 USB 声卡时只能有一路声音：照常无缝接下一首
+        if (!on || UsbExclusive.engaged) return null
         val k = key(out.id, inn.id)
         val cfg = draft?.takeIf { it.first == k }?.second ?: pairs[k]
         return compute(MixAnalysis.get(out.id), MixAnalysis.get(inn.id), outDurMs.takeIf { it > 0 } ?: out.durationMs, cfg, style)
