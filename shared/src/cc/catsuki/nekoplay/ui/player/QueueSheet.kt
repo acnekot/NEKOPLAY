@@ -47,7 +47,10 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 }
 
 /** 一排工具：左边插槽，右边心动模式等开关、下载全部 / 存为歌单，最后是额外按钮；全是同一种图标按钮 */
-@Composable private fun QueueTools(tracks: List<Track>, name: String, lead: @Composable RowScope.() -> Unit = {}, pre: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {}) {
+@Composable private fun QueueTools(
+    tracks: List<Track>, name: String,
+    lead: @Composable RowScope.() -> Unit = {}, pre: @Composable RowScope.() -> Unit = {}, tail: @Composable RowScope.() -> Unit = {},
+) {
     val nav = LocalNav.current
     Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead() }
