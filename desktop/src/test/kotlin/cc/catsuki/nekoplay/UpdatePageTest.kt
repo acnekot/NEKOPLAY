@@ -42,8 +42,9 @@ class UpdatePageTest {
     }
 
     @Test fun agoText() {
+        TestEnv.init()
         val keep = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
-        TestEnv.init(); I18n.set(I18n.ZH_CN)
+        I18n.set(I18n.ZH_CN)
         try {
             val now = 10_000_000_000L
             assertEquals("还没检查过", updAgo(0, now))
@@ -52,6 +53,11 @@ class UpdatePageTest {
             assertEquals("3 小时前", updAgo(now - 3 * 3_600_000, now))
             assertEquals("2 天前", updAgo(now - 2 * 86_400_000, now))
         } finally { I18n.set(keep) }
+    }
+
+    @Test fun releaseNotesTidy() {
+        val l = noteLines("## 新功能\n\n- 加了 **A**\n* 修了 `B`\n普通一行")
+        assertEquals(listOf(true to "新功能", false to "• 加了 A", false to "• 修了 B", false to "普通一行"), l)
     }
 
     @Test fun everyStateRenders() {
@@ -86,15 +92,15 @@ class UpdatePageTest {
                 shot(dir?.let { File(it, "dialog-$tag.png") }, pal) { UpdateDialog(false) }
                 Updater.dialog = null
                 // 设置首页的入口（有新版时右边显示版本）
-                shot(dir?.let { File(it, "entry-$tag.png") }, pal) { SettingsPage(null) }
+                shot(dir?.let { File(it, "entry-$tag.png") }, pal, h = 1500) { SettingsPage(null) }
             }
         } finally { I18n.set(keepLang) }
     }
 
-    private fun shot(out: File?, pal: Pal, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun shot(out: File?, pal: Pal, h: Int = 892, content: @androidx.compose.runtime.Composable () -> Unit) {
         val nav = Nav()
         val dens = 2f
-        val s = ImageComposeScene((412 * dens).toInt(), (892 * dens).toInt(), Density(dens)) {
+        val s = ImageComposeScene((412 * dens).toInt(), (h * dens).toInt(), Density(dens)) {
             CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(pal.page)) { content() }
             }

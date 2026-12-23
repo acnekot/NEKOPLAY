@@ -323,12 +323,11 @@ fun qualitySheet(nav: Nav) {
     var last by remember { mutableStateOf<Updater.Info?>(null) }
     Updater.dialog?.let { last = it }
     val show = Updater.dialog != null
-    val sweep = remember { androidx.compose.animation.core.Animatable(0f) }
     val step = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(show) {
         if (show) {
-            if (AnimStyle.off) { sweep.snapTo(1f); step.snapTo(1f) }
-            else { sweep.snapTo(0f); step.snapTo(0f); launch { sweep.animateTo(1f, Motion.page()) }; launch { step.animateTo(1f, Motion.standard()) } }
+            if (AnimStyle.off) step.snapTo(1f)
+            else { step.snapTo(0f); step.animateTo(1f, Motion.standard()) }
         }
     }
     AnimatedVisibility(show, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
@@ -341,10 +340,6 @@ fun qualitySheet(nav: Nav) {
         val info = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
-                Box(Modifier.fillMaxWidth().height(3.dp).drawBehind {
-                    drawRect(p.l2)
-                    drawRect(p.p, size = androidx.compose.ui.geometry.Size(size.width * sweep.value, size.height))
-                })
                 Column(Modifier.padding(20.dp)) {
                     Row(Modifier.fillMaxWidth().graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
                         PhaseBadge(UpdPhase.FOUND)

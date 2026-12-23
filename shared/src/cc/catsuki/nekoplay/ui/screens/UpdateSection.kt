@@ -195,22 +195,36 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
 @Composable private fun VersionLine(ph: UpdPhase, info: Updater.Info?) {
     val p = c
     val jump = info != null && info.found && ph != UpdPhase.CHECKING && ph != UpdPhase.CHECK_FAILED && ph != UpdPhase.LATEST && ph != UpdPhase.IDLE
-    if (jump && info != null) Row(verticalAlignment = Alignment.CenterVertically) {
+    if (jump) Row(verticalAlignment = Alignment.CenterVertically) {
         T("v$APP_VERSION", 13, p.s, 600, mono = true); T("  →  ", 13, p.s, 700, mono = true); T(info.title, 14, p.p, 800, mono = true, lines = 1)
     } else T(tr("当前版本") + "  v" + Updater.current, 13, p.s, 600, mono = true, lines = 2)
 }
 
 @Composable private fun MetaLine(text: String) = T(text, 12, c.s, lines = 2, modifier = Modifier.padding(top = 10.dp))
 
-/** 更新内容：圆角浅底，长了在框里滚 */
+/** 更新内容：圆角浅底，长了在框里滚；Release 说明里的「## 标题」加粗显示，「- / *」列表换成圆点 */
 @Composable internal fun UpdateNotes(notes: String, maxH: Int) {
     val p = c
     Column(Modifier.fillMaxWidth()) {
         T(tr("更新内容"), 12, p.s, 700, modifier = Modifier.padding(bottom = 6.dp))
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = maxH.dp).clip(RoundedCornerShape(10.dp)).background(p.k.copy(alpha = .05f))
+        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = maxH.dp).clip(RoundedCornerShape(10.dp)).background(p.k.copy(alpha = .05f))
             .verticalScroll(rememberScrollState()).padding(12.dp)) {
-            T(notes.ifBlank { tr("包含新功能与稳定性修复，建议更新体验。") }, 13, p.k, lines = 40, lh = 1.55f)
+            val lines = noteLines(notes.ifBlank { tr("包含新功能与稳定性修复，建议更新体验。") })
+            lines.forEachIndexed { i, (head, text) ->
+                if (head) T(text, 13, p.k, 800, lines = 2, modifier = Modifier.padding(top = if (i == 0) 0.dp else 8.dp, bottom = 2.dp))
+                else T(text, 13, p.k, lines = 6, lh = 1.55f)
+            }
         }
+    }
+}
+
+/** Release 说明逐行整理：(是不是标题, 文字)；空行去掉，**粗体** 和反引号只留文字 */
+internal fun noteLines(md: String): List<Pair<Boolean, String>> = md.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { l ->
+    val plain = { s: String -> s.replace("**", "").replace("`", "") }
+    when {
+        l.startsWith("#") -> true to plain(l.trimStart('#').trim())
+        l.startsWith("- ") || l.startsWith("* ") -> false to "• " + plain(l.drop(2))
+        else -> false to plain(l)
     }
 }
 
