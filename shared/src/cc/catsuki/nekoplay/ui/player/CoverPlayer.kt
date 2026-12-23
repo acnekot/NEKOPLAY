@@ -176,7 +176,7 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
     return CoverDockFx((to.left - from.x) * e, (to.top - from.y) * e, scale, 1f - e)
 }
 
-@Composable fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, dock: CoverDock = remember { CoverDock() }, toggleTr: () -> Unit) {
+@Composable internal fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, dock: CoverDock = remember { CoverDock() }, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val p = c
     val copy = rememberCopy()
