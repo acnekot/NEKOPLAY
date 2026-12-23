@@ -1,0 +1,113 @@
+package cc.catsuki.nekoplay
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import org.jetbrains.skia.EncodedImageFormat
+import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** 设置 → 软件更新：状态卡该显示哪一种、「几分钟前」，以及每种状态都画得出来（设了 SHOT_DIR 时存图） */
+class UpdatePageTest {
+    @AfterTest fun tearDown() {
+        Updater.preview(null, null, busy = false, beta = false, at = 0L)
+        Updater.dialog = null
+        UpdateDownload.preview(null)
+        updAutoCheckOnOpen = true
+    }
+
+    private val asset = Updater.Asset("NEKOPLAY-windows-x64.msi", "https://github.com/acnekot/NEKOPLAY/releases/download/x/a.msi", 31_200_000, "0".repeat(64))
+    private fun found(title: String = "v0.8.6") = Updater.Info(true, title, NOTES, asset.url, "https://github.com/acnekot/NEKOPLAY/releases", asset)
+    private val upToDate = Updater.Info(false, "v$APP_VERSION", "", null, "https://github.com/acnekot/NEKOPLAY/releases")
+
+    @Test fun phaseFollowsCheckThenDownload() {
+        assertEquals(UpdPhase.IDLE, updPhase(false, null, null, null))
+        assertEquals(UpdPhase.CHECKING, updPhase(true, null, null, null))
+        assertEquals(UpdPhase.CHECK_FAILED, updPhase(false, "HTTP 502", null, null))
+        assertEquals(UpdPhase.LATEST, updPhase(false, null, upToDate, null))
+        val f = found()
+        assertEquals(UpdPhase.FOUND, updPhase(false, null, f, null))
+        assertEquals(UpdPhase.DOWNLOADING, updPhase(false, null, f, UpdateDownload.State.Running(f.title, 1, 2)))
+        assertEquals(UpdPhase.VERIFYING, updPhase(false, null, f, UpdateDownload.State.Verifying(f.title)))
+        assertEquals(UpdPhase.READY, updPhase(false, null, f, UpdateDownload.State.Ready(f.title, File("a.msi"))))
+        assertEquals(UpdPhase.DL_FAILED, updPhase(false, null, f, UpdateDownload.State.Failed(f.title, "x")))
+        assertEquals(UpdPhase.FOUND, updPhase(false, null, f, UpdateDownload.State.Running("v0.8.5", 1, 2)), "别的版本的下载不算")
+        assertEquals(UpdPhase.DOWNLOADING, updPhase(true, null, f, UpdateDownload.State.Running(f.title, 1, 2)), "下载中再点检查，卡片仍显示下载")
+    }
+
+    @Test fun agoText() {
+        val keep = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        TestEnv.init(); I18n.set(I18n.ZH_CN)
+        try {
+            val now = 10_000_000_000L
+            assertEquals("还没检查过", updAgo(0, now))
+            assertEquals("刚刚", updAgo(now - 20_000, now))
+            assertEquals("5 分钟前", updAgo(now - 5 * 60_000, now))
+            assertEquals("3 小时前", updAgo(now - 3 * 3_600_000, now))
+            assertEquals("2 天前", updAgo(now - 2 * 86_400_000, now))
+        } finally { I18n.set(keep) }
+    }
+
+    @Test fun everyStateRenders() {
+        TestEnv.init()
+        updAutoCheckOnOpen = false
+        val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
+        val now = System.currentTimeMillis()
+        val f = found("v0.8.6-nightly.20261223.1")
+        val states: List<Pair<String, () -> Unit>> = listOf(
+            "idle" to { Updater.preview(null, beta = false, at = 0L); UpdateDownload.preview(null) },
+            "checking" to { Updater.preview(null, busy = true, beta = false, at = now - 3 * 3_600_000L) },
+            "latest" to { Updater.preview(upToDate, beta = false, at = now - 5 * 60_000L) },
+            "found" to { Updater.preview(f, beta = true, at = now - 20_000L); UpdateDownload.preview(null) },
+            "downloading" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Running(f.title, 12_900_000, asset.size, "gh-proxy.com")) },
+            "ready" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Ready(f.title, File("a.msi"))) },
+            "dl-failed" to {
+                Updater.preview(f, beta = true)
+                UpdateDownload.preview(UpdateDownload.State.Failed(f.title, "下载失败（直连和 3 个镜像都试过了）：GitHub HTTP 502"))
+            },
+            "check-failed" to { Updater.preview(null, err = "GitHub 接口请求太频繁，过一会儿再试", beta = false); UpdateDownload.preview(null) },
+        )
+        val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
+        try {
+            for ((tag, pal) in listOf("dark" to Dark, "light" to Light)) {
+                for ((name, setUp) in states) {
+                    setUp()
+                    shot(dir?.let { File(it, "$name-$tag.png") }, pal) { SettingsPage("update") }
+                }
+                // 启动时弹出的更新提示
+                Updater.preview(f, beta = true); UpdateDownload.preview(null); Updater.dialog = f
+                shot(dir?.let { File(it, "dialog-$tag.png") }, pal) { UpdateDialog(false) }
+                Updater.dialog = null
+                // 设置首页的入口（有新版时右边显示版本）
+                shot(dir?.let { File(it, "entry-$tag.png") }, pal) { SettingsPage(null) }
+            }
+        } finally { I18n.set(keepLang) }
+    }
+
+    private fun shot(out: File?, pal: Pal, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val nav = Nav()
+        val dens = 2f
+        val s = ImageComposeScene((412 * dens).toInt(), (892 * dens).toInt(), Density(dens)) {
+            CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
+                Box(Modifier.fillMaxSize().background(pal.page)) { content() }
+            }
+        }
+        try {
+            var t = 0L
+            while (t <= 1_600) { s.render(t * 1_000_000); Thread.sleep(6); t += 16 }
+            val img = s.render(t * 1_000_000)
+            out?.writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally { s.close() }
+    }
+
+    private companion object {
+        const val NOTES = "## 新功能\n- 设置里新增「软件更新」页：状态卡片、更新源切换、下载线路\n- 私人 FM 支持电台模式\n\n## 修复\n- 歌词页收起封面时不再飞回\n- iPad 画中画歌词闪退"
+    }
+}

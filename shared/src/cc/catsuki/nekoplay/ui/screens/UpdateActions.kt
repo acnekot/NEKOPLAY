@@ -6,12 +6,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.dp
 
@@ -33,7 +37,7 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-/** 更新弹窗里的下载进度：进度条 + 一行说明（百分比和大小、校验中、出错原因或安装提示） */
+/** 下载进度：圆角细条 + 下面一行（左边百分比或状态，右边大小和镜像）；失败时说明用红色 */
 @Composable private fun UpdateProgress(s: UpdateDownload.State) {
     val p = c
     val frac = when (s) {
@@ -42,18 +46,24 @@ import androidx.compose.ui.unit.dp
         is UpdateDownload.State.Failed -> 0f
     }
     val shown by animateFloatAsState(frac, if (AnimStyle.off) snap<Float>() else tween<Float>(160))
-    val text = when (s) {
+    val (left, right) = when (s) {
         is UpdateDownload.State.Running ->
-            (if (s.total > 0) "${(frac * 100).toInt()}%  ·  ${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}"
-            else UpdateDownload.fmtSize(s.got)) + (s.via?.let { "  ·  " + tr("镜像") + " " + it } ?: "")
-        is UpdateDownload.State.Verifying -> tr("正在校验安装包…")
-        is UpdateDownload.State.Ready -> s.hint ?: tr("已下载并通过校验，正在打开安装")
-        is UpdateDownload.State.Failed -> s.msg
+            (if (s.total > 0) "${(frac * 100).toInt()}%" else UpdateDownload.fmtSize(s.got)) to
+                ((if (s.total > 0) "${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}" else "") +
+                    (s.via?.let { "  ·  " + tr("镜像") + " " + it } ?: ""))
+        is UpdateDownload.State.Verifying -> tr("正在校验安装包…") to ""
+        is UpdateDownload.State.Ready -> (s.hint ?: tr("已下载并通过校验，正在打开安装")) to ""
+        is UpdateDownload.State.Failed -> s.msg to ""
     }
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(4.dp).background(p.l2).drawBehind {
+    val failed = s is UpdateDownload.State.Failed
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        if (!failed) Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.k.copy(alpha = .1f)).drawBehind {
             drawRect(p.p, size = androidx.compose.ui.geometry.Size(size.width * shown, size.height))
         })
-        T(text, 12, p.s, mono = s is UpdateDownload.State.Running, lines = 3, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(top = if (failed) 0.dp else 8.dp), verticalAlignment = Alignment.Top) {
+            T(left, if (s is UpdateDownload.State.Running) 14 else 12, if (failed) p.bad else if (s is UpdateDownload.State.Running) p.k else p.s,
+                if (s is UpdateDownload.State.Running) 700 else 400, mono = s is UpdateDownload.State.Running, lines = 3, lh = 1.4f, modifier = Modifier.weight(1f))
+            if (right.isNotEmpty()) T(right, 12, p.s, mono = true, lines = 1, modifier = Modifier.padding(start = 10.dp))
+        }
     }
 }

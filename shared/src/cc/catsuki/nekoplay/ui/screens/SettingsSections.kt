@@ -255,7 +255,7 @@ private fun shortUrl(u: String) = when (u) {
     else -> u.removePrefix("https://").removePrefix("http://").removeSuffix("/")
 }
 
-internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: CoroutineScope) {
+internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
     // 顶部：猫 logo + 字标 + 版本号
     item {
         Column(
@@ -295,46 +295,7 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal, scope: Corouti
         }
     }
 
-    item { Group("UPDATE") }
-    if (Edition.store) item { NavRow("更新", "此版本由 Microsoft Store 自动更新", null, clickable = false) {} }
-    if (Edition.selfUpdate) item { SwitchRow("启动时检查更新", "打开应用时自动检查新版本并弹窗提醒", Updater.autoOn) { Updater.setAuto(it) } }
-    if (Edition.selfUpdate) item {
-        SetLine("更新通道", "正式版：GitHub Release；测试版：GitHub Pre-release 预发布包") {
-            ChipRow(listOf("正式版", "测试版").map { tr(it) }, if (Updater.nightly) 1 else 0) { Updater.useNightly(it == 1) }
-        }
-    }
-    if (Edition.selfUpdate && UpdateDownload.supported) item {
-        SetLine("下载线路", "自动：先连 GitHub，下不动再换加速镜像；镜像下的包同样核对官方 SHA-256") {
-            val keys = listOf(UpdateMirror.AUTO, UpdateMirror.DIRECT) + UpdateMirror.all.map { it.host }
-            val labels = listOf(tr("自动"), tr("仅直连")) + UpdateMirror.all.map { it.host }
-            ChipRow(labels, keys.indexOf(UpdateMirror.choice).coerceAtLeast(0)) { UpdateMirror.choose(keys[it]) }
-        }
-    }
-    if (Edition.selfUpdate) item {
-        val uri = androidx.compose.ui.platform.LocalUriHandler.current
-        val info = Updater.latest
-        Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = RowSz.PAD_V)) {
-            // 标题在左，检查结果放右边（和其他行的值同一位置），按钮在最右
-            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H - RowSz.PAD_V * 2), verticalAlignment = Alignment.CenterVertically) {
-                TitleValue(tr("检查更新"), trKnown(when {
-                    Updater.checking -> "正在检查…"
-                    Updater.error != null -> "检查失败：${Updater.error}"
-                    info == null -> "还没检查"
-                    info.found -> "有新版本：${info.title}"
-                    else -> "已经是最新（${info.title}）"
-                }), Modifier.weight(1f).padding(end = 10.dp), valueColor = if (info?.found == true) p.p else p.s)
-                LinkBtn("检查", 14) { if (!Updater.checking) scope.launch { runCatching { Updater.check() }.onSuccess { if (it.found) Updater.dialog = it } } }
-            }
-            if (info != null && info.found) {
-                if (info.notes.isNotBlank()) T(info.notes, 12, p.s, lines = 8, lh = 1.4f, modifier = Modifier.padding(top = 8.dp))
-                Row(Modifier.padding(top = 10.dp)) {
-                    info.url?.let { u -> PrimaryBar("下载", NIcons.download, Modifier.weight(1f)) { runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }; Spacer(Modifier.width(8.dp)) }
-                    OutlineBtn("查看页面") { runCatching { uri.openUri(info.page) } }
-                }
-                if (Updater.nightly && LocalRowSubs.current) T(tr("预发布包包含最新修复与试验功能，直接下载对应平台安装包即可"), 11, p.s, modifier = Modifier.padding(top = 6.dp))
-            }
-        }
-    }
+    // 检查更新、更新源、下载线路都挪到 设置首页 → 软件更新 那一页（UpdateSection.kt）
     item { Group("SIGNING") }
     item {
         // 发布签名公钥：git 提交与 Release 安装包都用它签名，指纹可和 gpg --fingerprint 逐段比对

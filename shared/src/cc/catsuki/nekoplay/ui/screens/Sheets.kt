@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -317,15 +316,6 @@ fun qualitySheet(nav: Nav) {
 }
 
 // ======================= 启动更新弹窗（带动效；全程纯绘制/graphicsLayer 0 重组） =======================
-@Composable private fun UpdatePulseDot(active: Boolean) {
-    val pulse = if (active && !AnimStyle.off) {
-        androidx.compose.animation.core.rememberInfiniteTransition(label = "updPulse").animateFloat(
-            0.35f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(950, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "dot"
-        )
-    } else null
-    Box(Modifier.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(Color.White, androidx.compose.foundation.shape.CircleShape))
-}
-
 @Composable fun UpdateDialog(wide: Boolean) {
     val nav = LocalNav.current
     val p = c
@@ -350,29 +340,25 @@ fun qualitySheet(nav: Nav) {
         exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = .94f) + slideOutVertically(Motion.quick()) { it / 12 }) {
         val info = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).nb(1.dp, p.k).pointerInput(Unit) { detectTapGestures { } }) {
+            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
                 Box(Modifier.fillMaxWidth().height(3.dp).drawBehind {
                     drawRect(p.l2)
                     drawRect(p.p, size = androidx.compose.ui.geometry.Size(size.width * sweep.value, size.height))
                 })
                 Column(Modifier.padding(20.dp)) {
                     Row(Modifier.fillMaxWidth().graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.background(p.p).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            UpdatePulseDot(show); Spacer(Modifier.width(6.dp))
-                            T(if (Updater.nightly) "BETA" else "UPDATE", 11, Color.White, 800, mono = true, ls = .06f)
-                        }
-                        Spacer(Modifier.width(10.dp)); T(tr("发现新版本"), 18, p.k, 800, modifier = Modifier.weight(1f))
+                        PhaseBadge(UpdPhase.FOUND)
+                        Spacer(Modifier.weight(1f))
+                        T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
                         IconHit(NIcons.close, color = p.s) { Updater.dialog = null }
                     }
-                    Row(Modifier.padding(top = 10.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
+                    T(tr("发现新版本"), 22, p.k, 800, modifier = Modifier.padding(top = 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f })
+                    Row(Modifier.padding(top = 6.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
                         T("v$APP_VERSION", 13, p.s, 600, mono = true); T("  →  ", 13, p.s, 700, mono = true); T(info.title, 14, p.p, 800, mono = true)
                     }
-                    Box(Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 64.dp, max = 210.dp)
-                        .graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }
-                        .background(p.page).border(1.dp, p.l2).verticalScroll(rememberScrollState()).padding(12.dp)) {
-                        T(info.notes.ifBlank { tr("包含新功能与稳定性修复，建议更新体验。") }, 13, p.k, lines = 40, lh = 1.55f)
+                    Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
+                        UpdateNotes(info.notes, 210)
                     }
-                    if (Updater.nightly) T(tr("当前为预发布测试通道，直接下载对应平台安装包覆盖安装即可。"), 11, p.s, modifier = Modifier.padding(top = 6.dp).graphicsLayer { alpha = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f) })
                     Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3; translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         UpdateActions(info) { target -> Updater.dialog = null; runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" } }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
