@@ -42,9 +42,9 @@ class LyricTapClipTest {
     /** 每帧第 4–8 句的字宽、字高（贴着上下边或在顶部渐隐带里的记 -1） */
     class Run(val size: List<List<Pair<Int, Int>>>, val shots: List<PixelMap>)
 
-    private fun record(style: Int, anchor: Int, tap: Boolean): Run {
+    private fun record(style: Int, anchor: Int, tap: Boolean, blur: Boolean = true): Run {
         LyricPref.style = style; LyricPref.anchor = anchor; LyricPref.accentBar = false; LyricPref.align = 0
-        UiPref.lyricBlur = true; UiPref.karaoke = false; Screen.wide = false
+        UiPref.lyricBlur = blur; UiPref.karaoke = false; Screen.wide = false
         when (style) {
             3 -> { LyricPref.gap = 30; LyricPref.scrollMs = 540; LyricPref.staggerMs = 50; LyricPref.activeScale = 1.04f }
             else -> { LyricPref.gap = 26; LyricPref.scrollMs = 520; LyricPref.staggerMs = 35; LyricPref.activeScale = 1.08f }
@@ -146,10 +146,12 @@ class LyricTapClipTest {
         val out = File(dir).apply { mkdirs() }
         keepPrefs {
             val csv = StringBuilder("style,anchor,frame,l4,l5,l6,l7,l8 (宽x高)\n")
-            for ((style, anchor) in listOf(0 to 1, 0 to 0, 3 to 1)) {
-                val r = record(style, anchor, tap = true)
+            for ((style, anchor, blur) in listOf(Triple(0, 1, true), Triple(0, 1, false), Triple(0, 0, true), Triple(3, 1, true))) {
+                val r = record(style, anchor, tap = true, blur = blur)
+                csv.append("# blur=$blur\n")
                 r.size.forEachIndexed { f, row -> csv.append("$style,$anchor,$f,${row.joinToString(",") { (a, b) -> if (a < 0) "" else "${a}x$b" }}\n") }
                 if (style == 0 && anchor == 1) {
+                    val tag = if (blur) "" else "-noblur"
                     // 按下前一帧、按住、松手后几帧，只截上面 420px
                     val picks = listOf(0, 3, 5, 7, 9, 12, 18)
                     val ch = 420; val gap = 4
@@ -162,7 +164,7 @@ class LyricTapClipTest {
                             strip.setRGB(i * (w + gap) + x, y, ((q.red * 255).toInt() shl 16) or ((q.green * 255).toInt() shl 8) or (q.blue * 255).toInt())
                         }
                     }
-                    ImageIO.write(strip, "png", File(out, "tap-jump.png"))
+                    ImageIO.write(strip, "png", File(out, "tap-jump$tag.png"))
                 }
             }
             File(out, "tap-clip.csv").writeText(csv.toString())
