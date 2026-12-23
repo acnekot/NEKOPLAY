@@ -29,17 +29,44 @@ NEKOPLAY 是一个**本地音乐播放器**：播放你自己设备上或自己�
 
 <table>
   <tr>
-    <td align="center" width="38%">
+    <td align="center" width="50%">
       <img src="docs/demo/desktop-home-light.png" alt="桌面端浅色主页" width="100%">
       <br><sub><b>桌面端 · 宽屏主页（浅色）</b></sub>
     </td>
-    <td align="center" width="38%">
+    <td align="center" width="50%">
       <img src="docs/demo/desktop-player-dark.png" alt="桌面端深色播放与歌词页" width="100%">
       <br><sub><b>桌面端 · 全屏播放与歌词（深色）</b></sub>
     </td>
-    <td align="center" width="24%">
-      <img src="docs/demo/mobile-home.png" alt="移动端自适应布局" width="76%">
-      <br><sub><b>移动端 · 响应式布局</b></sub>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/demo/mobile/1-home.jpg" alt="移动端主页" width="100%">
+      <br><sub><b>移动端 · 主页</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/demo/mobile/2-player.jpg" alt="移动端正在播放页" width="100%">
+      <br><sub><b>移动端 · 正在播放</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/demo/mobile/3-albums.jpg" alt="移动端曲库专辑" width="100%">
+      <br><sub><b>移动端 · 曲库专辑</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/demo/mobile/4-local.jpg" alt="移动端本地音乐" width="100%">
+      <br><sub><b>移动端 · 本地音乐</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/demo/mobile/5-search.jpg" alt="移动端搜索结果" width="100%">
+      <br><sub><b>移动端 · 搜索</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/demo/mobile/6-audio-match.jpg" alt="移动端听歌识曲" width="100%">
+      <br><sub><b>移动端 · 听歌识曲</b></sub>
     </td>
   </tr>
 </table>
