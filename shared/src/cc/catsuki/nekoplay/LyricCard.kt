@@ -35,11 +35,6 @@ import kotlinx.coroutines.withContext
     var withTr by remember { mutableStateOf(true) }
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
-    val (bg, fg, sub) = when (style) {
-        1 -> Triple(Color(0xFF16181D), Color(0xFFF2F2F2), Color(0xFF9AA0A8))
-        2 -> Triple(p.p, Color.White, Color.White.copy(alpha = .75f))
-        else -> Triple(Color(0xFFF4F2EC), Color(0xFF111111), Color(0xFF5A5F66))
-    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
@@ -51,27 +46,7 @@ import kotlinx.coroutines.withContext
                 Box(Modifier.fillMaxWidth(if (Screen.wide) .5f else 1f).align(Alignment.CenterHorizontally).drawWithContent {
                     layer.record { this@drawWithContent.drawContent() }; drawLayer(layer)
                 }) {
-                    Column(Modifier.fillMaxWidth().background(bg).then(if (style == 0) Modifier.border(3.dp, Color(0xFF111111)) else Modifier).padding(22.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Cover(t.cover, 56.dp, t.title); Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) { T(t.title, 16, fg, 800, lines = 2); T(t.artist, 12, sub, lines = 1) }
-                        }
-                        Spacer(Modifier.height(20.dp))
-                        Box(Modifier.width(28.dp).height(4.dp).background(if (style == 2) Color.White else p.p))
-                        Spacer(Modifier.height(14.dp))
-                        if (sel.isEmpty()) T("（还没选歌词）", 15, sub)
-                        sel.sorted().forEach { i ->
-                            val l = all.getOrNull(i) ?: return@forEach
-                            T(l.text, 20, fg, 800, lines = 4, lh = 1.35f)
-                            if (withTr && l.tr != null) T(l.tr, 13, sub, lines = 3, lh = 1.4f)
-                            Spacer(Modifier.height(10.dp))
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.background(fg).padding(horizontal = 6.dp, vertical = 2.dp)) { T("NEKOPLAY", 11, bg, 900, mono = true, ls = .08f) }
-                            Spacer(Modifier.weight(1f)); T(t.album, 11, sub, lines = 1, modifier = Modifier.widthIn(max = 200.dp))
-                        }
-                    }
+                    LyricCardFace(t, sel.sorted().mapNotNull { all.getOrNull(it) }, style, withTr)
                 }
                 Spacer(Modifier.height(14.dp))
                 ChipRow(listOf("浅色", "深色", "主色").map { tr(it) }, style) { style = it }
@@ -98,6 +73,37 @@ import kotlinx.coroutines.withContext
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { T(l.text, 15, if (on) p.k else p.s, if (on) 700 else 400, lines = 3); if (l.tr != null) T(l.tr, 12, p.s, lines = 2) }
             }
+        }
+    }
+}
+
+/** 卡片本体。picked 为空（没勾歌词、或这首歌没歌词）时整块歌词区收起，只留封面、歌名、歌手和底部标识 */
+@Composable internal fun LyricCardFace(t: Track, picked: List<LyricLine>, style: Int, withTr: Boolean) {
+    val p = c
+    val (bg, fg, sub) = when (style) {
+        1 -> Triple(Color(0xFF16181D), Color(0xFFF2F2F2), Color(0xFF9AA0A8))
+        2 -> Triple(p.p, Color.White, Color.White.copy(alpha = .75f))
+        else -> Triple(Color(0xFFF4F2EC), Color(0xFF111111), Color(0xFF5A5F66))
+    }
+    Column(Modifier.fillMaxWidth().background(bg).then(if (style == 0) Modifier.border(3.dp, Color(0xFF111111)) else Modifier).padding(22.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Cover(t.cover, 56.dp, t.title); Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) { T(t.title, 16, fg, 800, lines = 2); T(t.artist, 12, sub, lines = 1) }
+        }
+        Spacer(Modifier.height(20.dp))
+        if (picked.isNotEmpty()) {
+            Box(Modifier.width(28.dp).height(4.dp).background(if (style == 2) Color.White else p.p))
+            Spacer(Modifier.height(14.dp))
+            picked.forEach { l ->
+                T(l.text, 20, fg, 800, lines = 4, lh = 1.35f)
+                if (withTr && l.tr != null) T(l.tr, 13, sub, lines = 3, lh = 1.4f)
+                Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.background(fg).padding(horizontal = 6.dp, vertical = 2.dp)) { T("NEKOPLAY", 11, bg, 900, mono = true, ls = .08f) }
+            Spacer(Modifier.weight(1f)); T(t.album, 11, sub, lines = 1, modifier = Modifier.widthIn(max = 200.dp))
         }
     }
 }

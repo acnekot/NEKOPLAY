@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
 internal const val SLEEP_TITLE = "定时关闭"
 
 fun sleepSheet(nav: Nav) {
-    nav.sheet = SheetSpec(SLEEP_TITLE, if (Sleep.active) "剩余 ${Sleep.left()}" else "到点后自动暂停", buildList {
+    nav.sheet = SheetSpec(SLEEP_TITLE, if (Sleep.active) "剩余 ${Sleep.left()}" else null, buildList {
         val presets = if (nav.player && PlayerLayout.spotify) listOf(5, 10, 15, 30, 45, 60, 90) else listOf(15, 30, 45, 60, 90)
         presets.forEach { m -> add(SheetItem("$m 分钟") { Sleep.start(m); nav.toast = "$m 分钟后停止播放" }) }
         add(SheetItem("播完这首") { Sleep.startAfterSong(); nav.toast = "播完这首后停止" })

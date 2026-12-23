@@ -110,6 +110,7 @@ import kotlinx.coroutines.withContext
         if (!Plat.isDesktop) item { NavRow("流量音质", "用手机流量时换成这个档位", if (Engine.qualityCell < 0) "同 Wi-Fi" else AudioQuality.name(Engine.qualityCell)) { cellQualitySheet(nav) } }
         if (Features.on("fx")) item { NavRow("效果器", "10 段均衡器、低音增强、环绕、响度", if (FxStore.fx.on) FxStore.fx.preset else "关") { nav.push(Page.Effects) } }
         item { NavRow("音量均衡", "播放不同歌曲与播客时自动平衡响度", if (VolumeNorm.anyOn) "开" else "关") { nav.push(Page.VolumeNorm) } }
+        if (UsbExclusive.available) item { NavRow("独占 USB 通道", null, if (UsbExclusive.on) "开" else "关") { usbExclusiveSheet(nav) } }
         if (Features.on("vst")) Plat.impl.vst?.let { v ->
             item { NavRow("VST 插件 (Beta)", "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗", if (v.enabled) "${v.chain.size} 个运行中" else if (v.chain.isNotEmpty()) "已停用（${v.chain.size}）" else "关") { nav.push(Page.Vst) } }
         }

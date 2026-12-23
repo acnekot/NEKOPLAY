@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.draw
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.first
 
@@ -67,4 +68,15 @@ internal class LyricPress : MutableInteractionSource by MutableInteractionSource
             drawImage(pixels, Offset(0f, -phase))
         }
     }.then(blur)
+}
+
+/**
+ * 给整行的半透明图层在上面多留 [room] 的空间，这一行在列表里占的高度和位置不变。
+ * 半透明图层按自己的大小裁剪：当前句放大时字往上长出行框，亮度还没到 1 的那几帧上沿会被切掉，到 1 时又一下冒出来。
+ * 用法：`.lyricHeadroom(room).graphicsLayer { alpha = … }.padding(top = room)`
+ */
+internal fun Modifier.lyricHeadroom(room: Dp): Modifier = this.layout { m, c ->
+    val r = room.roundToPx()
+    val pl = m.measure(c)
+    layout(pl.width, (pl.height - r).coerceAtLeast(0)) { pl.place(0, -r) }
 }

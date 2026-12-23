@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import cc.catsuki.nekoplay.mix.MixPlanner as Mix
 
 /** 播放引擎：队列自己管，ExoPlayer 一次只放一首（网易云地址会过期，播到哪首才去取地址）。 */
@@ -20,6 +21,9 @@ object Engine {
     val position = MutableStateFlow(0L)
     val buffered = MutableStateFlow(0L)
     val error = MutableStateFlow<String?>(null)
+    /** 不算出错的提示（切音质回退等），界面弹一下就清掉 */
+    val notice = MutableStateFlow<String?>(null)
+    private var qualityCheck: Job? = null
     /** 每次跳进度加一（插件的播放快照靠它判断「拖了进度」，#55） */
     val seekRev = MutableStateFlow(0L)
     /** 真实音质参数（开始出声后从解码器读） */
@@ -216,11 +220,13 @@ object Engine {
         if (sec >= 30 || (t.durationMs > 0 && sec * 2000 >= t.durationMs)) {
             ListenSave.onTrackPlayed(t, restricted = retryOnline || borrowed != null, quality = q)
         }
-        if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:")) scope.launch { SourceApi.scrobble(id, sec) }
+        if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:") && !id.startsWith("cd:")) scope.launch { SourceApi.scrobble(id, sec) }
     }
 
-    private fun load(i: Int, autoplay: Boolean, startMs: Long = 0) {
+    /** [checkQuality] ≥ 0：用户刚手动切到这一档，只认同档缓存，放起来后核对实际档位 */
+    private fun load(i: Int, autoplay: Boolean, startMs: Long = 0, checkQuality: Int = -1) {
         if (i !in state.value.queue.indices) return
+        qualityCheck?.cancel(); qualityCheck = null
         ScrubController.stop()
         reportPrev()
         dropNext()
@@ -240,7 +246,7 @@ object Engine {
             val t = state.value.current ?: return@launch
             try {
                 // 已经完整缓存过（同档位或更高档位）：直接读本地，不联网
-                val local = EngineMedia.local(t, cachedLevel(t.id))
+                val local = EngineMedia.local(t, if (checkQuality >= 0) EngineCache.exactLevel(t.id, checkQuality, audio, prefs) else cachedLevel(t.id))
                 val purpose = if (autoplay) MediaPurpose.PLAYBACK else MediaPurpose.PRELOAD
                 val result = if (local == null) SourcePlayback.resolve(t.id, q, purpose) else null
                 if (!isActive || state.value.current?.id != t.id) return@launch
@@ -258,6 +264,7 @@ object Engine {
                 if (!isActive || state.value.current?.id != t.id) return@launch
                 trackLoaded(t, media, startAt)
                 if (state.value.want && audio.isPlaying) startRampIn()
+                if (checkQuality >= 0) verifyQuality(t, media, checkQuality)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -391,8 +398,29 @@ object Engine {
     private fun cachedLevel(id: String): Pair<String, String>? = EngineCache.cachedLevel(id, q, audio, prefs)
     private fun prefetchNext() = EngineOnline.prefetch(scope, state.value, q, ::cachedLevel)
     fun cacheBytes(): Long = runCatching { audio.cacheBytes() }.getOrDefault(0); fun clearCache() { runCatching { audio.clearCache() } }
-    fun changeQuality(q: Int) { quality = q; prefs?.edit()?.putInt("q2", q)?.apply(); if (state.value.current != null) load(state.value.index, audio.isPlaying, audio.position) }
-    fun changeCellQuality(v: Int) { qualityCell = v; prefs?.edit()?.putInt("qCell", v)?.apply(); if (state.value.current != null && Plat.impl.metered()) load(state.value.index, audio.isPlaying, audio.position) }
+    fun changeQuality(v: Int) {
+        quality = v; prefs?.edit()?.putInt("q2", v)?.apply()
+        // 用着流量又设了流量音质：实际档位没变，不重载，告诉用户为什么没变
+        if (qualityCell >= 0 && Plat.impl.metered()) { if (state.value.current != null) notice.value = QualityCheck.cellMessage(qualityCell); return }
+        reloadForQuality()
+    }
+    fun changeCellQuality(v: Int) { qualityCell = v; prefs?.edit()?.putInt("qCell", v)?.apply(); if (Plat.impl.metered()) reloadForQuality() }
+    /** 按新档位重载这首：播放意图看 want（加载中 isPlaying 还是 false，连点两次会被停掉），进度没打开时用记下的 */
+    private fun reloadForQuality() {
+        val s = state.value; if (s.current == null) return
+        load(s.index, s.want, if (opened && !audio.idle) audio.position else position.value, checkQuality = q)
+    }
+    private fun verifyQuality(t: Track, media: EngineMedia, target: Int) {
+        if (media.trial != null) return // 试听片段已经有自己的提示
+        val kind = when { t.src != null -> QualityCheck.Kind.LOCAL; media.key.startsWith("dl_") -> QualityCheck.Kind.DOWNLOADED; else -> QualityCheck.Kind.ONLINE }
+        val job = loadJob
+        qualityCheck = scope.launch {
+            // 解码器参数开始出声后才读得到；暂停着就按插件 / 缓存给的格式、码率、档位判断
+            val inf = if (state.value.want) withTimeoutOrNull(8000) { info.first { it != null } } else null
+            if (loadJob !== job || state.value.current?.id != t.id) return@launch
+            QualityCheck.message(target, AudioQuality.current(state.value, inf), kind)?.let { notice.value = it }
+        }
+    }
     /** 插件按队列项改队列（#57）：正在放的那项在新队列的 newIndex 处，不重新加载 */
     fun editQueue(q: List<Track>, newIndex: Int) { dropNext(); EngineHistory.clear(); state.value = state.value.copy(queue = q, index = newIndex, fm = false) }
     fun clearUpcoming() { dropNext(); EngineHistory.clear(); val s = state.value; s.current?.let { state.value = s.copy(queue = listOf(it), index = 0) } }

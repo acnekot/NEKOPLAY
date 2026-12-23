@@ -203,8 +203,9 @@ nk.registerFeature({
 | `sleep` | 定时关闭（只在播放页「更多」） | `playSettings` | 播放设置（只在播放页「更多」） |
 | `mix` | 混音过渡（只在播放页「更多」，有下一首且设备支持时） | `pinTop` | 置顶（只在歌单里长按） |
 | `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | `lyricSource` | 歌词来源（有音源插件时） |
+| `usbExclusive` | 独占 USB 通道（只在播放页「更多」，安卓） | | |
 
-播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `artist` `album` `similar` `quality` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。长按菜单不变。
+播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `artist` `album` `similar` `quality` `usbExclusive` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。长按菜单不变。
 
 ## 宿主能力（API v3）
 

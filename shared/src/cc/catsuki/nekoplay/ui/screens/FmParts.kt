@@ -26,9 +26,8 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 
 // 私人 FM 页的零件：顶部、歌名和喜欢键、进度、底部按钮、接下来、撤销条（卡片叠在 Fm.kt）
 
-/** 顶部：PERSONAL FM 小标签 + ON AIR 指示灯 + 大标题（后面跟电台模式把手）；右边「打开播放页」 */
-@Composable internal fun FmHeader(st: PlayState, cur: Track?, nav: Nav, knob: (@Composable () -> Unit)? = null) {
-    val p = c
+/** 顶部：PERSONAL FM 小标签 + ON AIR 指示灯 + 大标题（后面跟电台模式把手）；打开播放页靠点封面 */
+@Composable internal fun FmHeader(st: PlayState, knob: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -43,7 +42,6 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
                 if (knob != null) { Spacer(Modifier.width(12.dp)); knob() }
             }
         }
-        if (cur != null) LinkBtn("打开播放页", color = p.k) { nav.lyrics = false; nav.player = true }
     }
 }
 

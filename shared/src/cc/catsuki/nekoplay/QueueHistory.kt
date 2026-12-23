@@ -25,7 +25,7 @@ data class QueueSrc(val kind: String, val id: String, val name: String, val cove
     }
     fun page(): Page? = when (kind) {
         "d" -> Page.Detail(sub, id, name, cover); "album" -> Page.Album(id, name, cover); "artist" -> Page.Artist(id, name)
-        "search" -> Page.Search; "style" -> Page.DailyStyle; "local" -> Page.Local; "dav" -> Page.Dav; "dl" -> Page.DlList
+        "search" -> Page.Search; "style" -> Page.DailyStyle; "local" -> Page.Local; "dav" -> Page.Dav; "cd" -> Page.Cd; "dl" -> Page.DlList
         "stats" -> Page.Stats; "history" -> Page.History; "plugin" -> Page.PluginPage(id, sub)
         else -> null
     }
@@ -47,7 +47,7 @@ data class QueueSrc(val kind: String, val id: String, val name: String, val cove
             is Page.Artist -> QueueSrc("artist", p.id, p.name)
             Page.Search -> QueueSrc("search", searchQuery, searchQuery)
             Page.DailyStyle -> QueueSrc("style", "", "风格推荐")
-            Page.Local -> QueueSrc("local", "", "本地音乐"); Page.Dav -> QueueSrc("dav", "", "WebDAV")
+            Page.Local -> QueueSrc("local", "", "本地音乐"); Page.Dav -> QueueSrc("dav", "", "WebDAV"); Page.Cd -> QueueSrc("cd", "", "CD")
             Page.DlList -> QueueSrc("dl", "", "下载"); Page.Stats -> QueueSrc("stats", "", "听歌统计"); Page.History -> QueueSrc("history", "", "最近播放")
             is Page.PluginPage -> QueueSrc("plugin", p.id, Plugins.get(p.id)?.name ?: p.id, sub = p.route)
             else -> QueueSrc("other", "", "播放列表")

@@ -87,6 +87,11 @@ import kotlin.math.roundToInt
     haptic: Boolean = false,
     onLong: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
+    /**
+     * 按下变淡时逐笔乘透明度，不开离屏缓冲。离屏缓冲按控件原大小裁剪，套在放大层里面时放大出去的部分会被切掉
+     * （歌词行：点一句跳过去，那句一边放大一边松手回弹，右边会少一截）。只适合里面没有叠在一起的内容
+     */
+    modulateAlpha: Boolean = false,
     onClick: () -> Unit,
 ): Modifier {
     val src = interactionSource ?: remember { MutableInteractionSource() }
@@ -129,6 +134,7 @@ import kotlin.math.roundToInt
         val v = prog?.value ?: 0f
         if (v > 0.001f) {
             alpha = 1f - 0.28f * v
+            if (modulateAlpha) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             if (effScale < 0.999f) {
                 val sc = 1f - (1f - effScale) * v
                 scaleX = sc; scaleY = sc
@@ -186,6 +192,8 @@ object NIcons {
     const val down = "s|M5 9l7 7 7-7"
     const val image = "s|M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9.5a1 1 0 1 0 0.01 0"
     const val shift = "s|M12 4v16M6 8l-3 4 3 4M18 8l3 4-3 4"
+    /** 清空待播：三行列表，后两行短一截，右下一个叉 */
+    const val queueClear = "s|M4 6h16M4 12h9M4 18h7M15 14l5 5M20 14l-5 5"
     const val trash = "s|M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"
     const val comment = "s|M4 5h16v11H10l-5 4v-4H4z"
     const val more = "f|M4 10.5h3.5v3.5H4zM10.25 10.5h3.5v3.5h-3.5zM16.5 10.5H20v3.5h-3.5z"

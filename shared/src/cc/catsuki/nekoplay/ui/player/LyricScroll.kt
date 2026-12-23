@@ -52,10 +52,21 @@ internal class LyricScroll(private val n: Int, private val scope: CoroutineScope
         shown[i].floatValue = v
     }
 
-    /** 跨屏跳转只在落点附近滑入，避免弹簧跨过一长段未排版的歌词时画面空白。 */
-    fun prepareSeek(current: Int, target: Float, viewport: Float) {
-        val delta = pos[current.coerceIn(pos.indices)] - target
-        if (abs(delta) <= viewport * .7f) return
+    /**
+     * 换句前调整起点。[top] 是当前句在歌词列里的位置（不含滚动），[far] 是一下跳过了好几句。
+     * - 往回跳、当前句此刻还在歌词列上沿外面：照常从上面滑下来时，它的上半截一路都在边外，看着就是被切掉一截。
+     *   改成整页从落点下面一小段滑上来
+     * - 跨屏跳转只在落点附近滑入，避免弹簧跨过一长段未排版的歌词时画面空白
+     */
+    fun prepareSeek(current: Int, target: Float, viewport: Float, top: Float, far: Boolean) {
+        val c = current.coerceIn(pos.indices)
+        val delta = pos[c] - target
+        if (delta < -.5f && top + pos[c] < 0f) {
+            val start = target + minOf(-delta, viewport * .12f)
+            for (i in pos.indices) snap(i, start)
+            return
+        }
+        if (!far || abs(delta) <= viewport * .7f) return
         val start = target + delta.coerceIn(-viewport * .2f, viewport * .2f)
         for (i in pos.indices) snap(i, start)
     }

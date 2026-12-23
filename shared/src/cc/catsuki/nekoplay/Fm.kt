@@ -188,7 +188,7 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { FmStack(st, cur, ahead, big, on, deck, acts, dim) }
                 Spacer(Modifier.width(36.dp))
                 Column(Modifier.width(380.dp).fillMaxHeight()) {
-                    FmHeader(st, cur, nav, knob)
+                    FmHeader(st, knob)
                     Spacer(Modifier.weight(1f))
                     FmInfo(cur, on, acts, nav)
                     Spacer(Modifier.height(14.dp))
@@ -205,7 +205,7 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
             val big = minOf(maxWidth - Sz.PAGE * 2 - 34.dp, maxHeight - 344.dp, 420.dp).coerceAtLeast(168.dp)
             Column(Modifier.fillMaxSize().padding(horizontal = Sz.PAGE), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.height(14.dp))
-                FmHeader(st, cur, nav, knob)
+                FmHeader(st, knob)
                 // 封面和歌名进度贴成一组靠上，按钮压到底部拇指区，多出的高度都留在两组中间
                 Spacer(Modifier.height(20.dp))
                 Spacer(Modifier.weight(.35f))
