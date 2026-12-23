@@ -1,0 +1,21 @@
+name: dock-shots (临时，开 PR 前删)
+on:
+  push:
+    branches: [claude/project-thread-kc92uk]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 截图
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots" }
+        run: chmod +x gradlew && ./gradlew ktlintCheck test --tests 'cc.catsuki.nekoplay.CoverDockTest' --tests 'cc.catsuki.nekoplay.CoverPlayerTest' --tests 'cc.catsuki.nekoplay.LyricAutoHideTest' --no-daemon
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: reports, path: desktop/build/reports/tests }

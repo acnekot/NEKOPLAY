@@ -7,19 +7,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 // ======================= 封面沉浸式播放页（手机竖屏） =======================
 // 封面铺满宽度、上下渐隐进封面主色；歌名歌手靠左，喜欢 / 评论在右；进度条下面一行时间和音质；
@@ -142,32 +151,81 @@ internal val COVER_LIFT = 24.dp
 
 internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg, .14f to bg.copy(alpha = 0f), .6f to bg.copy(alpha = 0f), 1f to bg)
 
-@Composable fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, toggleTr: () -> Unit) {
+/**
+ * 歌词页底部歌名左边的小封面：切到歌词时大封面缩小飞到这里，切回封面时从这里飞回去。
+ * 小封面那一格自己不画东西，只占位置、接点击；画的始终是大封面那一层，所以开合直飞也从这里起飞。
+ */
+internal class CoverDock {
+    /** 封面区（歌词 + 大封面那一块）的坐标，小封面和大封面的位置都相对它算 */
+    var area: LayoutCoordinates? = null
+    /** 小封面那一格在封面区里的位置；还没排好时是 null，封面按老样子淡出 */
+    var slot by mutableStateOf<Rect?>(null)
+    /** 大封面没变换时左上角在封面区里的位置 */
+    var cover by mutableStateOf(Offset.Zero)
+}
+
+/** 歌词页底部小封面的边长和它跟歌名的间距 */
+internal val COVER_DOCK = 48.dp
+internal val COVER_DOCK_GAP = 12.dp
+
+/** 大封面飞向小封面：dx / dy 是相对原位置的平移，scale 以左上角为原点；mask 是封面上下渐隐蒙层的浓度 */
+internal data class CoverDockFx(val dx: Float, val dy: Float, val scale: Float, val mask: Float)
+internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDockFx {
+    val e = v.coerceIn(0f, 1f)
+    val scale = 1f + (to.width / side.coerceAtLeast(1f) - 1f) * e
+    return CoverDockFx((to.left - from.x) * e, (to.top - from.y) * e, scale, 1f - e)
+}
+
+@Composable fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, dock: CoverDock = remember { CoverDock() }, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val p = c
     val copy = rememberCopy()
     val x = BtnCtx(t, st, showTr, toggleTr)
     val sl = coverSlots(PlayerLayout.keys(false, "title"), PlayerLayout.keys(false, "left"), PlayerLayout.keys(false, "right"))
+    val docked = dock.slot != null
+    val toCover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+        // 封面区排在歌名那一行上面画（zIndex），封面才能飞到下面的小封面上；
+        // 平时裁到封面区，切歌词时裁剪范围跟着往下放开到小封面底边
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zIndex(1f).onPlaced { dock.area = it }.graphicsLayer {
+            val e = lt().coerceIn(0f, 1f)
+            val s = dock.slot
+            clip = true
+            shape = if (e <= 0f || s == null) RectangleShape else {
+                val bottom = size.height + (s.bottom - size.height).coerceAtLeast(0f) * e
+                GenericShape { sz, _ -> addRect(Rect(0f, 0f, sz.width, maxOf(sz.height, bottom))) }
+            }
+        }) {
             val side = maxWidth
             // 居中时封面看着偏低，往上提一点：最多 24dp，且不超过上方留白，矮屏没留白时不动
             val lift = ((maxHeight - side) / 2).coerceIn(0.dp, COVER_LIFT)
-            // 封面：铺满宽度，上下渐隐进背景色；点一下切歌词
-            // 封面状态下封面在最上层，点得到；歌词状态下歌词在上面
-            Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics) 0f else 1f).graphicsLayer {
-                val f = coverFx(lt()); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
-            }
-                .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Immersive)
+            // 封面：铺满宽度，上下渐隐进背景色；点一下切歌词。切到歌词时缩小飞到底部歌名左边（CoverDock）
+            // 封面状态下封面在最上层，点得到；歌词状态下封面已经在小封面那格（点击按变换后的位置算），歌词照样点得到
+            Box(Modifier.align(Alignment.Center).offset(y = -lift).requiredSize(side).zIndex(if (nav.lyrics && !docked) 0f else 1f)
+                .onPlaced { lc -> dock.area?.takeIf { it.isAttached && lc.isAttached }?.let { dock.cover = it.localPositionOf(lc, Offset.Zero) } }
+                .graphicsLayer {
+                    val v = lt(); val s = dock.slot
+                    if (s == null) {
+                        val f = coverFx(v); alpha = f.alpha; scaleX = f.scale; scaleY = f.scale; translationY = f.dy * size.height
+                    } else {
+                        val f = coverDockFx(v, dock.cover, size.width, s)
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = f.dx; translationY = f.dy; scaleX = f.scale; scaleY = f.scale
+                    }
+                }
+                // 歌词页收起播放页时封面从小封面飞回底栏：按普通方块封面飞，不再从看不见的大封面位置淡入
+                .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true,
+                    coverStyle = if (nav.lyrics && docked) HeroCoverStyle.Plain else HeroCoverStyle.Immersive)
                 .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics }
                 .drawWithContent {
                     drawContent()
-                    drawRect(immersiveCoverGradient(p.page))
+                    val m = if (dock.slot == null) 1f else 1f - lt().coerceIn(0f, 1f)
+                    if (m > 0f) drawRect(immersiveCoverGradient(p.page), alpha = m)
                 }) {
                 Cover(t.cover, side, t.title, border = false, useThumbnail = true)
             }
             // 封面状态下保留上划热区，淡出结束后卸载歌词
-            Box(Modifier.fillMaxSize().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
+            Box(Modifier.fillMaxSize().clipToBounds().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
                 .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(UiPref.swipeComments, catchAll = true) {
                     // 封面页往上划打开评论区：这层吞掉了落在歌词上的触摸，所以由它自己认上划（PlayerSheet.kt）
                     Now.state.value.current?.let { nav.comments = it }
@@ -175,8 +233,16 @@ internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg
                 Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false }
             }
         }
-        // 歌名 + 歌手，右边喜欢 / 评论
+        // 小封面（歌词页才露出来）+ 歌名 + 歌手，右边喜欢 / 评论
         Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 只占位置：宽度跟着切换进度从 0 长到 48 + 12，歌名跟着往右让；格子本身固定在最左边，封面飞过来落在这里
+            Box(Modifier.layout { m, cs ->
+                val pl = m.measure(cs)
+                val w = ((pl.width + COVER_DOCK_GAP.roundToPx()) * lt().coerceIn(0f, 1f)).roundToInt()
+                layout(w, pl.height) { pl.place(0, 0) }
+            }.onPlaced { lc -> dock.area?.takeIf { it.isAttached && lc.isAttached }?.let { dock.slot = it.localBoundingBoxOf(lc, clipBounds = false) } }
+                .size(COVER_DOCK)
+                .then(if (nav.lyrics) Modifier.clickable(toCover, null) { nav.lyrics = false } else Modifier))
             Column(Modifier.weight(1f)) {
                 CoverMarqueeTitle(t.title, { playerMore(nav, t) }) { copy(t.title, "歌名") }
                 Row(Modifier.padding(top = 4.dp).press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
