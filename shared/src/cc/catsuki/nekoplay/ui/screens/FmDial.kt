@@ -5,11 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,9 +21,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -42,8 +38,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // 私人 FM 电台模式拨轮：平时标题旁只有一个小把手写着当前模式；
-// 按住把手不松手，拨轮在把手位置展开，手指上下滑逐档切换（每过一档轻震一下、松手吸到最近一档并换模式），然后自动收起。
-// 轻点把手也能展开，点一档换过去；一会儿不动自动收起，点拨轮外面也收起。电脑上在把手或拨轮上滚滚轮一格换一档。
+// 点一下把手，拨轮在把手位置展开，在拨轮上上下滑逐档切换（每过一档轻震一下，可以甩，松手吸到最近一档并换模式），然后自动收起。
+// 也可以直接点拨轮里的一档；一会儿不动自动收起，点拨轮外面也收起。电脑上在把手或拨轮上滚滚轮一格换一档。
 
 /** 一档的高度 */
 internal val FM_DIAL_ITEM = 40.dp
@@ -53,7 +49,7 @@ internal const val FM_DIAL_ROWS = 5
 /** 拨轮的状态：FmPage 里 remember 一个，把手和浮在页面上的拨轮共用 */
 @Stable internal class FmDialState(private val scope: CoroutineScope) {
     var open by mutableStateOf(false); private set
-    /** 按住拖动中（这时拨轮跟手、不自动收起） */
+    /** 手指在拨轮上拖动中（这时拨轮跟手、不自动收起） */
     var grabbed by mutableStateOf(false); private set
     /** 把手和页面最外层在窗口里的位置，拨轮按两者的差摆在把手上 */
     var anchor by mutableStateOf(Rect.Zero)
@@ -81,13 +77,12 @@ internal const val FM_DIAL_ROWS = 5
     fun close() { hideJob?.cancel(); grabbed = false; open = false }
 
     /** 过 [ms] 毫秒没动静就收起 */
-    fun autoHide(ms: Long = 2600) { hideJob?.cancel(); hideJob = scope.launch { delay(ms); if (!grabbed) open = false } }
+    fun autoHide(ms: Long = 2600) { hideJob?.cancel(); if (fmDialNoIdleHide) return; hideJob = scope.launch { delay(ms); if (!grabbed) open = false } }
 
-    /** 按住把手：拨轮展开、开始跟手 */
-    fun grab(at: Int, h: HapticFeedback) {
-        commitJob?.cancel()
-        show(at); grabbed = true
-        h.performHapticFeedback(HapticFeedbackType.LongPress)
+    /** 手指按在拨轮上开始拖：停掉收起和还没生效的滚轮换档，开始跟手 */
+    fun startDrag() {
+        commitJob?.cancel(); hideJob?.cancel()
+        grabbed = true
     }
 
     /** 手指上下挪了 [dy] 像素：往上推档位往后走、往下拉往前走（和滚轮一样），两头有点阻尼；越过一档轻震 */
@@ -104,14 +99,14 @@ internal const val FM_DIAL_ROWS = 5
         if (fmDialIndex(v, count) != before) h.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
-    /** 松手：换成最近那一档，拨轮吸过去，停一下再收起 */
-    fun release() {
+    /** 松手：按松手速度往前多转几档（甩），吸到那一档、换过去，停一下再收起 */
+    fun release(vy: Float = 0f, itemPx: Float = 1f) {
         grabbed = false
-        val i = index
+        val i = fmDialFling(pos.value, vy, itemPx, count)
         commit(i)
         scope.launch {
-            pos.animateTo(i.toFloat(), spring(.75f, 500f))
-            delay(380); if (!grabbed) open = false
+            pos.animateTo(i.toFloat(), spring(.75f, 420f))
+            delay(600); if (!grabbed) open = false
         }
     }
 
@@ -139,6 +134,13 @@ internal const val FM_DIAL_ROWS = 5
 /** 拨轮位置对应哪一档 */
 internal fun fmDialIndex(pos: Float, count: Int) = pos.roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0))
 
+/** 松手停在哪一档：当前位置加上按速度多转的（每秒 1000px 大约多转 0.18 秒那么远），四舍五入 */
+internal fun fmDialFling(pos: Float, vy: Float, itemPx: Float, count: Int): Int =
+    fmDialIndex(pos - vy / itemPx * .18f, count)
+
+/** 测试用：截图场景里协程的 delay 不按真实时间走，点开后的闲置收起会立刻触发，测试时关掉它 */
+internal var fmDialNoIdleHide = false
+
 /** 测试取用：最近一个 FM 页的拨轮 */
 internal var fmDialLast: FmDialState? = null
 
@@ -154,9 +156,6 @@ internal var fmDialLast: FmDialState? = null
 /** 拨轮把手：标题旁的小块，写着当前模式，右边一对上下小箭头 */
 @Composable internal fun FmModeKnob(modes: List<FmMode>, dial: FmDialState) {
     val p = c
-    val h = LocalHapticFeedback.current
-    val d = LocalDensity.current
-    val itemPx = with(d) { FM_DIAL_ITEM.toPx() }
     val curIdx = modes.indexOfFirst { it.id == FmModes.current }.coerceAtLeast(0)
     // 拨轮开着时把手跟着拨轮显示正转到的那一档
     val shown = if (dial.open) modes.getOrNull(dial.index) else modes.getOrNull(curIdx)
@@ -166,23 +165,8 @@ internal var fmDialLast: FmDialState? = null
             .onGloballyPositioned { dial.anchor = it.boundsInRoot() }
             .background(if (lit) p.k else p.k.copy(alpha = .08f))
             .nbf(1.dp, p.k)
-            .pointerInput(modes) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    val lp = awaitLongPressOrCancellation(down.id)
-                    if (lp == null) {
-                        // 没按够久就松开：当作轻点，展开 / 收起
-                        if (currentEvent.changes.all { it.changedToUp() }) {
-                            if (dial.open) dial.close() else { dial.show(curIdx); dial.autoHide() }
-                        }
-                        return@awaitEachGesture
-                    }
-                    dial.grab(curIdx, h)
-                    lp.consume()
-                    drag(lp.id) { ch -> dial.dragBy(ch.positionChange().y, itemPx, h); ch.consume() }
-                    dial.release()
-                }
-            }
+            // 点一下展开 / 收起，选档在拨轮上滑
+            .pointerInput(modes) { detectTapGestures { if (dial.open) dial.close() else { dial.show(curIdx); dial.autoHide() } } }
             .fmWheel(dial)
             .padding(start = 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -192,6 +176,23 @@ internal var fmDialLast: FmDialState? = null
         Column(verticalArrangement = Arrangement.spacedBy((-3).dp)) {
             NIcon(NIcons.up, 9.dp, if (lit) p.page else p.s)
             NIcon(NIcons.down, 9.dp, if (lit) p.page else p.s)
+        }
+    }
+}
+
+/** 在拨轮上上下滑：跟手转、越过一档轻震，松手按速度吸到一档并换模式 */
+private fun Modifier.fmDrag(dial: FmDialState): Modifier = composed {
+    val h = LocalHapticFeedback.current
+    pointerInput(dial) {
+        val itemPx = FM_DIAL_ITEM.toPx()
+        val vt = VelocityTracker()
+        detectVerticalDragGestures(
+            onDragStart = { vt.resetTracking(); dial.startDrag() },
+            onDragEnd = { dial.release(vt.calculateVelocity().y, itemPx) },
+            onDragCancel = { dial.release() },
+        ) { ch, dy ->
+            vt.addPosition(ch.uptimeMillis, ch.position)
+            dial.dragBy(dy, itemPx, h); ch.consume()
         }
     }
 }
@@ -232,7 +233,7 @@ private fun Modifier.fmWheel(dial: FmDialState): Modifier = composed {
     val panelH = knobC + item * (half + .5f) - top
     val line = knobC - top
     val curId = FmModes.current
-    // 点在拨轮外面：收起（按住拖动时手指在把手上，这层不会抢）
+    // 点在拨轮外面：收起
     if (dial.open && !dial.grabbed) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dial.close() } })
     Box(
         Modifier.offset { IntOffset(x.roundToPx(), top.roundToPx()) }.size(panelW, panelH)
@@ -244,6 +245,7 @@ private fun Modifier.fmWheel(dial: FmDialState): Modifier = composed {
                 shadowElevation = 18f * vis
             }
             .background(p.pop).nbf(1.dp, p.k).clipToBounds()
+            .fmDrag(dial)
             .fmWheel(dial),
     ) {
         // 当前档的底色条和左边强调色竖线
