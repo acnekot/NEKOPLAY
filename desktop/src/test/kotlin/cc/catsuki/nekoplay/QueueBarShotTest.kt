@@ -26,7 +26,7 @@ class QueueBarShotTest {
         val dir = System.getenv("SHOT_DIR") ?: return
         TestEnv.init()
         val out = File(dir).apply { mkdirs() }
-        val s = Plugins.importAll(script)
+        val s = kotlinx.coroutines.runBlocking { Plugins.importAll(script) }
         val real = Plat.impl
         val phone = object : PlatImpl by real { override val name = "android" }
         val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
