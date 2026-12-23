@@ -186,6 +186,8 @@ object NIcons {
     const val down = "s|M5 9l7 7 7-7"
     const val image = "s|M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9.5a1 1 0 1 0 0.01 0"
     const val shift = "s|M12 4v16M6 8l-3 4 3 4M18 8l3 4-3 4"
+    /** 清空待播：三行列表，后两行短一截，右下一个叉 */
+    const val queueClear = "s|M4 6h16M4 12h9M4 18h7M15 14l5 5M20 14l-5 5"
     const val trash = "s|M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"
     const val comment = "s|M4 5h16v11H10l-5 4v-4H4z"
     const val more = "f|M4 10.5h3.5v3.5H4zM10.25 10.5h3.5v3.5h-3.5zM16.5 10.5H20v3.5h-3.5z"
