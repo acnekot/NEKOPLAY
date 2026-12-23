@@ -43,8 +43,7 @@ internal class LyricPress : MutableInteractionSource by MutableInteractionSource
     radius: Dp, line: LyricLine, showTr: Boolean, centered: Boolean, bar: Boolean, gap: Dp,
     scale: State<Float>, target: Float, taps: LyricPress, restingY: () -> Float?,
 ): Modifier {
-    // 不按行框裁剪：换句时正在缩回去的大字、超出行框的笔画会伸出这一行，裁了就是被切掉一截
-    val blur = Modifier.blur(radius, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+    val blur = Modifier.blur(radius)
     if (!LocalSoftwareRendering.current || !Screen.wide || UiPref.lowMem || line.text.isEmpty()) return blur
     val p = c
     val live = remember(

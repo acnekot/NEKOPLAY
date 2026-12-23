@@ -22,15 +22,15 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * 点一句歌词跳过去：按下、松手、当前句一下跳 3 句。每行字头上叠了几层附加符号，笔画伸出行框，
- * 逐帧量每一行的字高（按字宽折算掉放大倍数），被裁掉的行字高会矮一截。设了 SHOT_DIR 时存数据和拼图。
+ * 点一句歌词跳过去：按下、松手、当前句一下跳 3 句（远处的行开着模糊）。逐帧量第 4–8 句的字宽和字高：
+ * 放大缩小是一帧一点点变的，哪一帧突然窄了 / 矮了一截就是被裁了。设了 SHOT_DIR 时存数据和拼图。
  */
 class LyricTapClipTest {
     private val frameNs = 16_666_667L
     private val w = 540; private val h = 720; private val dens = 1.5f
 
-    /** 第 i 句是 n 个带三层波浪符的 M（n = 2 / 4 / 6 / 8 轮流），字头伸出行框 */
-    private fun count(i: Int) = 2 + (i % 4) * 2
+    /** 第 i 句是 n 个带三层波浪符的 M（n = 8 / 6 / 4 / 2 轮流）：跳走的第 4 句最长，右边被切最明显 */
+    private fun count(i: Int) = 8 - (i % 4) * 2
     private val lines = (0 until 30).map { LyricLine(it * 4000L, "M\u0303\u0303\u0303".repeat(count(it)), null) }
 
     private class Block(val top: Int, val bottom: Int, val left: Int, val right: Int, val ink: Float) {
@@ -39,7 +39,8 @@ class LyricTapClipTest {
         val width get() = right - left + 1
     }
 
-    class Run(val norm: List<List<Float>>, val ref: Float, val shots: List<PixelMap>)
+    /** 每帧第 4–8 句的字宽、字高（贴着上下边或在顶部渐隐带里的记 -1） */
+    class Run(val size: List<List<Pair<Int, Int>>>, val shots: List<PixelMap>)
 
     private fun record(style: Int, anchor: Int, tap: Boolean): Run {
         LyricPref.style = style; LyricPref.anchor = anchor; LyricPref.accentBar = false; LyricPref.align = 0
@@ -48,7 +49,6 @@ class LyricTapClipTest {
             3 -> { LyricPref.gap = 30; LyricPref.scrollMs = 540; LyricPref.staggerMs = 50; LyricPref.activeScale = 1.04f }
             else -> { LyricPref.gap = 26; LyricPref.scrollMs = 520; LyricPref.staggerMs = 35; LyricPref.activeScale = 1.08f }
         }
-        val scale = if (style == 3) 1.04f else 1.08f
         val cur = mutableIntStateOf(4)
         val pal = Dark
         val scene = ImageComposeScene(w, h, Density(dens)) {
@@ -83,10 +83,6 @@ class LyricTapClipTest {
             val pre = frame()
             val b0 = blocks(pre)
             val kCur = b0.indices.maxBy { b0[it].ink }
-            val curBlock = b0[kCur]
-            // 当前句（第 4 句，不透明、没模糊）当参照：一个 M 多宽、字连符号多高
-            val unit = curBlock.width / scale / count(4)
-            val ref = curBlock.height / scale
             val ids = (4..8).toList()
             val ys = ids.map { b0.getOrNull(kCur + it - 4)?.mid ?: Float.NaN }.toMutableList()
             val shots = ArrayList<PixelMap>()
@@ -100,19 +96,19 @@ class LyricTapClipTest {
             }
             cur.intValue = 7
             repeat(40) { shots += frame() }
-            val norm = shots.map { pm ->
+            val edge = (12 * dens).toInt()
+            val size = shots.map { pm ->
                 val bs = blocks(pm)
                 ids.indices.map { k ->
                     val y = ys[k]
                     val b = if (y.isNaN()) null else bs.minByOrNull { abs(it.mid - y) }?.takeIf { abs(it.mid - y) < 30f }
-                    if (b == null) Float.NaN else {
+                    if (b == null) -1 to -1 else {
                         ys[k] = b.mid
-                        // 被上下边裁到的不算
-                        if (b.top <= 2 || b.bottom >= h - 3) Float.NaN else b.height * (unit * count(ids[k])) / b.width
+                        if (b.top <= edge || b.bottom >= h - 3) -1 to -1 else b.width to b.height
                     }
                 }
             }
-            return Run(norm, ref, shots)
+            return Run(size, shots)
         } finally { scene.close() }
     }
 
@@ -127,16 +123,18 @@ class LyricTapClipTest {
         }
     }
 
-    /** 点一句跳过去：按下、松手、换句的每一帧里，每一行伸出行框的笔画都还在（字高不比当前句矮一截） */
+    /** 点一句跳过去：按下、松手、换句的每一帧里，每一行的字宽字高都是一点点变的，没有哪一帧突然被切掉一截 */
     @Test fun tappedJumpKeepsEveryRowWhole() {
         TestEnv.init()
         keepPrefs {
             for ((style, anchor) in listOf(0 to 1, 0 to 0, 3 to 1)) {
                 val r = record(style, anchor, tap = true)
-                r.norm.forEachIndexed { f, row ->
-                    row.forEachIndexed { k, v ->
-                        if (!v.isNaN()) assertTrue(v > r.ref * .85f, "样式 $style 停靠 $anchor：第 $f 帧第 ${k + 4} 句被裁了，字高 ${"%.1f".format(v)}，应接近 ${"%.1f".format(r.ref)}")
-                    }
+                for (f in 1 until r.size.size) for (k in 0 until 5) {
+                    val (w0, h0) = r.size[f - 1][k]; val (w1, h1) = r.size[f][k]
+                    if (w0 < 0 || w1 < 0) continue
+                    // 去掉模糊时字边的虚影会收回几像素，比这个多才算被切
+                    assertTrue(w0 - w1 <= maxOf(w0 * .04f, 10f), "样式 $style 停靠 $anchor：第 $f 帧第 ${k + 4} 句一下窄了一截（$w0 → $w1），右边被切掉了")
+                    assertTrue(h0 - h1 <= maxOf(h0 * .06f, 10f), "样式 $style 停靠 $anchor：第 $f 帧第 ${k + 4} 句一下矮了一截（$h0 → $h1），上下被切掉了")
                 }
             }
         }
@@ -147,10 +145,10 @@ class LyricTapClipTest {
         TestEnv.init()
         val out = File(dir).apply { mkdirs() }
         keepPrefs {
-            val csv = StringBuilder("style,anchor,frame,ref,l4,l5,l6,l7,l8\n")
+            val csv = StringBuilder("style,anchor,frame,l4,l5,l6,l7,l8 (宽x高)\n")
             for ((style, anchor) in listOf(0 to 1, 0 to 0, 3 to 1)) {
                 val r = record(style, anchor, tap = true)
-                r.norm.forEachIndexed { f, row -> csv.append("$style,$anchor,$f,${"%.1f".format(r.ref)},${row.joinToString(",") { if (it.isNaN()) "" else "%.1f".format(it) }}\n") }
+                r.size.forEachIndexed { f, row -> csv.append("$style,$anchor,$f,${row.joinToString(",") { (a, b) -> if (a < 0) "" else "${a}x$b" }}\n") }
                 if (style == 0 && anchor == 1) {
                     // 按下前一帧、按住、松手后几帧，只截上面 420px
                     val picks = listOf(0, 3, 5, 7, 9, 12, 18)

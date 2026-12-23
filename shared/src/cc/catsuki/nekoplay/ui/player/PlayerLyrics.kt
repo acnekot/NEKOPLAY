@@ -293,20 +293,20 @@ val LocalLyricsActive = compositionLocalOf { true }
         .graphicsLayer {
             translationY = shift()
             alpha = if (visible()) a.value else 0f
-            // 逐行乘透明度，不开离屏缓冲：离屏缓冲只有这一行的大小，正在缩回去的大字和超出行框的笔画会被裁掉
-            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
         }
         .padding(bottom = gapDp),
         contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
         val blurMod = if (blur) lyricRowBlur(1.2.dp, line, showTr, centered, barOn, gapDp, big, 1f, taps) {
             if (shift() == 0f) 0f else null
         } else Modifier
-        Row(blurMod, verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             // 指示条由整页共用的那根画（见上面的 drawBehind），这里只留出位置
             if (barOn) Spacer(Modifier.width(13.dp).height((LyricPref.size * 1.15f).dp))
             Box(Modifier.layout { m, cs -> val pl = m.measure(cs.copy(minWidth = 0, maxWidth = (cs.maxWidth / sMax).toInt().coerceAtLeast(1))); layout(pl.width, pl.height) { pl.place(0, 0) } }
                 .graphicsLayer { scaleX = big.value; scaleY = big.value; transformOrigin = TransformOrigin(if (centered) .5f else 0f, .5f) }
-                .press(interactionSource = taps, modulateAlpha = true, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
+                // 模糊放在放大层里面：模糊图层按自己的大小裁剪，放在外面时，点别的句跳过去那一刻上一句还没缩回去就被模糊，右边和上下会被切掉一截
+                .then(blurMod)
+                .press(interactionSource = taps, onLong = { if (line.text.isNotEmpty()) onCopy(if (showTr && line.tr != null) line.text + "\n" + line.tr else line.text, "歌词") }) { onSeek(line.t) }) {
                 if (line.text.isEmpty()) {
                     InterludeDots(isCur, line.t, nextTime, offset)
                 } else Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
