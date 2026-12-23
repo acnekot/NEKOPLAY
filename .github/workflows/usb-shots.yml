@@ -14,6 +14,5 @@ jobs:
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
         run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.UsbExclusiveTest' --tests 'cc.catsuki.nekoplay.PlayerMoreTest' --no-daemon
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: usb-shots, path: .shots }
+      - name: 输出截图
+        run: cd .shots && for f in *.png; do echo "SHOT-BEGIN $f"; base64 -w0 "$f"; echo; echo "SHOT-END $f"; done
