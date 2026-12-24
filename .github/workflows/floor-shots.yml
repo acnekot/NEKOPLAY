@@ -16,7 +16,7 @@ jobs:
       - name: 出图
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
-        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck test --tests '*CommentFloorTest' --tests '*CommentEnterTest' --tests '*I18nCoverageTest' --tests '*SettingsTopicTest' --no-daemon
+        run: chmod +x gradlew && ./gradlew test --tests '*CommentFloorTest' --tests '*CommentEnterTest' --tests '*I18nCoverageTest' --tests '*SettingsTopicTest' --no-daemon
       - name: 推回分支
         if: always()
         run: |

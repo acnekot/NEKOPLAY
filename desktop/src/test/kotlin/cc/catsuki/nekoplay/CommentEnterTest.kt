@@ -44,6 +44,7 @@ class CommentEnterTest {
     }
 
     @Test fun longPressCopiesWithEnterOn() = runComposeUiTest {
+        TestEnv.init()
         CommentBg.enter = true
         val st = CommentEnterState()
         var copied = 0; var replied = 0

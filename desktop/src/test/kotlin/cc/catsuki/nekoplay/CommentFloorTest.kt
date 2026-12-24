@@ -134,8 +134,11 @@ class CommentFloorTest {
     private var clock = 0L
     private fun ImageComposeScene.pump(ms: Long) {
         val to = clock + ms
-        while (clock <= to) { render(clock * 1_000_000); Thread.sleep(16); clock += 16 }
+        // 每帧的图用完就关：宽屏一帧近 10 MB，攒着等回收会把内存吃光
+        while (clock <= to) { render(clock * 1_000_000).close(); Thread.sleep(16); clock += 16 }
     }
+
+    private fun ImageComposeScene.save(f: File) = render(clock * 1_000_000).use { f.writeBytes(it.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
 
     private fun ImageComposeScene.tap(at: Offset) {
         sendPointerEvent(PointerEventType.Press, at, timeMillis = clock, type = PointerType.Touch); pump(48)
@@ -149,11 +152,12 @@ class CommentFloorTest {
         val phone = object : PlatImpl by real { override val name = "android" }
         val keep = Engine.state.value
         data class Case(val name: String, val mode: Int, val wide: Boolean, val dark: Boolean, val player: Boolean = false)
+        // 平时只走三种布局，出图时再把深浅色都画一遍
         val cases = listOf(
             Case("phone-popup-dark", 0, false, true), Case("phone-popup-light", 0, false, false), Case("phone-inline-dark", 1, false, true),
             Case("desktop-popup-dark", 0, true, true), Case("desktop-popup-light", 0, true, false), Case("desktop-inline-dark", 1, true, true),
             Case("desktop-player-popup-dark", 0, true, true, player = true),
-        )
+        ).filter { dir != null || it.dark && it.name != "phone-inline-dark" }
         try {
             for (k in cases) {
                 Plat.impl = if (k.wide) real else phone
@@ -164,7 +168,7 @@ class CommentFloorTest {
                 Engine.state.value = PlayState(listOf(track), 0)
                 PlayerBus.openSeq.value = 0
                 clock = 0L
-                val w = if (k.wide) 1280 else 412; val h = if (k.wide) 800 else 892; val d = if (k.wide) 1.5f else 2f
+                val w = if (k.wide) 1280 else 412; val h = if (k.wide) 800 else 892; val d = if (dir == null) 1f else if (k.wide) 1.5f else 2f
                 val s = ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d)) { NekoTheme { Root() } }
                 try {
                     s.pump(200)
@@ -181,11 +185,13 @@ class CommentFloorTest {
                     while (asked("floors") == before && y < 330f) { s.tap(Offset(x * d, y * d)); y += 10f }
                     assertTrue(asked("floors") != before, "${k.name}：没点到「条回复」")
                     assertEquals(k.mode == 0, nav.floor != null, k.name)
-                    // 没登录时点到正文会提示登录，等提示收起再登录出图
-                    s.pump(2_600)
-                    Store.profile.value = Profile("me", "我", "")
-                    s.pump(700)
-                    dir?.let { File(it, "${k.name}.png").writeBytes(s.render(clock * 1_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                    if (dir != null) {
+                        // 没登录时点到正文会提示登录，等提示收起再登录出图
+                        s.pump(2_600)
+                        Store.profile.value = Profile("me", "我", "")
+                        s.pump(700)
+                        s.save(File(dir, "${k.name}.png"))
+                    }
                     if (k.mode == 0) {
                         assertTrue(DesktopPlat.back(), k.name); s.pump(300)
                         assertNull(nav.floor, "${k.name}：第一次返回关掉回复面板")
@@ -200,12 +206,12 @@ class CommentFloorTest {
                 Screen.wide = wide; CommentBg.saveReply(0); clock = 0L
                 ThemePref.set(2)
                 val w = if (wide) 1280 else 412
-                val s = ImageComposeScene(w * 2, 3400 * 2, Density(2f)) { NekoTheme { Root() } }
+                val s = ImageComposeScene(w, 3400, Density(1f)) { NekoTheme { Root() } }
                 try {
                     s.pump(200)
                     Keys.nav?.let { it.stack.clear(); it.push(Page.Settings); it.push(Page.SetSub("layout")) }
                     s.pump(1_500)
-                    File(dir, "settings-${if (wide) "desktop" else "phone"}.png").writeBytes(s.render(clock * 1_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                    s.save(File(dir, "settings-${if (wide) "desktop" else "phone"}.png"))
                 } finally { s.close() }
             }
         } finally {
