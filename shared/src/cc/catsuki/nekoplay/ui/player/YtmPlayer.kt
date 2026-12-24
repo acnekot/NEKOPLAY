@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -135,6 +136,10 @@ internal fun Modifier.ytmDrag(
     val q = remember { Animatable(YtmPanel.level.toFloat()) }
     DisposableEffect(Unit) { onDispose { YtmPanel.level = 0 } }
     val settle: (Int) -> Unit = { lv -> YtmPanel.level = lv; scope.launch { q.animateTo(lv.toFloat(), Motion.hero()) } }
+    // 返回键、Esc、快捷键只改 level，抽屉在这里跟过去；手势走 settle，目标已经对上就不再动
+    LaunchedEffect(q) {
+        snapshotFlow { YtmPanel.level }.collectLatest { lv -> if (q.targetValue != lv.toFloat()) q.animateTo(lv.toFloat(), Motion.hero()) }
+    }
     // YT Music 的强调色是白色：进度条、选中态都用白
     CompositionLocalProvider(LocalPal provides c.copy(p = Color.White, l3 = Color.White.copy(alpha = .2f))) {
         val p = c
@@ -203,7 +208,7 @@ internal fun Modifier.ytmDrag(
             val barRd = remember { RootDrag() }
             if (barLive) Box(Modifier.fillMaxWidth().height(YTM_TOP.dp).graphicsLayer { translationY = statusT; alpha = mainAlpha() }
                 .drag(barRd).padding(horizontal = 6.dp)) {
-                Box(Modifier.align(Alignment.CenterStart).size(44.dp).press { nav.player = false }, contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.CenterStart).size(44.dp).press { nav.playerBack() }, contentAlignment = Alignment.Center) {
                     NIcon(NIcons.chevronDown, 22.dp)
                 }
                 Box(Modifier.align(Alignment.Center)) { YtmSwitch(nav.lyrics) { nav.lyrics = it } }

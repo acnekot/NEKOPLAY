@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.settings.BackupPage
@@ -180,21 +181,25 @@ import kotlinx.coroutines.launch
         }
         Box(Modifier.fillMaxHeight().width(24.dp).pointerInput(Unit) {
             val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            // 页面里还有要先退的层（多选、页内搜索……）时整页不跟着手指走，松手只退那一层
+            var leaves = true
+            var pull = 0f
             detectHorizontalDragGestures(
-                onDragStart = { vt.resetTracking() },
+                onDragStart = { vt.resetTracking(); leaves = nav.leavesPage(); pull = 0f },
                 onDragEnd = {
                     val vx = vt.calculateVelocity().x
-                    val dismiss = sub.value < .62f || vx > 900f
+                    val go = vx > 900f || if (leaves) sub.value < .62f else pull > 56.dp.toPx()
                     scope.launch {
-                        if (dismiss && nav.stack.size > 1) { nav.stack.removeAt(nav.stack.lastIndex); sub.animateTo(1f, spF) }
-                        else if (dismiss) nav.stack.clear()
-                        else sub.animateTo(1f, spF)
+                        if (go) if (leaves) nav.pop() else nav.pageBack()
+                        // 退到最底下那一页时由外层把整层推走，其余情况回到原位
+                        if (nav.stack.isNotEmpty()) sub.animateTo(1f, spF)
                     }
                 },
                 onDragCancel = { scope.launch { sub.animateTo(1f, spF) } },
             ) { ch, dx ->
                 vt.addPosition(ch.uptimeMillis, ch.position)
-                scope.launch { sub.snapTo((sub.value - dx / widthState).coerceIn(0f, 1f)) }
+                pull += dx
+                if (leaves) scope.launch { sub.snapTo((sub.value - dx / widthState).coerceIn(0f, 1f)) }
             }
         })
     }
@@ -207,17 +212,17 @@ import kotlinx.coroutines.launch
 }
 
 /** 子页面：顶部返回栏 + 页面内容（手机子页面层和宽屏内容区共用） */
-@Composable fun PageContent(page: Page) {
+@Composable fun PageContent(page: Page) = CompositionLocalProvider(LocalPage provides page) {
     val nav = LocalNav.current
     val p = c
     Column(Modifier.fillMaxSize()) {
         if (page !is Page.Search && !(Screen.landscape && page == Page.CoverFlow)) Row(
-            Modifier.fillMaxWidth().height(48.dp)
+            Modifier.foldWhen { nav.layers.any { it.ownBar && it.page == page } }.fillMaxWidth().height(48.dp)
                 .drawBehind { if (!Look.flat) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
                 .padding(start = 6.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.weight(1f).fillMaxHeight().press { nav.back() }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).fillMaxHeight().press { nav.pageBack() }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
                 NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + if (page.sec == "desklyric") "DESK LYRIC" else page.sec.uppercase(); Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.LyricCard -> "CARD"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN" })
             }
@@ -290,6 +295,15 @@ import kotlinx.coroutines.launch
     }
 }
 
+/**
+ * 条件成立时不占高度也不画（多选、编辑页自己带一条返回栏，外面这条就让开，免得叠两条）。
+ * 条件放到布局阶段才读：层是在组合之后登记的，这样收起和盖上来落在同一帧，内容不会先往下跳一下。
+ */
+private fun Modifier.foldWhen(folded: () -> Boolean): Modifier = layout { m, cs ->
+    val pl = m.measure(cs)
+    if (folded()) layout(pl.width, 0) { } else layout(pl.width, pl.height) { pl.place(0, 0) }
+}
+
 /** 全屏播放页覆盖顶栏。下拉时露出原位的首页，标题、头像和底栏不会被压缩或裁切。 */
 @Composable internal fun PhonePlayerFrame(
     nav: Nav,
@@ -322,7 +336,8 @@ import kotlinx.coroutines.launch
 @Composable fun TopActions(box: Dp, icon: Dp, avatar: Dp) {
     val nav = LocalNav.current
     val top = nav.stack.lastOrNull()
-    val hideSearch = nav.player || top is Page.Search
+    // 多选、编辑盖住整页时页内搜索也被盖住了，按了看不到反应，先收起来
+    val hideSearch = nav.player || top is Page.Search || nav.topLayer()?.ownBar == true
     val inPage = top.supportsPageSearch()
     val active = inPage && nav.pageFilterOn
     AnimatedVisibility(!hideSearch, enter = fadeIn(Motion.standard()) + expandHorizontally(Motion.standard()), exit = fadeOut(Motion.quick()) + shrinkHorizontally(Motion.quick())) {

@@ -29,8 +29,8 @@ import kotlinx.coroutines.launch
     val depth = nav.stack.size
     LaunchedEffect(depth, Onboard.awayDepth) { if (Onboard.awayDepth > 0 && depth < Onboard.awayDepth) Onboard.clearAway() }
     val visible = Onboard.showing && !Onboard.hiddenFor(depth)
-    // 弹窗、输入框、插件权限确认开着时把返回键让给它们
-    Plat.impl.BackHandler(visible && nav.sheet == null && nav.input == null && PluginConsent.req == null) {
+    // 弹窗、输入框、插件权限确认开着时把返回键让给它们（由 Root 的那一个处理）
+    Plat.impl.BackHandler(visible && nav.dialogStep() == null) {
         if (Onboard.step > 0) Onboard.prev() else Onboard.finish()
     }
     AnimatedVisibility(visible, Modifier.fillMaxSize().padding(top = topInset), enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {

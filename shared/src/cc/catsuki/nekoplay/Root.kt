@@ -138,20 +138,17 @@ class Nav {
     fun clearPageFilter() { pageFilterOn = false; pageFilterQuery = "" }
     fun togglePageFilter() { if (pageFilterOn) clearPageFilter() else pageFilterOn = true }
     fun push(p: Page) { clearPageFilter(); stack.add(p) }
-    fun back(): Boolean = when {
-        input != null -> { input = null; true }
-        sheet != null -> { sheet = null; true }
-        devices -> { devices = false; true }
-        comments != null -> { comments = null; true }
-        menu -> { menu = false; true }
-        player && (SpPanel.share || SpPanel.queue) -> { SpPanel.dismiss(); true }
-        queue -> { queue = false; true }
-        player -> { player = false; true }
-        pageFilterOn -> { clearPageFilter(); true }
-        stack.isNotEmpty() -> { clearPageFilter(); stack.removeAt(stack.lastIndex); true }
-        tab != 0 -> { tab = 0; true }
-        else -> false
-    }
+    /** 页面里要先收起来的层（多选、编辑、子文件夹……），由 [PageLayer] 登记，后开的排在后面 */
+    internal val layers = mutableStateListOf<NavLayer>()
+    /** 返回键、Esc、边缘滑返：只退最上面的一层，顺序见 ui/NavBack.kt；没有可退的返回 false */
+    fun back(): Boolean = perform(backStep())
+    /** 页面左上角的返回：只在这一页里退，不去动旁边开着的歌词 / 队列侧栏 */
+    fun pageBack(): Boolean = perform(pageStep())
+    /** 播放页左上角的 ∨：先退歌词或队列，再收起播放页 */
+    fun playerBack(): Boolean = perform(playerStep())
+    /** 直接离开当前页：页面自己办完事要走（登录成功、删掉了这个歌单），不管页里还开着什么 */
+    fun pop() { clearPageFilter(); if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    private fun perform(step: (() -> Unit)?): Boolean { step?.invoke(); return step != null }
 }
 val LocalNav = staticCompositionLocalOf { Nav() }
 
@@ -217,10 +214,9 @@ object Boot {
     val remoteNote by Remote.notice.collectAsState()
     LaunchedEffect(remoteNote) { remoteNote?.let { nav.toast = it; Remote.notice.value = null } }
     LaunchedEffect(nav.toastSeq) { if (nav.toast != null) { delay(2200); nav.toast = null } }
-    Plat.impl.BackHandler(Updater.dialog != null || nav.input != null || nav.sheet != null || nav.devices || nav.comments != null ||
-        nav.menu || nav.queue || nav.player || nav.stack.isNotEmpty() || nav.tab != 0) {
-        if (Updater.dialog != null) Updater.dialog = null else nav.back()
-    }
+    // 有没有歌不是快照状态，变了就重新算一次「能不能退」；其余的只在结果翻转时重组
+    val canBack by remember(hasTrack) { derivedStateOf { nav.backStep() != null } }
+    Plat.impl.BackHandler(canBack) { nav.back() }
 
     CompositionLocalProvider(LocalNav provides nav) {
         val dens = LocalDensity.current

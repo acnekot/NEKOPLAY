@@ -122,6 +122,8 @@ import kotlin.math.roundToInt
     val canExpand = Screen.wide || ls || cfg.portraitExpand
     LaunchedEffect(canExpand) { if (!canExpand) expandedKey = null }
     val isExpanded = canExpand && expandedKey != null && curItem?.key == expandedKey
+    // 翻开的 CD 盒先合上，再按一次才离开封面墙
+    PageLayer(isExpanded) { expandedKey = null }
     val expandState = animateFloatAsState(if (isExpanded) 1f else 0f, if (AnimStyle.off) snap() else spring(dampingRatio = 0.85f, stiffness = Anim.stiff(88f)), label = "cfExp")
     val showTray by remember { derivedStateOf { expandState.value > 0.02f } }
     val lidPastHalf by remember { derivedStateOf { smoothStep(0.02f, 0.72f, expandState.value) >= 0.5f } }
@@ -159,7 +161,7 @@ import kotlin.math.roundToInt
     Column(Modifier.fillMaxSize().then(if (ls) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)) {
         // 顶部筛选条（手机横屏时自带返回键并极致压缩高度，把全部视野留给 3D 封面）
         Row(Modifier.fillMaxWidth().padding(horizontal = if (ls) 12.dp else 18.dp, vertical = if (ls) 4.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ls) { Box(Modifier.size(32.dp).press { nav.back() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 18.dp) }; Spacer(Modifier.width(6.dp)) }
+            if (ls) { Box(Modifier.size(32.dp).press { nav.pageBack() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 18.dp) }; Spacer(Modifier.width(6.dp)) }
             listOf("全部", "专辑", "歌单", "最近").forEachIndexed { idx, label ->
                 val on = filter == idx
                 Box(Modifier.padding(end = 6.dp).press { filter = idx; expandedKey = null; snapJob?.cancel(); targetIdx = 0; scope.launch { pos.snapTo(0f) } }
