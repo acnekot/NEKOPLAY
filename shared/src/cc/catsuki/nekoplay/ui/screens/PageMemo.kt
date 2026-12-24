@@ -46,8 +46,9 @@ internal object PageMemo {
 @Composable internal fun <T : Any> rememberPageData(
     key: String,
     onError: (Exception, Boolean) -> T? = { _, _ -> null },
+    refresh: Any? = null,
     load: suspend () -> T,
-): State<T?> = produceState(PageMemo.peek<T>(key), key) {
+): State<T?> = produceState(PageMemo.peek<T>(key), key, refresh) {
     try {
         val fresh = load()
         PageMemo.put(key, fresh)

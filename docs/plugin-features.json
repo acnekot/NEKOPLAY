@@ -82,7 +82,8 @@
     "features.levels",
     "player.cast",
     "net.bodyBase64",
-    "playlist.edit"
+    "playlist.edit",
+    "profile.edit"
   ],
   "conditional": [
     {"name": "storage.secure", "platforms": ["desktop","android","ios"], "note": "有系统密钥库（Linux 要装 secret-tool）"},

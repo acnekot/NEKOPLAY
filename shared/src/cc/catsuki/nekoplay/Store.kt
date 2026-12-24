@@ -208,6 +208,14 @@ object Store {
         return refreshAllNow()
     }
 
+    /** 改完资料后重新拿一次账号（头像、昵称），顶栏和账号菜单跟着变 */
+    suspend fun refreshProfile() {
+        runCatching { SourceApi.profile() }.getOrNull()?.let { p ->
+            profile.value = p
+            prefs.edit().putString("profile", JSONObject().put("u", p.uid).put("n", p.name).put("a", p.avatar).toString()).apply()
+        }
+    }
+
     private fun refreshAllNow() = io.launch {
         readTracks("daily")?.let { daily.value = it }
         File(dir, "playlists.json").takeIf { it.exists() }?.let { f ->
