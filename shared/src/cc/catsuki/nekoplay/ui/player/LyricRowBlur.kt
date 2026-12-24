@@ -5,9 +5,11 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
@@ -39,7 +41,7 @@ internal class LyricPress : MutableInteractionSource by MutableInteractionSource
     return taps
 }
 
-/** 宽屏上，只有静止的歌词文字可以复用模糊结果。行位移和亮度仍由外层实时绘制。 */
+/** 宽屏软件渲染时，文字没变的行复用模糊结果，换句滚动时也一样：高窗口有几十行，每帧重新模糊会掉帧。行位移和亮度仍由外层实时绘制。 */
 @Composable internal fun lyricRowBlur(
     radius: Dp, line: LyricLine, showTr: Boolean, centered: Boolean, bar: Boolean, gap: Dp,
     scale: State<Float>, target: Float, taps: LyricPress, restingY: () -> Float?,
@@ -53,19 +55,20 @@ internal class LyricPress : MutableInteractionSource by MutableInteractionSource
     ) { mutableStateOf(true) }
     // 换色或换字后等子图层完成更新再取像素。
     LaunchedEffect(live) { withFrameNanos { live.value = false } }
+    // 停稳后保留停靠在半像素等位置时的采样原点，和实时模糊一致；滚动途中固定用整像素原点，不逐帧重做。
+    val resting = rememberUpdatedState(restingY)
+    val phase = remember { derivedStateOf { resting.value()?.let { it - kotlin.math.floor(it) } ?: 0f } }
     return Modifier.drawWithCache {
         if (taps.touched || live.value || scale.value != target || size.isEmpty()) return@drawWithCache onDrawWithContent { drawContent() }
-        val y = restingY() ?: return@drawWithCache onDrawWithContent { drawContent() }
-        // 保留停靠在半像素等位置时的采样原点，和实时模糊一致。
-        val phase = y - kotlin.math.floor(y)
-        val height = size.height.toInt() + if (phase == 0f) 0 else 1
+        val dy = phase.value
+        val height = size.height.toInt() + if (dy == 0f) 0 else 1
         var saved: ImageBitmap? = null
         onDrawWithContent {
             val pixels = saved ?: ImageBitmap(size.width.toInt(), height).also { buffer ->
-                draw(this, layoutDirection, Canvas(buffer), size) { translate(0f, phase) { this@onDrawWithContent.drawContent() } }
+                draw(this, layoutDirection, Canvas(buffer), size) { translate(0f, dy) { this@onDrawWithContent.drawContent() } }
                 saved = buffer
             }
-            drawImage(pixels, Offset(0f, -phase))
+            drawImage(pixels, Offset(0f, -dy))
         }
     }.then(blur)
 }

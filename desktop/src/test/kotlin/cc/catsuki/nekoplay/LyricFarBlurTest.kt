@@ -31,7 +31,7 @@ class LyricFarBlurTest {
     /** 一帧的亮度（0–255），一次读出来再比，逐像素取色太慢 */
     private class Frame(val lum: ByteArray, private val w: Int) { operator fun get(x: Int, y: Int) = lum[y * w + x].toInt() and 255 }
 
-    private class Case(val name: String, val style: Int, val wide: Boolean)
+    private class Case(val name: String, val style: Int, val wide: Boolean, val soft: Boolean = false)
 
     private val cases = listOf(Case("大字流动", 0, false), Case("大字流动宽屏", 0, true), Case("逐字浮光", 3, false), Case("逐字浮光宽屏", 3, true))
 
@@ -42,7 +42,7 @@ class LyricFarBlurTest {
         UiPref.lyricBlur = blur; UiPref.karaoke = false; Screen.wide = c.wide
         val cur = mutableIntStateOf(20)
         val scene = ImageComposeScene(w, h, Density(dens)) {
-            CompositionLocalProvider(LocalPal provides Dark) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalSoftwareRendering provides c.soft) {
                 Box(Modifier.fillMaxSize().background(Dark.page)) {
                     if (c.style == 3) AmllLyricsFlow(lines, cur.intValue, false, 0L) else LyricsFlow(lines, cur.intValue, false, 0L, null, 0)
                 }
@@ -103,6 +103,21 @@ class LyricFarBlurTest {
                     val r = ratios(on[f], off[f], h * 2 / 5)
                     assertTrue(r.size >= 5, "${c.name} 第 $f 帧下半屏只有 ${r.size} 行")
                     assertTrue(r.all { it < .85f }, "${c.name} 第 $f 帧有远处的行没模糊：$r")
+                }
+            }
+        }
+    }
+
+    /** 软件渲染时滚动途中也复用模糊结果，看起来要和逐帧实时模糊一样，换句、跳转后不留旧字 */
+    @Test fun softwareCacheLooksLikeLiveBlurWhileScrolling() {
+        TestEnv.init()
+        keepPrefs {
+            val jumps = mapOf(2 to 21, 20 to 22, 45 to 46)
+            for (style in listOf(0, 3)) {
+                val live = record(Case("实时", style, true), true, jumps, 70); val cached = record(Case("复用", style, true, soft = true), true, jumps, 70)
+                for (f in live.indices) {
+                    val worst = (h * 2 / 5 until h).maxOf { y -> (0 until w).maxOf { x -> abs(live[f][x, y] - cached[f][x, y]) } }
+                    assertTrue(worst <= 16, "样式 $style 第 $f 帧和实时模糊差了 $worst / 255")
                 }
             }
         }
