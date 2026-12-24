@@ -1,0 +1,50 @@
+name: 临时：没排上机器再排（合并前删）
+run-name: 补 Apple 芯片 Mac 的包（${{ github.ref_name }}）
+# nightly 先发其他平台的包，发完由「打包全部版本」用版本标签触发这里，打好后补进同一个 Release。
+# 没排上机器时自动再排，最多 2 次；还是没有，这一版就没有 Apple 芯片 Mac 的包。
+# 手动补：Actions 里选这个工作流，Use workflow from 选要补的版本标签，再运行
+on:
+  push:
+    branches: [claude/nightly-publish-before-arm-mac-qtotml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-arm-${{ github.ref_name }}
+
+jobs:
+  # 没排上机器的任务等约 15 分钟会变成 cancelled（编译出错是 failure），只有这种才再排一次，一共排 3 次。
+  # 不用 rerun-mac.yml：这里由打包流程自动触发，GitHub 不会为这种运行的结束再触发别的工作流
+  mac:
+    if: github.ref_type == 'branch'   # 选了分支就没有对应的版本可补
+    uses: ./.github/workflows/tmp-mac.yml
+    with:
+      os: macos-latest
+
+  mac-2:
+    needs: mac
+    if: ${{ !cancelled() && needs.mac.result == 'cancelled' }}
+    uses: ./.github/workflows/tmp-mac.yml
+    with:
+      os: macos-latest
+
+  mac-3:
+    needs: mac-2
+    if: ${{ !cancelled() && needs.mac-2.result == 'cancelled' }}
+    uses: ./.github/workflows/tmp-mac.yml
+    with:
+      os: macos-latest
+
+  publish:
+    needs: [mac, mac-2, mac-3]
+    if: ${{ !cancelled() && contains(needs.*.result, 'success') }}
+    runs-on: ubuntu-latest
+    steps: [{ run: 'echo "会补包"' }]
+  show:
+    needs: [mac, mac-2, mac-3]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env: { R: "${{ toJSON(needs) }}" }
+        run: echo "$R"

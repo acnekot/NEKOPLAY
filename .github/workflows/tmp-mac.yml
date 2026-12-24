@@ -1,0 +1,8 @@
+name: 临时：一个 Mac 任务
+on:
+  workflow_call:
+    inputs: { os: { type: string, required: true } }
+jobs:
+  desktop:
+    runs-on: ${{ inputs.os }}
+    steps: [{ run: uname -m }]
