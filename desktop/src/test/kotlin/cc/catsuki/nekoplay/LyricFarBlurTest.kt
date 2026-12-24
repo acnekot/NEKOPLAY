@@ -29,7 +29,7 @@ class LyricFarBlurTest {
     private val lines = (0 until 80).map { LyricLine(it * 4000L, "HMHMHM".take(3 + it % 4), null) }
 
     /** 一帧的亮度（0–255），一次读出来再比，逐像素取色太慢 */
-    private class Frame(val lum: IntArray, private val w: Int) { operator fun get(x: Int, y: Int) = lum[y * w + x] }
+    private class Frame(val lum: ByteArray, private val w: Int) { operator fun get(x: Int, y: Int) = lum[y * w + x].toInt() and 255 }
 
     private class Case(val name: String, val style: Int, val wide: Boolean)
 
@@ -50,10 +50,10 @@ class LyricFarBlurTest {
         }
         try {
             var t = 0L
-            fun frame(): Frame { 
+            fun frame(): Frame {
                 t += frameNs
                 val px = scene.render(t).use { img -> Bitmap.makeFromImage(img).use { it.readPixels()!! } }
-                return Frame(IntArray(w * h) { i -> (0..2).maxOf { px[i * 4 + it].toInt() and 255 } }, w)
+                return Frame(ByteArray(w * h) { i -> (0..2).maxOf { px[i * 4 + it].toInt() and 255 }.toByte() }, w)
             }
             repeat(60) { frame() }
             if (wheel) scene.sendPointerEvent(PointerEventType.Scroll, Offset(100f, 600f), scrollDelta = Offset(0f, 1f), timeMillis = t / 1_000_000, type = PointerType.Mouse)
