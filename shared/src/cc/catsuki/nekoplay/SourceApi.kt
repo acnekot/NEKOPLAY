@@ -34,7 +34,9 @@ fun rowKey(index: Int, id: String): String = "$index:$id"
 
 data class Artist(val id: String, val name: String, val pic: String?, val brief: String, val songs: Int, val albums: Int, val hot: List<Track>, val followed: Boolean = false)
 data class Album(val id: String, val name: String, val pic: String?, val size: Int, val year: String, val artist: String = "")
-data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int, val followed: Boolean = false)
+data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int, val followed: Boolean = false, val createDays: Int = 0)
+/** 自己的会员：名字（黑胶 VIP 等）、会员等级、到期时间（毫秒），没有的项是 0 */
+data class VipInfo(val name: String, val level: Int, val expireAt: Long)
 
 /** creator / creatorAvatar：创建者昵称和头像（曲库列表的副信息和封面右下角的小头像），插件不给时为空 */
 data class Playlist(
@@ -137,6 +139,12 @@ object SourceApi {
     suspend fun profileInfo(uid: String): ProfileInfo? {
         val o = Plugins.callFor(uid, "profileInfo") as? JSONObject ?: return null
         return ProfileInfo(o.optString("name"), o.optString("avatar").takeIf { it.isNotEmpty() && it != "null" }, o.optString("signature"), o.optInt("gender"))
+    }
+    /** 自己的会员信息；不是会员或插件没实现时是 null */
+    suspend fun vipInfo(uid: String): VipInfo? {
+        val o = Plugins.callFor(uid, "vipInfo") as? JSONObject ?: return null
+        val name = o.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: return null
+        return VipInfo(name, o.optInt("level"), o.optLong("expireAt"))
     }
     /** 改昵称、签名、性别 */
     suspend fun updateProfile(uid: String, name: String, signature: String, gender: Int) {

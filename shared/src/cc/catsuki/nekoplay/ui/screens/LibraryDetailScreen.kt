@@ -64,6 +64,7 @@ import kotlin.math.roundToInt
     var editing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp)) {
+        item { LibraryProfileCard(main, prof) { editing = true } }
         item {
             Column {
                 Tag("LIBRARY"); Spacer(Modifier.height(4.dp))
@@ -84,7 +85,6 @@ import kotlin.math.roundToInt
                 Spacer(Modifier.height(10.dp)); Rule()
             }
         }
-        item { LibraryProfileCard(main, prof) { editing = true } }
         val net = main != null
         if (net && liked != null) item { ListRow({ LikedCover(liked.cover, 56.dp, Modifier.heroAnchor("pl:${liked.id}", liked.cover, "我喜欢")) }, "我喜欢", "${two(liked.count)} 首") { SharedHero.capture("pl:${liked.id}", liked.cover, "我喜欢"); nav.push(Page.Detail("liked", liked.id, "我喜欢", liked.cover)) } }
         item { ListRow({ RecentCover(rec.firstOrNull()?.cover, 56.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
