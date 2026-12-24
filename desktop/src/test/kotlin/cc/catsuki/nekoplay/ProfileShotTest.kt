@@ -102,7 +102,7 @@ class ProfileShotTest {
             }
             // 设置项和关掉后的曲库
             for (d in listOf(false, true)) {
-                render("settings-layout", false, d) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp)) { settingsLayoutSection(LocalNav.current, c) } }
+                render("settings-layout", false, d) { val n = LocalNav.current; val pal = c; LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp)) { settingsLayoutSection(n, pal) } }
             }
             UiPref.libProfile = false
             render("library-off", false, false) { LibraryPage() }
