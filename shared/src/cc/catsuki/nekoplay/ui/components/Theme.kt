@@ -316,7 +316,10 @@ object UiPref {
     }
     fun save() {
         k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putBoolean("sideAutoTouch", autoHideSideTouch).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putBoolean("macTrafficLights", macTrafficLights).putString("homePlugin", homePlugin)
-            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("libProfile", libProfile).putInt("libProfileBg", libProfileBg).putInt("libProfileBlur", libProfileBlur).putInt("libProfileFade", libProfileFade).putInt("libProfileH", libProfileH).putInt("libProfileZoom", libProfileZoom).putInt("libProfileX", libProfileX).putInt("libProfileY", libProfileY).putBoolean("lyricAutoHide", lyricAutoHide)
+            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("libProfile", libProfile).putInt("libProfileBg", libProfileBg)
+            .putInt("libProfileBlur", libProfileBlur).putInt("libProfileFade", libProfileFade).putInt("libProfileH", libProfileH)
+            .putInt("libProfileZoom", libProfileZoom).putInt("libProfileX", libProfileX).putInt("libProfileY", libProfileY)
+            .putBoolean("lyricAutoHide", lyricAutoHide)
             .putInt("vipPos", vipPos).putBoolean("trackNum", trackNum)
             .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }
