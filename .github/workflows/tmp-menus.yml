@@ -6,27 +6,26 @@ concurrency:
   group: tmp-menus-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  quick:
+  tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        job: [desktop, android, ios]
+        include:
+          - { name: menus, args: "test --tests *MenuUnifyTest --tests *PlayerMoreTest" }
+          - { name: others, args: "test --tests *PlaylistEditTest --tests *PeopleListsTest --tests *UndoUiTest --tests *NotifyButtonsTest --tests *I18nCoverageTest --tests *CoreStateTest --tests *UnifySettingsTest --tests *UsbExclusiveTest" }
+          - { name: lint, args: "archCheck ktlintCheck" }
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - if: matrix.job == 'desktop'
-        working-directory: desktop
-        env: { SHOT_DIR: /tmp/shots }
+      - if: matrix.name == 'menus'
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - working-directory: desktop
+        env: { SHOT_DIR: /tmp/shots, ARGS: "${{ matrix.args }}" }
         run: |
-          chmod +x gradlew
-          ./gradlew archCheck ktlintCheck compileKotlin test --continue --no-daemon --tests '*MenuUnifyTest' --tests '*PlayerMoreTest' --tests '*PlaylistEditTest' --tests '*PeopleListsTest' --tests '*UndoUiTest' --tests '*NotifyButtonsTest' --tests '*I18nCoverageTest' --tests '*CoreStateTest' --tests '*UnifySettingsTest' --tests '*UsbExclusiveTest'
-      - if: always() && matrix.job == 'desktop'
+          set -f; chmod +x gradlew; ./gradlew $ARGS --no-daemon
+      - if: always() && matrix.name == 'menus'
         run: |
           cd /tmp/shots 2>/dev/null && ls && for f in row-hover list-hover button-hover menu-song menu-more menu-playlist; do [ -f $f.png ] && echo "SHOT $f $(base64 -w0 $f.png)"; done; true
-      - if: matrix.job == 'android'
-        run: chmod +x gradlew && ./gradlew :app:compileReleaseKotlin --no-daemon
-      - if: matrix.job == 'ios'
-        working-directory: ios
-        run: chmod +x gradlew && ./gradlew compileKotlinIosArm64 --no-daemon

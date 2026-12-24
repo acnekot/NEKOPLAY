@@ -133,7 +133,7 @@ class MenuUnifyTest {
           async subscribePlaylist(id, on) {},
           async deletePlaylist(id) {},
           async updatePlaylist(id) {},
-          async playlistTracks(id) { return [1, 2, 3].map(i => ({ id: id + i, name: '歌' + i, artists: [{ id: 'a', name: '甲' }], duration: 1000 })); },
+          async playlist(id) { return [1, 2, 3].map(i => ({ id: id + i, name: '歌' + i, artists: [{ id: 'a', name: '甲' }], duration: 1000 })); },
         });
     """.trimIndent()
 
@@ -183,6 +183,7 @@ class MenuUnifyTest {
         val out = File(System.getenv("SHOT_DIR") ?: return).apply { mkdirs() }
         onMain {
             TestEnv.init()
+            I18n.set(I18n.ZH_CN)
             val pid = Plugins.importAll(script).id
             PluginStore.accounts.value = mapOf(pid to "me")
             val songs = listOf("风停在海边" to "南岸乐队", "雨后的街角" to "林间", "夜航船" to "白鹭").mapIndexed { i, (a, b) ->

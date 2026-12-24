@@ -106,6 +106,15 @@ enum class Hov { DIM, ROW, FILL, OFF }
     }
 }
 
+/** 自己处理手势、没走 [press] 的按钮用的悬停效果，样子和 [Hov.DIM] 一样 */
+@Composable internal fun Modifier.hoverDim(): Modifier {
+    if (!Plat.isDesktop || AnimStyle.off || !MotionEffects.hoverTint) return this
+    val src = remember { MutableInteractionSource() }
+    val on by src.collectIsHoveredAsState()
+    val a = animateFloatAsState(if (on) .8f else 1f, Motion.quick(), label = "hoverDim")
+    return hoverable(src).graphicsLayer { alpha = a.value }
+}
+
 /**
  * 所有能点的东西都走这里：按下变淡、松手弹回；[onLong] 是长按，电脑上右键等于长按；
  * [hover] 是电脑上鼠标移上去的样子，跟着 设置 → 动效 里的「悬停底色高亮」开关走
