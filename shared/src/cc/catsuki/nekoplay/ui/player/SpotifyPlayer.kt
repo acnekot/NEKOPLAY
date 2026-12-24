@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
@@ -182,7 +181,7 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
             Spacer(Modifier.height(navDp + 32.dp))
         }
         // 迷你播放条：点一下回到第一屏
-        val miniA by animateFloatAsState(if (mini && !nav.lyrics) 1f else 0f, tween(180), label = "spMini")
+        val miniA by animateFloatAsState(if (mini && !nav.lyrics) 1f else 0f, Motion.standard(), label = "spMini")
         if (miniA > 0f) Box(Modifier.zIndex(2f).fillMaxWidth().graphicsLayer { alpha = miniA }) {
             SpMiniBar(t, st, topDp) { scope.launch { scroll.animateScrollTo(0) } }
         }

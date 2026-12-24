@@ -116,7 +116,8 @@ suspend fun updateAllQuiet(ups: List<PluginSubs.Item>): Pair<Int, List<String>> 
                     else T(tr(if (info.update) "新版本新增了这些权限，可以逐项取消：" else "插件需要这些权限，可以逐项取消："), 13, w = 700, lines = 2)
                     known.forEach { id ->
                         val perm = PluginPerms.of(id)!!
-                        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val flip = { v: Boolean -> on = if (v) on + id else on - id }
+                        Row(Modifier.fillMaxWidth().switchRow(id in on, onChange = flip).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     T(tr(perm.label), 14, w = 700)
@@ -125,7 +126,7 @@ suspend fun updateAllQuiet(ups: List<PluginSubs.Item>): Pair<Int, List<String>> 
                                 val extra = if (id == "network") (if (info.hosts.isEmpty()) tr("（任意网站）") else "（${tr("仅")} ${info.hosts.joinToString("、")}）") else ""
                                 T(tr(perm.desc) + extra, 12, p.s, lines = 3, lh = 1.4f)
                             }
-                            NSwitch(id in on) { v -> on = if (v) on + id else on - id }
+                            NSwitch(id in on, flip)
                         }
                     }
                     if (readsData && "network" in info.declared) T(tr("这个插件既能读取你的听歌数据又能联网，可能会把数据发送到它的服务器。"), 12, p.bad, lines = 3, lh = 1.4f, modifier = Modifier.padding(top = 12.dp))

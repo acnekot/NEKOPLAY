@@ -3,6 +3,7 @@ package cc.catsuki.nekoplay.ui.settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -11,18 +12,22 @@ import cc.catsuki.nekoplay.ActionRow
 import cc.catsuki.nekoplay.ChipRow
 import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.Downloads
+import cc.catsuki.nekoplay.EmptyNote
 import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Features
+import cc.catsuki.nekoplay.LOCATE_CLEARANCE
 import cc.catsuki.nekoplay.LocalMusic
 import cc.catsuki.nekoplay.LocalMusicCover
 import cc.catsuki.nekoplay.LocalNav
 import cc.catsuki.nekoplay.LocalRowSubs
+import cc.catsuki.nekoplay.LocateTail
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.Now
 import cc.catsuki.nekoplay.OutlineBtn
 import cc.catsuki.nekoplay.Plat
 import cc.catsuki.nekoplay.PrimaryBar
 import cc.catsuki.nekoplay.Rule
+import cc.catsuki.nekoplay.StatusText
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.Track
@@ -69,7 +74,9 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
     val all = remember(items, scanned) { localAll(if (dlOn) items else emptyList(), if (scanOn) scanned else emptyList()) }
     val dlCount = if (dlOn) items.size else 0
     val scanCount = if (scanOn) all.size - dlCount else 0
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    val ls = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding(bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 // 和歌单详情页一样的头部：左边封面块，右边标题、曲目数、来源
@@ -118,14 +125,14 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
                         } else if (LocalRowSubs.current) T(tr("读取手机媒体库里的歌，同名 .lrc 会当作歌词"), 13, p.s, lines = 2)
                         Spacer(Modifier.height(14.dp))
                         ActionRow {
-                            if (!granted) PrimaryBar("允许读取音乐", NIcons.chevronRight, Modifier.weight(1f)) { ask() }
+                            if (!granted) PrimaryBar("允许读取音乐", NIcons.check, Modifier.weight(1f)) { ask() }
                             else {
                                 if (scanned.isNotEmpty()) { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(scanned, 0) }; Spacer(Modifier.width(10.dp)) }
                                 OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }.onSuccess { nav.toast = "找到 ${LocalMusic.list.value.size} 首" } } }
                             }
                         }
                         Spacer(Modifier.height(12.dp)); Rule()
-                        if (granted && scanned.isEmpty() && !LocalMusic.scanning) T(tr("没有找到本地音乐"), 13, p.s, modifier = Modifier.padding(vertical = 28.dp))
+                        if (granted && scanned.isEmpty() && !LocalMusic.scanning) StatusText("NO TRACKS", Modifier.padding(vertical = 28.dp))
                     }
                 }
                 itemsIndexed(scanned, key = { _, t -> t.id }) { i, t ->
@@ -140,7 +147,7 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
                             Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(all, 0, shuffle = true) }
                         }
                         Spacer(Modifier.height(12.dp)); Rule()
-                        if (all.isEmpty()) T(tr("还没有本地的歌：下载的歌和手机 / 电脑里扫到的歌都会放在这里"), 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
+                        if (all.isEmpty()) EmptyNote("NO TRACKS", "下载歌曲，或到「本机」一栏扫描这台设备里的歌", Modifier.padding(vertical = 28.dp))
                     }
                 }
                 val dlPaths = items.associate { it.track.id to it.path }
@@ -150,5 +157,9 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
                 }
             }
         }
+    }
+    // 三栏的歌都排在各自列表的最后
+    val shown = when (seg) { LocalSeg.DL -> items.map { it.track }; LocalSeg.SCAN -> scanned; else -> all }
+    LocateTail(ls, shown.size, shown.indexOfFirst { it.id == st.current?.id })
     }
 }

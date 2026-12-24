@@ -37,7 +37,8 @@ import kotlinx.coroutines.launch
     val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
     // 从专辑、MV 返回时先显示上次的结果（PageMemo），不再整页回到 LOADING
-    val info by rememberPageData<Artist>("artist:${pg.id}", { e, had -> if (artistGone(e)) gone = true else if (!had) err = e.message; null }) { artistPageFetch(pg.id) }
+    var tries by remember(pg.id) { mutableIntStateOf(0) }
+    val info by rememberPageData<Artist>("artist:${pg.id}", { e, had -> if (artistGone(e)) gone = true else if (!had) err = e.message; null }, tries) { err = null; artistPageFetch(pg.id) }
     val albums = rememberPageData<List<Album>>("artistAlbums:${pg.id}") { SourceApi.artistAlbums(pg.id) }.value ?: emptyList()
     val mvs = rememberPageData<List<Mv>>("artistMvs:${pg.id}") { SourceApi.artistMvs(pg.id) }.value ?: emptyList()
     val login = SourceApi.loggedIn
@@ -56,7 +57,8 @@ import kotlinx.coroutines.launch
     val als = rememberLazyListState()
     LaunchedEffect(filterOn) { if (filterOn && als.firstVisibleItemIndex > 0) als.scrollToItem(0) }
     val p = c
-    LazyColumn(Modifier.fillMaxSize(), als, contentPadding = pagePadding()) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), als, contentPadding = pagePadding(bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 Tag("ARTIST"); Spacer(Modifier.height(12.dp))
@@ -87,8 +89,8 @@ import kotlinx.coroutines.launch
                     Spacer(Modifier.height(12.dp))
                     TrackFilterBar(fq, hitCount, totalCount, pg.searchPlaceholder(), onGlobalSearch = { nav.push(Page.Search) }) { nav.pageFilterQuery = it }
                 }
-                if (err != null) T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
-                if (filtering && hitCount == 0) T("NO MATCH", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
+                if (err != null) LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
+                if (filtering && hitCount == 0) StatusText("NO MATCH", Modifier.padding(vertical = 24.dp))
                 if (hitAlbums.isNotEmpty()) {
                     Spacer(Modifier.height(26.dp))
                     TagRow("ALBUMS", 12.dp) {
@@ -131,10 +133,14 @@ import kotlinx.coroutines.launch
             item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("HOT SONGS", 12.dp) { T("${two(hotRows.size)} 首", 13, p.s, mono = true) } } }
         }
         if (a == null && err == null) item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
+        else if (a != null && hot.isEmpty()) item { StatusText("NO TRACKS", Modifier.padding(vertical = 24.dp)) }
         items(hotRows, key = { i -> rowKey(i, hot[i].id) }) { i ->
             val t = hot[i]
             TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(hot, i) }
         }
+    }
+    val hotIdx = hitHot ?: hot.indices.toList()
+    LocateTail(als, hotIdx.size, hotIdx.indexOfFirst { hot[it].id == st.current?.id })
     }
 }
 
@@ -143,7 +149,8 @@ import kotlinx.coroutines.launch
     val nav = LocalNav.current
     val st by Now.state.collectAsState()
     var err by remember { mutableStateOf<String?>(null) }
-    val data by rememberPageData<Pair<Album, List<Track>>>("album:${pg.id}", { e, had -> if (!had) err = e.message; null }) { SourceApi.album(pg.id) }
+    var tries by remember(pg.id) { mutableIntStateOf(0) }
+    val data by rememberPageData<Pair<Album, List<Track>>>("album:${pg.id}", { e, had -> if (!had) err = e.message; null }, tries) { err = null; SourceApi.album(pg.id) }
     val list = data?.second ?: emptyList()
     val al = data?.first
     val filterOn = nav.pageFilterOn && nav.stack.lastOrNull() == pg
@@ -153,7 +160,8 @@ import kotlinx.coroutines.launch
     val als = rememberLazyListState()
     LaunchedEffect(filterOn) { if (filterOn && als.firstVisibleItemIndex > 0) als.scrollToItem(0) }
     val p = c
-    LazyColumn(Modifier.fillMaxSize(), als, contentPadding = pagePadding()) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), als, contentPadding = pagePadding(bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 Tag("ALBUM"); Spacer(Modifier.height(12.dp))
@@ -183,9 +191,11 @@ import kotlinx.coroutines.launch
                     TrackFilterBar(fq, hitIdx?.size ?: list.size, list.size, pg.searchPlaceholder(), onGlobalSearch = { nav.push(Page.Search) }) { nav.pageFilterQuery = it }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
-                if (err != null) T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
-                else if (data == null) StatusText("LOADING", Modifier.padding(vertical = 24.dp))
-                else if (hitIdx?.isEmpty() == true) T("NO MATCH", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
+                val gap = Modifier.padding(vertical = 24.dp)
+                if (err != null) LoadFail(err, gap) { tries++ }
+                else if (data == null) StatusText("LOADING", gap)
+                else if (list.isEmpty()) StatusText("NO TRACKS", gap)
+                else if (hitIdx?.isEmpty() == true) StatusText("NO MATCH", gap)
             }
         }
         val rows = hitIdx ?: list.indices.toList()
@@ -193,6 +203,9 @@ import kotlinx.coroutines.launch
             val t = list[i]
             TrackRow(t, st.current?.id == t.id, num = i + 1, numDigits = list.size.toString().length, onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) }
         }
+    }
+    val shownIdx = hitIdx ?: list.indices.toList()
+    LocateTail(als, shownIdx.size, shownIdx.indexOfFirst { list[it].id == st.current?.id })
     }
 }
 
@@ -213,7 +226,9 @@ import kotlinx.coroutines.launch
     // 从关注 / 粉丝 / 歌单返回时先显示上次的资料和背景图（PageMemo），后台再刷新，不再整页回到 00 再重新加载图片
     val canEditMe = isMe && ProfileEdit.canEdit(pg.uid)
     var editing by remember(pg.uid) { mutableStateOf(false) }
-    val u by rememberPageData<User>("user:${pg.uid}:$canUser", { e, had -> if (!had) err = e.message; null }, refresh = ProfileEdit.rev) {
+    var tries by remember(pg.uid) { mutableIntStateOf(0) }
+    val u by rememberPageData<User>("user:${pg.uid}:$canUser", { e, had -> if (!had) err = e.message; null }, refresh = ProfileEdit.rev to tries) {
+        err = null
         if (canUser) userPageFetch(pg.uid)
         else User(pg.uid, if (isMe) me.name else pg.name, if (isMe) me.avatar.ifEmpty { null } else null, null, "${src?.name}未提供详细主页信息", 0, 0, 0, 0, false)
     }
@@ -249,7 +264,7 @@ import kotlinx.coroutines.launch
                         if (canEditMe) ProfileEditBtn { editing = true }
                     }
                     if (!u?.signature.isNullOrBlank()) T(u!!.signature, 13, p.s, lines = 3, lh = 1.6f, modifier = Modifier.padding(top = 6.dp))
-                    if (err != null) T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(top = 10.dp))
+                    if (err != null) LoadFail(err, Modifier.padding(top = 10.dp)) { tries++ }
                     if (canUser) {
                         Spacer(Modifier.height(16.dp))
                         Column(Modifier.topLine()) {
@@ -326,7 +341,8 @@ private fun Modifier.drawBehindLines(col: Color, left: Boolean, top: Boolean) = 
     var err by remember(pg.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     fun load() {
-        if (busy || !more) return; busy = true
+        // 出过错就等用户点「重试」，不跟着滚动反复请求
+        if (busy || !more || err != null) return; busy = true
         scope.launch {
             try { val (l, m) = SourceApi.artistAlbumsPage(pg.id, list.size, 60); list = list + l.filter { a -> list.none { it.id == a.id } }; more = m && l.isNotEmpty(); err = null }
             catch (e: Exception) { err = e.message }
@@ -350,7 +366,7 @@ private fun Modifier.drawBehindLines(col: Color, left: Boolean, top: Boolean) = 
             }
         }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            T(when { err != null -> "加载失败：$err"; busy -> "LOADING"; !more -> "END"; else -> "" }, 12, if (err != null) p.bad else p.s, mono = true, ls = .08f, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 16.dp))
+            ListTail(err, busy, list.isEmpty(), more, Modifier.padding(vertical = 16.dp)) { err = null; load() }
         }
     }
 }

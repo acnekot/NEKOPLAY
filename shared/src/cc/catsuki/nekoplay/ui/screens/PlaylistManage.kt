@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,7 +147,7 @@ internal fun PlaylistManageView(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(44.dp).press(.92f, true, onClick = onClose),
+                Modifier.size(44.dp).press(.92f, onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) {
                 NIcon(NIcons.back, 20.dp)
@@ -314,7 +313,7 @@ private fun ManageTrackRow(
 @Composable
 private fun CheckBoxMark(checked: Boolean) {
     val p = c
-    val shape = RoundedCornerShape(4.dp)
+    val shape = themeShape(4.dp)
     Box(
         Modifier
             .size(20.dp)

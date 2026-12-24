@@ -80,7 +80,7 @@ import kotlinx.coroutines.withContext
         item {
             Column {
                 Tag("MIX"); Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.switchRow(MixPlanner.on, MixPlanner.supported) { MixPlanner.enable(it) }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { T(tr("混音过渡"), Fs.HERO, w = 800, lh = 1.3f); T(tr("歌和歌之间像 DJ 一样接上：对齐节拍、交换低音、交叉淡化"), 13, p.s, lines = 2) }
                     if (MixPlanner.supported) NSwitch(MixPlanner.on) { MixPlanner.enable(it) }
                 }
@@ -203,7 +203,7 @@ import kotlinx.coroutines.withContext
             }
             SmallBtn(tr("重置曲线")) { custom(plan.style.copy(curves = null)) }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().switchRow(plan.style.tempo) { custom(plan.style.copy(tempo = it)) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(3.dp, 18.dp).background(MixColors.head)); Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 T(tr("对齐节拍"), 15, p.k, 600)

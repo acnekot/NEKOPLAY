@@ -1,7 +1,6 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -64,7 +63,7 @@ internal fun spSungLines(lines: List<LyricLine>?) = lines.orEmpty().filter { it.
         if (l.isEmpty()) return@Box
         val i by index
         val text = l.getOrNull(i.coerceAtLeast(0))?.text?.takeIf { it.isNotBlank() } ?: "♪"
-        Crossfade(text, animationSpec = tween(260), label = "spLine") { s ->
+        Crossfade(text, animationSpec = Motion.standard(), label = "spLine") { s ->
             Row(Modifier.press { nav.lyrics = true }, verticalAlignment = Alignment.CenterVertically) {
                 T(s, 15, c.k, 700)
             }

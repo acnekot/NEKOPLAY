@@ -152,7 +152,17 @@ import kotlinx.coroutines.launch
                 shown.sortedBy { PluginPerms.risk(it).ordinal }.forEach { pm ->
                     permRev
                     val perm = PluginPerms.of(pm)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // 低风险的自动授予，没有开关
+                    val flip: ((Boolean) -> Unit)? = if (inst == null || perm == null || perm.risk == PluginPerms.Risk.LOW) null else { v ->
+                        PluginPerms.set(id, pm, v); permRev++; Plugins.bump()
+                        if (inst.isSource && pm == "network") { PluginStore.refresh(); Store.refreshAll() }
+                        nav.toast = if (v) "已授予「${perm.label}」" else "已收回「${perm.label}」，插件用到时会被拦截"
+                    }
+                    val granted = inst != null && pm in inst.granted
+                    Row(
+                        Modifier.fillMaxWidth().then(if (flip != null) Modifier.switchRow(granted, onChange = flip) else Modifier).padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 T(perm?.label?.let { tr(it) } ?: pm, 14, w = 700)
@@ -162,15 +172,8 @@ import kotlinx.coroutines.launch
                             val extra = if (pm == "network") (if (hosts.isEmpty()) tr("（任意网站）") else "（${tr("仅")} ${hosts.joinToString("、")}）") else ""
                             T((perm?.desc?.let { tr(it) } ?: tr("本体不认识的权限，不会生效")) + extra, 12, p.s, lines = 3, lh = 1.4f)
                         }
-                        when {
-                            inst == null || perm == null -> {}
-                            perm.risk == PluginPerms.Risk.LOW -> T(tr("自动授予"), 11, p.s)
-                            else -> NSwitch(pm in inst.granted) { v ->
-                                PluginPerms.set(id, pm, v); permRev++; Plugins.bump()
-                                if (inst.isSource && pm == "network") { PluginStore.refresh(); Store.refreshAll() }
-                                nav.toast = if (v) "已授予「${perm.label}」" else "已收回「${perm.label}」，插件用到时会被拦截"
-                            }
-                        }
+                        if (flip != null) NSwitch(granted, flip)
+                        else if (inst != null && perm != null) T(tr("自动授予"), 11, p.s)
                     }
                 }
                 // 配对过的服务器（net.session）：可以单独解除，已有的连接立刻断开

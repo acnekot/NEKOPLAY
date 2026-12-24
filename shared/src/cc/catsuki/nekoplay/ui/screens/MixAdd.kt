@@ -74,8 +74,8 @@ import kotlinx.coroutines.launch
         val list = res ?: recents.take(12)
         when {
             busy -> StatusText("SEARCHING", Modifier.padding(vertical = 12.dp))
-            err != null -> T(err!!, 13, p.bad, lines = 2, modifier = Modifier.padding(vertical = 12.dp))
-            list.isEmpty() -> T(tr(if (res == null) "还没有最近播放，搜一首歌加进来" else "没搜到"), 13, p.s, modifier = Modifier.padding(vertical = 12.dp))
+            err != null -> Column(Modifier.padding(vertical = 12.dp)) { T(err!!, 13, p.bad, lines = 2); SmallBtn("重试") { go() } }
+            list.isEmpty() -> EmptyNote(if (res == null) "EMPTY" else "NO RESULTS", if (res == null) "搜一首歌加进来" else null, Modifier.padding(vertical = 12.dp))
             else -> {
                 StatusText(if (res == null) "RECENT" else "RESULTS", Modifier.padding(top = 8.dp, bottom = 2.dp))
                 list.forEach { t -> AddRow(t) { MixSet.add(t); nav.toast = tr("已加到混音最后：") + t.title } }

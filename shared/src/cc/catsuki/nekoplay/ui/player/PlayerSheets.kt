@@ -133,8 +133,7 @@ import kotlinx.coroutines.launch
                 CommentRow(x, t.id, Modifier.commentEnter(x.id, enterFx), onReply = { replyOf(x) }, onUserOf = userOf, onReplyOf = replyOf) { userOf(x) }
             }
             item {
-                T(when { err != null -> "加载失败：$err"; busy -> "LOADING"; list.isEmpty() -> "NO COMMENTS"; end -> "END"; else -> "" },
-                    12, p.s, mono = true, ls = .08f, lines = 3, modifier = Modifier.padding(vertical = 20.dp))
+                ListTail(err, busy, list.isEmpty(), !end, emptyTag = "NO COMMENTS") { err = null; end = false; more() }
             }
         }
         // 聊天式输入栏：贴在键盘上

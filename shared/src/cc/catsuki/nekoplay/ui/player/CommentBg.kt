@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,7 +69,7 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color = if (dark) coverBg
             var seed by remember { mutableStateOf<Int?>(null) }
             LaunchedEffect(t.cover, Monet.algo) { seed = t.cover?.let { Monet.fromCover(it) } }
             val target = remember(seed, Monet.algo, p.dark) { seed?.let { commentCoverBg(it, p.dark) } } ?: p.sheet
-            val bg by animateColorAsState(target, tween(600), label = "commentBg")
+            val bg by animateColorAsState(target, Motion.timed(600), label = "commentBg")
             CompositionLocalProvider(LocalPal provides commentCoverPal(bg, p.dark), content = content)
         }
         else -> content()

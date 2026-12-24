@@ -3,6 +3,7 @@ package cc.catsuki.nekoplay.ui.settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,10 +20,13 @@ import cc.catsuki.nekoplay.DavMusic
 import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.IconCover
+import cc.catsuki.nekoplay.LOCATE_CLEARANCE
 import cc.catsuki.nekoplay.LinkBtn
 import cc.catsuki.nekoplay.ListRow
+import cc.catsuki.nekoplay.LoadFail
 import cc.catsuki.nekoplay.LocalNav
 import cc.catsuki.nekoplay.LocalRowSubs
+import cc.catsuki.nekoplay.LocateTail
 import cc.catsuki.nekoplay.Mono
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.Now
@@ -47,12 +51,15 @@ import cc.catsuki.nekoplay.rememberFileQuality
     var path by remember { mutableStateOf(DavMusic.root) }
     var list by remember { mutableStateOf<List<DavMusic.Entry>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(path, editing) {
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(path, editing, tries) {
         if (editing) return@LaunchedEffect
         list = null; err = null
         try { list = DavMusic.list(path) } catch (e: Exception) { err = e.message; list = emptyList() }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    val ls = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding(bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 Tag("WEBDAV"); Spacer(Modifier.height(4.dp))
@@ -81,7 +88,7 @@ import cc.catsuki.nekoplay.rememberFileQuality
                 Field("用户名", n, "可以留空") { n = it }
                 Field("密码", pw, "可以留空", secret = true) { pw = it }
                 Spacer(Modifier.height(16.dp))
-                PrimaryBar("保存并打开", NIcons.chevronRight, Modifier.fillMaxWidth()) {
+                PrimaryBar("保存并打开", NIcons.check, Modifier.fillMaxWidth()) {
                     if (!u.trim().startsWith("http")) { nav.toast = "地址要以 http:// 或 https:// 开头"; return@PrimaryBar }
                     DavMusic.save(u, n, pw); path = DavMusic.root; editing = false
                 }
@@ -97,8 +104,8 @@ import cc.catsuki.nekoplay.rememberFileQuality
             val l = list
             when {
                 l == null -> item { StatusText("LOADING") }
-                err != null -> item { T("打不开：$err", 13, p.s, lines = 3) }
-                l.isEmpty() -> item { T("这个文件夹里没有音乐", 13, p.s) }
+                err != null -> item { LoadFail(err) { tries++ } }
+                l.isEmpty() -> item { StatusText("EMPTY") }
                 else -> {
                     val songs = l.filter { !it.dir }.map { DavMusic.trackOf(it) }
                     if (songs.isNotEmpty()) item {
@@ -113,5 +120,8 @@ import cc.catsuki.nekoplay.rememberFileQuality
                 }
             }
         }
+    }
+    val songs = remember(list, editing) { if (editing) emptyList() else list.orEmpty().filter { !it.dir }.map { DavMusic.trackOf(it) } }
+    LocateTail(ls, songs.size, songs.indexOfFirst { it.id == st.current?.id })
     }
 }

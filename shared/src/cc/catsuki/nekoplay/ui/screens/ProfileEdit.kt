@@ -250,7 +250,7 @@ internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () 
     Column(Modifier.fillMaxSize().background(p.page).imePadding()) {
         val ed = editing
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).press(.92f, true) { if (ed != null) editing = null else onClose() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
+            Box(Modifier.size(44.dp).press(.92f) { if (ed != null) editing = null else onClose() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
             Spacer(Modifier.width(4.dp))
             T(tr(ed?.title ?: "编辑资料"), 17, w = 800, modifier = Modifier.weight(1f))
             if (ed != null && ed != PField.GENDER) {
@@ -372,7 +372,7 @@ private fun InfoRow(label: String, onClick: (() -> Unit)?, onCopy: (() -> Unit)?
     val p = c
     val tap = onClick ?: onCopy
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (tap != null) Modifier.press(.98f, true, onClick = tap) else Modifier)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (tap != null) Modifier.press(.98f, onClick = tap) else Modifier)
             .bottomLine().padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

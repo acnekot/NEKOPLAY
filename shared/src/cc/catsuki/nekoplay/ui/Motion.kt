@@ -250,6 +250,8 @@ object Motion {
     fun <T> crossfade(): FiniteAnimationSpec<T> =
         if (AnimStyle.off) snap()
         else AnimStyle.pluginProfile?.crossfade?.spec() ?: tween(crossfadeMs, easing = AnimStyle.activeEasing)
+    /** 上面几档都不合适的时长（背景慢慢换色、旧页面飞快淡出）：[ms] 按「标准」速度写，照样跟着动效速度和「关闭」走 */
+    fun <T> timed(ms: Int): FiniteAnimationSpec<T> = if (AnimStyle.off) snap() else tween((ms / Anim.f).toInt().coerceAtLeast(1))
     fun <T> hero(): FiniteAnimationSpec<T> =
         if (AnimStyle.off) snap()
         else AnimStyle.pluginProfile?.hero?.spec()

@@ -99,7 +99,7 @@ object HomeLayout {
                     }
                 }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 18.dp, p.s) }
                 T(two(i + 1), 13, if (on) p.p else p.s, 700, mono = true, modifier = Modifier.width(32.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).fillMaxHeight().switchRow(on) { HomeLayout.toggle(i) }, verticalArrangement = Arrangement.Center) {
                     T(HomeLayout.label(id), 16, if (on) p.k else p.s, 700, lines = 2)
                     if (!HomeLayout.availableNow(id)) T("当前首页来源没有这个，不显示", 11, p.s)
                     else if (HomeLayout.pairOf(id) != null) T("并排 · 各占一半", 11, p.s, mono = true)

@@ -35,7 +35,8 @@ fun usbExclusiveSheet(nav: Nav) {
     val st = UsbExclusive.status
     val old = st.state == UsbExclusive.State.OLD_SYSTEM
     Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE)) {
-        Row(Modifier.fillMaxWidth().background(p.l1).padding(start = 16.dp, end = 6.dp).heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+        val row = Modifier.fillMaxWidth().switchRow(UsbExclusive.on, !old) { UsbExclusive.set(it) }
+        Row(row.background(p.l1).padding(start = 16.dp, end = 6.dp).heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
             T(tr("启用 USB 硬件独占"), Fs.TITLE, if (old) p.s else p.k, 700, modifier = Modifier.weight(1f))
             Box(Modifier.graphicsLayer { alpha = if (old) .45f else 1f }) { NSwitch(UsbExclusive.on && !old) { if (!old) UsbExclusive.set(it) } }
         }

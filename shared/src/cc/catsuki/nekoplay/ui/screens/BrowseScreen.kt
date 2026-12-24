@@ -6,7 +6,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -32,7 +33,9 @@ import kotlinx.coroutines.launch
 @Composable fun PlaylistsPage(pg: Page.Playlists) {
     val nav = LocalNav.current
     var err by remember { mutableStateOf<String?>(null) }
-    val list by produceState<List<Playlist>?>(null, pg) {
+    var tries by remember { mutableIntStateOf(0) }
+    val list by produceState<List<Playlist>?>(null, pg, tries) {
+        value = null; err = null
         try { value = when (pg.kind) { "simi" -> SourceApi.simiPlaylists(pg.arg); else -> loadPlaylists(pg.kind, pg.arg) } } catch (e: Exception) { err = e.message; value = emptyList() }
     }
     val p = c
@@ -42,7 +45,7 @@ import kotlinx.coroutines.launch
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) { T(pg.title, Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f)); T("${two(list?.size ?: 0)} 个", 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
                 Spacer(Modifier.height(10.dp)); Rule()
-                when { err != null -> T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
+                when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
                     list == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     list!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
@@ -94,7 +97,7 @@ import kotlinx.coroutines.launch
                 nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover))
             }
         }
-        item { T(when { err != null -> "加载失败：$err"; busy -> "LOADING"; !more -> "END"; else -> "" }, 12, p.s, mono = true, ls = .08f, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 20.dp)) }
+        item { ListTail(err, busy, list.isEmpty(), more) { err = null; more = true; load() } }
     }
 }
 
@@ -134,7 +137,7 @@ import kotlinx.coroutines.launch
                 nav.push(Page.Album(al.id, al.name, al.pic))
             }
         }
-        item { T(when { err != null -> "加载失败：$err"; busy -> "LOADING"; !more -> "END"; else -> "" }, 12, p.s, mono = true, ls = .08f, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 20.dp)) }
+        item { ListTail(err, busy, list.isEmpty(), more) { err = null; more = true; load() } }
     }
 }
 
@@ -143,14 +146,15 @@ import kotlinx.coroutines.launch
     val nav = LocalNav.current
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
-    val dates by produceState<List<String>?>(null) { try { value = SourceApi.historyDates() } catch (e: Exception) { err = e.message; value = emptyList() } }
+    var tries by remember { mutableIntStateOf(0) }
+    val dates by produceState<List<String>?>(null, tries) { value = null; err = null; try { value = SourceApi.historyDates() } catch (e: Exception) { err = e.message; value = emptyList() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("HISTORY"); Spacer(Modifier.height(4.dp))
                 T("历史日推", Fs.HERO, w = 800, lh = 1.3f); T("仅保留当前音源支持的最近几天每日推荐", 13, p.s)
                 Spacer(Modifier.height(12.dp)); Rule()
-                when { err != null -> T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
+                when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
                     dates == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     dates!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
@@ -175,8 +179,9 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val nav = LocalNav.current
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
-    val albums by produceState<List<Album>?>(null, pg) { if (pg.kind == "album") try { value = SourceApi.subAlbums() } catch (e: Exception) { err = e.message; value = emptyList() } }
-    val artists by produceState<List<Artist>?>(null, pg) { if (pg.kind != "album") try { value = SourceApi.subArtists() } catch (e: Exception) { err = e.message; value = emptyList() } }
+    var tries by remember { mutableIntStateOf(0) }
+    val albums by produceState<List<Album>?>(null, pg, tries) { value = null; if (pg.kind == "album") try { err = null; value = SourceApi.subAlbums() } catch (e: Exception) { err = e.message; value = emptyList() } }
+    val artists by produceState<List<Artist>?>(null, pg, tries) { value = null; if (pg.kind != "album") try { err = null; value = SourceApi.subArtists() } catch (e: Exception) { err = e.message; value = emptyList() } }
     val n = if (pg.kind == "album") albums?.size else artists?.size
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
@@ -184,7 +189,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 Tag(if (pg.kind == "album") "ALBUMS" else "ARTISTS"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) { T(if (pg.kind == "album") "收藏的专辑" else "关注的歌手", Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f)); T("${two(n ?: 0)} 个", 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
                 Spacer(Modifier.height(10.dp)); Rule()
-                when { err != null -> T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
+                when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
                     n == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     n == 0 -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
@@ -211,11 +216,14 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val p = c
     var sel by remember { mutableIntStateOf(0) }
     var err by remember(sel) { mutableStateOf<String?>(null) }
-    val data by produceState<List<Pair<Track, Int>>?>(null, pg, sel) {
-        value = null
+    var tries by remember { mutableIntStateOf(0) }
+    val data by produceState<List<Pair<Track, Int>>?>(null, pg, sel, tries) {
+        value = null; err = null
         try { value = SourceApi.playRecord(pg.uid, sel == 0) } catch (e: Exception) { err = e.message; value = emptyList() } }
     val list = data?.map { it.first } ?: emptyList()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    val ls = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding(bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 Tag("RANKING"); Spacer(Modifier.height(4.dp))
@@ -224,7 +232,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 Spacer(Modifier.height(12.dp))
                 ActionRow { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) } }
                 Spacer(Modifier.height(12.dp)); Rule()
-                when { err != null -> T("加载失败：$err（对方可能隐藏了排行）", 13, p.bad, lines = 3, modifier = Modifier.padding(vertical = 24.dp))
+                when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp), "（对方可能隐藏了排行）") { tries++ }
                     data == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     data!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }
@@ -235,6 +243,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 Box(Modifier.weight(1f)) { TrackRow(t, st.current?.id == t.id, "$n 次", onLong = { trackActions(nav, t) }) { Ctl.playList(list, i) } }
             }
         }
+    }
+    LocateTail(ls, list.size, list.indexOfFirst { it.id == st.current?.id })
     }
 }
 
@@ -255,8 +265,9 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val p = c
     var sel by remember { mutableIntStateOf(0) }
     var err by remember(sel) { mutableStateOf<String?>(null) }
-    val list by produceState<List<Mv>?>(null, sel) {
-        value = null
+    var tries by remember { mutableIntStateOf(0) }
+    val list by produceState<List<Mv>?>(null, sel, tries) {
+        value = null; err = null
         try { value = if (sel == 0) SourceApi.recMvs() else SourceApi.topMvs() } catch (e: Exception) { err = e.message; value = emptyList() } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
@@ -264,8 +275,9 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 Tag("MUSIC VIDEO"); Spacer(Modifier.height(4.dp)); T(tr("MV 精选"), Fs.HERO, w = 800, lh = 1.3f)
                 Spacer(Modifier.height(12.dp)); ChipRow(listOf("推荐", "排行榜").map { tr(it) }, sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
-                when { err != null -> T(trKnown("加载失败：$err"), 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(top = 20.dp))
-                    list == null -> StatusText("LOADING", Modifier.padding(top = 20.dp)) }
+                when { err != null -> LoadFail(err, Modifier.padding(top = 20.dp)) { tries++ }
+                    list == null -> StatusText("LOADING", Modifier.padding(top = 20.dp))
+                    list!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(top = 20.dp)) }
             }
         }
         items(list ?: emptyList(), key = { "m" + it.id }, contentType = { "mv" }) { mv -> MvCard(mv) { nav.push(Page.Mv(mv.id, mv.name, mv.artist)) } }
@@ -280,27 +292,54 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     var playing by remember { mutableStateOf(false) }
     var pos by remember { mutableLongStateOf(0L) }
     var dur by remember { mutableLongStateOf(0L) }
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val shown = drag?.let { (it * dur).toLong() } ?: pos
+    var tries by remember { mutableIntStateOf(0) }
     val ctl = remember { VideoControl() }
-    LaunchedEffect(pg.id) {
+    LaunchedEffect(pg.id, tries) {
         if (Engine.isPlaying) Engine.pause()
+        err = null
         try { url = SourceApi.mvUrl(pg.id) } catch (e: Exception) { err = e.message }
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().aspectRatio(16 / 9f).background(Color.Black).press { ctl.toggle() }, contentAlignment = Alignment.Center) {
             Plat.impl.VideoPlayer(url, Modifier.matchParentSize(), { pl, ps, d, e -> playing = pl; pos = ps; dur = d; if (e != null) err = e }, ctl)
-            if (err != null) T(err!!, 13, Color.White, lines = 3, modifier = Modifier.padding(18.dp))
+            if (err != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                T(err!!, 13, Color.White, lines = 3, modifier = Modifier.padding(18.dp))
+                SmallBtn("重试", color = Color.White) { url = null; tries++ }
+            }
             else if (!playing) NIcon(NIcons.play, 40.dp, Color.White)
         }
-        // 进度：点按跳转
+        // 进度：能点能拖，松手才跳；拖动时下面的时间跟着手指走
         Box(Modifier.fillMaxWidth().height(20.dp).pointerInput(dur) {
-            detectTapGestures { o -> if (dur > 0) ctl.seek((o.x / size.width * dur).toLong()) }
+            if (dur <= 0) return@pointerInput
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                fun at(x: Float) = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                var to = at(down.position.x)
+                drag = to; down.consume()
+                var up = false
+                try {
+                    while (true) {
+                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!ch.pressed) { up = true; ch.consume(); break }
+                        to = at(ch.position.x); drag = to; ch.consume()
+                    }
+                } finally { drag = null }
+                if (up) { pos = (to * dur).toLong(); ctl.seek(pos) }
+            }
         }.drawBehind {
             val y = size.height / 2
+            val pos = shown
             drawRect(p.l3, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()))
             if (dur > 0) drawRect(p.p, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width * pos / dur, 4.dp.toPx()))
+            if (dur > 0 && drag != null) {
+                val s = 12.dp.toPx()
+                drawRect(p.p, androidx.compose.ui.geometry.Offset(size.width * pos / dur - s / 2, y - s / 2), androidx.compose.ui.geometry.Size(s, s))
+            }
         })
         Column(Modifier.padding(horizontal = 18.dp)) {
-            Row { T(fmt(pos), 12, p.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(dur), 12, p.s, mono = true) }
+            Row { T(fmt(shown), 12, p.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(dur), 12, p.s, mono = true) }
             Spacer(Modifier.height(14.dp)); Tag("MV"); Spacer(Modifier.height(8.dp))
             T(pg.name, Fs.PAGE, w = 800, lines = 3, lh = 1.25f); T(pg.artist, 15, p.s)
             Spacer(Modifier.height(16.dp))
@@ -335,7 +374,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             }
         }
         items(list, key = { "r" + it.id }) { r -> ProfileRow({ Cover(r.pic, 56.dp, r.name) }, r.name, "${two(r.count)} 期 · ${r.desc}") { nav.push(Page.Detail("radio", r.id, r.name, r.pic)) } }
-        item { T(when { err != null -> "加载失败：$err"; busy -> "LOADING"; !more -> "END"; else -> "" }, 12, p.s, mono = true, ls = .08f, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 20.dp)) }
+        item { ListTail(err, busy, list.isEmpty(), more) { err = null; more = true; load() } }
     }
 }
 

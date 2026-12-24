@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -69,6 +68,7 @@ import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.nb
 import cc.catsuki.nekoplay.press
+import cc.catsuki.nekoplay.themeShape
 import cc.catsuki.nekoplay.tr
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
@@ -293,7 +293,7 @@ internal fun PlaceholderBar(width: Dp, height: Dp, alpha: Float) {
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(2.dp)))
+        Box(Modifier.size(8.dp).background(color, themeShape(2.dp)))
         Spacer(Modifier.width(6.dp))
         T(label, 12, c.s)
     }
@@ -328,7 +328,7 @@ private fun StorageCard(
             Box(
                 Modifier
                     .press(.95f, true, onClick = onAction)
-                    .background(if (primaryAction) p.p else Color.Transparent, RoundedCornerShape(16.dp))
+                    .background(if (primaryAction) p.p else Color.Transparent, themeShape(16.dp))
                     .then(if (primaryAction) Modifier else Modifier.nb(1.dp, p.s))
                     .padding(horizontal = 16.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.ActRow
 import cc.catsuki.nekoplay.CrashLog
 import cc.catsuki.nekoplay.Debug
 import cc.catsuki.nekoplay.DevInfo
@@ -36,6 +37,7 @@ import cc.catsuki.nekoplay.Page
 import cc.catsuki.nekoplay.Plat
 import cc.catsuki.nekoplay.Plugins
 import cc.catsuki.nekoplay.Rule
+import cc.catsuki.nekoplay.StatusText
 import cc.catsuki.nekoplay.SwitchRow
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
@@ -83,10 +85,10 @@ import kotlinx.coroutines.withContext
             }
         }
         item { Group("TOOLS") }
-        item { NavRow("复制诊断信息", "把这一页的内容复制成纯文字，方便贴到 issue 里", null) { copy(DevInfo.report(), tr("诊断信息")) } }
-        if (saver != null) item { NavRow("导出诊断信息", "保存成文本文件", null) { saver("nekoplay-diag.txt", DevInfo.report().encodeToByteArray()) } }
+        item { ActRow("复制诊断信息", "把这一页的内容复制成纯文字，方便贴到 issue 里", null, "复制") { copy(DevInfo.report(), tr("诊断信息")) } }
+        if (saver != null) item { ActRow("导出诊断信息", "保存成文本文件", null, "导出") { saver("nekoplay-diag.txt", DevInfo.report().encodeToByteArray()) } }
         item {
-            NavRow("重新加载插件", "关掉所有插件进程，重新读取插件目录", "${plugins.size}") {
+            ActRow("重新加载插件", "关掉所有插件进程，重新读取插件目录", "${plugins.size}", "重新加载") {
                 scope.launch {
                     val n = withContext(Dispatchers.IO) { Plugins.list.value.forEach { it.close() }; Plugins.load(); Plugins.list.value.size }
                     nav.toast = tr("已重新加载插件：") + n
@@ -99,14 +101,14 @@ import kotlinx.coroutines.withContext
         item { Group("SWITCHES") }
         item { SwitchRow("调试模式", "出错时显示接口的真实返回（状态码、内容开头），并记录最近的请求", Debug.on) { Debug.set(it) } }
         if (Debug.on) item { NavRow("请求记录", "最近的接口请求和返回内容", "${reqs.size}") { nav.push(Page.DebugLog) } }
-        if (reqs.isNotEmpty()) item { NavRow("清空请求记录", "插件的出错次数也会跟着清零", null) { Debug.reqs.value = emptyList(); nav.toast = tr("已清空请求记录") } }
+        if (reqs.isNotEmpty()) item { ActRow("清空请求记录", "插件的出错次数也会跟着清零", null, "清空", danger = true) { Debug.reqs.value = emptyList(); nav.toast = tr("已清空请求记录") } }
 
         infoGroup("BUILD", build, copy)
         infoGroup("DEVICE", device, copy)
         infoGroup("PLAYER", player, copy)
 
         item { Group("PLUGINS") }
-        if (plugRows.isEmpty()) item { T(tr("没有安装插件"), 13, c.s, modifier = Modifier.padding(vertical = 10.dp)) }
+        if (plugRows.isEmpty()) item { StatusText("EMPTY", Modifier.padding(vertical = 10.dp)) }
         items(plugRows, key = { "plug" + it.id }) { r -> PluginLine(r, copy) }
         if (!Debug.on && plugRows.isNotEmpty()) item {
             if (LocalRowSubs.current) T(tr("打开调试模式后才会记录插件的出错次数"), 12, c.s, lines = 2, modifier = Modifier.padding(top = 8.dp))
@@ -114,7 +116,7 @@ import kotlinx.coroutines.withContext
 
         item { Group("EXIT") }
         item {
-            NavRow("关闭开发者选项", "收起这个入口；在关于页连点版本号可以再打开", null) {
+            ActRow("关闭开发者选项", "收起这个入口；在关于页连点版本号可以再打开", null, "关闭") {
                 Debug.saveDev(false); nav.back(); nav.toast = tr("已关闭开发者选项")
             }
         }

@@ -93,7 +93,7 @@ private val recCache = HashMap<String, List<Playlist>>()
                     T(pl?.name ?: "LOADING", 14, w = 700, lines = 3, lh = 1.25f)
                 }
                 Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
-                LinkBtn("全部推荐", 13) { nav.push(Page.Playlists("rec", "", "推荐歌单")) }
+                LinkBtn("全部", 13) { nav.push(Page.Playlists("rec", "", "推荐歌单")) }
             }
             "collections" -> {
                 Tag("COLLECTIONS"); Spacer(Modifier.height(10.dp))
@@ -138,8 +138,13 @@ private val recCache = HashMap<String, List<Playlist>>()
             "stats" -> {
                 val liked = pls.firstOrNull { it.liked }
                 Tag("STATS"); Spacer(Modifier.height(8.dp))
-                listOf("我喜欢" to (liked?.count ?: 0), "歌单" to pls.count { !it.liked }, "最近播放" to rec.size, "每日推荐" to daily.size).forEach { (k, v) ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) { T(k, 13, p.s, modifier = Modifier.weight(1f)); T(two(v), 13, w = 700, mono = true) }
+                val go = statLinks(nav, liked, daily)
+                listOf("我喜欢" to (liked?.count ?: 0), "歌单" to pls.count { !it.liked }, "最近播放" to rec.size, "每日推荐" to daily.size).forEachIndexed { i, (k, v) ->
+                    val open = go[i]
+                    Row(Modifier.fillMaxWidth().then(if (open != null) Modifier.press(onClick = open) else Modifier).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        T(tr(k), 13, p.s, modifier = Modifier.weight(1f)); T(two(v), 13, w = 700, mono = true)
+                        if (open != null) { Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 12.dp, p.s) }
+                    }
                 }
             }
         }

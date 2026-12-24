@@ -13,6 +13,7 @@ import cc.catsuki.nekoplay.CdLib
 import cc.catsuki.nekoplay.ChipRow
 import cc.catsuki.nekoplay.Cover
 import cc.catsuki.nekoplay.Ctl
+import cc.catsuki.nekoplay.EmptyNote
 import cc.catsuki.nekoplay.IconCover
 import cc.catsuki.nekoplay.LocalNav
 import cc.catsuki.nekoplay.NIcons
@@ -92,12 +93,8 @@ private fun mmss(ms: Long): String { val s = ms / 1000; return "${s / 60}:${(s %
                     }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
-                val empty = when {
-                    drives.isEmpty() -> tr("没有找到光驱")
-                    disc == null -> tr("光驱里没有音乐 CD，放进去后会自动显示")
-                    else -> null
-                }
-                if (empty != null) T(empty, 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
+                if (drives.isEmpty()) EmptyNote("NO DRIVE", "接上光驱后会自动显示", Modifier.padding(vertical = 28.dp))
+                else if (disc == null) EmptyNote("NO DISC", "放进音乐 CD 后会自动显示", Modifier.padding(vertical = 28.dp))
             }
         }
         if (disc != null) itemsIndexed(disc.tracks, key = { _, t -> t.id }) { i, t ->

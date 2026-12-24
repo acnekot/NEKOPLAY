@@ -81,7 +81,7 @@ import org.json.JSONObject
                 SwitchRow("包含账号登录", "恢复后免重新登录；若未设置加密口令，凭证将以明文存放在网盘", Backup.withLogin) { Backup.withLogin = it; Backup.save() }
                 Spacer(Modifier.height(14.dp))
                 ActionRow {
-                    PrimaryBar(if (busy) "处理中…" else "备份到网盘", NIcons.chevronRight, Modifier.weight(1f)) {
+                    PrimaryBar(if (busy) "处理中…" else "备份到网盘", NIcons.cloud, Modifier.weight(1f)) {
                         if (busy) return@PrimaryBar; busy = true
                         scope.launch { runCatching { Backup.upload() }.onSuccess { nav.toast = if (Backup.cryptPass.isNotBlank()) "已加密备份" else "已备份" }.onFailure { nav.toast = "备份失败：${it.message}" }; busy = false }
                     }

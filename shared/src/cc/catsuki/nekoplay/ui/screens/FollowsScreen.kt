@@ -103,8 +103,7 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
             }
         }
         item {
-            val tail = when { err != null -> tr("加载失败") + "：$err"; busy -> "LOADING"; list.isEmpty() -> "EMPTY"; !more -> "END"; else -> "" }
-            T(tail, 12, if (err != null) p.bad else p.s, mono = true, ls = .08f, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 20.dp))
+            ListTail(err, busy, list.isEmpty(), more) { err = null; more = true; load() }
         }
     }
 }
@@ -118,7 +117,9 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
     var err by remember(pg) { mutableStateOf<String?>(null) }
     val can = remember(pg.arg, Plugins.rev) { Plugins.ofOrNull(pg.arg)?.let { it.caps.isEmpty() || it.has("userPlaylists") } ?: true }
     val onFail = { e: Exception, had: Boolean -> if (had) null else if (isMe) Store.playlists.value else { err = e.message; emptyList<Playlist>() } }
-    val pls by rememberPageData<List<Playlist>>(userPlsKey(pg.arg, can), onFail) {
+    var tries by remember(pg) { mutableIntStateOf(0) }
+    val pls by rememberPageData<List<Playlist>>(userPlsKey(pg.arg, can), onFail, tries) {
+        err = null
         if (can) userPlsFetch(pg.arg) else if (isMe) Store.playlists.value else emptyList()
     }
     val liked = pls?.firstOrNull { it.liked }
@@ -139,7 +140,7 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
                     T(tr("${two(pls?.size ?: 0)} 个"), 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 Spacer(Modifier.height(10.dp)); Rule()
-                when { err != null -> T(tr("加载失败") + "：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
+                when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
                     pls == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     pls!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
             }

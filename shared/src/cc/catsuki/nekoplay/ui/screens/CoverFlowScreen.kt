@@ -162,9 +162,8 @@ import kotlin.math.roundToInt
             if (ls) { Box(Modifier.size(32.dp).press { nav.back() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 18.dp) }; Spacer(Modifier.width(6.dp)) }
             listOf("全部", "专辑", "歌单", "最近").forEachIndexed { idx, label ->
                 val on = filter == idx
-                Box(Modifier.padding(end = 6.dp).press { filter = idx; expandedKey = null; snapJob?.cancel(); targetIdx = 0; scope.launch { pos.snapTo(0f) } }
-                    .background(if (on) p.p else p.k.copy(alpha = 0.08f)).padding(horizontal = if (ls) 10.dp else 12.dp, vertical = if (ls) 3.dp else 5.dp)) {
-                    T(label, if (ls) 11 else 12, if (on) Color.White else p.k, 700)
+                ChipBtn(label, on, Modifier.padding(end = 6.dp)) {
+                    if (!on) { filter = idx; expandedKey = null; snapJob?.cancel(); targetIdx = 0; scope.launch { pos.snapTo(0f) } }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -177,7 +176,7 @@ import kotlin.math.roundToInt
 
         if (items.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                T("还没有可展示的封面，先播放几首歌或收藏专辑吧", 14, p.s)
+                EmptyNote("EMPTY", "播放几首歌或收藏专辑后，封面会出现在这里")
             }
             return@Column
         }

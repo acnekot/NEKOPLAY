@@ -57,7 +57,7 @@ import kotlin.math.roundToInt
         item {
             Column {
                 Tag("MIX"); Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.switchRow(MixPlanner.on, MixPlanner.supported) { MixPlanner.enable(it) }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         T(tr("歌单混音"), Fs.HERO, w = 800, lh = 1.3f)
                         T(tr("整个播放列表按顺序像 DJ 一样一首接一首：每两首之间一段过渡，点开可以单独调"), 13, p.s, lines = 2)
