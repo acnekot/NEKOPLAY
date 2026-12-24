@@ -1,0 +1,24 @@
+name: undo-shots（临时出图）
+on:
+  push:
+    branches: [claude/unify-undo-confirm-4dv224]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk >/dev/null
+      - name: test
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots" }
+        run: |
+          chmod +x gradlew
+          ./gradlew archCheck ktlintCheck --continue --no-daemon || echo LINTFAIL
+          ./gradlew test --continue --no-daemon --tests '*Undo*Test' --tests '*PlaylistTrashTest' --tests '*PlaylistEditTest' --tests '*I18nCoverageTest' --tests '*FmPageTest' --tests '*MixSetTest'
+      - name: dump
+        if: always()
+        run: |
+          cd shots || exit 0
+          ls -la; tar cf - undo-*.png | base64 -w 20000 | sed 's/^/@@B64 /'
