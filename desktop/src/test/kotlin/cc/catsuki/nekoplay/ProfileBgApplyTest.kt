@@ -59,9 +59,12 @@ class ProfileBgApplyTest {
     @Test fun appliesOutsideAndAfterRestart() {
         TestEnv.init()
         val shots = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
-        val imgs = mapOf("/av.png" to solid(0xFF808080.toInt(), 200, 200), "/bg.png" to solid(0xFFE0402A.toInt()), "/bg2.png" to halves())
+        val imgs = mapOf("/av.png" to solid(0xFF808080.toInt(), 200, 200), "/bg.png" to solid(0xFFE0402A.toInt()))
         val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/") { ex -> val b = imgs[ex.requestURI.path] ?: imgs["/bg.png"]!!; ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) } }
+            createContext("/") { ex ->
+                val b = imgs[ex.requestURI.path] ?: imgs["/bg.png"]!!
+                ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) }
+            }
             start()
         }
         SingletonImageLoader.setUnsafe { ctx -> ImageLoader.Builder(ctx).components { add(OkHttpNetworkFetcherFactory()) }.build() }
@@ -153,7 +156,10 @@ class ProfileBgApplyTest {
         val shots = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
         val split = halves()
         val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/") { ex -> val b = if (ex.requestURI.path == "/bg.png") split else solid(0xFF808080.toInt(), 200, 200); ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) } }
+            createContext("/") { ex ->
+                val b = if (ex.requestURI.path == "/bg.png") split else solid(0xFF808080.toInt(), 200, 200)
+                ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) }
+            }
             start()
         }
         SingletonImageLoader.setUnsafe { ctx -> ImageLoader.Builder(ctx).components { add(OkHttpNetworkFetcherFactory()) }.build() }
@@ -221,7 +227,6 @@ class ProfileBgApplyTest {
             } finally { sc.close() }
             UiPref.libProfileZoom = 100; UiPref.libProfileX = 0
             UiPref.load()
-            println("PBG restart zoom=${UiPref.libProfileZoom} x=${UiPref.libProfileX}")
             which = 0
             val sc2 = scene()
             val g2 = try { sc2.settle("t6-library-restart"); lastGreen } finally { sc2.close() }

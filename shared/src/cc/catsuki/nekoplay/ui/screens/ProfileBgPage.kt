@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -36,17 +37,19 @@ internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
 /**
  * 设置 → 布局 → 个人资料背景：顶上是和曲库一样的实时预览（能直接拖动图片定位、双指或滚轮缩放），
  * 下面是来源、模糊、渐变区域、横幅高度、图片缩放、水平 / 垂直位置和重置。
- * 改动立刻作用到曲库顶上的资料和「我的主页」，停手 300ms 后存一次。
+ * 改动立刻作用到曲库顶上的资料和「我的主页」，停手 300ms 后存一次，离开这一页时再存一次（拖完马上返回也不丢）。
+ * 打开时顺手刷新一次自己的主页资料：在官方 App 里换了主页背景图时，预览、曲库和「我的主页」一起换成新图。
  */
 @Composable fun ProfileBgPage() {
     val nav = LocalNav.current
     val p = c
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { ProfileBg.load() } }
-    // 拖动、滑动时不每次都写盘，停手再存
+    // 拖动、滑动时不每次都写盘，停手再存；停手不到 300ms 就返回时，离开页面那一刻补存
     LaunchedEffect(UiPref.libProfileBlur, UiPref.libProfileFade, UiPref.libProfileH, UiPref.libProfileZoom, UiPref.libProfileX, UiPref.libProfileY) {
         delay(300); UiPref.save()
     }
+    DisposableEffect(Unit) { onDispose { UiPref.save() } }
     val pick = Plat.impl.imagePicker { bytes ->
         scope.launch {
             runCatching { ProfileBg.set(bytes) }
@@ -55,7 +58,12 @@ internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
         }
     }
     val me = Store.profile.value
-    val home = me?.let { PageMemo.peek<User>("user:${it.uid}:true")?.bg ?: PageMemo.peek<User>("user:${it.uid}:false")?.bg }
+    // 和曲库、「我的主页」读同一份资料缓存；打开时刷新一次，拿到新的主页图三处一起换
+    val canUser = me != null && Plugins.ofOrNull(me.uid).let { it != null && (it.caps.isEmpty() || it.has("user")) }
+    LaunchedEffect(me?.uid, canUser) {
+        if (me != null && canUser) runCatching { userPageFetch(me.uid) }.onSuccess { PageMemo.put("user:${me.uid}:true", it) }
+    }
+    val home = me?.let { PageMemo.watch<User>("user:${it.uid}:$canUser")?.bg }
     val shown = ProfileBg.pick(home)
     val on = UiPref.libProfileBg != 2
     LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 28.dp)) {
