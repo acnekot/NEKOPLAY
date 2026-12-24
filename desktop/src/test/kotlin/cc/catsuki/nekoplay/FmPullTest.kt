@@ -17,6 +17,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** 私人 FM：按住顶部返回栏往下拉退出。手机和宽窗口都把整个界面跑起来，真的按、拖、松手（设了 SHOT_DIR 时存图） */
@@ -26,6 +27,8 @@ class FmPullTest {
 
     @BeforeTest fun setUp() {
         TestEnv.init(); Screen.wide = false; Look.style = 1
+        // 别的测试留下的崩溃记录会在第一次开界面时弹一次「上次意外退出了」，盖在页面上先吃掉一次返回
+        CrashLog.markSeen(); PlayerBus.openSeq.value = 0
         Engine.state.value = PlayState(queue = (1..4).map { Track("pull$it", "夜航船 $it", "白鹭", "专辑", 186_000, null) }, index = 1, playing = true, fm = true)
     }
 
@@ -117,6 +120,7 @@ class FmPullTest {
         val bar = Offset(200f, 80f)
         nav.push(Page.Settings); nav.push(Page.Fm); run(600)
         drag(bar, bar + Offset(0f, 300f))
+        assertNull(nav.sheet, "上面盖着别的面板：${nav.sheet?.title}")
         nav.back(); run(300); drop(bar + Offset(0f, 300f))
         assertEquals(listOf<Page>(Page.Settings), nav.stack.toList())
     }
