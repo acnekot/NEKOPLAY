@@ -236,4 +236,86 @@ class ProfileBgApplyTest {
             UiPref.libProfileZoom = 100; UiPref.libProfileX = 0; UiPref.libProfileBg = 0; UiPref.save()
         }
     }
+
+    /**
+     * 曲库常驻不重建（手机和电脑都是）：主页图在别处换了（官方 App 里改了背景），
+     * 进「我的主页」或这一页拿到新图后，回到曲库也要换成新图，不能一直停在启动时那张。
+     */
+    @Test fun residentLibraryFollowsNewHomeImage() {
+        TestEnv.init()
+        val shots = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
+        val red = solid(0xFFE0402A.toInt()); val green = solid(0xFF20C040.toInt())
+        val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex ->
+                val path = ex.requestURI.path
+                val b = when (path) { "/red.png" -> red; "/green.png" -> green; else -> solid(0xFF808080.toInt(), 200, 200) }
+                ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) }
+            }
+            start()
+        }
+        SingletonImageLoader.setUnsafe { ctx -> ImageLoader.Builder(ctx).components { add(OkHttpNetworkFetcherFactory()) }.build() }
+        val base = "http://127.0.0.1:${srv.address.port}"
+        val s = kotlinx.coroutines.runBlocking {
+            Plugins.importAll(
+                """
+                // @id _pbgres
+                // @name 测试音源
+                // @type source
+                // @version 1.0.0
+                // @api 4
+                const B = '$base';
+                let n = 0;
+                nk.register({
+                  search() { return []; }, stream() { return null; },
+                  loginQr() { return null; }, loginCheck() { return null; },
+                  account() { return { uid: '1', name: '测试用户', avatar: B + '/av.png' }; },
+                  user(id) { n++; return { uid: id, name: '测试用户', avatar: B + '/av.png', bg: B + (n == 1 ? '/red.png' : '/green.png'), signature: '', level: 1, follows: 1, fans: 1 }; },
+                });
+                """.trimIndent(),
+            ).also { it.start() }
+        }
+        val keepProf = Store.profile.value
+        val keepAcc = PluginStore.accounts.value
+        val uid = Plugins.wrap(s.id, "1")
+        var which by mutableIntStateOf(0)
+        val nav = Nav()
+        // 和应用里一样：曲库一直在，子页面盖在上面
+        val sc = ImageComposeScene(824, 1784, Density(2f)) {
+            NekoTheme {
+                CompositionLocalProvider(LocalNav provides nav) {
+                    Box(Modifier.fillMaxSize().background(c.page)) {
+                        LibraryPage()
+                        if (which != 0) Box(Modifier.fillMaxSize().background(c.page)) { if (which == 1) ProfileBgPage() else UserPage(Page.User(uid, "测试用户")) }
+                    }
+                }
+            }
+        }
+        var t = 0L
+        fun settle(name: String): Pair<Int, Int> {
+            repeat(90) { sc.render(t * 1_000_000); Thread.sleep(20); t += 20 }
+            val img = sc.render(t * 1_000_000)
+            shots?.let { File(it, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            return tint(img).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰ green=$lastGreen‰") }
+        }
+        try {
+            Store.profile.value = Profile(uid, "测试用户", "$base/av.png")
+            PluginStore.accounts.value = mapOf(s.id to "测试用户")
+            UiPref.libProfileBg = 0; UiPref.save()
+            val r0 = settle("r1-library-red")
+            // 主页图在别处换了：音源下一次再给就是新的绿色图
+            which = 2
+            val rMe = settle("r2-me-green"); val gMe = lastGreen
+            which = 1
+            settle("r3-page"); val gPage = lastGreen
+            which = 0
+            val r1 = settle("r4-library-after"); val g1 = lastGreen
+            kotlin.test.assertTrue(r0.first > 20, "一开始曲库是红色主页图：$r0")
+            kotlin.test.assertTrue(gMe > 20, "我的主页拿到新的绿色主页图：$rMe")
+            kotlin.test.assertTrue(gPage > 20, "设置页预览也是新的绿色主页图")
+            kotlin.test.assertTrue(g1 > 20 && r1.first < 5, "回到曲库要换成新的绿色主页图：$r1 green=$g1")
+        } finally {
+            sc.close(); srv.stop(0)
+            Store.profile.value = keepProf; PluginStore.accounts.value = keepAcc; Plugins.delete(s.id)
+        }
+    }
 }
