@@ -6,6 +6,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -118,6 +119,35 @@ internal class LyricRows(size: Int, estimate: Int) {
         }
     }
 }
+
+/**
+ * 要建模糊图层的行：视口内的，加上上下各 [LYRIC_BLUR_MARGIN] 屏的余量。
+ * 余量比 [LyricViewport] 停稳时预排的范围大，新行一排进来就带着模糊，不会滚到边上才突然变糊；
+ * 只有跨段跳转时多排的远处行落在外面。[shift] 是当前句的滚动位移，[above] 是歌词列上方也看得见的高度。
+ */
+internal fun lyricBlurRows(rows: LyricRows, shift: Float, viewport: Float, above: Int): IntRange {
+    if (viewport <= 0f) return rows.tops.indices
+    val margin = viewport * LYRIC_BLUR_MARGIN
+    return rows.indexAt(-above - margin - shift)..rows.indexAt(viewport + margin - shift)
+}
+
+/** 滚动时整页每帧只按当前句的位移算一次，范围没变就不重组任何一行。行高量准后 [measured] 变化，范围跟着更新 */
+@Composable internal fun rememberLyricBlurRows(
+    rows: LyricRows, current: Int, scroll: LyricScroll, manual: State<Float>, viewport: Float, above: Int, measured: () -> Int,
+): State<IntRange> {
+    val focus = rememberUpdatedState(current)
+    val view = rememberUpdatedState(viewport)
+    val head = rememberUpdatedState(above)
+    return remember(rows, scroll) {
+        derivedStateOf {
+            measured()
+            if (rows.tops.isEmpty()) IntRange.EMPTY
+            else lyricBlurRows(rows, scroll[focus.value.coerceIn(rows.tops.indices)] + manual.value, view.value, head.value)
+        }
+    }
+}
+
+private const val LYRIC_BLUR_MARGIN = .4f
 
 /** 当前句指示条跟随每一行的弹簧，换句时在前后两行的中线之间移动。 */
 internal fun DrawScope.drawLyricBar(rows: LyricRows, scroll: LyricScroll, manual: Float, gap: Float, index: Float, alpha: Float, accent: Color) {
