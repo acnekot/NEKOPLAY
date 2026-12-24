@@ -189,7 +189,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
                     }
                 }
             }
-            LocateBtn(ls, st.index, end = 10.dp, round = true)
+            LocateBtn(ls, kit.locate(st.index), end = 10.dp, round = true)
         }
         Spacer(Modifier.navigationBarsPadding())
     }

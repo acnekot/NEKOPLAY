@@ -117,7 +117,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
             }
         }
         // 定位按钮对齐行尾的按钮，不盖住时长
-        LocateBtn(ls, st.index, end = 6.dp)
+        LocateBtn(ls, kit.locate(st.index), end = 6.dp)
     }
 }
 

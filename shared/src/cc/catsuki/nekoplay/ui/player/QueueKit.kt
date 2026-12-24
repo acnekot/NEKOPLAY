@@ -23,7 +23,10 @@ internal class QueueKit(
     val sort: DragSort,
     val canRemove: Boolean,
     val canClear: Boolean,
-)
+) {
+    /** 定位按钮的目标：拖着的时候先收起来，免得盖住三横线 */
+    fun locate(i: Int) = if (sort.dragging) -1 else i
+}
 
 /** [from]：从第几首开始列出来（Spotify 只列后面的歌），前面的不能拖过去 */
 @Composable internal fun rememberQueueKit(st: PlayState, ls: LazyListState, from: Int = 0): QueueKit {
@@ -58,12 +61,16 @@ internal fun removeFromQueue(i: Int, t: Track) {
     Undo.offer("已移出队列", t.title) { Engine.undoRemove(before, i) }
 }
 
-/** 队列里长按一首：平常的歌曲菜单，最上面多一项「移出队列」。正在放的这首不能移，没有这一项 */
+/** 歌曲菜单开头固定的几项，「移出队列」排在它们后面 */
+private val MENU_HEAD = setOf("next", "queue", "addToPlaylist", "artist", "album")
+
+/** 队列里长按一首：平常的歌曲菜单，多一项「移出队列」。正在放的这首不能移，没有这一项 */
 internal fun queueTrackMenu(nav: Nav, i: Int, t: Track, current: Boolean, k: QueueKit) {
     trackActions(nav, t)
     if (current || !k.canRemove) return
-    val out = SheetItem("移出队列", danger = true, icon = NIcons.trash) { removeFromQueue(i, t) }
-    nav.sheet = nav.sheet?.let { it.copy(items = listOf(out) + it.items) }
+    val items = trackItems(nav, t)
+    items.add(items.indexOfLast { it.first in MENU_HEAD } + 1, "removeFromQueue" to SheetItem("移出队列", danger = true, icon = NIcons.trash) { removeFromQueue(i, t) })
+    nav.sheet = nav.sheet?.copy(items = withPluginMenu(nav, t, items))
 }
 
 /** 行尾：移除 ×（正在放的这首空着）和拖动用的三横线 */

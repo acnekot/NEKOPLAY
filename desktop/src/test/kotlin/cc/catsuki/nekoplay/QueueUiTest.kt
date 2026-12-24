@@ -2,8 +2,10 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -64,14 +66,18 @@ class QueueUiTest {
     /** 四种队列，各自在自己的底色上 */
     private enum class Kind(val label: String) { PHONE("手机队列"), YTM("YT Music"), SPOTIFY("Spotify"), SIDE("电脑侧栏") }
 
-    @Composable private fun Queue(kind: Kind) {
+    @Composable private fun Queue(kind: Kind, panel: Boolean = false) {
         val st by Now.state.collectAsState()
         when (kind) {
             Kind.PHONE -> QueueSheet()
             Kind.YTM -> CompositionLocalProvider(LocalPal provides ytmPal(Dark.copy(page = androidx.compose.ui.graphics.Color(0xFF1E2A2C), sheet = androidx.compose.ui.graphics.Color(0xFF1E2A2C)))) {
                 Box(Modifier.fillMaxSize().background(c.page)) { YtmQueue(st) }
             }
-            Kind.SPOTIFY -> SpQueuePanel(st, 40.dp, 0.dp)
+            // 弹出面板在测试窗口里只露三行，操作用铺满的那种（宽屏右边那块就是它），截图用面板
+            Kind.SPOTIFY -> if (panel) SpQueuePanel(st, 40.dp, 0.dp) else Column(Modifier.fillMaxSize()) {
+                val ls = rememberLazyListState()
+                SpQueueBody(st, ls, rememberQueueKit(st, ls, st.index + 1))
+            }
             Kind.SIDE -> QueueList(st)
         }
     }
@@ -139,9 +145,9 @@ class QueueUiTest {
         onNodeWithText("晚风信箱").performTouchInput { longClick() }
         waitForIdle(); mainClock.advanceTimeBy(600); waitForIdle()
         val sheet = assertNotNull(nav.sheet, k.label)
-        assertEquals("移出队列", sheet.items.first().label, k.label)
+        val out = assertNotNull(sheet.items.firstOrNull { it.label == "移出队列" }, k.label)
         assertTrue(sheet.items.any { it.label.startsWith("下一首播放") }, "${k.label} 平常的歌曲菜单也在")
-        runOnIdle { nav.sheet = null; sheet.items.first().run() }
+        runOnIdle { nav.sheet = null; out.run() }
         waitForIdle()
         assertEquals(5, titles().size, k.label); assertTrue("晚风信箱" !in titles())
         // 正在放的那首没有「移出队列」
@@ -247,7 +253,7 @@ class QueueUiTest {
         fun scene(w: Int, body: @Composable () -> Unit) = ImageComposeScene(w * 2, 760 * 2, Density(2f)) { Stage(body) }
         for (k in Kind.entries) {
             open(k, songs(), 1)
-            val s = scene(380) { Queue(k) }
+            val s = scene(380) { Queue(k, panel = true) }
             try {
                 save("queue-${k.name.lowercase()}", s.pump(0, 1_200))
                 // 找一个手柄按住往下拖一行半

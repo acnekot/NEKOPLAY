@@ -265,7 +265,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
                     TrackRow(x, cur, onLong = { queueTrackMenu(nav, i, x, cur, kit) }, scrollState = ls, tail = { QueueTail(kit, i, x, cur) }) { Ctl.playAt(i) }
                 }
             }
-            LocateBtn(ls, st.index, end = 6.dp)
+            LocateBtn(ls, kit.locate(st.index), end = 6.dp)
         }
     }
 }

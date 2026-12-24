@@ -148,7 +148,7 @@ import cc.catsuki.nekoplay.ui.player.sleepSheet
             sortItems(kit.sort, kit.keys, start..st.queue.lastIndex, bg = bg) { _, i -> SpQueueRow(st.queue[i], st, i, kit) { Ctl.playAt(i) } }
         }
         // 正在播放的这首固定在第二格，往下翻远了点一下回来
-        LocateBtn(ls, if (cur != null) 1 else -1, end = 10.dp, round = true)
+        LocateBtn(ls, kit.locate(if (cur != null) 1 else -1), end = 10.dp, round = true)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val shuf = st.mode == Mode.SHUFFLE
