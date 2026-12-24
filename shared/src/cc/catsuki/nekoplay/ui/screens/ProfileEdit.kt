@@ -174,7 +174,7 @@ internal fun ProfileEditView(uid: String, onClose: () -> Unit) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     val shown = preview
                     Box(Modifier.size(88.dp).background(p.p).nb(2.dp, p.k).press(.96f, canAvatar) { if (canAvatar) pick() }, contentAlignment = Alignment.Center) {
-                        T("猫", 36, androidx.compose.ui.graphics.Color.White, 900)
+                        T(tr("猫"), 36, androidx.compose.ui.graphics.Color.White, 900)
                         if (shown != null) androidx.compose.foundation.Image(remember(shown) { BitmapPainter(shown) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                         else if (avatar != null) AsyncImage(img(avatar, 256), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                     }
