@@ -3,11 +3,7 @@ package cc.catsuki.nekoplay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -33,7 +29,7 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Tag("PERSONAL FM")
                 Spacer(Modifier.width(10.dp))
-                OnAir(st.fm && st.playing)
+                OnAir(st.fm && st.playing, st.current)
             }
             Spacer(Modifier.height(6.dp))
             // 电台模式把手紧跟在标题后面（插件给了模式才有）
@@ -45,13 +41,12 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
     }
 }
 
-/** 播放中红点呼吸 + ON AIR；没在放时灰点 + OFF AIR */
-@Composable private fun OnAir(live: Boolean) {
+/** 播放中红点跟着歌的拍子闪（见 FmOnAir.kt）+ ON AIR；没在放时灰点 + OFF AIR */
+@Composable private fun OnAir(live: Boolean, track: Track?) {
     val p = c
-    val pulse = infiniteRepeatable<Float>(tween(900, easing = LinearEasing), RepeatMode.Reverse)
-    val a = if (live && !AnimStyle.off) rememberInfiniteTransition(label = "onAir").animateFloat(1f, .25f, pulse, label = "onAirA").value else 1f
+    val glow = rememberOnAirGlow(track, live)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(7.dp).graphicsLayer { alpha = a }.background(if (live) p.bad else p.s))
+        Box(Modifier.size(7.dp).graphicsLayer { alpha = glow.floatValue }.background(if (live) p.bad else p.s))
         Spacer(Modifier.width(6.dp))
         T(if (live) "ON AIR" else "OFF AIR", Fs.TAG, if (live) p.bad else p.s, 700, mono = true, ls = .12f)
     }

@@ -126,8 +126,8 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** 子页面层：整页从右侧推入；多级页面按前进/返回双向推拉；左边缘 22dp 支持跟手滑返与速度甩动返回 */
-@Composable fun SubLayer(sub: Animatable<Float, AnimationVector1D>, w: Float) {
+/** 子页面层：整页从右侧推入；多级页面按前进/返回双向推拉；左边缘 22dp 支持跟手滑返与速度甩动返回；私人 FM 还能按住返回栏往下拉退出（见 PagePull.kt） */
+@Composable internal fun SubLayer(sub: Animatable<Float, AnimationVector1D>, w: Float, pull: PagePull = rememberPagePull()) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf<Page?>(null) }
@@ -151,7 +151,7 @@ import kotlinx.coroutines.launch
                 Offset(-edgeW, 0f), androidx.compose.ui.geometry.Size(edgeW, size.height))
         }
     }
-    Box(containerMod.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
+    Box(Modifier.pagePull(pull, pg.pullable()).then(containerMod).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
         Box(Modifier.fillMaxSize().background(p.page)) { BgLayer() }
         Column(Modifier.fillMaxSize()) {
             AnimatedContent(pg, Modifier.weight(1f), transitionSpec = {

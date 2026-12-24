@@ -10,6 +10,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MixDspTest {
@@ -55,6 +56,20 @@ class MixDspTest {
             assertTrue(rel < 40 || bar - rel < 40, "downbeat ${a.downbeatMs} bar $bar rel $rel")
             assertTrue(abs(a.soundStartMs - 1500) < 80, "sound start ${a.soundStartMs}")
         }
+    }
+
+    /** 只听开头 90 秒测出来的拍子，放到第 5 分钟还对得上（私人 FM 的红点） */
+    @Test fun beatsStayInTime() {
+        for (bpm in listOf(93.7, 111.0, 128.0)) {
+            val g = MixDsp.beats(song(bpm, 90, listOf(57, 60, 64), lead = 1.5))!!
+            assertTrue(abs(60_000 / g.beatMs - bpm) < .05, "bpm $bpm -> ${60_000 / g.beatMs}")
+            for (beat in listOf(0, 100, (300 * bpm / 60).toInt())) {
+                val s = g.since((1_500 + beat * 60_000 / bpm).toFloat())
+                assertTrue(minOf(s, g.beatMs - s) < 70, "$bpm BPM 第 $beat 拍差 $s / ${g.beatMs}")
+            }
+        }
+        assertNull(MixDsp.beats(FloatArray(sr * 20)), "静音没有拍子")
+        assertNull(MixDsp.beats(FloatArray(100)))
     }
 
     @Test fun keyAndCamelot() {

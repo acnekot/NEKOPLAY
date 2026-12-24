@@ -23,14 +23,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -110,28 +113,40 @@ import kotlinx.coroutines.flow.map
     val tabSlide = if (spatial) animateFloatAsState(if (nav.tab == 1) 1f else 0f, spec, label = "wts") else null
     val subDepth = if (spatial) animateFloatAsState(if (top != null) 1f else 0f, spec, label = "wsd") else null
 
+    // 按住私人 FM 的返回栏往下拉：拉开的那一截露出底下的主页 / 曲库（见 PagePull.kt）
+    val pull = rememberPagePull()
+    LaunchedEffect(top) {
+        // 拉到底退出的，等底下那页自己的淡入走完再放手，中间不会闪一下；其余情况（换了页面、半路按返回）立刻回原位
+        if (top == null && pull.closed) snapshotFlow { maxOf(homeAlpha.value, libAlpha.value) }.first { it >= .999f }
+        pull.reset()
+    }
+    val peek by remember { derivedStateOf { if (pull.active) nav.tab else -1 } }
+    if (peek == 1) libBuilt = true
+
     // 动画的透明度只在绘制时读取，放置阶段只关心显隐跨过阈值的那一帧。
-    val placeHome by remember { derivedStateOf { homeAlpha.value > .01f } }
-    val placeLib by remember { derivedStateOf { libAlpha.value > .01f } }
+    val placeHome by remember { derivedStateOf { homeAlpha.value > .01f || peek == 0 } }
+    val placeLib by remember { derivedStateOf { libAlpha.value > .01f || peek == 1 } }
     var wPx by remember { mutableFloatStateOf(1f) }
     Box(Modifier.fillMaxSize().onSizeChanged { wPx = it.width.toFloat().coerceAtLeast(1f) }) {
         // 主页常驻：空间视差开启时切曲库向左顺滑推开，进子页面快速淡出避免透明重影叠字
-        Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeHome) pl.place(0, 0) } }.graphicsLayer {
-            alpha = homeAlpha.value
+        Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeHome) pl.place(0, 0) } }.peekUnder(pull).graphicsLayer {
+            alpha = if (peek == 0) 1f else homeAlpha.value
             if (tabSlide != null && subDepth != null) {
-                translationX = -wPx * .22f * tabSlide.value - wPx * .14f * subDepth.value
-                val s = 1f - .025f * subDepth.value
+                val depth = if (peek == 0) 0f else subDepth.value
+                translationX = -wPx * .22f * tabSlide.value - wPx * .14f * depth
+                val s = 1f - .025f * depth
                 scaleX = s; scaleY = s
             }
         }) {
             Centered { HomePage() }
         }
         if (libBuilt) {
-            Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeLib) pl.place(0, 0) } }.graphicsLayer {
-                alpha = libAlpha.value
+            Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeLib) pl.place(0, 0) } }.peekUnder(pull).graphicsLayer {
+                alpha = if (peek == 1) 1f else libAlpha.value
                 if (tabSlide != null && subDepth != null) {
-                    translationX = wPx * .22f * (1f - tabSlide.value) - wPx * .14f * subDepth.value
-                    val s = 1f - .025f * subDepth.value
+                    val depth = if (peek == 1) 0f else subDepth.value
+                    translationX = wPx * .22f * (1f - tabSlide.value) - wPx * .14f * depth
+                    val s = 1f - .025f * depth
                     scaleX = s; scaleY = s
                 }
             }) {
@@ -140,7 +155,7 @@ import kotlinx.coroutines.flow.map
         }
         val originExp = MotionEffects.originExpand
         val geomExp = MotionEffects.geomContainer
-        AnimatedContent(top, Modifier.fillMaxSize(), transitionSpec = {
+        AnimatedContent(top, Modifier.fillMaxSize().pagePull(pull, top.pullable()), transitionSpec = {
             if (AnimStyle.off || geomExp) fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())
             else if (dailyTabSwap(initialState, targetState)) fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick())
             else if (originExp) {
@@ -160,6 +175,11 @@ import kotlinx.coroutines.flow.map
             if (k != null) HeroLeavingScope(this) { Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(k, innerScale = false) else Modifier)) { PageContent(k) } }
         }
     }
+}
+
+/** 宽屏的子页面没有自己的底色：只画拉开的那一截，不从页面后面透出来 */
+private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
+    if (pull.active) clipRect(bottom = pull.topPx(size.height)) { this@drawWithContent.drawContent() } else drawContent()
 }
 
 /** 主页 / 曲库在大屏上限制最大宽度并居中，避免一行拉得太长 */

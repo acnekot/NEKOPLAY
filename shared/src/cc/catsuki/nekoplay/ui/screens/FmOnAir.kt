@@ -1,0 +1,80 @@
+package cc.catsuki.nekoplay
+
+import androidx.compose.runtime.*
+import cc.catsuki.nekoplay.mix.BeatGrid
+import cc.catsuki.nekoplay.mix.MixAnalysis
+import kotlinx.coroutines.delay
+
+// 私人 FM 页 ON AIR 左边红点的亮度：测出节拍的歌跟着拍子闪，没测出（或还在测）的慢慢呼吸，不拿猜的 BPM 充数。
+
+/** 最暗时的亮度 */
+private const val DIM = .25f
+/** 拍点前这么久开始亮，正好在拍点上最亮 */
+private const val RISE_MS = 40f
+/** 亮了以后最多这么久暗下去；快歌按一拍的四分之三算，两拍之间总有一段暗的 */
+private const val FALL_MS = 450f
+/** 一首歌放稳这么久才去测节拍：连着跳歌时不白费流量和电 */
+private const val SETTLE_MS = 1_200L
+
+private fun fallMs(beatMs: Float) = minOf(beatMs * .75f, FALL_MS)
+
+/** 离上一拍 [since] 毫秒时的亮度 */
+internal fun beatGlow(since: Float, beatMs: Float): Float {
+    val left = beatMs - since
+    val k = if (left < RISE_MS) 1f - left / RISE_MS else (1f - since / fallMs(beatMs)).coerceAtLeast(0f).let { it * it }
+    return DIM + (1f - DIM) * k
+}
+
+/** 没有节拍可跟时的呼吸：0.9 秒暗下去、0.9 秒亮回来 */
+internal fun breathGlow(ms: Long): Float {
+    val k = ms % 1_800 / 900f
+    return 1f - (1f - DIM) * if (k < 1f) k else 2f - k
+}
+
+/**
+ * 红点现在的亮度，只在绘制时读。暂停、关了动效或系统把动画调成 0 时一直亮着不闪；
+ * 播放页盖在上面时停下来，不白画。遥控别的设备时进度不准，只呼吸。
+ */
+@Composable internal fun rememberOnAirGlow(track: Track?, live: Boolean): FloatState {
+    val nav = LocalNav.current
+    val glow = remember { mutableFloatStateOf(1f) }
+    val run = live && track != null && !AnimStyle.off && !nav.player
+    val remote = Remote.active.collectAsState().value != null
+    var grid by remember(track?.id) { mutableStateOf<BeatGrid?>(null) }
+    LaunchedEffect(track?.id, run, remote) {
+        if (!run || remote || grid != null || lyricInstant()) return@LaunchedEffect
+        delay(SETTLE_MS)
+        grid = MixAnalysis.beat(track)
+    }
+    val beat = grid.takeIf { !remote }
+    LaunchedEffect(track?.id, run, beat) {
+        glow.floatValue = 1f
+        if (!run || lyricInstant()) return@LaunchedEffect
+        if (beat == null) breathe(glow) else followBeat(glow, beat)
+    }
+    return glow
+}
+
+private suspend fun breathe(glow: MutableFloatState): Nothing {
+    var t0 = -1L
+    while (true) withFrameMillis { f -> if (t0 < 0) t0 = f; glow.floatValue = breathGlow(f - t0) }
+}
+
+/** 每一拍重新对一次播放器的实际位置（拖进度、变速后下一拍就对上），画完这一下就睡到下一拍 */
+internal suspend fun followBeat(glow: MutableFloatState, g: BeatGrid, position: () -> Long? = Engine::livePosition): Nothing {
+    var last = -1L
+    while (true) {
+        var pos = -1L; var t0 = 0L
+        withFrameMillis { f -> pos = position() ?: -1L; t0 = f }
+        // 缓冲、还没出声时位置不走：不闪，等它走起来
+        if (pos < 0 || pos == last) { glow.floatValue = DIM; delay(60); continue }
+        last = pos
+        var since = g.since(pos.toFloat())
+        while (true) {
+            glow.floatValue = beatGlow(since, g.beatMs)
+            if (since >= fallMs(g.beatMs) && g.beatMs - since > RISE_MS) break
+            withFrameMillis { f -> since = g.since(pos + (f - t0).toFloat()) }
+        }
+        delay((g.beatMs - since - RISE_MS).toLong().coerceAtLeast(16))
+    }
+}
