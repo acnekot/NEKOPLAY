@@ -181,7 +181,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     var bytes by remember { mutableStateOf(0L) }
     LaunchedEffect(nav.sheet) { bytes = withContext(Dispatchers.IO) { runCatching { loader.diskCache?.size ?: 0L }.getOrDefault(0L) } }
     val mb = "%.0f MB".format(bytes / 1048576.0)
-    NavRow("图片缓存", "封面、头像等图片存在本地，翻页时不用重新加载", mb) {
+    ActRow("图片缓存", "封面、头像等图片存在本地，翻页时不用重新加载", mb, "清空") {
         nav.sheet = SheetSpec("图片缓存", null, listOf(SheetItem("清空图片缓存", danger = true) {
             loader.memoryCache?.clear(); loader.diskCache?.clear(); bytes = 0; nav.toast = "已清理图片缓存"
         }))
@@ -237,7 +237,7 @@ private const val HOMEPAGE_URL = "https://nekoplay.catsuki.cc"
 private const val GITHUB_URL = "https://github.com/acnekot/NEKOPLAY"
 private const val LICENSE_URL = "https://github.com/acnekot/NEKOPLAY/blob/main/LICENSE"
 
-/** 关于页的信息行：直接用 NavRow，版本号、网址这些实际信息放右边当值显示，不再占一行小字 */
+/** 关于页的链接行：直接用 NavRow，网址放右边当值显示，不再占一行小字 */
 @Composable private fun AboutRow(icon: String, title: String, info: String, onClick: () -> Unit) = NavRow(title, null, info, icon = icon, onClick = onClick)
 
 private fun devTap(nav: Nav) {
@@ -273,12 +273,12 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
     item { Group("BUILD") }
     item {
         val copy = rememberCopy()
-        AboutRow(NIcons.code, "版本", buildText()) { copy("NEKOPLAY ${buildText()}", "版本号") }
+        ActRow("版本", null, buildText(), "复制", NIcons.code) { copy("NEKOPLAY ${buildText()}", "版本号") }
     }
     item {
         val copy = rememberCopy()
         val devInfo = remember { Plat.impl.deviceInfo() }
-        AboutRow(NIcons.phone, "系统", devInfo) { copy("NEKOPLAY ${buildText()}\n$devInfo", "设备信息") }
+        ActRow("系统", null, devInfo, "复制", NIcons.phone) { copy("NEKOPLAY ${buildText()}\n$devInfo", "设备信息") }
     }
 
     item { NavRow("新手向导", "重新走一遍首次打开时的设置向导", null, icon = NIcons.info) { Onboard.open() } }

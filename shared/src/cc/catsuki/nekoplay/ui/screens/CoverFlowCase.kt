@@ -174,7 +174,7 @@ internal fun Modifier.cdThicknessEdge(dist: () -> Float, tiltX: () -> Float, til
         Spacer(Modifier.height(4.dp)); Box(Modifier.fillMaxWidth().height(0.8.dp).background(p.l1))
         when {
             loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { T("LOADING…", 9, p.s, mono = true) }
-            tracks.isNullOrEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { T("暂无曲目信息", 10, p.s) }
+            tracks.isNullOrEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { T("NO TRACKS", 9, p.s, mono = true) }
             else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 2.dp)) {
                 itemsIndexed(tracks, key = { idx, t -> "${t.id}_$idx" }) { idx, t ->
                     val on = playingId == t.id

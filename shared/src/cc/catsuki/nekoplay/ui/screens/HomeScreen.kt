@@ -119,7 +119,7 @@ import kotlin.math.roundToInt
                                 Column(Modifier.border(1.dp, Color.Gray.copy(alpha = .5f)).press { nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) { T(tr("每日推荐"), Fs.PAGE, w = 800, ls = .08f, lh = 1.15f); Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 20.dp, c.s) }
                                     Spacer(Modifier.height(4.dp))
-                                    T(if (daily.isNotEmpty()) "${tr("${daily.size} 首")} · ${tr("查看全部")}" else "DAILY RECOMMENDATION", 11, c.s, mono = true, ls = .08f)
+                                    T(if (daily.isNotEmpty()) "${tr("${daily.size} 首")} · ${tr("全部")}" else "DAILY RECOMMENDATION", 11, c.s, mono = true, ls = .08f)
                                 }
                             }
                             Spacer(Modifier.width(14.dp))
@@ -135,7 +135,7 @@ import kotlin.math.roundToInt
                     }
                 }
                 itemsIndexed(mix, key = { _, t -> "d" + t.id }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, null, onLong = { trackActions(nav, t) }) { Ctl.playList(mix, i) } }
-                if (daily.size > mix.size) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LinkBtn("查看全部 ${daily.size} 首") { nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) } } }
+                if (daily.size > mix.size) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LinkBtn("全部") { nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) } } }
                 }
                 "fm" -> {
                 // ---- PERSONAL FM
@@ -201,7 +201,7 @@ import kotlin.math.roundToInt
                 item {
                     Column(Modifier.padding(top = 32.dp)) {
                         TagRow("RECOMMENDED COLLECTIONS"); Spacer(Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) { T(tr("推荐合集"), 24, w = 800, lh = 1.4f, modifier = Modifier.weight(1f)); LinkBtn("查看全部") { nav.tab = 1 } }
+                        Row(verticalAlignment = Alignment.CenterVertically) { T(tr("推荐合集"), 24, w = 800, lh = 1.4f, modifier = Modifier.weight(1f)); LinkBtn("全部") { openMyPlaylists(nav) } }
                         Spacer(Modifier.height(12.dp))
                     }
                 }
@@ -221,8 +221,9 @@ import kotlin.math.roundToInt
                 // ---- 统计
                 item {
                     Column(Modifier.padding(top = 14.dp).topLine()) {
-                        Row { Stat("我喜欢", "${two(liked?.count ?: 0)} 首", false, false); Stat("歌单", "${two(pls.count { !it.liked })} 个", true, false) }
-                        Row { Stat("最近播放", "${two(rec.size)} 首", false, true); Stat("每日推荐", "${two(daily.size)} 首", true, true) }
+                        val go = statLinks(nav, liked, daily)
+                        Row { Stat("我喜欢", "${two(liked?.count ?: 0)} 首", false, false, go[0]); Stat("歌单", "${two(pls.count { !it.liked })} 个", true, false, go[1]) }
+                        Row { Stat("最近播放", "${two(rec.size)} 首", false, true, go[2]); Stat("每日推荐", "${two(daily.size)} 首", true, true, go[3]) }
                     }
                 }
                 }
@@ -234,7 +235,9 @@ import kotlin.math.roundToInt
 @Composable fun PluginCharts(pid: String, name: String, first: Boolean = false) {
     val nav = LocalNav.current
     var err by remember { mutableStateOf<String?>(null) }
-    val lists by produceState(HomeSrc.pluginCharts[pid], pid) {
+    var tries by remember { mutableIntStateOf(0) }
+    val lists by produceState(HomeSrc.pluginCharts[pid], pid, tries) {
+        if (err != null) { err = null; value = null }
         if (value == null) try { value = Plugins.toplists(pid).also { HomeSrc.pluginCharts[pid] = it } } catch (e: Exception) { err = e.message; value = emptyList() }
     }
     Column(Modifier.padding(top = if (first) 0.dp else 32.dp)) {
@@ -243,7 +246,7 @@ import kotlin.math.roundToInt
         val l = lists
         when {
             l == null -> StatusText("LOADING")
-            l.isEmpty() -> T("加载失败" + (err?.let { "：$it" } ?: ""), 13, c.s, lines = 3)
+            l.isEmpty() -> if (err != null) LoadFail(err) { tries++ } else StatusText("EMPTY")
             else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(l, key = { it.id }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单") { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
             }
@@ -299,12 +302,33 @@ fun Modifier.layoutNoPad(pad: Dp) = this.layout { m, cons ->
 @Composable fun CardItem(cover: @Composable () -> Unit, title: String, meta: String, onClick: () -> Unit) =
     Column(Modifier.width(132.dp).press(onClick = onClick)) { cover(); Spacer(Modifier.height(8.dp)); T(trKnown(title), 15, w = 700, lh = 1.35f); T(trKnown(meta), 12, c.s, mono = true, ls = .04f) }
 
-@Composable internal fun RowScope.Stat(k: String, v: String, left: Boolean, top: Boolean) {
+/** 我自己的全部歌单；没登录时没有这个列表，去曲库 */
+internal fun openMyPlaylists(nav: Nav) {
+    val me = Store.profile.value
+    if (me != null) nav.push(Page.Playlists("user", me.uid, "我的歌单")) else nav.tab = 1
+}
+
+/** 首页统计四格各自进哪里：我喜欢、歌单、最近播放、每日推荐；没内容可进的是 null，不能点 */
+internal fun statLinks(nav: Nav, liked: Playlist?, daily: List<Track>): List<(() -> Unit)?> = listOf(
+    liked?.let { l -> { nav.push(Page.Detail("liked", l.id, "我喜欢", l.cover)) } },
+    { openMyPlaylists(nav) },
+    { nav.push(Page.Detail("recent", "recent", "最近播放")) },
+    if (daily.isEmpty()) null else ({ nav.push(Page.Detail("daily", "daily", "每日推荐", daily.first().cover)) }),
+)
+
+/** 首页统计的一格；能点的标签后面带个小箭头，和「我的」页的格子一样 */
+@Composable internal fun RowScope.Stat(k: String, v: String, left: Boolean, top: Boolean, onClick: (() -> Unit)? = null) {
     val p = c
-    Column(Modifier.weight(1f).drawBehind {
+    Column(Modifier.weight(1f).then(if (onClick != null) Modifier.press(onClick = onClick) else Modifier).drawBehind {
         if (left) if (!Look.flat) drawRect(p.l2, size = Size(1.dp.toPx(), size.height))
         if (top) if (!Look.flat) drawRect(p.l2, size = Size(size.width, 1.dp.toPx()))
-    }.padding(start = if (left) 16.dp else 0.dp, top = 12.dp, bottom = 12.dp)) { T(tr(k), 11, c.s, mono = true, ls = .08f); T(trKnown(v), 24, mono = true) }
+    }.padding(start = if (left) 16.dp else 0.dp, top = 12.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T(tr(k), 11, c.s, mono = true, ls = .08f)
+            if (onClick != null) { Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 12.dp, p.s) }
+        }
+        T(trKnown(v), 24, mono = true)
+    }
 }
 
 // ======================= 曲库 =======================

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ActionRow
 import cc.catsuki.nekoplay.CrossResume
+import cc.catsuki.nekoplay.EmptyNote
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.HandoffDevice
 import cc.catsuki.nekoplay.LocalNav
@@ -37,6 +38,7 @@ import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.fmt
+import cc.catsuki.nekoplay.switchRow
 import cc.catsuki.nekoplay.tr
 import kotlinx.coroutines.launch
 
@@ -128,14 +130,7 @@ fun CrossResumePage() {
 
         if (list.isEmpty()) {
             item {
-                T(
-                    tr("暂无其他设备记录，在另一台设备配置同一 WebDAV 后会自动出现"),
-                    13,
-                    p.s,
-                    lines = 3,
-                    lh = 1.5f,
-                    modifier = Modifier.padding(top = 20.dp),
-                )
+                EmptyNote("NO DEVICES", "在另一台设备配置同一 WebDAV 后会自动出现", Modifier.padding(top = 20.dp))
             }
         }
 
@@ -156,7 +151,7 @@ fun CrossResumePage() {
 private fun HandoffDeviceRow(dev: HandoffDevice, on: Boolean, onToggle: (Boolean) -> Unit) {
     val p = c
     Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).bottomLine().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).switchRow(on, onChange = onToggle).bottomLine().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NIcon(if (dev.isMobile) NIcons.phone else NIcons.disc, 20.dp, p.s)

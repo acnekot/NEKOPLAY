@@ -256,3 +256,9 @@ val LOCATE_CLEARANCE = 72.dp
         }.background(c.sheet).border(if (Look.flat) 0.dp else 1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.locate, 20.dp, c.p) }
     }
 }
+
+/** 歌在页面最后一段时用这个定位：前面有几块（按钮、专辑、下载中…）不固定，从列表总数倒着数。[count] 首歌里的第 [row] 首，-1 是不在里面 */
+@Composable fun BoxScope.LocateTail(ls: LazyListState, count: Int, row: Int) {
+    val total by remember(ls) { derivedStateOf { ls.layoutInfo.totalItemsCount } }
+    LocateBtn(ls, if (row < 0 || total < count) -1 else total - count + row)
+}

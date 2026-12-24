@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -78,7 +77,7 @@ import kotlinx.coroutines.launch
         if (kotlin.math.abs(cur - barIdx.value) > 3f || !readyState.value || lyricInstant()) barIdx.snapTo(cur.toFloat())
         else barIdx.animateTo(cur.toFloat(), amllWave().spec())
     }
-    val barA = animateFloatAsState(if (!browsing && readyState.value && l.getOrNull(cur)?.text?.isNotEmpty() == true) 1f else 0f, tween(220), label = "amllBar")
+    val barA = animateFloatAsState(if (!browsing && readyState.value && l.getOrNull(cur)?.text?.isNotEmpty() == true) 1f else 0f, Motion.standard(), label = "amllBar")
 
     LaunchedEffect(cur, readyMeasured, layoutRev, vh, LyricPref.anchor, LyricPref.align, LyricPref.staggerMs, LyricPref.gap, LyricPref.size, showTr) {
         if (!readyMeasured || vh <= 0f) return@LaunchedEffect

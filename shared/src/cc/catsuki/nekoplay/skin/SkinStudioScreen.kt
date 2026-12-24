@@ -302,7 +302,7 @@ import kotlin.math.roundToInt
         // ---------- 7. 保存与应用 ----------
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryBar("保存并应用皮肤", NIcons.chevronRight, Modifier.weight(1f)) {
+                PrimaryBar("保存并应用皮肤", NIcons.check, Modifier.weight(1f)) {
                     val saveId = if (SkinStore.BUILTINS.any { it.id == editing.id }) "custom_" + System.currentTimeMillis() else editing.id
                     val saved = editing.copy(id = saveId, name = editing.name.trim().ifEmpty { "自定义皮肤" }, builtin = false)
                     SkinStore.livePreview = null

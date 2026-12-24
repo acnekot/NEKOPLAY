@@ -176,7 +176,7 @@ private fun boot() {
                 window.background = awtBg
                 window.contentPane?.background = awtBg
             }
-            Box(Modifier.fillMaxSize().nestedScroll(rememberSmoothWheel(window))) {
+            Box(Modifier.fillMaxSize().mouseBack { DesktopPlat.back() }.nestedScroll(rememberSmoothWheel(window))) {
                 // 以实际渲染器为准，包括驱动不可用时 Skiko 自动回退的软件渲染。
                 val software = renderer == GraphicsApi.SOFTWARE_FAST || renderer == GraphicsApi.SOFTWARE_COMPAT
                 CompositionLocalProvider(LocalSoftwareRendering provides software) {

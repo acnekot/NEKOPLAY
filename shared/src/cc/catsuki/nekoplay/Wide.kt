@@ -104,7 +104,7 @@ import kotlinx.coroutines.flow.map
     SideEffect { lastDepth = nav.stack.size }
 
     val spec: androidx.compose.animation.core.FiniteAnimationSpec<Float> = Motion.page()
-    val fastOut: androidx.compose.animation.core.FiniteAnimationSpec<Float> = if (AnimStyle.off) androidx.compose.animation.core.snap() else tween(85)
+    val fastOut: androidx.compose.animation.core.FiniteAnimationSpec<Float> = Motion.timed(85)
     val homeAlpha = animateFloatAsState(if (showHome) 1f else 0f, if (showHome) spec else fastOut, label = "wh")
     val libAlpha = animateFloatAsState(if (showLib) 1f else 0f, if (showLib) spec else fastOut, label = "wl")
     val tabSlide = if (spatial) animateFloatAsState(if (nav.tab == 1) 1f else 0f, spec, label = "wts") else null
@@ -145,17 +145,17 @@ import kotlinx.coroutines.flow.map
             else if (dailyTabSwap(initialState, targetState)) fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick())
             else if (originExp) {
                 val to = OriginBus.originTransformOrigin(useClosing = !forward)
-                if (forward) (scaleIn(Motion.page(), 0.88f, to) + fadeIn(Motion.standard())) togetherWith fadeOut(tween(80))
-                else fadeIn(Motion.standard()) togetherWith (scaleOut(tween(150), 0.90f, to) + fadeOut(tween(110)))
+                if (forward) (scaleIn(Motion.page(), 0.88f, to) + fadeIn(Motion.standard())) togetherWith fadeOut(Motion.timed(80))
+                else fadeIn(Motion.standard()) togetherWith (scaleOut(Motion.timed(150), 0.90f, to) + fadeOut(Motion.timed(110)))
             } else if (spatial) {
                 val scIn = if (MotionEffects.pageScale) scaleIn(Motion.page(), initialScale = 0.985f) else fadeIn(Motion.page())
                 if (forward) {
-                    (slideInHorizontally(Motion.page()) { (it * .18f).toInt() } + fadeIn(Motion.standard()) + scIn) togetherWith fadeOut(tween(80))
+                    (slideInHorizontally(Motion.page()) { (it * .18f).toInt() } + fadeIn(Motion.standard()) + scIn) togetherWith fadeOut(Motion.timed(80))
                 } else {
                     (slideInHorizontally(Motion.page()) { -(it * .10f).toInt() } + fadeIn(Motion.standard()) + scIn) togetherWith
-                        (slideOutHorizontally(tween(140)) { (it * .16f).toInt() } + fadeOut(tween(90)))
+                        (slideOutHorizontally(Motion.timed(140)) { (it * .16f).toInt() } + fadeOut(Motion.timed(90)))
                 }
-            } else fadeIn(Motion.standard()) togetherWith fadeOut(tween(80))
+            } else fadeIn(Motion.standard()) togetherWith fadeOut(Motion.timed(80))
         }, label = "widePage") { k ->
             if (k != null) HeroLeavingScope(this) { Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(k, innerScale = false) else Modifier)) { PageContent(k) } }
         }

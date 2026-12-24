@@ -11,7 +11,7 @@ object Keys {
     val HELP = listOf(
         "空格" to "播放 / 暂停", "Ctrl + →" to "下一首", "Ctrl + ←" to "上一首", "→ / ←" to "快进 / 快退 5 秒",
         "Ctrl + ↑ / ↓" to "音量 + / −", "Ctrl + L" to "喜欢 / 取消喜欢", "Ctrl + P" to "打开 / 收起播放页",
-        "Ctrl + F" to "搜索", "Ctrl + Q" to "播放队列", "Ctrl + D" to "歌词栏", "Ctrl + ," to "设置", "Esc" to "返回",
+        "Ctrl + F" to "搜索", "Ctrl + Q" to "播放队列", "Ctrl + D" to "歌词栏", "Ctrl + ," to "设置", "Esc" to "返回", "鼠标侧键" to "返回",
         "媒体键" to "播放 / 暂停、上一首、下一首（窗口在前台时）",
     )
 
@@ -38,7 +38,7 @@ object Keys {
                 n.toast = if (t.id in Store.likedIds.value) "已喜欢" else "已取消喜欢"
             }
             Key.P -> { if (Now.state.value.current != null) { n.lyrics = false; n.player = !n.player } }
-            Key.F -> { n.player = false; n.stack.clear(); n.push(Page.Search) }
+            Key.F -> n.openSearch()
             Key.Q -> toggleQueue(n)
             Key.D -> toggleLyrics(n)
             Key.Comma -> { n.player = false; n.stack.clear(); n.push(Page.Settings) }

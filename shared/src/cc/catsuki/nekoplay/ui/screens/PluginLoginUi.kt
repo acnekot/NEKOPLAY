@@ -158,7 +158,7 @@ import org.json.JSONObject
                 BasicTextField(ck, { ck = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = Fs.SUB.sp, fontFamily = Mono), cursorBrush = SolidColor(p.p))
             }
             Spacer(Modifier.height(10.dp))
-            PrimaryBar("保存 Cookie", NIcons.chevronRight, Modifier.fillMaxWidth()) {
+            PrimaryBar("保存 Cookie", NIcons.check, Modifier.fillMaxWidth()) {
                 scope.launch { try { s.call("setCookie", ck); done() } catch (e: Exception) { nav.toast = e.message } }
             }
         }

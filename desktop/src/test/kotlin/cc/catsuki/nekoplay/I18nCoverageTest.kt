@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class I18nCoverageTest {
     private val src = File("../shared/src/cc/catsuki/nekoplay")
     private val cjk = Regex("""[\u4e00-\u9fff]""")
-    private val rowRe = Regex("""(?:SetLine|SwitchRow|NavRow|SecRow)\(\s*"([^"$]+)"(?:\s*,\s*"([^"$]+)")?""")
+    private val rowRe = Regex("""(?:SetLine|SwitchRow|NavRow|ActRow|SecRow)\(\s*"([^"$]+)"(?:\s*,\s*"([^"$]+)")?""")
     private val chipRe = Regex("""ChipRow\(\s*listOf\(([^)]+)\)""")
     private val litRe = Regex(""""([^"$]+)"""")
 

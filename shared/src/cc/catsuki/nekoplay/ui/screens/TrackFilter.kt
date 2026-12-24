@@ -52,6 +52,19 @@ internal object TrackFilter {
 /** 顶部搜索图标是否走当前页面的页内筛选（歌单、歌手、专辑页）；其余页面直接进全站搜索 */
 internal fun Page?.supportsPageSearch(): Boolean = this is Page.Detail || this is Page.Artist || this is Page.Album
 
+/**
+ * Ctrl+F：歌单、歌手、专辑页里先开页内搜索，已经开着就去全站搜索；别的页面直接去全站搜索。
+ * 来时的页面留在下面，按返回能回去（以前会整个清掉）
+ */
+internal fun Nav.openSearch() {
+    player = false; comments = null
+    val top = stack.lastOrNull()
+    // Spotify 主题的「搜索」是底栏第三个标签，已经在那里就不用再开一页
+    val onTab = top == null && tab == 2 && AppTheme.spotify
+    if (top.supportsPageSearch() && !pageFilterOn) pageFilterOn = true
+    else if (top !is Page.Search && !onTab) push(Page.Search)
+}
+
 internal fun Page?.searchPlaceholder(): String = when (this) {
     is Page.Artist -> "搜索歌手的歌曲、专辑或 MV"
     is Page.Album -> "搜索专辑内歌曲"

@@ -65,7 +65,7 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
         Spacer(Modifier.width(10.dp))
         when (nav.tab) {
             0 -> LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(SpHome.CHIPS) { i, l -> PillChip(tr(l), SpHome.filter == i) { SpHome.filter = i } }
+                itemsIndexed(SpHome.CHIPS) { i, l -> ChipBtn(l, SpHome.filter == i) { SpHome.filter = i } }
             }
             2 -> T(tr("搜索"), Fs.PAGE, w = 800, modifier = Modifier.weight(1f))
             else -> {
@@ -90,15 +90,6 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
     }
 }
 
-/** 圆角胶囊标签：Spotify 选中是主色底，YT Music 选中是反色底 */
-@Composable fun PillChip(label: String, on: Boolean, onClick: () -> Unit) {
-    val p = c
-    val bg = if (on) (if (AppTheme.spotify) p.p else p.k) else p.sheet
-    val fg = if (on) (if (AppTheme.spotify) (if (p.dark) Color.Black else Color.White) else p.page) else p.k
-    Box(Modifier.height(32.dp).clip(RoundedCornerShape(if (AppTheme.spotify) 16.dp else 8.dp)).background(bg).press(.96f, onClick = onClick).padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center) { T(label, 13, fg, 600, lines = 1) }
-}
-
 // ======================= 底栏 =======================
 
 /** Spotify / YT Music 底栏：三项图标 + 小字，选中项变亮，没有色块 */
@@ -115,7 +106,7 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
             val on = nav.tab == k && active
             val sel = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "tnb$k")
             val fg = if (on) p.k else p.s
-            Column(Modifier.weight(1f).fillMaxHeight().press(haptic = true) { nav.stack.clear(); nav.tab = k },
+            Column(Modifier.weight(1f).fillMaxHeight().press { nav.stack.clear(); nav.tab = k },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Box(Modifier.graphicsLayer { val s = 1f + .08f * sel.value; scaleX = s; scaleY = s }) { NIcon(icon, 23.dp, fg) }
                 Spacer(Modifier.height(3.dp))

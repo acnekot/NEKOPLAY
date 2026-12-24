@@ -163,7 +163,7 @@ internal fun PlaylistEditView(page: Page.Detail, onManage: () -> Unit, onClose: 
     PageLayer(ownBar = true) { leave() }
     Column(Modifier.fillMaxSize().background(p.page).imePadding()) {
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).press(.92f, true) { leave() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
+            Box(Modifier.size(44.dp).press(.92f) { leave() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
             Spacer(Modifier.width(4.dp))
             T(tr("编辑歌单"), 17, w = 800, modifier = Modifier.weight(1f))
             Box(Modifier.alpha(if (saving) .4f else 1f)) { LinkBtn(if (saving) "保存中…" else "保存", 14) { if (!saving) save() } }
@@ -231,7 +231,7 @@ internal fun EditField(label: String, value: String, singleLine: Boolean, onChan
 private fun EditRow(label: String, icon: String, danger: Boolean = false, onClick: () -> Unit) {
     val p = c
     val tint = if (danger) p.bad else p.k
-    Row(Modifier.fillMaxWidth().height(56.dp).press(.98f, true, onClick = onClick).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(56.dp).press(.98f, danger, onClick = onClick).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
         NIcon(icon, 18.dp, tint)
         Spacer(Modifier.width(12.dp))
         T(tr(label), 15, tint, w = 600, modifier = Modifier.weight(1f))
@@ -242,5 +242,5 @@ private fun EditRow(label: String, icon: String, danger: Boolean = false, onClic
 /** 编辑歌单按钮（详情页播放按钮那一排） */
 @Composable
 internal fun PlaylistEditBtn(onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).press(.96f, true, onClick = onClick).nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.edit, 20.dp) }
+    Box(Modifier.size(48.dp).press(.96f, onClick = onClick).nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.edit, 20.dp) }
 }

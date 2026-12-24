@@ -74,7 +74,7 @@ private fun trackEntries(list: List<Track>, src: QueueSrc? = null) = list.take(2
             // 手机的筛选标签在顶栏里；宽屏和电脑版没有那条顶栏，放在页面最上面
             if (Screen.wide || Plat.isDesktop) item {
                 LazyRow(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    itemsIndexed(SpHome.CHIPS) { i, l -> PillChip(tr(l), f == i) { SpHome.filter = i } }
+                    itemsIndexed(SpHome.CHIPS) { i, l -> ChipBtn(l, f == i) { SpHome.filter = i } }
                 }
             }
             if (f == 0) item { SpShortcutGrid(d.shortcuts) }
@@ -140,7 +140,7 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
                 add(tr("最近播放") to { nav.push(Page.Detail("recent", "recent", "最近播放")) })
             }
             LazyRow(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(chips, key = { it.first }) { (l, go) -> PillChip(l, false, go) }
+                items(chips, key = { it.first }) { (l, go) -> ChipBtn(l, false, haptic = false, onClick = go) }
             }
         }
         if (quick.isNotEmpty()) item { YtQuickPicks(quick) }

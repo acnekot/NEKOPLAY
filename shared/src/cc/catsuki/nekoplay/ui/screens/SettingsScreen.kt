@@ -68,7 +68,7 @@ import kotlinx.coroutines.withContext
         item { SecRow("外观", NIcons.palette) { nav.push(Page.SetSub("look")) } }
         // 语言单独一行，右边显示当前语言
         item {
-            NavRow("语言", null, I18n.currentLabel, icon = NIcons.globe) {
+            NavRow("语言", null, I18n.currentLabel, icon = NIcons.globe, pick = true) {
                 nav.sheet = SheetSpec("选择语言", null, I18n.options.map { opt ->
                     SheetItem((if (opt.code == I18n.code) "✓  " else "    ") + I18n.optionLabel(opt)) {
                         I18n.set(opt.code)
@@ -106,11 +106,11 @@ import kotlinx.coroutines.withContext
        "lyric" -> settingsLyricSection(nav, p)
        "desklyric" -> deskLyricSettings(p)
        "play" -> {
-        item { NavRow(if (Plat.isDesktop) "音质" else "Wi-Fi 音质", "在线播放的档位，拿不到时自动降一档", AudioQuality.name(Engine.quality)) { qualitySheet(nav) } }
-        if (!Plat.isDesktop) item { NavRow("流量音质", "用手机流量时换成这个档位", if (Engine.qualityCell < 0) "同 Wi-Fi" else AudioQuality.name(Engine.qualityCell)) { cellQualitySheet(nav) } }
+        item { NavRow(if (Plat.isDesktop) "音质" else "Wi-Fi 音质", "在线播放的档位，拿不到时自动降一档", AudioQuality.name(Engine.quality), pick = true) { qualitySheet(nav) } }
+        if (!Plat.isDesktop) item { NavRow("流量音质", "用手机流量时换成这个档位", if (Engine.qualityCell < 0) "同 Wi-Fi" else AudioQuality.name(Engine.qualityCell), pick = true) { cellQualitySheet(nav) } }
         if (Features.on("fx")) item { NavRow("效果器", "10 段均衡器、低音增强、环绕、响度", if (FxStore.fx.on) FxStore.fx.preset else "关") { nav.push(Page.Effects) } }
         item { NavRow("音量均衡", "播放不同歌曲与播客时自动平衡响度", if (VolumeNorm.anyOn) "开" else "关") { nav.push(Page.VolumeNorm) } }
-        if (UsbExclusive.available) item { NavRow("独占 USB 通道", null, if (UsbExclusive.on) "开" else "关") { usbExclusiveSheet(nav) } }
+        if (UsbExclusive.available) item { NavRow("独占 USB 通道", null, if (UsbExclusive.on) "开" else "关", pick = true) { usbExclusiveSheet(nav) } }
         if (Features.on("vst")) Plat.impl.vst?.let { v ->
             item { NavRow("VST 插件 (Beta)", "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗", if (v.enabled) "${v.chain.size} 个运行中" else if (v.chain.isNotEmpty()) "已停用（${v.chain.size}）" else "关") { nav.push(Page.Vst) } }
         }
@@ -142,11 +142,11 @@ import kotlinx.coroutines.withContext
        "storage" -> {
         item { NavRow("存储空间管理", "查看缓存与下载占用的空间，一键清理", null) { nav.push(Page.StorageMgr) } }
         if (Features.on("dl")) item { NavRow("边听边存", "播放时自动保存已缓存的歌曲到本地", if (ListenSave.anyOn) "开" else "关") { nav.push(Page.ListenSave) } }
-        if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }) { dirSheet(nav) } }
+        if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }, pick = true) { dirSheet(nav) } }
         if (Features.on("dl")) item { val dls by Downloads.items.collectAsState(); NavRow("本地下载", "按当前音质下载，附带歌词", "${dls.size} 首") { nav.push(Page.DlList) } }
         if (Features.on("local")) item { val loc by LocalMusic.list.collectAsState(); NavRow("本地音乐", "扫描手机 / 电脑里的歌", "${loc.size} 首") { nav.push(Page.Local) } }
         if (!Plat.isDesktop) item {
-            NavRow("播放缓存", "听过的歌存在本地，再听不用重新下载（上限 1GB）", "%.0f MB".format(cacheSize / 1048576.0)) {
+            ActRow("播放缓存", "听过的歌存在本地，再听不用重新下载（上限 1GB）", "%.0f MB".format(cacheSize / 1048576.0), "清空") {
                 nav.sheet = SheetSpec("播放缓存", null, listOf(SheetItem("清空播放缓存", danger = true) {
                     scope.launch { withContext(Dispatchers.IO) { Engine.clearCache() }; cacheSize = 0; nav.toast = "已清空播放缓存" }
                 }))
@@ -164,7 +164,7 @@ import kotlinx.coroutines.withContext
             }
         }
         item { SwitchRow("后台留存", "关闭窗口时缩到系统托盘继续播放；托盘图标可以播放 / 暂停、切歌、退出", UiPref.tray) { UiPref.tray = it; UiPref.save() } }
-        if (Features.on("side")) item { NavRow("侧拉模式", "窗口变成手机宽度贴在屏幕边上，鼠标离开就收起；也可以右键左上角 NEKOPLAY 进入", if (SidePref.active != 0) "使用中" else null) { SidePref.menu(nav) } }
+        if (Features.on("side")) item { NavRow("侧拉模式", "窗口变成手机宽度贴在屏幕边上，鼠标离开就收起；也可以右键左上角 NEKOPLAY 进入", if (SidePref.active != 0) "使用中" else null, pick = true) { SidePref.menu(nav) } }
         if (Features.on("side")) item {
             SetLine("侧拉宽度", "侧拉模式下窗口的宽度") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +249,7 @@ internal object RowSz {
 
 @Composable fun SwitchRow(title: String, sub: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
     Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().bottomLine().padding(vertical = RowSz.PAD_V),
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().switchRow(on, enabled, onChange).bottomLine().padding(vertical = RowSz.PAD_V),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) { T(tr(title), 16, if (enabled) c.k else c.s, lines = 2); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
@@ -259,7 +259,8 @@ internal object RowSz {
 
 private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
 
-@Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, onClick: () -> Unit) =
+/** 点了进下一页的行，行尾是 ›；[pick] 为真时点了弹出选择，行尾是 ▾。马上执行的动作用 [ActRow] */
+@Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, pick: Boolean = false, onClick: () -> Unit) =
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem()
             .then(if (clickable) Modifier.press(onClick = onClick) else Modifier).bottomLine().padding(vertical = RowSz.PAD_V),
@@ -271,7 +272,21 @@ private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
             TitleValue(tr(title), value?.let { trKnown(it) })
             if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3)
         }
-        if (clickable) { Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 16.dp, c.s) }
+        if (clickable) { Spacer(Modifier.width(6.dp)); NIcon(if (pick) NIcons.chevronDown else NIcons.chevronRight, 16.dp, c.s) }
+    }
+
+/** 点了马上执行的行：动作放在行尾的小按钮上（[act] 是按钮上的字），整行不能点，也不带 ›；[danger] 是删东西的 */
+@Composable internal fun ActRow(title: String, sub: String?, value: String?, act: String, icon: String? = null, danger: Boolean = false, onClick: () -> Unit) =
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().bottomLine().padding(vertical = RowSz.PAD_V),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) { NIcon(icon, RowSz.ICON, c.k); Spacer(Modifier.width(RowSz.ICON_GAP)) }
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            TitleValue(tr(title), value?.let { trKnown(it) })
+            if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3)
+        }
+        SmallBtn(act, color = if (danger) c.bad else c.k, onClick = onClick)
     }
 
 /** 二维码画成 ImageBitmap（两端通用） */

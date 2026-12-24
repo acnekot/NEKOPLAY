@@ -92,9 +92,10 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
         // ---------- v3 ----------
         "switch" -> {
             var on by remember(node.optBoolean("value")) { mutableStateOf(node.optBoolean("value")) }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val flip = { v: Boolean -> on = v; act?.let { dispatch(it, withValue(payload, v)) }; Unit }
+            Row(Modifier.fillMaxWidth().switchRow(on, onChange = flip), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Label(node) }
-                NSwitch(on) { v -> on = v; act?.let { dispatch(it, withValue(payload, v)) } }
+                NSwitch(on, flip)
             }
         }
         "slider" -> {

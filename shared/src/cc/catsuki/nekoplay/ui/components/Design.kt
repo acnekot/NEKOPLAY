@@ -2,12 +2,15 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,13 +68,14 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
 /**
  * 行内小按钮（S 档）：28 高的方块，12 号粗体，外面留 44 的点击热区。
  * icon 在文字前，trailing 在文字后（比如「历史日推 >」）；on 时主色底白字。
+ * 报错色的是删除、清空这类，按下震一下；其它的不震。
  * hit = false 时不加 44 的热区外框，用在要和别的元素底边对齐的地方。
  */
 @Composable fun SmallBtn(text: String, icon: String? = null, trailing: String? = null, on: Boolean = false, color: Color = c.k, hit: Boolean = true, onClick: () -> Unit) {
     val sb = rememberSkinButton("btn.link", "outline", defaultBg = Color.Transparent, defaultFg = color, defaultBorder = SkinStore.active()?.defaultBorder)
     val hasSkin = SkinStore.active() != null
     val fg = if (on) Color.White else sb.fg
-    Box(Modifier.press(.96f, onClick = onClick).then(if (hit) Modifier.defaultMinSize(Sz.HIT, Sz.HIT) else Modifier), contentAlignment = Alignment.Center) {
+    Box(Modifier.press(.96f, color == c.bad, onClick = onClick).then(if (hit) Modifier.defaultMinSize(Sz.HIT, Sz.HIT) else Modifier), contentAlignment = Alignment.Center) {
         Row(Modifier.height(Sz.SMALL).then(when { on -> Modifier.background(c.p).nbf(1.dp, c.p); hasSkin -> sb.modifier; else -> Modifier.nbf(1.dp, color) })
             .padding(start = Sz.SMALL_PAD, end = if (trailing != null) 6.dp else Sz.SMALL_PAD), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { NIcon(icon, 14.dp, fg); Spacer(Modifier.width(5.dp)) }
@@ -81,28 +85,36 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
     }
 }
 
-/** 可选中的标签（chip 档）：32 高，选中时墨色底；筛选行、分段切换共用 */
-/** [pad] 是左右内边距；[fit] 时（等宽格子里）字放不下先缩字号，不截成省略号 */
-@Composable fun ChipBtn(label: String, on: Boolean, modifier: Modifier = Modifier, border: Boolean = true, pad: Dp = Sz.CHIP_PAD, fit: Boolean = false, onClick: () -> Unit) {
+/**
+ * 可选中的标签（chip 档）：32 高，选中时墨色底；筛选行、分段切换共用，全应用只有这一种。
+ * Spotify / YT Music 主题里画成它们的胶囊（Spotify 选中是主色底）；[border] = false 的是外面已经有框的分段切换，不变形。
+ * 单选的一组里再点已选的不该有变化，由调用处判断（多选的地方要靠再点一次取消）。
+ * [haptic]：切换状态会震一下，点了只是进别的页面的传 false。[pad] 是左右内边距；[fit] 时（等宽格子里）字放不下先缩字号，不截成省略号
+ */
+@Composable fun ChipBtn(label: String, on: Boolean, modifier: Modifier = Modifier, border: Boolean = true, pad: Dp = Sz.CHIP_PAD, fit: Boolean = false, haptic: Boolean = true, onClick: () -> Unit) {
     val p = c
-    val bg = androidx.compose.animation.animateColorAsState(if (on) p.k else Color.Transparent, Motion.standard(), label = "chip")
+    val pill = AppTheme.custom && border
+    val spotify = pill && AppTheme.spotify
+    val fill = if (on) (if (spotify) p.p else p.k) else if (pill) p.sheet else Color.Transparent
+    val fg = if (!on) p.k else if (spotify) (if (p.dark) Color.Black else Color.White) else if (pill) p.page else p.tagFg
+    val bg = androidx.compose.animation.animateColorAsState(fill, Motion.standard(), label = "chip")
     // 选中时文字轻放大 5%，和变色一起过渡（#101 统一风格时丢了，补回）
     val selA = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "chipSel")
-    val skinShape = SkinStore.active()?.defaultShape?.toComposeShape()
-    Box(modifier.press(onClick = onClick).height(Sz.CHIP)
+    val skinShape = if (pill) RoundedCornerShape(if (spotify) 16.dp else 8.dp) else SkinStore.active()?.defaultShape?.toComposeShape()
+    Box(modifier.press(haptic = haptic, onClick = onClick).height(Sz.CHIP)
         .then(if (skinShape != null) Modifier.clip(skinShape) else Modifier)
         .drawBehind { drawRect(bg.value) }
-        .then(if (border) Modifier.nbf(1.dp, p.k) else Modifier)
+        .then(if (border && !pill) Modifier.nbf(1.dp, p.k) else Modifier)
         .padding(horizontal = pad), contentAlignment = Alignment.Center) {
         Box(Modifier.graphicsLayer { val sc = 1f + .05f * selA.value; scaleX = sc; scaleY = sc }) {
-            T(trKnown(label), Fs.SUB, if (on) p.tagFg else p.k, 700, lines = 1, fitMin = if (fit) Fs.TAG - 1 else null)
+            T(trKnown(label), Fs.SUB, fg, if (pill) 600 else 700, lines = 1, fitMin = if (fit) Fs.TAG - 1 else null)
         }
     }
 }
 
-/** 图标按钮：44 的点击热区里放一个图标；关闭用 Sz.ICON_CLOSE，列表行尾的删除用 Sz.ICON_ROW */
+/** 图标按钮：44 的点击热区里放一个图标；关闭用 Sz.ICON_CLOSE，列表行尾的删除用 Sz.ICON_ROW（按下震一下） */
 @Composable fun IconHit(icon: String, iconSize: Dp = Sz.ICON_CLOSE, color: Color = c.k, onClick: () -> Unit) =
-    Box(Modifier.size(Sz.HIT).press(onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, iconSize, color) }
+    Box(Modifier.size(Sz.HIT).press(haptic = iconSize == Sz.ICON_ROW, onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, iconSize, color) }
 
 /** 输入框外框：44 高、左右 12，和 M 档按钮一样高 */
 @Composable fun Modifier.fieldBox(color: Color = c.k): Modifier = fillMaxWidth().height(Sz.FIELD).nbf(1.dp, color).padding(horizontal = Sz.FIELD_PAD)
@@ -112,3 +124,25 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
 
 /** 列表状态占位（LOADING、EMPTY、NO TRACK 这类）：13 号等宽次要色，全应用一个写法 */
 @Composable fun StatusText(text: String, modifier: Modifier = Modifier) = T(text, Fs.SUB, c.s, mono = true, ls = .08f, modifier = modifier)
+
+/** 空状态：英文小标签；[hint] 只在要用户动手才会有内容时写，一句话说清做什么 */
+@Composable fun EmptyNote(tag: String, hint: String? = null, modifier: Modifier = Modifier) = Column(modifier) {
+    StatusText(tag)
+    if (hint != null) { Spacer(Modifier.height(6.dp)); T(tr(hint), Fs.SUB, c.s, lines = 3, lh = 1.4f) }
+}
+
+/** 加载失败：写清原因，下面放「重试」。[note] 是接在原因后面的补充说明 */
+@Composable fun LoadFail(why: String?, modifier: Modifier = Modifier, note: String = "", onRetry: () -> Unit) = Column(modifier) {
+    val head = tr("加载失败") + if (why.isNullOrBlank()) "" else "：$why"
+    T(head + if (note.isEmpty()) "" else tr(note), Fs.SUB, c.bad, lines = if (Debug.on) 12 else 3, lh = 1.4f)
+    SmallBtn("重试", onClick = onRetry)
+}
+
+/** 分页列表最后一行：失败（带重试）、加载中、空、到底。[empty] 是列表里还一条都没有 */
+@Composable fun ListTail(err: String?, busy: Boolean, empty: Boolean, more: Boolean, modifier: Modifier = Modifier.padding(vertical = 20.dp), emptyTag: String = "EMPTY", onRetry: () -> Unit) {
+    if (err != null) LoadFail(err, modifier, onRetry = onRetry)
+    else StatusText(when { busy -> "LOADING"; more -> ""; empty -> emptyTag; else -> "END" }, modifier)
+}
+
+/** 默认主题直角，Spotify / YT Music 主题跟它们自己的圆角走 */
+internal fun themeShape(radius: Dp): Shape = if (AppTheme.custom) RoundedCornerShape(radius) else RectangleShape

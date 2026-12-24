@@ -69,7 +69,7 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 @Composable private fun AskField(f: HostAsk.Field, texts: MutableMap<String, String>, checks: MutableMap<String, Boolean>, submit: () -> Unit) {
     val p = c
     when (f.kind) {
-        "check" -> Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        "check" -> Row(Modifier.fillMaxWidth().switchRow(checks[f.key] == true) { checks[f.key] = it }.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 T(f.label, 14, w = 700, lines = 2)
                 if (f.sub.isNotEmpty()) T(f.sub, 12, p.s, lines = 2)

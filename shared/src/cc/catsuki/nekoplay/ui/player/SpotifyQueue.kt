@@ -1,7 +1,6 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -123,11 +122,11 @@ import kotlin.math.roundToInt
     val sp = LocalSp.current
     val p = c
     val open = SpPanel.queue
-    val a by animateFloatAsState(if (open) 1f else 0f, tween(if (AnimStyle.off) 0 else 260), label = "spQueue")
+    val a by animateFloatAsState(if (open) 1f else 0f, Motion.standard(), label = "spQueue")
     if (!open && a <= 0f) return
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(open) { if (!open) expanded = false }
-    val fraction by animateFloatAsState(if (expanded) 1f else .69f, label = "queueHeight")
+    val fraction by animateFloatAsState(if (expanded) 1f else .69f, Motion.standard(), label = "queueHeight")
     BoxWithConstraints(Modifier.zIndex(4f).fillMaxSize()) {
         val d = LocalDensity.current
         val sheetH = (maxHeight - top - 12.dp) * fraction
