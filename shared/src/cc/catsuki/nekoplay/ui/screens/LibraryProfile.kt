@@ -111,7 +111,7 @@ private class Cell(val k: String, val v: String, val onClick: (() -> Unit)? = nu
 /** 资料格子：手机一行三格，宽屏一行放下 */
 @Composable private fun CellGrid(cells: List<Cell>) {
     val p = c
-    val per = if (Screen.wide) cells.size.coerceAtLeast(1) else 3
+    val per = if (Screen.wide) cells.size.coerceAtLeast(1) else cells.size.coerceIn(1, 3)
     Column(Modifier.padding(top = 16.dp)) {
         cells.chunked(per).forEachIndexed { r, row ->
             Row(Modifier.fillMaxWidth()) {
@@ -120,6 +120,7 @@ private class Cell(val k: String, val v: String, val onClick: (() -> Unit)? = nu
                     val left = i > 0
                     Column(
                         Modifier.weight(1f).drawBehind {
+                            if (cell == null) return@drawBehind
                             val col = p.l2
                             drawRect(col, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
                             if (left) drawRect(col, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height))
