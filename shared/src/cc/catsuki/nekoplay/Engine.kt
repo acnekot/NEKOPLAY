@@ -82,6 +82,7 @@ object Engine {
                 val next = if (media == null) SourcePlayback.resolve(nt.id, q, MediaPurpose.PRELOAD) else null
                 if (gen != queueGen || state.value.current?.id != cur.id) return@launch
                 queuedMedia = if (media != null) {
+                    VolumeNorm.prepare(nt, media.url, media.key)
                     audio.queueNext(media.url, media.key, nt)
                     media
                 } else EngineMedia.online(nt.id, EngineOnline.queue(audio, prefs, nt, checkNotNull(next)) ?: return@launch)

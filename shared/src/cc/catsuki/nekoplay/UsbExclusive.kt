@@ -65,15 +65,21 @@ object UsbExclusive {
     /** 「44.1 kHz · 24 bit」：采样率整数千赫不带小数，位深 0 = 不写 */
     fun fmt(rate: Int, bits: Int): String {
         val k = rate / 1000.0
-        val r = if (rate % 1000 == 0) "${rate / 1000}" else String.format(java.util.Locale.ROOT, "%.1f", k)
+        val r = if (rate % 1000 == 0) "${rate / 1000}" else oneDecimal(k)
         return "$r kHz" + if (bits > 0) " · $bits bit" else ""
+    }
+
+    /** 一位小数、四舍五入（iOS 上没有 String.format） */
+    private fun oneDecimal(x: Double): String {
+        val t = kotlin.math.floor(x * 10 + 0.5).toLong()
+        return "${t / 10}.${t % 10}"
     }
 
     /** 声卡支持的采样率：「44.1–384 kHz」，只有一个就写那一个 */
     fun rangeOf(rates: Collection<Int>): String {
-        val s = rates.filter { it > 0 }.toSortedSet()
+        val s = rates.filter { it > 0 }.distinct().sorted()
         if (s.isEmpty()) return ""
-        fun k(r: Int) = if (r % 1000 == 0) "${r / 1000}" else String.format(java.util.Locale.ROOT, "%.1f", r / 1000.0)
+        fun k(r: Int) = if (r % 1000 == 0) "${r / 1000}" else oneDecimal(r / 1000.0)
         return if (s.size == 1) "${k(s.first())} kHz" else "${k(s.first())}–${k(s.last())} kHz"
     }
 }

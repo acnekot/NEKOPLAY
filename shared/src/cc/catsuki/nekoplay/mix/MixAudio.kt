@@ -113,6 +113,8 @@ class MixAudio(private val decks: Array<MixDeck>) : Audio {
         act.setRate(speed, pitchLinked)
     }
     override fun applyFx(fx: Fx) { decks.forEach { it.applyFx(fx) } }
+    /** 两台各认各的歌：正在放 / 排着的是这首的那台才会用 */
+    override fun setNormGain(trackId: String, db: Float) { decks.forEach { it.setNormGain(trackId, db) } }
 
     override fun queueNext(url: String?, cacheKey: String, meta: Track) {
         val cur = curMeta ?: Engine.state.value.current

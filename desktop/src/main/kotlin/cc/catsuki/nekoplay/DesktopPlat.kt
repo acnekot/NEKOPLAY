@@ -99,6 +99,7 @@ class DesktopPlat : PlatImpl {
     override val tap: AudioTap get() = vstHost.tap
     override val mic: Mic get() = DesktopMic
     override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = MpvDecode.decode(url, sr, maxMs)
+    override fun decodePcm(url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean = MpvDecode.stream(url, maxMs, sink)
     override val lan: LanHost get() = LanServer
     override val cd: CdHost get() = DesktopCd
     override val supportsTaskbarLyric: Boolean
