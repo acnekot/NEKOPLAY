@@ -56,6 +56,7 @@ class NavBackTest {
         if (n.comments != null) add("评论")
         if (n.queue) add("队列面板")
         if (n.lyrics) add("歌词")
+        if (SpPanel.share) add("分享面板")
         if (SpPanel.queue || YtmPanel.open) add("播放页队列")
         if (n.side != 0) add("侧栏")
         if (n.player) add("播放页")
@@ -108,13 +109,31 @@ class NavBackTest {
         }
     }
 
+    /** 宽屏的五种样式：右边那一块里评论盖着队列，队列盖着展开的歌词，分享面板盖住整页 */
+    @Test fun everyWideStyleClosesThePaneFirst() {
+        Screen.wide = true
+        for (style in PlayerLayout.STYLES.indices) {
+            PlayerLayout.setStyle(style)
+            val nav = Nav().apply { player = true; side = 2; comments = song }
+            assertEquals(listOf("评论", "侧栏", "播放页"), closing(nav), PlayerLayout.STYLES[style])
+        }
+        PlayerLayout.setStyle(4); SpPanel.share = true
+        val nav = Nav().apply { player = true; side = 2; comments = song; lyrics = true }
+        assertEquals(listOf("分享面板", "评论", "侧栏", "歌词", "播放页"), closing(nav))
+    }
+
     /** 没有歌时侧栏和播放页里的歌词都不显示，状态留着也不能白吃掉一次返回 */
     @Test fun hiddenLayersDontSwallowBack() {
         Engine.state.value = PlayState()
         assertEquals(listOf("播放页"), closing(Nav().apply { player = true; lyrics = true }))
         Screen.wide = true
+        PlayerLayout.setStyle(4); assertEquals(listOf("播放页"), closing(Nav().apply { player = true; lyrics = true }))
         val nav = Nav().apply { side = 1 }
         assertFalse(nav.back())
+        // 手机上打开的歌词，窗口拉宽后除了 Spotify 样式都没有「展开」这回事
+        Engine.state.value = PlayState(queue = listOf(song), index = 0)
+        for (style in 0..3) { PlayerLayout.setStyle(style); assertEquals(listOf("播放页"), closing(Nav().apply { player = true; lyrics = true }), PlayerLayout.STYLES[style]) }
+        nav.side = 0
         // 侧边栏切标签页会清空页面栈，页内搜索的开关可能还开着：主页上没有它的位置，跳过
         nav.push(Page.Detail("pl", "1", "歌单")); nav.togglePageFilter(); nav.stack.clear()
         assertFalse(nav.back())

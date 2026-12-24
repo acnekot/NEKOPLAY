@@ -25,8 +25,6 @@ internal object I18nPlayerDict {
         "主题布局、播放页布局、歌词布局、其他布局" to "App, player, lyrics and other layouts", "迷你播放条和底栏" to "Mini player and tab bar",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to
             "NEKOPLAY: three-button mini player, filled tab bar. Vinyl: one-line title, spinning record, ring progress button, tinted tab",
-        "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词），或 YT Music 样式（往上拉看播放队列）" to
-            "Portrait player: classic, immersive cover, a spinning record (tap it for lyrics), or YT Music style (pull up for the queue)",
         "已喜欢" to "Liked", "接下来播放" to "Up next", "翻译" to "Translation",
         "播放页也换成了 YT Music 样式" to "Player switched to YT Music style too",
         "字号、滚动样式、逐字高亮、桌面歌词" to "Size, scrolling, word highlight, desktop lyrics", "字号、滚动样式、逐字高亮、通知栏歌词" to "Size, scrolling, word highlight, notification lyrics",
@@ -98,8 +96,6 @@ internal object I18nPlayerDict {
         "主题布局、播放页布局、歌词布局、其他布局" to "アプリ・再生画面・歌詞・その他のレイアウト", "迷你播放条和底栏" to "ミニプレーヤーとタブバー",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to
             "NEKOPLAY：3 ボタンのミニプレーヤーと塗りつぶしタブ。レコード：1 行の曲名、回転するレコード、リング状の再生ボタン、選択中だけ色付け",
-        "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词），或 YT Music 样式（往上拉看播放队列）" to
-            "縦向きの再生画面：クラシック、ジャケット没入、回転するレコード（タップで歌詞）、または YT Music 風（上に引くと再生キュー）",
         "已喜欢" to "お気に入り済み", "接下来播放" to "次に再生", "翻译" to "翻訳",
         "播放页也换成了 YT Music 样式" to "再生画面も YT Music 風に切り替えました",
         "字号、滚动样式、逐字高亮、桌面歌词" to "サイズ、スクロール、単語ハイライト、デスクトップ歌詞", "字号、滚动样式、逐字高亮、通知栏歌词" to "サイズ、スクロール、単語ハイライト、通知の歌詞",

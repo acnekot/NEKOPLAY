@@ -256,10 +256,10 @@ object Boot {
             BgLayer()
             SkinLayersOverlay("global", 0f..99f)
             Column(Modifier.fillMaxSize()) {
-            chrome?.invoke()
+            if (chrome != null) ChromeTint(chrome)
             Box(Modifier.weight(1f).fillMaxWidth()) {
             // 宽窄屏切换直接切树（取消双树并发 AnimatedContent 淡入淡出，避免拖窗越过 900dp 断点时同时渲染两套播放页/评论页导致卡顿与花屏）
-            val phonePane = if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp).clipToBounds() else Modifier
+            val phonePane = if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = PHONE_PANE).clipToBounds() else Modifier
             if (wide) WideLayout() else PhonePlayerFrame(nav, phonePane, appBar = chrome == null) {
                 var subW by remember { mutableFloatStateOf(1f) }
                 Box(Modifier.fillMaxSize().onSizeChanged { subW = it.width.toFloat().coerceAtLeast(1f) }) {

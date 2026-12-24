@@ -79,6 +79,40 @@ class WindowKeysTest {
         assertTrue(nav.player)
     }
 
+    /** 宽屏播放页：封面沉浸、YT Music、Spotify 的评论和队列在同一块里，按 Ctrl+Q 评论让开；经典和唱片各有各的位置 */
+    @Test fun ctrlQInTheWidePlayer() {
+        Screen.wide = true; nav.player = true
+        val song = Engine.state.value.current
+        for (style in PlayerLayout.STYLES.indices) {
+            val name = PlayerLayout.STYLES[style]
+            PlayerLayout.setStyle(style); nav.side = 0; nav.comments = song
+            press(Key.Q, ctrl = true); assertEquals(2, nav.side, name)
+            assertEquals(style in listOf(0, 2), nav.comments != null, "$name：评论在不在")
+            press(Key.Q, ctrl = true); assertEquals(0, nav.side, name)
+            nav.comments = song; nav.side = 2
+            if (style !in listOf(0, 2)) { press(Key.Q, ctrl = true); assertTrue(nav.side == 2 && nav.comments == null, "$name：队列本来就开着、只是被评论盖住，露出来就好") }
+        }
+        // 分享面板盖住整页，先让开
+        nav.side = 2; SpPanel.share = true
+        press(Key.Q, ctrl = true); assertTrue(!SpPanel.share && nav.side == 2)
+        assertTrue(nav.player && !nav.queue && !SpPanel.queue)
+    }
+
+    /** Spotify 样式的宽屏播放页平时放的是卡片，Ctrl+D 开关展开的那一整块歌词 */
+    @Test fun ctrlDExpandsLyricsInTheWideSpotifyPlayer() {
+        Screen.wide = true; nav.player = true; PlayerLayout.setStyle(4)
+        press(Key.D, ctrl = true); assertEquals(WideView.LYRICS, nav.wideView())
+        press(Key.D, ctrl = true); assertEquals(WideView.MAIN, nav.wideView())
+        // 队列、评论、分享面板盖在上面时先让开
+        nav.side = 2; press(Key.D, ctrl = true); assertEquals(WideView.LYRICS, nav.wideView()); assertEquals(0, nav.side)
+        nav.comments = Engine.state.value.current; press(Key.D, ctrl = true); assertEquals(WideView.LYRICS, nav.wideView())
+        SpPanel.share = true; press(Key.D, ctrl = true); assertTrue(!SpPanel.share && nav.wideView() == WideView.LYRICS)
+        assertTrue(nav.player)
+        // 不在播放页时开关的是主界面右边的歌词栏
+        nav.player = false; nav.lyrics = false
+        press(Key.D, ctrl = true); assertTrue(nav.side == 1 && !nav.lyrics && !nav.player)
+    }
+
     @Test fun onlyMacCommandQQuits() {
         press(Key.Q, meta = true, mac = true); assertEquals(1, quits)
         press(Key.Q, ctrl = true, mac = true); assertEquals(1, quits, "Mac 上的 Ctrl+Q 也是队列"); assertTrue(nav.queue)

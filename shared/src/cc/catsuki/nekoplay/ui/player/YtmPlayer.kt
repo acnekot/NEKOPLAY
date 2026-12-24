@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-// ======================= YT Music 样式播放页（手机竖屏） =======================
+// ======================= YT Music 样式播放页（手机竖屏；宽屏版面在 WideStyles.kt，用同一套零件） =======================
 // 播放页盖住整屏（NEKOPLAY 顶栏收起），顶栏：收起 / 「歌曲 | 歌词」胶囊 / 播放设备 / 更多；大圆角方形封面；歌名 › 和歌手；
 // 一行能横滑的胶囊按钮；细进度条和时间；随机 / 上一首 / 白色圆形播放键 / 下一首 / 循环；
 // 底部抓手往上拉分两段：先半开（封面铺到顶部当背景、歌名压在封面底部，下面露出播放队列），
@@ -132,7 +132,6 @@ internal fun Modifier.ytmDrag(
 ) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
-    val copy = rememberCopy()
     val q = remember { Animatable(YtmPanel.level.toFloat()) }
     DisposableEffect(Unit) { onDispose { YtmPanel.level = 0 } }
     val settle: (Int) -> Unit = { lv -> YtmPanel.level = lv; scope.launch { q.animateTo(lv.toFloat(), Motion.hero()) } }
@@ -140,12 +139,9 @@ internal fun Modifier.ytmDrag(
     LaunchedEffect(q) {
         snapshotFlow { YtmPanel.level }.collectLatest { lv -> if (q.targetValue != lv.toFloat()) q.animateTo(lv.toFloat(), Motion.hero()) }
     }
-    // YT Music 的强调色是白色：进度条、选中态都用白
-    CompositionLocalProvider(LocalPal provides c.copy(p = Color.White, l3 = Color.White.copy(alpha = .2f))) {
+    CompositionLocalProvider(LocalPal provides ytmPal(c)) {
         val p = c
-        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().drawBehind {
-            drawRect(Brush.verticalGradient(0f to p.page, 1f to androidx.compose.ui.graphics.lerp(p.page, Color.Black, .45f)))
-        }) {
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().drawBehind { drawRect(ytmGradient(p.page)) }) {
             val d = LocalDensity.current
             val dp = d.density
             val navB = WindowInsets.navigationBars.getBottom(d).toFloat()
@@ -222,12 +218,7 @@ internal fun Modifier.ytmDrag(
             val infoRd = remember { RootDrag() }
             Column(Modifier.fillMaxWidth().height(YTM_INFO.dp).offset { IntOffset(0, (lerpF(g.info0, g.info1, a()) - lift()).roundToInt()) }
                 .graphicsLayer { alpha = mainAlpha() }.drag(infoRd).padding(horizontal = 24.dp), verticalArrangement = Arrangement.Bottom) {
-                Row(Modifier.press(onLong = { copy(t.title, "歌名") }) { playerMore(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
-                    T(t.title, 24, p.k, 700, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(4.dp)); NIcon(NIcons.chevronRight, 20.dp, p.s)
-                }
-                T(playbackArtist(t.artist, st.playbackBadge), 16, p.s, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
-                    .press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) })
+                YtmInfo(t, st)
             }
 
             // 胶囊按钮行：拉开队列时淡出
@@ -238,11 +229,7 @@ internal fun Modifier.ytmDrag(
             // 进度条 + 时间、控制键、抓手：一起平移
             val progY: () -> Int = { (lerpF(g.prog0, g.prog1, a()) - lift()).roundToInt() }
             Column(Modifier.fillMaxWidth().height(YTM_PROG.dp).offset { IntOffset(0, progY()) }.graphicsLayer { alpha = mainAlpha() }
-                .padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
-                var scrub by remember { mutableStateOf<Float?>(null) }
-                ScrubBar(t.durationMs) { scrub = it }
-                YtmTime(t.durationMs, scrub)
-            }
+                .padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) { YtmProgress(t) }
             Box(Modifier.fillMaxWidth().height(YTM_CTRL.dp).offset { IntOffset(0, progY() + (YTM_PROG * dp).roundToInt()) }
                 .graphicsLayer { alpha = mainAlpha() }) { YtmControls(st) }
             // 队列：高度跟着顶边走，半开和顶到最上都正好铺到屏幕底

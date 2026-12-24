@@ -31,7 +31,6 @@ internal object I18nOnboardDict {
         "播放页和歌词" to "Player and Lyrics",
         "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 外观 / 歌词 里再改。" to
             "Pick how the player and lyrics look, and you're ready to listen. Change them anytime in Settings → Appearance / Lyrics.",
-        "手机竖屏播放页的样子" to "How the player looks on a phone in portrait",
         "歌词样式" to "Lyrics Style",
         "歌词怎么滚动、当前句怎么突出" to "How lyrics scroll and how the current line stands out",
         "新手向导" to "Getting Started Guide",
@@ -66,7 +65,6 @@ internal object I18nOnboardDict {
         "播放页和歌词" to "再生画面と歌詞",
         "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 外观 / 歌词 里再改。" to
             "再生画面と歌詞の見た目を選べば準備完了です。設定 → 外観 / 歌詞 でいつでも変更できます。",
-        "手机竖屏播放页的样子" to "スマホ縦画面での再生画面の見た目",
         "歌词样式" to "歌詞スタイル",
         "歌词怎么滚动、当前句怎么突出" to "歌詞のスクロールと現在の行の強調のしかた",
         "新手向导" to "はじめかたガイド",

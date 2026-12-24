@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -20,17 +21,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
-// ======================= 封面沉浸式播放页（手机竖屏） =======================
+// ======================= 封面沉浸式播放页（手机竖屏；宽屏版面在 WideStyles.kt，用同一套零件） =======================
 // 封面铺满宽度、上下渐隐进封面主色；歌名歌手靠左，喜欢 / 评论在右；进度条下面一行时间和音质；
 // 主控制一行（模式、上一首、播放、下一首、列表），其余按钮排在最下面一行。
 
@@ -44,9 +48,9 @@ internal fun coverPal(bg: Color) = Dark.copy(
     bar = bg, tagBg = Color.White, tagFg = bg, hl = Color.White.copy(alpha = .12f), ph = Color.White.copy(alpha = .08f), page = bg, sheet = bg,
 )
 
-/** 播放页套一层封面主色配色（只在开了封面沉浸 / YT Music / Spotify、并且是手机竖屏布局时） */
+/** 播放页套一层封面主色配色（封面沉浸 / YT Music / Spotify 样式） */
 @Composable fun CoverTheme(content: @Composable () -> Unit) {
-    if (!PlayerLayout.tinted || Screen.wide) { content(); return }
+    if (!PlayerLayout.tinted) { content(); return }
     val url by remember { Now.state.map { it.current?.cover }.distinctUntilChanged() }.collectAsState(Now.state.value.current?.cover)
     var seed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(url, Monet.algo) { seed = url?.let { Monet.fromCover(it) } }
@@ -86,6 +90,31 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
     val k = androidx.compose.ui.graphics.lerp(base.k, Color.White, f)
     CompositionLocalProvider(LocalPal provides base.copy(k = k)) { content(androidx.compose.ui.graphics.lerp(bar, tint, f)) }
 }
+
+/**
+ * 电脑的标题栏在播放页上面一直露着：播放页用封面主色当背景时，标题栏跟着铺成同一个颜色，字按底色深浅取白或深。
+ * 「始终使用手机布局」时播放页只占中间一条，窗口比它宽就不染，免得标题栏单独横着一条颜色。
+ */
+@Composable internal fun ChromeTint(content: @Composable () -> Unit) {
+    val nav = LocalNav.current
+    val tint = CoverTint.bg
+    var fits by remember { mutableStateOf(true) }
+    val paneW = with(LocalDensity.current) { PHONE_PANE.toPx() }
+    val framed = Plat.isDesktop && UiPref.desktopPhoneLayout && !fits
+    val target = if (nav.player && PlayerLayout.tinted && !framed && tint != null) 1f else 0f
+    val f = if (MotionEffects.effectiveCoverTransition == CoverTransition.CUT) target
+        else androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "chromeTint").value
+    Box(Modifier.fillMaxWidth().onSizeChanged { fits = it.width <= paneW }.drawBehind { if (f > 0f && tint != null) drawRect(tint, alpha = f) }) {
+        if (f <= 0f || tint == null) content()
+        else {
+            val k = if (tint.luminance() > .4f) Color(0xFF121212) else Color.White
+            CompositionLocalProvider(LocalPal provides c.copy(k = androidx.compose.ui.graphics.lerp(c.k, k, f)), content = content)
+        }
+    }
+}
+
+/** 电脑「始终使用手机布局」时中间那一条的最大宽度 */
+internal val PHONE_PANE = 600.dp
 
 internal fun QueueSrc.displayName(): String = when (kind) {
     "d" -> if (sub == "daily") tr("每日推荐") else name
@@ -149,7 +178,18 @@ internal val COVER_LIFT = 24.dp
 @Composable internal fun CoverMarqueeTitle(title: String, onMore: () -> Unit, onCopy: () -> Unit) =
     Box(Modifier.press(onLong = onCopy, onClick = onMore)) { T(title, 21, c.k, 800, modifier = Modifier.basicMarquee()) }
 
-internal fun immersiveCoverGradient(bg: Color) = Brush.verticalGradient(0f to bg, .14f to bg.copy(alpha = 0f), .6f to bg.copy(alpha = 0f), 1f to bg)
+/**
+ * 封面渐隐进背景色的蒙层，播放页和开合直飞的浮层共用，落地时才不会变样。
+ * 手机上下渐隐；宽屏封面贴着左边，右边一大段渐隐进歌词那一侧，上下各收一小段接住标题栏和窗口底边。
+ */
+internal fun immersiveCoverFade(bg: Color, wide: Boolean): List<Brush> {
+    val clear = bg.copy(alpha = 0f)
+    if (!wide) return listOf(Brush.verticalGradient(0f to bg, .14f to clear, .6f to clear, 1f to bg))
+    return listOf(
+        Brush.horizontalGradient(.55f to clear, .72f to bg.copy(alpha = .3f), .87f to bg.copy(alpha = .74f), 1f to bg),
+        Brush.verticalGradient(0f to bg, .14f to clear, .88f to clear, 1f to bg),
+    )
+}
 
 /**
  * 歌词页底部歌名左边的小封面：切到歌词时大封面缩小飞到这里，切回封面时从这里飞回去。
@@ -179,7 +219,6 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
 @Composable internal fun CoverPlayerBody(t: Track, st: PlayState, showTr: Boolean, lt: () -> Float, dock: CoverDock = remember { CoverDock() }, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val p = c
-    val copy = rememberCopy()
     val x = BtnCtx(t, st, showTr, toggleTr)
     val sl = coverSlots(PlayerLayout.keys(false, "title"), PlayerLayout.keys(false, "left"), PlayerLayout.keys(false, "right"))
     val docked = dock.slot != null
@@ -220,7 +259,7 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
                 .drawWithContent {
                     drawContent()
                     val m = if (dock.slot == null) 1f else 1f - lt().coerceIn(0f, 1f)
-                    if (m > 0f) drawRect(immersiveCoverGradient(p.page), alpha = m)
+                    if (m > 0f) immersiveCoverFade(p.page, wide = false).forEach { drawRect(it, alpha = m) }
                 }) {
                 Cover(t.cover, side, t.title, border = false, useThumbnail = true)
             }
@@ -243,36 +282,50 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
             }.onPlaced { lc -> dock.area?.takeIf { it.isAttached && lc.isAttached }?.let { dock.slot = it.localBoundingBoxOf(lc, clipBounds = false) } }
                 .size(COVER_DOCK)
                 .then(if (nav.lyrics) Modifier.clickable(toCover, null) { nav.lyrics = false } else Modifier))
-            Column(Modifier.weight(1f)) {
-                CoverMarqueeTitle(t.title, { playerMore(nav, t) }) { copy(t.title, "歌名") }
-                Row(Modifier.padding(top = 4.dp).press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
-                    T(playbackArtist(t.artist, st.playbackBadge), 15, p.s, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 14.dp, p.s)
-                }
-            }
-            sl.info.forEach { PBtn(it, x) }
+            CoverInfo(t, st, sl, x)
         }
         // 歌词页自动隐藏控件：往下收、淡出，歌词区跟着变高；收起后歌名底下还留 32dp 再加手势条那一截，歌名不贴底
         val chrome = LocalLyricChrome.current
         val dens = LocalDensity.current
         val navKeep = WindowInsets.navigationBars.getBottom(dens) + with(dens) { 32.dp.roundToPx() }
-        Column(Modifier.fillMaxWidth().lyricChromeCollapse({ chrome?.hide() ?: 0f }, navKeep).lyricChromeGuard(chrome).padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
-            Spacer(Modifier.height(18.dp))
-            var scrub by remember { mutableStateOf<Float?>(null) }
-            CompositionLocalProvider(LocalPal provides p.copy(p = Color.White.copy(alpha = .9f), l3 = Color.White.copy(alpha = .2f))) { ScrubBar(t.durationMs) { scrub = it } }
-            CoverTimeRow(t.durationMs, scrub, st)
-            Spacer(Modifier.height(12.dp))
-            val ctl = PlayerLayout.ctrlFor(1)
-            Row(Modifier.fillMaxWidth().height(maxOf(72.dp, playTrioHeight(ctl))), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                if (sl.mode) PBtn("mode", x) else Spacer(Modifier.width(44.dp))
-                PlayTrio(ctl, st)
-                if (sl.queue) PBtn("queue", x) else Spacer(Modifier.width(44.dp))
-            }
-            if (sl.extra.isNotEmpty()) Row(Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                CompositionLocalProvider(LocalPal provides p.copy(k = Color.White.copy(alpha = .7f))) { sl.extra.forEach { PBtn(it, x) } }
-            }
-            Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth().lyricChromeCollapse({ chrome?.hide() ?: 0f }, navKeep).lyricChromeGuard(chrome)) { CoverControls(t, st, sl, x) }
+    }
+}
+
+/** 歌名（点了打开「更多」）和歌手，右边是歌名旁的按钮；放进外面的 Row 里 */
+@Composable internal fun RowScope.CoverInfo(t: Track, st: PlayState, sl: CoverSlots, x: BtnCtx) {
+    val nav = LocalNav.current
+    val p = c
+    val copy = rememberCopy()
+    Column(Modifier.weight(1f)) {
+        CoverMarqueeTitle(t.title, { playerMore(nav, t) }) { copy(t.title, "歌名") }
+        Row(Modifier.padding(top = 4.dp).press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
+            T(playbackArtist(t.artist, st.playbackBadge), 15, p.s, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 14.dp, p.s)
         }
+    }
+    sl.info.forEach { PBtn(it, x) }
+}
+
+/** 进度条、时间和音质，主控制一行，其余按钮一行 */
+@Composable internal fun CoverControls(t: Track, st: PlayState, sl: CoverSlots, x: BtnCtx, pad: Dp = Sz.PAGE) {
+    val p = c
+    Column(Modifier.fillMaxWidth().padding(horizontal = pad).navigationBarsPadding()) {
+        Spacer(Modifier.height(18.dp))
+        var scrub by remember { mutableStateOf<Float?>(null) }
+        CompositionLocalProvider(LocalPal provides p.copy(p = Color.White.copy(alpha = .9f), l3 = Color.White.copy(alpha = .2f))) { ScrubBar(t.durationMs) { scrub = it } }
+        CoverTimeRow(t.durationMs, scrub, st)
+        Spacer(Modifier.height(12.dp))
+        val ctl = PlayerLayout.ctrlFor(1)
+        Row(Modifier.fillMaxWidth().height(maxOf(72.dp, playTrioHeight(ctl))), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            if (sl.mode) PBtn("mode", x) else Spacer(Modifier.width(44.dp))
+            PlayTrio(ctl, st)
+            if (sl.queue) PBtn("queue", x) else Spacer(Modifier.width(44.dp))
+        }
+        if (sl.extra.isNotEmpty()) Row(Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            CompositionLocalProvider(LocalPal provides p.copy(k = Color.White.copy(alpha = .7f))) { sl.extra.forEach { PBtn(it, x) } }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 

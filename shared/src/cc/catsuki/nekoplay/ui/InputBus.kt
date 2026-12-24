@@ -60,20 +60,17 @@ object Keys {
 
     /** 歌词：宽窗口开关右边的歌词栏；窄窗口没有那一栏，打开播放页的歌词，再按一次回封面 */
     private fun toggleLyrics(n: Nav) {
-        if (Screen.wide) return toggleSide(n, 1)
         if (Now.state.value.current == null) return
-        n.lyrics = !(n.player && n.lyrics)
-        n.player = true
+        if (!Screen.wide) { n.lyrics = !(n.player && n.lyrics); n.player = true; return }
+        // Spotify 样式的播放页右边平时放的是卡片，开关的是展开的那一整块歌词；盖在它上面的先让开
+        if (!(n.player && PlayerLayout.spotify)) return toggleSide(n, 1)
+        val open = !SpPanel.share && n.wideView() == WideView.LYRICS
+        SpPanel.dismiss(); n.comments = null; if (n.side == 2) n.side = 0
+        n.lyrics = !open
     }
 
-    /** 右侧栏切到 [which]，已经看着这一栏就收起。没有歌时右侧栏不显示，不改，免得一放歌突然冒出来 */
-    private fun toggleSide(n: Nav, which: Int) {
-        if (Now.state.value.current == null) return
-        // 评论和歌词、队列共用这一栏并且盖在上面；播放页里评论在中间，不挡
-        val hidden = n.comments != null && !n.player
-        if (hidden) n.comments = null
-        n.side = if (n.side == which && !hidden) 0 else which
-    }
+    /** 没有歌时右侧栏不显示，不改，免得一放歌突然冒出来 */
+    private fun toggleSide(n: Nav, which: Int) { if (Now.state.value.current != null) n.flipSide(which) }
 
     /** 不带修饰键的：输入框没用掉才会到这里 */
     fun handlePlain(key: Key): Boolean {
@@ -85,6 +82,15 @@ object Keys {
         }
         return true
     }
+}
+
+/** 宽屏右侧栏切到 [which]（1 歌词 / 2 队列），已经看着这一栏就收起 */
+internal fun Nav.flipSide(which: Int) {
+    // 评论和歌词、队列共用这一栏并且盖在上面，Spotify 样式的分享面板盖住整页，都先让开；
+    // 只有经典和唱片样式的播放页评论在中间、队列另有一栏，不挡
+    val hidden = (player && SpPanel.share) || (comments != null && (!player || PlayerLayout.tinted))
+    if (hidden) { SpPanel.dismiss(); comments = null }
+    side = if (side == which && !hidden) 0 else which
 }
 
 /** 标题栏搜索框 → 搜索页：把要搜的词交给搜索页 */

@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.map
     val nav = LocalNav.current
     val hasTrack by remember { Now.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Now.state.value.current != null)
     // 手机版里「打开队列」的操作，在宽屏上改为打开右侧队列面板
-    LaunchedEffect(nav.queue) { if (nav.queue) { nav.side = if (nav.side == 2) 0 else 2; nav.queue = false } }
+    LaunchedEffect(nav.queue) { if (nav.queue) { nav.flipSide(2); nav.queue = false } }
     val motion = rememberPlayerMotion(nav)
     val playerDepth = animateFloatAsState(if (!motion.push && nav.player && MotionEffects.pageScale && !AnimStyle.off) 1f else 0f, Motion.page(), label = "wpDepth")
     // 播放页完全覆盖后跳过底层重绘，且用单层遮罩替代整棵树 alpha<1 离屏 saveLayer，大幅降低桌面 GPU 填充率

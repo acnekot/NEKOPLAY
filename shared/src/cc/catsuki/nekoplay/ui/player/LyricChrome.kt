@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -99,6 +100,10 @@ fun Modifier.lyricChromeGuard(s: LyricChrome?): Modifier = if (s == null) this e
         }
     }
 }
+
+/** 控件原地淡出、位置不动（宽屏左边的控制键），藏着时照样先挡一下 */
+internal fun Modifier.lyricChromeFade(s: LyricChrome?): Modifier =
+    graphicsLayer { alpha = 1f - (s?.hide() ?: 0f) }.lyricChromeGuard(s)
 
 /**
  * 跟着隐藏进度收起高度：量出原本的高度，按进度往下缩（最少留 [keepPx]，比如手势条那一截），

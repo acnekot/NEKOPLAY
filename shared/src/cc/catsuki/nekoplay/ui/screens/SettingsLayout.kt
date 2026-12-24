@@ -33,11 +33,11 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
 
     item { Group(tr("播放页布局")) }
     item {
-        SetLine("播放页样式", "手机竖屏的播放页：经典、封面沉浸、转动的黑胶唱片（点唱片切到歌词）、YT Music 样式（往上拉看播放队列），或 Spotify 样式（往下滚看歌词、歌手和演职人员）") {
+        SetLine("播放页样式", null) {
             ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
         }
     }
-    // 只换上一首 / 播放 / 下一首这三个键的样子，手机和宽屏共用；跟随时各播放页用自己那套（宽屏是经典）
+    // 只换上一首 / 播放 / 下一首这三个键的样子，手机和宽屏共用；跟随时各播放页用自己那套
     item {
         SetLine("播放控件样式", null) {
             ChipRow(PlayerLayout.CTRL_STYLES.map { tr(it) }, PlayerLayout.ctrl + 1) { PlayerLayout.setCtrl(it - 1) }

@@ -29,7 +29,7 @@ class LyricAutoHideTest {
 
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {
         var t = fromMs
-        while (t <= toMs) { render(t * 1_000_000); Thread.sleep(16); t += 16 }
+        while (t <= toMs) { render(t * 1_000_000).close(); Thread.sleep(16); t += 16 } // 每帧一张大图，不等垃圾回收，画完就放掉
     }
 
     private fun ImageComposeScene.tap(at: Offset, t0: Long) {
@@ -67,7 +67,7 @@ class LyricAutoHideTest {
         } finally { s.close() }
     }
 
-    /** 每种手机播放页样式 + 宽屏，开关关着 / 开着并且已经藏起来，各画一张 */
+    /** 五种播放页样式，手机和宽屏，开关关着 / 开着并且已经藏起来，各画一张 */
     @Test fun shots() {
         val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } } ?: return
         TestEnv.init()
@@ -82,14 +82,16 @@ class LyricAutoHideTest {
         Engine.state.value = PlayState(queue = q, index = 0, playing = true, format = "flac")
         Engine.position.value = 13_000L
         try {
-            val cases = listOf("classic" to 0, "cover" to 1, "disc" to 2, "ytm" to 3, "spotify" to 4, "wide" to 0)
+            val names = listOf("classic", "cover", "disc", "ytm", "spotify")
+            val cases = (names + names.map { "wide-$it" }).mapIndexed { i, tag -> tag to i % names.size }
             for ((tag, style) in cases) for (on in listOf(false, true)) {
                 PlayerLayout.setStyle(style)
-                Screen.wide = tag == "wide"
+                Screen.wide = tag.startsWith("wide")
                 UiPref.lyricAutoHide = on
                 val nav = Nav().apply { player = true; lyrics = true }
-                val (w, h) = if (tag == "wide") 1280 to 760 else 412 to 892
-                val s = ImageComposeScene(w * 2, h * 2, Density(2f)) {
+                val (w, h) = if (Screen.wide) 1280 to 760 else 412 to 892
+                val dens = if (Screen.wide) 1 else 2 // 宽屏 2 倍图一帧要画很久，十张要好几分钟
+                val s = ImageComposeScene(w * dens, h * dens, Density(dens.toFloat())) {
                     CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
                         Box(Modifier.fillMaxSize().background(Dark.page)) { PlayerOverlay() }
                     }

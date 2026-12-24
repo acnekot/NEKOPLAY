@@ -359,10 +359,11 @@ fun SharedHeroHost() {
         val refDp = with(dens) { refPx.toDp() }
         val mask = if (f.coverStyle == HeroCoverStyle.Immersive) {
             val bg = CoverTint.bg ?: c.page
-            val brush = remember(bg) { immersiveCoverGradient(bg) }
+            val wide = Screen.wide
+            val fade = remember(bg, wide) { immersiveCoverFade(bg, wide) }
             Modifier.drawWithContent {
                 drawContent()
-                drawRect(brush, alpha = f.playerFraction(prog.value))
+                fade.forEach { drawRect(it, alpha = f.playerFraction(prog.value)) }
             }
         } else Modifier
         val clipCorners = !f.fromCorners.square || !f.toCorners.square

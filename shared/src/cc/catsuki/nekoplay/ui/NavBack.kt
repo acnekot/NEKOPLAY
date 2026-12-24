@@ -23,6 +23,8 @@ internal fun Nav.dialogStep(): (() -> Unit)? {
     if (devices) return { devices = false }
     if (sheet != null) return { sheet = null }
     if (menu) return { menu = false }
+    // 宽屏的评论摆在播放页右边，Spotify 样式的分享面板盖住整页，先关它
+    if (Screen.wide && player && SpPanel.share) return { SpPanel.dismiss() }
     if (comments != null) return { comments = null }
     if (queue) return { queue = false }
     return null
@@ -34,8 +36,13 @@ internal fun Nav.playerStep(): (() -> Unit)? {
     // 没有歌时播放页只剩一句 NO TRACK，歌词和侧栏都没画出来
     val song = Now.state.value.current != null
     val over: (() -> Unit)? = when {
-        // 宽屏的歌词一直摆在右边，只有队列那一栏是后来打开的
-        Screen.wide -> if (song && side == 2) ({ side = 0 }) else null
+        // 宽屏的歌词一直摆在右边，后来打开的只有队列，和 Spotify 样式里从卡片展开的歌词（见 wideView）
+        Screen.wide -> when {
+            !song -> null
+            side == 2 -> ({ side = 0 })
+            lyrics && PlayerLayout.spotify -> ({ lyrics = false })
+            else -> null
+        }
         song && lyrics -> ({ lyrics = false })
         SpPanel.share || SpPanel.queue -> ({ SpPanel.dismiss() })
         PlayerLayout.ytm && YtmPanel.open -> ({ YtmPanel.open = false })
