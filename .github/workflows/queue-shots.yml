@@ -1,0 +1,37 @@
+name: 临时出图（队列）
+on:
+  push:
+    branches: [claude/interaction-4-queue-cs45h2]
+permissions: { contents: write }
+concurrency: { group: queue-shots, cancel-in-progress: true }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 编译和相关测试
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
+        run: |
+          chmod +x gradlew
+          ./gradlew archCheck test --tests '*QueueKitTest' --tests '*QueueUiTest' --tests '*QueueHistoryTest' --tests '*UndoUiTest' --tests '*NotifyButtonsTest' --tests '*MixSetTest' --no-daemon 2>&1 | tail -150
+          exit ${PIPESTATUS[0]}
+      - name: 失败详情
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          for f in glob.glob('desktop/build/test-results/test/*.xml'):
+              t = open(f).read()
+              if '<failure' in t:
+                  print(f)
+                  for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,1500})', t, re.S): print(m[0], '=>', m[1], '\n')
+          PY
+      - name: 图推回分支
+        if: always()
+        run: |
+          ls .shots || exit 0
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -f .shots/queue-* .shots/drag-* .shots/menu-* .shots/page-* && git commit -m "临时：截图 [skip ci]" && git push || true

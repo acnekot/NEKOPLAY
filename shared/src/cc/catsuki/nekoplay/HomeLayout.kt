@@ -2,16 +2,12 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 
 /** 首页布局：模块的顺序和开关，存成 "id:1,id:0,…" */
@@ -79,9 +75,11 @@ object HomeLayout {
 
 @Composable fun HomeLayoutPage() {
     val p = c
-    var dragId by remember { mutableStateOf<String?>(null) }
-    var dragDy by remember { mutableFloatStateOf(0f) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    val ls = rememberLazyListState()
+    val rows = HomeLayout.items.toList()
+    val keys = remember(rows) { rows.map { it.first } }
+    val sort = rememberDragSort(ls, keys) { a, b -> HomeLayout.moveTo(a, b); true }
+    LazyColumn(Modifier.fillMaxSize().dragSort(sort), ls, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("HOME LAYOUT"); Spacer(Modifier.height(4.dp))
@@ -89,22 +87,11 @@ object HomeLayout {
                 Spacer(Modifier.height(12.dp)); Rule()
             }
         }
-        itemsIndexed(HomeLayout.items, key = { _, it -> it.first }) { i, (id, on) ->
-            val dragging = dragId == id
-            Row(Modifier.fillMaxWidth().height(64.dp).then(if (dragging) Modifier else Modifier.animateItem())
-                .graphicsLayer { translationY = if (dragging) dragDy else 0f; shadowElevation = if (dragging) 12f else 0f }
-                .background(if (dragging) p.hl else Color.Transparent).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
-                // 把手：按住上下拖动排序
-                Box(Modifier.size(40.dp, 64.dp).pointerInput(id) {
-                    detectDragGestures(onDragStart = { dragId = id; dragDy = 0f }, onDragEnd = { dragId = null; dragDy = 0f }, onDragCancel = { dragId = null; dragDy = 0f }) { ch, d ->
-                        ch.consume(); dragDy += d.y
-                        val rowH = 64.dp.toPx()
-                        val idx = HomeLayout.items.indexOfFirst { it.first == id }
-                        if (dragDy > rowH / 2 && idx < HomeLayout.items.lastIndex) { HomeLayout.moveTo(idx, idx + 1); dragDy -= rowH }
-                        else if (dragDy < -rowH / 2 && idx > 0) { HomeLayout.moveTo(idx, idx - 1); dragDy += rowH }
-                    }
-                }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 18.dp, p.s) }
-                T(two(i + 1), 13, if (on) p.p else p.s, 700, mono = true, modifier = Modifier.width(32.dp))
+        sortItems(sort, keys, bg = p.page) { at, i ->
+            val (id, on) = rows[i]
+            Row(Modifier.fillMaxWidth().height(64.dp).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+                SortHandle(sort, i, height = 64.dp)
+                T(two(at + 1), 13, if (on) p.p else p.s, 700, mono = true, modifier = Modifier.width(32.dp))
                 Column(Modifier.weight(1f).fillMaxHeight().switchRow(on) { HomeLayout.toggle(i) }, verticalArrangement = Arrangement.Center) {
                     T(HomeLayout.label(id), 16, if (on) p.k else p.s, 700, lines = 2)
                     if (!HomeLayout.availableNow(id)) T("当前首页来源没有这个，不显示", 11, p.s)

@@ -16,7 +16,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -250,17 +249,26 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
     val p = c
     Column(Modifier.fillMaxSize()) {
         val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f)); LinkBtn("清空待播") { clearUpcoming(nav) }
+        val kit = rememberQueueKit(st, ls)
+        val name = playerSource(st)?.name ?: tr("播放列表")
+        Row(Modifier.padding(horizontal = 18.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f))
+            if (st.queue.isNotEmpty()) LinkBtn("存为歌单") { saveAsPlaylist(nav, st.queue, name) }
+            if (kit.canClear) LinkBtn("清空待播") { clearUpcoming(nav) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!rowsReady) return@Box
-            LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, bottom = LOCATE_CLEARANCE)) {
-                itemsIndexed(st.queue, key = { i, x -> rowKey(i, x.id) }, contentType = { _, _ -> "track" }) { i, x ->
-                    TrackRow(x, i == st.index, scrollState = ls) { Ctl.playAt(i) }
+            LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(start = 18.dp, end = 6.dp, bottom = LOCATE_CLEARANCE)) {
+                sortItems(kit.sort, kit.keys, contentType = "track", bg = p.page) { _, i ->
+                    val x = st.queue[i]
+                    val cur = i == st.index
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { TrackRow(x, cur, onLong = { queueTrackMenu(nav, i, x, cur, kit) }, scrollState = ls) { Ctl.playAt(i) } }
+                        QueueTail(kit, i, x, cur)
+                    }
                 }
             }
-            LocateBtn(ls, st.index)
+            LocateBtn(ls, st.index, end = 6.dp)
         }
     }
 }

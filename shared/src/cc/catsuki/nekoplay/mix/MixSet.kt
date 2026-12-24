@@ -24,18 +24,6 @@ object MixSet {
         if (s.queue.isEmpty()) Engine.prepare(listOf(t), 0, 0) else Engine.enqueue(t)
     }
 
-    /** 把第 [from] 首挪到第 [to] 首的位置；正在放的歌不重新加载 */
-    fun move(from: Int, to: Int) {
-        val s = Engine.state.value
-        if (from !in s.queue.indices || to !in s.queue.indices || from == to) return
-        val q = s.queue.toMutableList()
-        val cur = s.current
-        q.add(to, q.removeAt(from))
-        val idx = when (s.index) { from -> to; in minOf(from, to)..maxOf(from, to) -> s.index + if (from < to) -1 else 1; else -> s.index }
-        if (cur == null || q.getOrNull(idx)?.id != cur.id) return
-        Engine.editQueue(q, idx)
-    }
-
     /** 每段过渡：已单独设置的那段，没有就是 null（用默认） */
     fun links(q: List<Track>): List<MixPair?> = (0 until (q.size - 1).coerceAtLeast(0)).map { MixPlanner.pair(q[it].id, q[it + 1].id) }
 

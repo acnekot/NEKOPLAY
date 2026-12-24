@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +52,9 @@ import kotlin.math.roundToInt
     val rev = MixPlanner.rev
     val links = remember(q, rev) { MixSet.links(q) }
     val io = rememberPresetIo(nav)
-    LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = pagePadding()) {
+    val keys = remember(q) { queueKeys(q) }
+    val sort = rememberDragSort(ls, keys) { a, b -> Engine.moveInQueue(q, a, b) }
+    LazyColumn(Modifier.fillMaxSize().dragSort(sort), state = ls, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("MIX"); Spacer(Modifier.height(4.dp))
@@ -99,14 +100,20 @@ import kotlin.math.roundToInt
             }
         }
         if (q.isEmpty()) item { T(tr("播放列表是空的：先加几首歌，再来排过渡"), 14, p.s, lines = 2, modifier = Modifier.padding(top = 16.dp)) }
-        itemsIndexed(q, key = { i, t -> rowKey(i, t.id) }) { i, t ->
+        sortItems(sort, keys, bg = p.page) { at, i ->
+            val t = q[i]
             Column {
-                SetTrackRow(i, t, i == st.index) { trackSheet(nav, i, t, q.size) }
-                if (i < q.lastIndex) LinkRow(t, q[i + 1], links.getOrNull(i)) { nav.push(Page.Mix(i)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { SetTrackRow(at, t, i == st.index) { trackSheet(nav, i, t) } }
+                    SortHandle(sort, i)
+                }
+                // 拖动中按暂时的顺序接下一首，过渡跟着换成那两首之间的
+                val next = q.getOrNull(sort.order(keys).orig(at + 1))
+                if (next != null) LinkRow(t, next, remember(t.id, next.id, rev) { MixPlanner.pair(t.id, next.id) }) { nav.push(Page.Mix(i)) }
             }
         }
         if (q.size >= 2) item {
-            T(tr("点歌可以挪位置或移出；点两首之间的过渡可以调长度、曲线和对齐位置"), 12, p.s, lines = 2, modifier = Modifier.padding(top = 14.dp))
+            T(tr("按住右边的三横线可以挪位置，点歌可以从这首播放或移出；点两首之间的过渡可以调长度、曲线和对齐位置"), 12, p.s, lines = 2, modifier = Modifier.padding(top = 14.dp))
         }
     }
     // 第一次进来时滚到正在放的那首附近
@@ -180,11 +187,9 @@ private fun compat(oa: TrackAnalysis?, ia: TrackAnalysis?): String {
 /** 一位小数（iOS 上没有 String.format） */
 private fun one(v: Float): String { val r = (v * 10).roundToInt(); return "${r / 10}.${r % 10}" }
 
-private fun trackSheet(nav: Nav, i: Int, t: Track, n: Int) {
+private fun trackSheet(nav: Nav, i: Int, t: Track) {
     val items = buildList {
         add(SheetItem("从这首开始播放", icon = NIcons.play) { Engine.playAt(i) })
-        if (i > 0) add(SheetItem("上移", icon = NIcons.up) { MixSet.move(i, i - 1) })
-        if (i < n - 1) add(SheetItem("下移", icon = NIcons.chevronDown) { MixSet.move(i, i + 1) })
         if (i != Engine.state.value.index) add(SheetItem("移出混音", danger = true, icon = NIcons.trash) { Engine.removeAt(i) })
     }
     nav.sheet = SheetSpec(t.title, t.artist, items)

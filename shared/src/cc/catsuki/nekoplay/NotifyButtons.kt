@@ -32,7 +32,7 @@ object NotifyButtons {
         chosen.value = if (on) (cur - id) + id else cur - id
         save()
     }
-    /** 往前（-1）或往后（+1）挪一位 */
+    /** 往前（负数）或往后挪 [delta] 位 */
     fun move(id: String, delta: Int) {
         val l = chosen.value.toMutableList(); val i = l.indexOf(id); val j = i + delta
         if (i < 0 || j !in l.indices) return

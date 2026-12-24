@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,10 +24,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import cc.catsuki.nekoplay.ui.player.sleepSheet
-import kotlin.math.roundToInt
 
 // ======================= Spotify 样式播放页的队列面板（从底部弹出，布局见 SpotifyPlayer.kt） =======================
-// 「队列」标题；「正在播放」下面是当前这首（强调色）；「接下来播放自 / 正在随机播放」下面是后面的歌，本地可拖动排序，长按移出队列；
+// 「队列」标题；「正在播放」下面是当前这首（强调色）；「接下来播放自 / 正在随机播放」下面是后面的歌；能做的事和别的队列一样（QueueKit.kt）。
 // 最下面两个大按钮：随机播放、定时器。点面板外面或把顶上的抓手往下拉收起，往上拉展开。
 
 /** 上滑展开，下滑收起。 */
@@ -60,20 +61,12 @@ import kotlin.math.roundToInt
 }
 
 /** 队列面板里的一行歌：小封面、歌名歌手；current 时歌名用强调色 */
-@Composable private fun SpQueueRow(x: Track, st: PlayState, index: Int, local: Boolean, onClick: () -> Unit) {
+@Composable private fun SpQueueRow(x: Track, st: PlayState, index: Int, kit: QueueKit, onClick: () -> Unit) {
     val sp = LocalSp.current
     val p = c
     val current = index == st.index
-    var dy by remember(st.index, st.queue, local) { mutableFloatStateOf(0f) }
     val nav = LocalNav.current
-    val remove: () -> Unit = {
-        nav.sheet = SheetSpec(x.title, x.artist, listOf(SheetItem("移出队列", danger = true) {
-            val now = Now.state.value
-            if (Remote.active.value == null && now.queue === st.queue && index > now.index) Ctl.removeAt(index)
-        }))
-    }
-    Row(Modifier.fillMaxWidth().height(64.dp).zIndex(if (dy == 0f) 0f else 1f)
-        .graphicsLayer { translationY = dy }.press(onLong = if (current || !local) null else remove, onClick = onClick)
+    Row(Modifier.fillMaxWidth().height(64.dp).press(onLong = { queueTrackMenu(nav, index, x, current, kit) }, onClick = onClick)
         .padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp))) { Cover(x.cover, 48.dp, x.title, border = false) }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
@@ -84,18 +77,7 @@ import kotlin.math.roundToInt
             Box(Modifier.size(44.dp).press { Ctl.toggle() }.padding(5.dp).clip(CircleShape).background(p.k), contentAlignment = Alignment.Center) {
                 NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 16.dp, spOnK(sp))
             }
-        } else if (local) {
-            Box(Modifier.size(44.dp).pointerInput(st.queue, st.index, index) {
-                detectVerticalDragGestures(onDragCancel = { dy = 0f }, onDragEnd = {
-                    val to = (index + (dy / 64.dp.toPx()).roundToInt()).coerceIn(st.index + 1, st.queue.lastIndex)
-                    if (Remote.active.value == null) Engine.moveUpcoming(st.queue, index, to)
-                    dy = 0f
-                }) { ch, delta ->
-                    ch.consume()
-                    dy = (dy + delta).coerceIn((st.index + 1 - index) * 64.dp.toPx(), (st.queue.lastIndex - index) * 64.dp.toPx())
-                }
-            }, contentAlignment = Alignment.Center) { NIcon("s|M4 9h16M4 15h16", 20.dp, p.s) }
-        } else IconHit(NIcons.close, 18.dp, p.s) { Ctl.removeAt(index) }
+        } else QueueTail(kit, index, x, false)
     }
 }
 
@@ -135,32 +117,38 @@ import kotlin.math.roundToInt
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetH).graphicsLayer { translationY = (1f - a) * sheetPx }
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(spCard(sp)).pointerInput(Unit) { detectTapGestures { } }) {
             SpHandle(onExpand = { expanded = true }) { SpPanel.queue = false }
-            T(tr("队列"), 20, p.k, 800, modifier = Modifier.padding(horizontal = 20.dp))
-            SpQueueBody(st)
+            val ls = rememberLazyListState()
+            val kit = rememberQueueKit(st, ls, st.index + 1)
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(tr("队列"), 20, p.k, 800, modifier = Modifier.weight(1f))
+                QueueHeadTools(kit, st, playerSource(st)?.displayName() ?: tr("播放列表"))
+            }
+            SpQueueBody(st, ls, kit)
             Spacer(Modifier.height(bottom))
         }
     }
 }
 
 /** 队列面板标题以下的内容：正在播放、接下来播放和底下两个大按钮；手机的弹出面板和宽屏右边那块共用 */
-@Composable internal fun ColumnScope.SpQueueBody(st: PlayState) {
+@Composable internal fun ColumnScope.SpQueueBody(st: PlayState, ls: LazyListState, kit: QueueKit) {
     val nav = LocalNav.current
     val srcName = playerSource(st)?.displayName()
     val cur = st.current
     val start = (st.index + 1).coerceIn(0, st.queue.size)
-    val remote by Remote.active.collectAsState()
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
-        if (cur != null) {
-            item(key = "nowHead") { SpQueueHead(tr("正在播放"), srcName) }
-            item(key = "now") { SpQueueRow(cur, st, st.index, false) { Ctl.toggle() } }
+    val bg = spCard(LocalSp.current)
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(bottom = LOCATE_CLEARANCE)) {
+            if (cur != null) {
+                item(key = "nowHead") { SpQueueHead(tr("正在播放"), srcName) }
+                item(key = "now") { SpQueueRow(cur, st, st.index, kit) { Ctl.toggle() } }
+            }
+            if (start < st.queue.size) item(key = "nextHead") {
+                SpQueueHead(tr(if (st.mode == Mode.SHUFFLE) "正在随机播放" else "接下来播放"))
+            }
+            sortItems(kit.sort, kit.keys, start..st.queue.lastIndex, bg = bg) { _, i -> SpQueueRow(st.queue[i], st, i, kit) { Ctl.playAt(i) } }
         }
-        if (start < st.queue.size) item(key = "nextHead") {
-            SpQueueHead(tr(if (st.mode == Mode.SHUFFLE) "正在随机播放" else "接下来播放"))
-        }
-        items(st.queue.size - start, key = { k -> "${start + k}:${st.queue[start + k].id}" }) { k ->
-            val i = start + k
-            SpQueueRow(st.queue[i], st, i, remote == null) { Ctl.playAt(i) }
-        }
+        // 正在播放的这首固定在第二格，往下翻远了点一下回来
+        LocateBtn(ls, if (cur != null) 1 else -1, end = 10.dp, round = true)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val shuf = st.mode == Mode.SHUFFLE

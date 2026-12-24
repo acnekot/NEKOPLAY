@@ -5,7 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,7 +59,11 @@ import kotlinx.coroutines.withContext
         if (q.isEmpty()) found else found.filter { it.name.lowercase().contains(q) || it.format.lowercase().contains(q) }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(bottom = 120.dp)) {
+    val ls = rememberLazyListState()
+    val chain = host.chain
+    val keys = remember(chain) { chain.map { it.id } }
+    val sort = rememberDragSort(ls, keys) { a, b -> host.movePlugin(keys[a], b); true }
+    LazyColumn(Modifier.fillMaxSize().dragSort(sort), ls, contentPadding = pagePadding(bottom = 120.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("VST 插件", Fs.PAGE, w = 800)
@@ -110,7 +114,8 @@ import kotlinx.coroutines.withContext
             if (host.chain.isEmpty()) EmptyNote("EMPTY", "在下面的扫描列表里点「添加」", Modifier.padding(vertical = 8.dp))
         }
 
-        itemsIndexed(host.chain, key = { _, s -> s.id }) { idx, slot ->
+        sortItems(sort, keys) { idx, i ->
+            val slot = chain[i]
             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(p.sheet).nb(1.dp, p.k).padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.background(if (slot.bypass) p.l2 else p.p).padding(horizontal = 6.dp, vertical = 2.dp)) {
@@ -119,6 +124,7 @@ import kotlinx.coroutines.withContext
                     Spacer(Modifier.width(8.dp))
                     T(slot.name, 15, if (slot.bypass) p.s else p.k, 700, modifier = Modifier.weight(1f))
                     LinkBtn(if (slot.bypass) "已旁通" else "生效中", 12) { host.setBypass(slot.id, !slot.bypass) }
+                    SortHandle(sort, i, p.k, height = 28.dp)
                 }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.press {
@@ -132,8 +138,6 @@ import kotlinx.coroutines.withContext
                     Box(Modifier.press { expandedId = if (expandedId == slot.id) null else slot.id }.nbf(1.dp, p.k).padding(horizontal = 10.dp, vertical = 6.dp)) {
                         T(if (expandedId == slot.id) "收起参数" else "参数", 12, p.k, 700)
                     }
-                    if (idx > 0) LinkBtn("上移", 12) { host.movePlugin(slot.id, idx - 1) }
-                    if (idx < host.chain.lastIndex) LinkBtn("下移", 12) { host.movePlugin(slot.id, idx + 1) }
                     Spacer(Modifier.weight(1f))
                     LinkBtn("移除", 12) {
                         if (expandedId == slot.id) expandedId = null
