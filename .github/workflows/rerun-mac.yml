@@ -1,0 +1,57 @@
+name: 没排上 Mac 机器时自动重跑
+# GitHub 的 Mac 机器不够时，任务等约 15 分钟就被取消，一个步骤都没执行。
+# 只重跑这种任务，最多 2 次；真正的编译失败、手动取消、被新提交顶掉的都不重跑。
+# 只调接口、不检出代码，所以 PR 里的内容碰不到这里的写权限。
+# 「打包全部版本」先不列进来：它带发版，而且推到 main 的打包共用一个并发组，重跑旧的会把正在打的新版顶掉。
+on:
+  workflow_run:
+    workflows: ["打包 iOS（未签名 IPA）"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write   # 重跑任务
+      checks: read     # 读任务上的提示，分清是没排上机器还是被取消
+    steps:
+      - name: 找出没排上机器的 Mac 任务并重跑
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPO_ID: ${{ github.event.workflow_run.head_repository.id }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+
+          # 同一分支已经有更新的一次运行，旧的就不重跑
+          newest=$(gh api -X GET "$api/actions/workflows/$WORKFLOW_ID/runs" -f branch="$BRANCH" -f event="$EVENT" -F per_page=20 \
+            --jq "[.workflow_runs[] | select(.head_repository.id == $HEAD_REPO_ID) | .run_number] | max // 0")
+          if [ "$newest" -gt "$RUN_NUMBER" ]; then echo "已有更新的一次运行（#$newest），不重跑"; exit 0; fi
+
+          # 被取消、没分到机器、一个步骤都没执行的任务
+          jobs=$(gh api "$api/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | [.id, (.labels | any(startswith("macos")))] | @tsv')
+          target=""
+          while IFS=$'\t' read -r id mac; do
+            [ -n "$id" ] || continue
+            notes=$(gh api "$api/check-runs/$id/annotations" --jq '.[].message')
+            if grep -qE '^(The run was canceled by|Canceling since)' <<< "$notes"; then
+              echo "这次运行是手动取消或被新提交顶掉的，不重跑"; exit 0
+            fi
+            if [ "$mac" = true ] && grep -q '^The job was not acquired by Runner' <<< "$notes"; then target=$id; fi
+          done <<< "$jobs"
+          if [ -z "$target" ]; then echo "没有因为排不上机器而取消的 Mac 任务，不重跑"; exit 0; fi
+
+          # 只重跑这一个任务，同一次运行里真失败的任务不动
+          gh api -X POST "$api/actions/jobs/$target/rerun"
+          echo "::notice::Mac 任务 $target 没排上机器，已自动重跑（第 $ATTEMPT 次，最多 2 次）"
