@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
@@ -149,8 +148,7 @@ internal class CommentEnterState {
         if (v < 1f) {
             alpha = v
             translationY = (1f - v) * CommentEnterState.RISE_DP.dp.toPx()
-            // 透明度乘到每一笔上，不开离屏图层：楼层回复左边的竖线、引用底色淡入时不会被裁掉
-            compositingStrategy = CompositingStrategy.ModulateAlpha
+            // 整行一起淡入。逐笔乘透明度（ModulateAlpha）在电脑和 iOS 上会把淡入时的透明度留在头像上，淡入完头像还是看不见
         }
     }
 }
