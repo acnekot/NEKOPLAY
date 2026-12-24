@@ -34,14 +34,13 @@ import kotlin.test.assertTrue
 class MenuUnifyTest {
     private val keepState = Engine.state.value
     private val keepPls = Store.playlists.value
-    private val keepAcc = PluginStore.accounts.value
     private val t = Track("mu1", "风停在海边", "南岸乐队", "海", 222_000, null, artists = listOf("a1" to "南岸乐队"), albumId = "77")
     private val local = Track("mu2", "录音棚小样", "我", "", 60_000, null, src = "file:///tmp/none.mp3")
 
     @AfterTest fun tearDown() {
         TestEnv.init()
-        Engine.state.value = keepState; Store.playlists.value = keepPls; PluginStore.accounts.value = keepAcc
-        Plugins.delete("_menu"); Screen.wide = false; AppTheme.set(0)
+        Engine.state.value = keepState; Store.playlists.value = keepPls
+        Plugins.delete("_menu"); PluginStore.drop("_menu"); Screen.wide = false; AppTheme.set(0)
     }
 
     private fun onMain(run: suspend () -> Unit) = runBlocking(Dispatchers.Main) { run() }
@@ -125,9 +124,13 @@ class MenuUnifyTest {
         // @id _menu
         // @name 测试音源
         // @version 1.0.0
+        let out = false;
         nk.register({
-          async account() { return { uid: '9', name: 'me' }; },
-          async myPlaylists() { return []; },
+          setOut(v) { out = v; },
+          async account() { return out ? null : { uid: '9', name: 'me' }; },
+          async myPlaylists() { return [
+            { id: 'L', name: '我喜欢', count: 3, liked: true, mine: true }, { id: 'M', name: '自己建的', count: 3, mine: true }, { id: 'F', name: '收藏的', count: 3 },
+          ]; },
           async artist(id) { return { id, name: '歌手' + id, followed: id === 'yes' }; },
           async followArtist(id, on) {},
           async subscribePlaylist(id, on) {},
@@ -137,21 +140,20 @@ class MenuUnifyTest {
         });
     """.trimIndent()
 
+    /** 导入后后台会自己刷新账号和歌单。让脚本给出测试要的状态，刷新什么时候落地结果都一样，不和它抢着写 */
+    private suspend fun source(): JsSource = Plugins.importAll(script).also { Plugins.awaitRefresh(); PluginStore.refresh().join() }
+    private suspend fun logOut(s: JsSource) { s.call("setOut", true); PluginStore.refresh().join() }
+
     @Test fun playlistMenuFollowsThePlaylistNotThePage() = onMain {
         TestEnv.init()
-        val pid = Plugins.importAll(script).id
-        PluginStore.accounts.value = mapOf(pid to "me")
-        Store.playlists.value = listOf(
-            Playlist("@$pid:L", "我喜欢", 3, null, liked = true), Playlist("@$pid:M", "自己建的", 3, null),
-            Playlist("@$pid:F", "收藏的", 3, null, mine = false),
-        )
+        val s = source(); val pid = s.id
         val nav = Nav()
         fun menu(id: String): List<String> { playlistActions(nav, Playlist("@$pid:$id", id, 3, null, mine = false)); return nav.sheet!!.items.map { it.label } }
         assertEquals(listOf("播放", "加入播放队列"), menu("L"), "「我喜欢」不能删也不能取消收藏")
         assertEquals(listOf("播放", "加入播放队列", "编辑歌单", "删除歌单"), menu("M"), "从哪里长按自己的歌单都能编辑")
         assertEquals(listOf("播放", "加入播放队列", "取消收藏"), menu("F"))
         assertEquals(listOf("播放", "加入播放队列", "收藏"), menu("X"), "没收藏过的能直接收藏")
-        PluginStore.accounts.value = emptyMap()
+        logOut(s)
         assertEquals(listOf("播放", "加入播放队列"), menu("X"), "没登录时没有收藏")
 
         // 整张加入队列：接在后面，顺序不变，正在放的不动
@@ -164,8 +166,7 @@ class MenuUnifyTest {
 
     @Test fun moreShowsWhetherTheArtistIsFollowed() = onMain {
         TestEnv.init()
-        val pid = Plugins.importAll(script).id
-        PluginStore.accounts.value = mapOf(pid to "me")
+        val s = source(); val pid = s.id
         val song = Track("@$pid:s", "歌", "甲", "", 1000, null, artists = listOf("@$pid:yes" to "甲", "@$pid:no" to "乙"))
         val nav = Nav()
         playerMore(nav, song)
@@ -173,7 +174,7 @@ class MenuUnifyTest {
         withTimeout(10_000) { while (!yes.on()) delay(20) }
         assertEquals("已关注", yes.onLabel); assertFalse(no.on())
         no.run(); assertTrue(no.on(), "点了马上变成已关注")
-        PluginStore.accounts.value = emptyMap()
+        logOut(s)
         playerMore(nav, song)
         assertNull(nav.sheet!!.items.firstNotNullOfOrNull { it.chip }, "没登录时没有关注按钮")
     }
@@ -184,8 +185,7 @@ class MenuUnifyTest {
         onMain {
             TestEnv.init()
             I18n.set(I18n.ZH_CN)
-            val pid = Plugins.importAll(script).id
-            PluginStore.accounts.value = mapOf(pid to "me")
+            val pid = source().id
             val songs = listOf("风停在海边" to "南岸乐队", "雨后的街角" to "林间", "夜航船" to "白鹭").mapIndexed { i, (a, b) ->
                 Track("@$pid:s$i", a, b, "海", 200_000L + i * 7000, null, artists = listOf("@$pid:${if (i == 1) "yes" else "no"}" to b), albumId = "@$pid:7")
             }
