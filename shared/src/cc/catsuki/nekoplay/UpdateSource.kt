@@ -81,7 +81,7 @@ internal class UpdateSource(
     private fun failOf(r: Response): Miss? = when {
         r.code in 200..399 -> null
         r.code == 404 -> Miss(MSG_NO_RELEASE, ErrCode.NOT_FOUND, false)
-        r.code == 429 || r.code == 403 && limited(r) -> Miss(MSG_LIMIT, ErrCode.LIMIT, false)
+        r.code == 429 || (r.code == 403 && limited(r)) -> Miss(MSG_LIMIT, ErrCode.LIMIT, false)
         r.code == 408 || r.code >= 500 -> Miss(MSG_SERVER, ErrCode.NETWORK, true)
         else -> Miss(MSG_NET, ErrCode.NETWORK, false)
     }
@@ -124,7 +124,7 @@ internal class UpdateSource(
         return when {
             sha.length >= 7 && local.commit.length >= 7 && sha.startsWith(local.commit.take(7)) -> false
             PluginSubs.newer(base, local.version) -> true
-            base == local.version -> local.commitTime == 0L || time > 0L && time > local.commitTime + 120
+            base == local.version -> local.commitTime == 0L || (time > 0L && time > local.commitTime + 120)
             else -> false
         }
     }
