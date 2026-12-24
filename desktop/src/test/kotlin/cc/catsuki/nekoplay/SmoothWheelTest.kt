@@ -1,6 +1,7 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -193,7 +194,7 @@ class SmoothWheelTest {
         lateinit var st: LazyListState
         rig(content = {
             st = androidx.compose.foundation.lazy.rememberLazyListState()
-            LazyRow(Modifier.fillMaxSize(), state = st, flingBehavior = rememberSnapFlingBehavior(st)) { items(20) { Box(Modifier.width(300.dp).height(300.dp)) } }
+            LazyRow(Modifier.fillMaxSize(), state = st, flingBehavior = rememberSnapFlingBehavior(st, SnapPosition.Start)) { items(20) { Box(Modifier.width(300.dp).height(300.dp)) } }
         }) {
             roll(1.0, shift = true); settle(); settle()
             assertEquals(1, st.firstVisibleItemIndex, "滚一格翻到下一项")

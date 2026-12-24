@@ -178,7 +178,7 @@ private class SmoothWheelLink(private val window: ComposeWindow, scope: Coroutin
         when (ev.id) {
             MouseEvent.MOUSE_PRESSED -> wheel.stop()
             MouseEvent.MOUSE_MOVED -> wheel.pointerMoved(SwingUtilities.convertPoint(from, (ev as MouseEvent).point, panel))
-            KeyEvent.KEY_PRESSED -> if ((ev as KeyEvent).keyCode in SCROLL_KEYS) wheel.stop()
+            KeyEvent.KEY_PRESSED -> if ((ev as KeyEvent).keyCode in listOf(KeyEvent.VK_PAGE_UP, KeyEvent.VK_PAGE_DOWN)) wheel.stop()
         }
     }
 
@@ -206,6 +206,3 @@ private class SmoothWheelLink(private val window: ComposeWindow, scope: Coroutin
         return c.components.firstNotNullOfOrNull(::wheelPanel)
     }
 }
-
-private val SCROLL_KEYS = setOf(KeyEvent.VK_PAGE_UP, KeyEvent.VK_PAGE_DOWN, KeyEvent.VK_HOME, KeyEvent.VK_END,
-    KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_SPACE)
