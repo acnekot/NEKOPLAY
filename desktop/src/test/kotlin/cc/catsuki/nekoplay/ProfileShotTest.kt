@@ -1,3 +1,6 @@
+            libProfileStartPage = 1
+            render("multi", false, true) { LibraryPage() }
+            render("multi", false, false) { LibraryPage() }
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
@@ -7,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -19,7 +23,7 @@ import java.io.File
 import java.net.InetSocketAddress
 import kotlin.test.Test
 
-/** 临时：曲库个人资料背景图两个方案出图（设了 SHOT_DIR 才跑），图和资料都是程序画的、编的 */
+/** 临时：曲库个人资料背景图（横幅）出图（设了 SHOT_DIR 才跑），图和资料都是程序画的、编的 */
 class ProfileShotTest {
     private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
@@ -98,30 +102,33 @@ class ProfileShotTest {
             Stats.days.value = mapOf("2026-12-20" to 30_000L, "2026-12-21" to 16_000L)
             Store.profile.value = Profile(uid, "橘子汽水", "$base/av.png")
             PluginStore.accounts.value = mapOf(s.id to "橘子汽水")
-            for (style in 0..1) {
-                libProfileBgStyle = style
-                val tag = if (style == 0) "a" else "b"
-                for (d in listOf(false, true)) {
-                    render("$tag-phone", false, d) { LibraryPage() }
-                    render("$tag-wide", true, d) { LibraryPage() }
-                }
+            for (d in listOf(false, true)) {
+                render("phone", false, d) { LibraryPage() }
+                render("wide", true, d) { LibraryPage() }
+                render("me", false, d) { UserPage(Page.User(uid, "橘子汽水")) }
+                render("settings", false, d) { val pal = c; androidx.compose.foundation.lazy.LazyColumn { settingsLayoutSection(Nav(), pal) } }
             }
+            // 自定义：程序画的一张图；关闭：回到纯色
+            ProfileBg.image = org.jetbrains.skia.Image.makeFromEncoded(bg(0x8338EC, 0x3A86FF)).toComposeImageBitmap()
+            UiPref.libProfileBg = 1
+            render("custom", false, false) { LibraryPage() }
+            render("settings-custom", false, true) { val pal = c; androidx.compose.foundation.lazy.LazyColumn { settingsLayoutSection(Nav(), pal) } }
+            UiPref.libProfileBg = 2
+            render("off", false, false) { LibraryPage() }
+            UiPref.libProfileBg = 0
             // 两个音源：第二个音源换一张图
             s2 = kotlinx.coroutines.runBlocking { Plugins.importAll(script("_pshot2", "哔哩哔哩", """
                   account() { return { uid: '77', name: '晚风', avatar: B + '/av2.png' }; },
                   user(id) { return { uid: id, name: '晚风', avatar: B + '/av2.png', bg: B + '/bg2.png', signature: '只看番不投稿', level: 6, listened: 12, listenedLabel: '投稿', listenedUnit: '个', follows: 208, fans: 31 }; },
             """)).also { it.start() } }
             PluginStore.accounts.value = mapOf(s.id to "橘子汽水", s2!!.id to "晚风")
-            for (style in 0..1) {
-                libProfileBgStyle = style
-                val tag = if (style == 0) "a" else "b"
-                libProfileStartPage = 1
-                render("$tag-multi", false, true) { LibraryPage() }
-            }
+            libProfileStartPage = 1
+            render("multi", false, true) { LibraryPage() }
+            render("multi", false, false) { LibraryPage() }
         } finally {
             srv.stop(0); Plat.impl = real; I18n.set(keepLang); AppTheme.set(0); ThemePref.set(0); UiPref.libProfile = true
             Store.profile.value = keepProf; PluginStore.accounts.value = keepAcc; Plugins.delete(s.id); s2?.let { Plugins.delete(it.id) }
-            Screen.wide = false; Stats.days.value = emptyMap(); libProfileStartPage = 0; libProfileBgStyle = 0
+            Screen.wide = false; Stats.days.value = emptyMap(); libProfileStartPage = 0; UiPref.libProfileBg = 0; ProfileBg.image = null
         }
     }
 }

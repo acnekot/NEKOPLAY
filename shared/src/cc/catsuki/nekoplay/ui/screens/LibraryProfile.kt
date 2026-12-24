@@ -2,13 +2,13 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,21 +21,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * 曲库最顶上的个人中心：头像、昵称、会员（名字、等级）、签名，下面一格格资料：
@@ -46,8 +53,41 @@ import kotlinx.coroutines.launch
 /** 打开时停在第几个音源（主音源是 0；测试出图时换） */
 internal var libProfileStartPage = 0
 
-/** 资料背景的样子（出方案截图用）：0 背景铺满整块、往下渐隐，资料压在图上；1 顶上一条横幅，头像压在横幅下缘 */
-internal var libProfileBgStyle = 0
+/**
+ * 自己资料顶上的背景图：设置 → 布局「个人资料背景」选主页图（音源给的主页背景）、自定义（自己选的一张）或关闭。
+ * 自定义图存在本机 profile_bg.jpg（长边 1600 以内），和全局自定义背景图一样不进配置文件，导入别处的配置后没有这张图时退回主页图。
+ */
+object ProfileBg {
+    private val file get() = File(Plat.impl.filesDir, "profile_bg.jpg")
+    private var loaded = false
+    var image by mutableStateOf<ImageBitmap?>(null)
+        internal set
+
+    fun load() {
+        if (loaded || image != null) return
+        loaded = true
+        image = runCatching { if (file.isFile) Plat.impl.decodeImage(file.path, 1600) else null }.getOrNull()
+    }
+
+    suspend fun set(bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val bm = Plat.impl.decodeImage(bytes, 1600) ?: throw IllegalArgumentException("读不了这张图片")
+        Plat.impl.saveJpeg(bm, file)
+        withContext(Dispatchers.Main) { image = bm; loaded = true }
+    }
+
+    fun clear() { runCatching { file.delete() }; image = null; loaded = true }
+
+    /** 按设置决定显示什么：主页图地址、自定义图，或什么都不显示 */
+    @Composable fun pick(homeUrl: String?): Any? {
+        val mode = UiPref.libProfileBg
+        if (mode == 2) return null
+        if (mode == 1) {
+            LaunchedEffect(Unit) { withContext(Dispatchers.IO) { load() } }
+            image?.let { return it }
+        }
+        return homeUrl
+    }
+}
 
 @Composable internal fun LibraryProfileCard(main: JsSource?, prof: Profile?) {
     val acc by PluginStore.accounts.collectAsState()
@@ -86,32 +126,30 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
 }
 
 /**
- * 资料块的背景：有主页图时铺上图，下缘渐变到页面底色，没有硬边；资料整体往下挪，让图露出来。
- * 没图（音源不给、没登录、加载失败）就是原来的纯色样子。换图时淡入淡出。
+ * 资料块的背景：顶上一条横幅（主页图或自定义图），下缘渐变到页面底色，没有硬边；资料整体往下挪，头像压在横幅下缘。
+ * 没图（音源不给、没登录、加载失败、设置里关了）就是原来的纯色样子。换图时淡入淡出。
  */
 @Composable private fun ProfileBgBox(url: String?, content: @Composable () -> Unit) {
-    val p = c
     val bleed = with(LocalDensity.current) { 18.dp.roundToPx() }
-    val style = libProfileBgStyle
+    val bg = ProfileBg.pick(url)
     Box(Modifier.fillMaxWidth()) {
-        val shown = url != null
-        Crossfade(url, Modifier.matchParentSize().bleed(bleed), animationSpec = Motion.standard(), label = "profileBg") { u ->
-            if (u == null) return@Crossfade
-            Box(Modifier.fillMaxWidth().then(if (style == 0) Modifier.fillMaxSize() else Modifier.height(BANNER_H + 18.dp))) {
-                AsyncImage(img(u, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                val page = p.page
-                val stops = if (style == 0) {
-                    arrayOf(0f to page.copy(alpha = .1f), .28f to page.copy(alpha = .62f), .55f to page.copy(alpha = .92f), 1f to page)
-                } else {
-                    arrayOf(0f to page.copy(alpha = 0f), .55f to page.copy(alpha = .15f), 1f to page)
-                }
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(*stops)))
-            }
+        Crossfade(bg, Modifier.matchParentSize().bleed(bleed), animationSpec = Motion.standard(), label = "profileBg") { b ->
+            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(BANNER_H + 18.dp))
         }
         Column(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(if (!shown) 0.dp else if (style == 0) 64.dp else BANNER_H - 40.dp))
+            Spacer(Modifier.height(if (bg == null) 0.dp else BANNER_H - 40.dp))
             content()
         }
+    }
+}
+
+/** 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图 */
+@Composable internal fun ProfileBanner(b: Any, modifier: Modifier) {
+    val page = c.page
+    Box(modifier) {
+        if (b is ImageBitmap) Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        else AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to page.copy(alpha = 0f), .55f to page.copy(alpha = .15f), 1f to page)))
     }
 }
 
