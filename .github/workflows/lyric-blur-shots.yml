@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { c: [probe, norm-amll-soft] }
+      matrix: { c: [test, wide-classic-soft, wide-amll-soft, norm-amll-soft] }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
@@ -21,7 +21,7 @@ jobs:
         env: { CASE: "${{ matrix.c }}" }
         run: |
           chmod +x gradlew
-          if [ $CASE = probe ]; then ./gradlew test --tests '*LyricFarBlurTest.probe'; cat /tmp/probe.txt; exit; fi
+          if [ $CASE = test ]; then ./gradlew test --tests "*LyricFarBlurTest" --tests "*DesktopRenderTest"; exit; fi
           rm -f src/test/kotlin/cc/catsuki/nekoplay/LyricFarBlurTest.kt
           one() { BENCH_OUT=/tmp/$1.txt timeout 400 ./gradlew test --rerun --tests '*LyricBlurProbe.bench' && sed "s/^/$1 /" /tmp/$1.txt; }
           one AFTER; git checkout origin/main -- ../shared/src; one BEFORE
