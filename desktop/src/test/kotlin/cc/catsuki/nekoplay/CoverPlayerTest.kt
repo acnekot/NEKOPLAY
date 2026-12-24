@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -160,6 +161,28 @@ class CoverPlayerTest {
             assertEquals(Dark.page to Dark.k, look(1, dark))
             assertEquals(dark to Color.White, look(1, dark, width = 480))
         } finally { UiPref.desktopPhoneLayout = keepPhone; PlayerLayout.setStyle(0); CoverTint.bg = null }
+    }
+
+    /** 开合播放页前后是同一条标题栏：重新建一条的话，搜索按钮的收起动画会断掉，头像会闪一下 */
+    @Test fun titleBarIsNotRebuiltByTheTint() {
+        TestEnv.init()
+        PlayerLayout.setStyle(1); CoverTint.bg = Color(0xFF2F4A1E)
+        val nav = Nav()
+        var made = 0
+        var ink = Color.Unspecified
+        val scene = ImageComposeScene(1200, 60, Density(1f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                ChromeTint { remember { made++ }; ink = c.k; Box(Modifier.fillMaxWidth().height(60.dp)) }
+            }
+        }
+        var ms = 0L
+        fun play() = repeat(12) { scene.render(ms * 1_000_000).close(); ms += 50 }
+        try {
+            play(); assertEquals(Dark.k, ink)
+            nav.player = true; play(); assertEquals(Color.White, ink)
+            nav.player = false; play(); assertEquals(Dark.k, ink)
+            assertEquals(1, made)
+        } finally { scene.close(); PlayerLayout.setStyle(0); CoverTint.bg = null }
     }
 
     /** 播放页是封面沉浸时，主界面顶栏跟着变成封面主色；关掉播放页又回到原色 */

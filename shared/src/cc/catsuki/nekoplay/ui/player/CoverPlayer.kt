@@ -104,12 +104,11 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
     val target = if (nav.player && PlayerLayout.tinted && !framed && tint != null) 1f else 0f
     val f = if (MotionEffects.effectiveCoverTransition == CoverTransition.CUT) target
         else androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "chromeTint").value
+    // 只换配色，标题栏一直是同一份：分两个分支写会整条重建，搜索按钮的收起动画断掉，头像闪一下
+    val pal = if (f <= 0f || tint == null) c
+        else c.copy(k = androidx.compose.ui.graphics.lerp(c.k, if (tint.luminance() > .4f) Color(0xFF121212) else Color.White, f))
     Box(Modifier.fillMaxWidth().onSizeChanged { fits = it.width <= paneW }.drawBehind { if (f > 0f && tint != null) drawRect(tint, alpha = f) }) {
-        if (f <= 0f || tint == null) content()
-        else {
-            val k = if (tint.luminance() > .4f) Color(0xFF121212) else Color.White
-            CompositionLocalProvider(LocalPal provides c.copy(k = androidx.compose.ui.graphics.lerp(c.k, k, f)), content = content)
-        }
+        CompositionLocalProvider(LocalPal provides pal, content = content)
     }
 }
 
