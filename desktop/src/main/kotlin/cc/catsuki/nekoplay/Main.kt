@@ -1,9 +1,12 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -45,7 +48,7 @@ fun main() {
     val close = { CrashLog.left(); SingleInstance.release(); exitApplication() }
     Window(onCloseRequest = close, state = rememberWindowState(size = DpSize(720.dp, 780.dp)), title = "NEKOPLAY") {
         window.minimumSize = java.awt.Dimension(360, 480)
-        cc.catsuki.nekoplay.ui.SafeModePage { boot() }
+        Box(Modifier.nestedScroll(rememberSmoothWheel(window))) { cc.catsuki.nekoplay.ui.SafeModePage { boot() } }
     }
 }
 
@@ -173,7 +176,7 @@ private fun boot() {
                 window.background = awtBg
                 window.contentPane?.background = awtBg
             }
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().nestedScroll(rememberSmoothWheel(window))) {
                 // 以实际渲染器为准，包括驱动不可用时 Skiko 自动回退的软件渲染。
                 val software = renderer == GraphicsApi.SOFTWARE_FAST || renderer == GraphicsApi.SOFTWARE_COMPAT
                 CompositionLocalProvider(LocalSoftwareRendering provides software) {

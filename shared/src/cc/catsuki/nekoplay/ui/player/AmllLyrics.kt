@@ -134,6 +134,7 @@ import kotlinx.coroutines.launch
         val bottom = if (fullHeight > 0) 1f - .18f * base else .82f
         Brush.verticalGradient(0f to Color.Transparent, top to Color.Black, bottom to Color.Black, 1f to Color.Transparent)
     }
+    val inBlur = rememberLyricBlurRows(rows, cur, scroll, manual.asState(), vh, extraPx) { layoutRev }
     val onSeekLine = remember(l, offset) {
         { tMs: Long ->
             backJob?.cancel(); browsing = false
@@ -187,7 +188,7 @@ import kotlinx.coroutines.launch
             },
         ) { i ->
             val line = l[i]
-            val distBand = kotlin.math.abs(i - cur).coerceAtMost(5)
+            val distBand = kotlin.math.abs(i - cur).coerceAtMost(AMLL_FAR_BAND)
             AmllLineItem(
                 line = line,
                 nextTime = l.getOrNull(i + 1)?.t ?: (line.t + 5000),
@@ -204,6 +205,7 @@ import kotlinx.coroutines.launch
                 barOn = barOn,
                 onCopy = copy,
                 onSeek = onSeekLine,
+                near = i in inBlur.value,
             )
         }
     }
@@ -226,6 +228,7 @@ import kotlinx.coroutines.launch
     barOn: Boolean,
     onCopy: (String, String) -> Unit,
     onSeek: (Long) -> Unit,
+    near: Boolean,
 ) {
     val p = c
     val active = distBand == 0 && !browsing
@@ -244,8 +247,9 @@ import kotlinx.coroutines.launch
         distBand == 2 -> .93f
         else -> .91f
     }
+    // 越远越模糊，第 4 行起保持最大强度直到视口边上；离视口远的行不建模糊图层
     val blurDp = when {
-        !UiPref.lyricBlur || !Plat.impl.liveBlur || browsing || distBand == 0 || distBand > 4 -> 0.dp
+        !UiPref.lyricBlur || !Plat.impl.liveBlur || browsing || distBand == 0 || !near -> 0.dp
         distBand == 1 -> 0.9.dp
         distBand == 2 -> 1.8.dp
         distBand == 3 -> 2.6.dp
@@ -311,6 +315,9 @@ import kotlinx.coroutines.launch
         }
     }
 }
+
+/** 从第几行起亮度、大小和模糊都不再变：更远的行归成一档，换句时跳过重组 */
+private const val AMLL_FAR_BAND = 4
 
 /** 逐字浮光换句的弹簧（行滚动、当前句放大、指示条共用） */
 private fun amllWave() = LyricSpring(0.82f, Anim.stiff(125f))

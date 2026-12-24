@@ -196,6 +196,7 @@ val LocalLyricsActive = compositionLocalOf { true }
             Unit
         }
     }
+    val inBlur = rememberLyricBlurRows(rows, cur, scroll, manual.asState(), vh, extraPx) { layoutRev }
     // 顶部一窄条渐隐：换句时滚出去的上一句（顶部停靠时就是刚唱完的那句）从这里淡出，不在边上被一刀切成半截。
     // 渐隐带只盖住歌词列上方的留白，停稳的当前句 / 上一句碰不到它。
     val fadePx = with(LocalDensity.current) { LYRIC_TOP_FADE.dp.toPx() }
@@ -243,7 +244,7 @@ val LocalLyricsActive = compositionLocalOf { true }
             },
         ) { i ->
             val line = l[i]
-            val distBand = kotlin.math.abs(i - cur).coerceAtMost(6)
+            val distBand = kotlin.math.abs(i - cur).coerceAtMost(LYRIC_FAR_BAND)
             LyricLineItem(
                 line = line,
                 nextTime = l.getOrNull(i + 1)?.t ?: (line.t + 5000),
@@ -259,6 +260,7 @@ val LocalLyricsActive = compositionLocalOf { true }
                 barOn = barOn,
                 onCopy = copy,
                 onSeek = onSeekLine,
+                near = i in inBlur.value,
             )
         }
     }
@@ -280,6 +282,7 @@ val LocalLyricsActive = compositionLocalOf { true }
     barOn: Boolean,
     onCopy: (String, String) -> Unit,
     onSeek: (Long) -> Unit,
+    near: Boolean = true,
 ) {
     val p = c
     val isCur = distBand == 0
@@ -291,7 +294,8 @@ val LocalLyricsActive = compositionLocalOf { true }
     // 模糊图层按行框裁剪：点别的句跳过去时上一句一下子落到模糊的距离，可它还没缩回去，
     // 放大出行框的右边和上下会被切掉一截。等这一行缩回原大小再模糊
     val shrunk by remember { derivedStateOf { big.value <= 1.002f } }
-    val blur = UiPref.lyricBlur && !browsing && distBand in 2..5 && Plat.impl.liveBlur && shrunk
+    // 第 2 行起一路模糊到视口边上，不按行数封顶（高窗口能看见十几行）；离视口远的行不建模糊图层
+    val blur = UiPref.lyricBlur && !browsing && distBand >= 2 && Plat.impl.liveBlur && shrunk && near
     val room = LyricPref.size.dp
     Box(Modifier.fillMaxWidth()
         .lyricHeadroom(room)
@@ -390,6 +394,9 @@ val LocalLyricsActive = compositionLocalOf { true }
 
 // ======================= 评论 =======================
 /** 评论列表保持原样；写评论 / 回复用底部的聊天式输入栏（跟着键盘上移，点评论内容就是回复那条） */
+
+/** 从第几行起亮度和模糊都不再变：更远的行归成一档，换句时跳过重组 */
+internal const val LYRIC_FAR_BAND = 3
 
 /** 歌词列右边留白：放大的当前句已经按放大后的宽度换行，这里只留一点边 */
 internal const val LYRIC_END_PAD = 16

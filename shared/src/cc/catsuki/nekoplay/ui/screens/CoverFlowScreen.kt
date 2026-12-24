@@ -207,6 +207,7 @@ import kotlin.math.roundToInt
                     scope.launch { pos.snapTo(next) }
                 }
             }
+            .wheelSteps(expandedKey == null)
             .pointerInput(items.size) {
                 awaitPointerEventScope {
                     var wheelAcc = 0f

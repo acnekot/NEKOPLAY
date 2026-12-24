@@ -27,16 +27,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
@@ -72,10 +77,40 @@ object ProfileBg {
     suspend fun set(bytes: ByteArray) = withContext(Dispatchers.IO) {
         val bm = Plat.impl.decodeImage(bytes, 1600) ?: throw IllegalArgumentException("读不了这张图片")
         Plat.impl.saveJpeg(bm, file)
-        withContext(Dispatchers.Main) { image = bm; loaded = true }
+        withContext(Dispatchers.Main) { image = bm; loaded = true; synchronized(blurCache) { blurCache.clear() } }
     }
 
-    fun clear() { runCatching { file.delete() }; image = null; loaded = true }
+    fun clear() { runCatching { file.delete() }; image = null; loaded = true; blurCache.clear() }
+
+    /**
+     * 模糊好的横幅图：按（图、模糊值）缓存，滑列表、来回切音源都直接拿缓存，不每帧重算。
+     * 模糊在 CPU 上做（和全局自定义背景同一套盒式模糊，边缘取最近的像素，不会露出透明或黑边），
+     * 安卓旧版本、电脑和 iOS 都一样能用。模糊值为 0 或还没算好时返回 null，横幅先显示原图。
+     */
+    @Composable fun blurredOf(b: Any, blur: Int): ImageBitmap? {
+        if (blur <= 0) return null
+        val key = (if (b is ImageBitmap) "custom@" + b.hashCode() else b.toString()) + "#" + blur
+        var out by remember(b) { mutableStateOf(synchronized(blurCache) { blurCache[key] }) }
+        LaunchedEffect(key) {
+            synchronized(blurCache) { blurCache[key] }?.let { out = it; return@LaunchedEffect }
+            kotlinx.coroutines.delay(80)   // 拖滑块时停手再算
+            val src = withContext(Dispatchers.IO) { if (b is ImageBitmap) b else fetch(b as String) } ?: return@LaunchedEffect
+            val r = withContext(Dispatchers.Default) { Bg.blurred(src, blur.toFloat()) }
+            synchronized(blurCache) { blurCache[key] = r; while (blurCache.size > 8) blurCache.remove(blurCache.keys.first()) }
+            out = r
+        }
+        return out
+    }
+
+    private val blurCache = LinkedHashMap<String, ImageBitmap>()
+
+    /** 主页图原图（模糊用，720 宽就够了） */
+    private fun fetch(url: String): ImageBitmap? = runCatching {
+        val u = MediaHeaders.resize(url, 720)
+        val req = okhttp3.Request.Builder().url(u).apply { MediaHeaders.forUrl(u).forEach { (k, v) -> header(k, v) } }.build()
+        SourceApi.http.newCall(req).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
+            ?.let { Plat.impl.decodeImage(it, 720) }
+    }.getOrNull()
 
     /** 按设置决定显示什么：主页图地址、自定义图，或什么都不显示 */
     @Composable fun pick(homeUrl: String?): Any? {
@@ -134,26 +169,63 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
     val bg = ProfileBg.pick(url)
     Box(Modifier.fillMaxWidth()) {
         Crossfade(bg, Modifier.matchParentSize().bleed(bleed), animationSpec = Motion.standard(), label = "profileBg") { b ->
-            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(BANNER_H + 18.dp))
+            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + 18.dp))
         }
         Column(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(if (bg == null) 0.dp else BANNER_H - 40.dp))
+            Spacer(Modifier.height(if (bg == null) 0.dp else bannerH - 40.dp))
             content()
         }
     }
 }
 
-/** 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图 */
+/**
+ * 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
+ * 模糊、渐变区域、缩放和位置跟着 设置 → 布局 → 个人资料背景 那一页走。
+ * 位置按相对比例对齐（-1 … 1），图片按裁切再乘缩放铺开，总比横幅大，换哪张图都不会露出空边。
+ */
 @Composable internal fun ProfileBanner(b: Any, modifier: Modifier) {
     val page = c.page
-    Box(modifier) {
-        if (b is ImageBitmap) Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        else AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to page.copy(alpha = 0f), .55f to page.copy(alpha = .15f), 1f to page)))
+    val blurred = ProfileBg.blurredOf(b, UiPref.libProfileBlur)
+    val scale = remember(UiPref.libProfileZoom) { ZoomCrop(UiPref.libProfileZoom / 100f) }
+    val align = BiasAlignment(UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
+    Box(modifier.clipToBounds()) {
+        when {
+            blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
+            b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
+            else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
+        }
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(*profileFadeStops(page, UiPref.libProfileFade))))
     }
 }
 
-private val BANNER_H = 150.dp
+/** 裁切铺满后再放大 [z] 倍 */
+private class ZoomCrop(val z: Float) : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+        val s = maxOf(dstSize.width / srcSize.width, dstSize.height / srcSize.height) * z
+        return ScaleFactor(s, s)
+    }
+}
+
+/**
+ * 渐变区域：横幅下面 [pct]% 从透明过渡到页面底色。透明度按 smootherstep 缓动分 12 段，
+ * 两头都是平的，中间看不出一条线或色带。
+ */
+internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> {
+    val f = pct.coerceIn(10, 100) / 100f
+    val s = 1f - f
+    val n = 12
+    val stops = ArrayList<Pair<Float, Color>>(n + 2)
+    if (s > 0f) stops += 0f to page.copy(alpha = 0f)
+    for (i in 0..n) {
+        val t = i / n.toFloat()
+        val a = t * t * t * (t * (t * 6f - 15f) + 10f)
+        stops += (s + f * t) to page.copy(alpha = a)
+    }
+    return stops.toTypedArray()
+}
+
+/** 横幅高度（设置里能调，下面的资料跟着下移） */
+internal val bannerH: Dp get() = UiPref.libProfileH.dp
 
 /** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（缓存在 PageMemo，来回切不再转圈） */
 @Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?, onBg: (String?) -> Unit) {
