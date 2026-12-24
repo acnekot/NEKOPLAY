@@ -1,30 +1,40 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,6 +43,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -41,12 +52,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Calendar
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
- * 编辑自己的资料：头像、昵称、签名、性别。走登录音源插件的 profileInfo / updateProfile / avatarUpload，
- * 插件没实现的那一项就不显示；三项都没有时不给入口（见 [ProfileEdit.canEdit]）。
+ * 编辑自己的资料：一行一项，左边名称、右边当前值和箭头，点进去改这一项、保存就提交。
+ * 走登录音源插件的 profileInfo / updateProfile / avatarUpload / regions，插件没给的项不显示，
+ * 能读不能改的（用户 ID、村龄、等级）只显示、不带箭头；都改不了时不给入口（见 [ProfileEdit.canEdit]）。
  * 入口在「我的主页」名字右边和「我的歌单」标题右边。
  */
 object ProfileEdit {
@@ -85,10 +98,32 @@ object ProfileEdit {
 }
 
 private val GENDERS = listOf("保密", "男", "女")
+private const val CHECK = "s2.4|M5 12l5 5 9-10"
+
+/** 截图测试用：打开时直接进某一项（PField 的名字） */
+internal var profileEditStartField: String? = null
+
+private enum class PField(val title: String) { NAME("昵称"), GENDER("性别"), BIRTHDAY("生日"), REGION("地区"), SIGN("简介") }
 
 /** 主页 / 歌单页上的「编辑资料」按钮 */
 @Composable
 internal fun ProfileEditBtn(onClick: () -> Unit) = OutlineBtn("编辑资料", Btn.M, onClick = onClick)
+
+private fun ymd(ms: Long): Triple<Int, Int, Int> {
+    val cal = Calendar.getInstance().apply { timeInMillis = ms }
+    return Triple(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+}
+
+private fun birthdayText(ms: Long) = if (ms == 0L) tr("未设置") else ymd(ms).let { (y, m, d) -> "$y-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}" }
+
+/** 村龄：满几年，加上注册的年月 */
+internal fun memberAgeText(createTime: Long, now: Long = System.currentTimeMillis()): String {
+    val (y, m, d) = ymd(createTime)
+    val (ny, nm, nd) = ymd(now)
+    val years = ny - y - (if (nm < m || (nm == m && nd < d)) 1 else 0)
+    val age = if (years >= 1) "$years ${tr("年")}" else tr("不到 1 年")
+    return "$age（$y.${m.toString().padStart(2, '0')}）"
+}
 
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
@@ -98,108 +133,277 @@ internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () 
     val src = Plugins.ofOrNull(uid)
     val canInfo = src?.has("updateProfile") == true
     val canAvatar = src?.has("avatarUpload") == true
+    val hasInfo = src?.has("profileInfo") == true
     val me = initial ?: Store.profile.value?.takeIf { it.uid == uid }
+    val fallback = ProfileInfo(me?.name ?: "", me?.avatar?.ifEmpty { null }, "", 0)
 
-    var origName by remember(uid) { mutableStateOf(me?.name ?: "") }
-    var origSign by remember(uid) { mutableStateOf("") }
-    var origGender by remember(uid) { mutableIntStateOf(0) }
-    var avatar by remember(uid) { mutableStateOf(me?.avatar?.ifEmpty { null }) }
-    var name by remember(uid) { mutableStateOf(origName) }
-    var sign by remember(uid) { mutableStateOf("") }
-    var gender by remember(uid) { mutableIntStateOf(0) }
-    var loaded by remember(uid) { mutableStateOf(src?.has("profileInfo") != true) }
-    var newAvatar by remember(uid) { mutableStateOf<ByteArray?>(null) }
+    // 问到资料之前不让改：网易云要整份提交，没读到就可能把别的项冲掉
+    var info by remember(uid) { mutableStateOf(if (hasInfo) null else fallback) }
     var preview by remember(uid) { mutableStateOf<ImageBitmap?>(null) }
-    var saving by remember { mutableStateOf(false) }
+    var editing by remember(uid) { mutableStateOf(profileEditStartField?.let { n -> PField.entries.firstOrNull { it.name == n } }) }
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val copy = rememberCopy()
 
-    // 签名、性别列表接口不带，单独问插件；问到前不让保存，免得把签名清空
+    suspend fun reload() { SourceApi.profileInfo(uid)?.let { info = it } }
     LaunchedEffect(uid) {
-        if (src?.has("profileInfo") != true) return@LaunchedEffect
-        runCatching { SourceApi.profileInfo(uid) }
-            .onSuccess { info ->
-                if (info != null) {
-                    if (name == origName) name = info.name
-                    if (sign == origSign) sign = info.signature
-                    if (gender == origGender) gender = info.gender.coerceIn(0, 2)
-                    origName = info.name; origSign = info.signature; origGender = info.gender.coerceIn(0, 2)
-                    info.avatar?.let { avatar = it }
-                }
-                loaded = true
-            }
-            .onFailure { nav.toast = "资料读取失败：${it.message}" }
+        if (!hasInfo) return@LaunchedEffect
+        runCatching { reload() }.onFailure { nav.toast = "资料读取失败：${it.message}" }
+    }
+
+    fun refreshAll() {
+        if (Store.profile.value?.uid == uid) scope.launch { runCatching { Store.refreshProfile() } }
+        PageMemo.drop("acct:${Plugins.pidOf(uid)}")
+        ProfileEdit.rev++
+    }
+
+    /** 只提交改了的那一项；成功后再读一遍，显示网易云那边真正存下的值 */
+    fun commit(change: Map<String, Any>, local: (ProfileInfo) -> ProfileInfo) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                SourceApi.updateProfile(uid, change)
+                info = info?.let(local)
+                runCatching { reload() }
+                refreshAll()
+                nav.toast = "已保存"
+                editing = null
+            } catch (e: Exception) {
+                nav.toast = "保存失败：${e.message}"
+            } finally { busy = false }
+        }
     }
 
     val pick = Plat.impl.imagePicker { bytes ->
         scope.launch {
             val img = withContext(Dispatchers.IO) { Plat.impl.decodeImage(bytes, 640) }
             if (img == null) { nav.toast = "读不了这张图片"; return@launch }
-            newAvatar = bytes; preview = img
-        }
-    }
-
-    val infoDirty = name.trim() != origName || sign.trim() != origSign.trim() || gender != origGender
-    fun save() {
-        val n = name.trim()
-        if (canInfo && n.isEmpty()) { nav.toast = "昵称不能为空"; return }
-        if (!loaded) { nav.toast = "资料还在读取"; return }
-        if (!infoDirty && newAvatar == null) { onClose(); return }
-        saving = true
-        scope.launch {
+            val old = preview
+            preview = img; busy = true
             try {
-                if (canInfo && infoDirty) SourceApi.updateProfile(uid, n, sign.trim(), gender)
-                newAvatar?.let { bytes ->
-                    val b64 = withContext(Dispatchers.IO) { Base64.encode(ProfileEdit.avatarJpeg(bytes)) }
-                    SourceApi.avatarUpload(uid, b64)
-                }
-                if (Store.profile.value?.uid == uid) Store.refreshProfile()
-                PageMemo.drop("acct:${Plugins.pidOf(uid)}")
-                ProfileEdit.rev++
-                nav.toast = "已保存"
-                onClose()
+                val b64 = withContext(Dispatchers.IO) { Base64.encode(ProfileEdit.avatarJpeg(bytes)) }
+                SourceApi.avatarUpload(uid, b64)
+                refreshAll()
+                nav.toast = "头像已更换"
             } catch (e: Exception) {
-                nav.toast = "保存失败：${e.message}"
-            } finally { saving = false }
+                preview = old
+                nav.toast = "换头像失败：${e.message}"
+            } finally { busy = false }
         }
     }
 
-    Plat.impl.BackHandler(nav.sheet == null && nav.input == null) { onClose() }
+    var draft by remember(editing) { mutableStateOf(info?.let { if (editing == PField.NAME) it.name else it.signature } ?: "") }
+    val (y0, m0, d0) = info?.birthday?.takeIf { it != 0L }?.let { ymd(it) } ?: Triple(2000, 1, 1)
+    var yy by remember(editing) { mutableIntStateOf(y0) }
+    var mm by remember(editing) { mutableIntStateOf(m0) }
+    var dd by remember(editing) { mutableIntStateOf(d0) }
+    var regions by remember(uid) { mutableStateOf<List<Region>?>(null) }
+    var rp by remember(editing) { mutableIntStateOf(info?.province ?: 0) }
+    var rc by remember(editing) { mutableIntStateOf(info?.city ?: 0) }
+    LaunchedEffect(editing) {
+        if (editing == PField.REGION && regions == null) {
+            runCatching { SourceApi.regions(uid) }.onSuccess { regions = it }.onFailure { nav.toast = "地区列表读取失败：${it.message}"; editing = null }
+        }
+    }
+
+    fun save() {
+        val cur = info ?: return
+        when (editing) {
+            PField.NAME -> {
+                val n = draft.trim()
+                if (n.isEmpty()) { nav.toast = "昵称不能为空"; return }
+                if (n == cur.name) editing = null else commit(mapOf("name" to n)) { it.copy(name = n) }
+            }
+            PField.SIGN -> {
+                val t = draft.trim()
+                if (t == cur.signature.trim()) editing = null else commit(mapOf("signature" to t)) { it.copy(signature = t) }
+            }
+            PField.BIRTHDAY -> {
+                val ms = Calendar.getInstance().apply { clear(); set(yy, mm - 1, dd) }.timeInMillis
+                if (ms > System.currentTimeMillis()) { nav.toast = "生日不能晚于今天"; return }
+                if (cur.birthday != 0L && ymd(cur.birthday) == Triple(yy, mm, dd)) editing = null
+                else commit(mapOf("birthday" to ms)) { it.copy(birthday = ms) }
+            }
+            PField.REGION -> {
+                if (rp == 0 || rc == 0) return
+                if (rp == cur.province && rc == cur.city) editing = null
+                else commit(mapOf("province" to rp, "city" to rc)) { it.copy(province = rp, city = rc) }
+            }
+            else -> editing = null
+        }
+    }
+
+    Plat.impl.BackHandler(nav.sheet == null && nav.input == null) { if (editing != null) editing = null else onClose() }
     Column(Modifier.fillMaxSize().background(p.page).imePadding()) {
+        val ed = editing
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).press(.92f, true, onClick = onClose), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
+            Box(Modifier.size(44.dp).press(.92f, true) { if (ed != null) editing = null else onClose() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
             Spacer(Modifier.width(4.dp))
-            T(tr("编辑资料"), 17, w = 800, modifier = Modifier.weight(1f))
-            Box(Modifier.alpha(if (saving || !loaded) .4f else 1f)) { LinkBtn(if (saving) "保存中…" else "保存", 14) { if (!saving) save() } }
+            T(tr(ed?.title ?: "编辑资料"), 17, w = 800, modifier = Modifier.weight(1f))
+            if (ed != null && ed != PField.GENDER) {
+                Box(Modifier.alpha(if (busy) .4f else 1f)) { LinkBtn(if (busy) "保存中…" else "保存", 14) { save() } }
+            } else if (busy) T(tr("保存中…"), 13, p.s)
         }
         Rule()
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp)) {
-            Column(Modifier.widthIn(max = 560.dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    val shown = preview
-                    Box(Modifier.size(88.dp).background(p.p).nb(2.dp, p.k).press(.96f, canAvatar) { if (canAvatar) pick() }, contentAlignment = Alignment.Center) {
-                        T(tr("猫"), 36, androidx.compose.ui.graphics.Color.White, 900)
-                        if (shown != null) androidx.compose.foundation.Image(remember(shown) { BitmapPainter(shown) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                        else if (avatar != null) AsyncImage(img(avatar, 256), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                    }
-                    if (canAvatar) {
-                        Spacer(Modifier.width(14.dp))
-                        OutlineBtn("更换头像", Btn.M) { pick() }
+        val cur = info
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (cur == null) {
+                T(tr("读取中…"), 14, p.s, modifier = Modifier.align(Alignment.Center))
+            } else if (ed == null) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                    Column(Modifier.widthIn(max = 640.dp)) {
+                        val can = { f: String -> canInfo && f in cur.fields }
+                        if (canAvatar || cur.avatar != null || preview != null) {
+                            InfoRow("头像", if (canAvatar) ({ if (!busy) pick() }) else null) {
+                                Box(Modifier.size(48.dp).background(p.p).nb(1.dp, p.k), contentAlignment = Alignment.Center) {
+                                    T(tr("猫"), 20, androidx.compose.ui.graphics.Color.White, 900)
+                                    val shown = preview
+                                    if (shown != null) {
+                                        androidx.compose.foundation.Image(remember(shown) { BitmapPainter(shown) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                    } else if (cur.avatar != null) AsyncImage(img(cur.avatar, 128), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                                }
+                            }
+                        }
+                        if (can("name")) InfoRow("昵称", cur.name, { editing = PField.NAME })
+                        if (can("gender")) InfoRow("性别", tr(GENDERS[cur.gender.coerceIn(0, 2)]), { editing = PField.GENDER })
+                        if (can("birthday")) InfoRow("生日", birthdayText(cur.birthday), { editing = PField.BIRTHDAY })
+                        if (can("region")) InfoRow("地区", cur.region.ifEmpty { tr("未设置") }, { editing = PField.REGION })
+                        if (can("signature")) InfoRow("简介", cur.signature.lineSequence().firstOrNull()?.ifBlank { null } ?: tr("未设置"), { editing = PField.SIGN })
+                        val readOnly = buildList<Pair<String, String>> {
+                            if (cur.uid.isNotEmpty()) add("用户 ID" to cur.uid)
+                            if (cur.createTime > 0) add("村龄" to memberAgeText(cur.createTime))
+                            if (cur.level > 0) add("等级" to "Lv.${cur.level}")
+                            if (cur.ipLocation.isNotEmpty()) add("IP 属地" to cur.ipLocation)
+                        }
+                        if (readOnly.isNotEmpty()) {
+                            Spacer(Modifier.height(18.dp))
+                            readOnly.forEach { (k, v) ->
+                                if (k == "用户 ID") InfoRow(k, v, null, onCopy = { copy(v, tr("用户 ID")) }) else InfoRow(k, v, null)
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(22.dp))
-                if (canInfo) {
-                    EditField("昵称", name, singleLine = true) { name = it }
-                    Spacer(Modifier.height(16.dp))
-                    EditField("签名", sign, singleLine = false) { sign = it }
-                    Spacer(Modifier.height(16.dp))
-                    T(tr("性别"), 13, p.s, w = 700)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GENDERS.forEachIndexed { i, g -> ChipBtn(g, i == gender) { gender = i } }
+            } else {
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 20.dp)) {
+                    Column(Modifier.widthIn(max = 560.dp)) {
+                        when (ed) {
+                            PField.NAME -> EditField("昵称", draft, singleLine = true) { draft = it }
+                            PField.SIGN -> EditField("简介", draft, singleLine = false) { draft = it }
+                            PField.GENDER -> GENDERS.forEachIndexed { i, g ->
+                                Row(Modifier.fillMaxWidth().height(54.dp).press(.98f, true) {
+                                    if (i == cur.gender.coerceIn(0, 2)) editing = null else commit(mapOf("gender" to i)) { it.copy(gender = i) }
+                                }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+                                    T(tr(g), 15, w = 600, modifier = Modifier.weight(1f))
+                                    if (i == cur.gender.coerceIn(0, 2)) NIcon(CHECK, 18.dp, p.p)
+                                }
+                            }
+                            PField.BIRTHDAY -> {
+                                val (ty, tm, td) = ymd(System.currentTimeMillis())
+                                val years = (1900..ty).toList().reversed()
+                                val maxM = if (yy == ty) tm else 12
+                                val dim = Calendar.getInstance().apply { clear(); set(yy, mm - 1, 1) }.getActualMaximum(Calendar.DAY_OF_MONTH)
+                                val maxD = if (yy == ty && mm == tm) minOf(td, dim) else dim
+                                if (mm > maxM) mm = maxM
+                                if (dd > maxD) dd = maxD
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Column(Modifier.weight(1.2f)) {
+                                        T(tr("年份"), 13, p.s, w = 700); Spacer(Modifier.height(8.dp))
+                                        Wheel(years.map { "$it" }, years.indexOf(yy).coerceAtLeast(0)) { yy = years[it] }
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        T(tr("月份"), 13, p.s, w = 700); Spacer(Modifier.height(8.dp))
+                                        Wheel((1..maxM).map { "$it" }, mm - 1, key = maxM) { mm = it + 1 }
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        T(tr("日期"), 13, p.s, w = 700); Spacer(Modifier.height(8.dp))
+                                        Wheel((1..maxD).map { "$it" }, dd - 1, key = maxD) { dd = it + 1 }
+                                    }
+                                }
+                            }
+                            PField.REGION -> {
+                                val list = regions
+                                if (list == null) T(tr("读取中…"), 14, p.s)
+                                else if (list.isEmpty()) T(tr("这个音源没有地区列表"), 14, p.s)
+                                else {
+                                    val pi = list.indexOfFirst { it.code == rp }
+                                    if (pi < 0) { rp = list[0].code; rc = list[0].cities.firstOrNull()?.code ?: 0 }
+                                    val prov = list.getOrNull(pi) ?: list[0]
+                                    val ci = prov.cities.indexOfFirst { it.code == rc }
+                                    if (ci < 0) rc = prov.cities.firstOrNull()?.code ?: 0
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Wheel(list.map { it.name }, pi.coerceAtLeast(0), Modifier.weight(1f)) { i ->
+                                            if (list[i].code != rp) { rp = list[i].code; rc = list[i].cities.firstOrNull()?.code ?: 0 }
+                                        }
+                                        Wheel(prov.cities.map { it.name }, ci.coerceAtLeast(0), Modifier.weight(1f), key = prov.code) { i ->
+                                            rc = prov.cities.getOrNull(i)?.code ?: rc
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
         Spacer(Modifier.navigationBarsPadding())
+    }
+}
+
+/** 编辑页的一行：左边名称，右边当前值；能改的带箭头 */
+@Composable
+private fun InfoRow(label: String, value: String, onClick: (() -> Unit)?, onCopy: (() -> Unit)? = null) =
+    InfoRow(label, onClick, onCopy) { T(value, 14, c.s, lines = 1, align = TextAlign.End) }
+
+@Composable
+private fun InfoRow(label: String, onClick: (() -> Unit)?, onCopy: (() -> Unit)? = null, value: @Composable () -> Unit) {
+    val p = c
+    val tap = onClick ?: onCopy
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (tap != null) Modifier.press(.98f, true, onClick = tap) else Modifier)
+            .bottomLine().padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        T(tr(label), 15, w = 600)
+        Spacer(Modifier.width(16.dp))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { value() }
+        if (onClick != null) { Spacer(Modifier.width(8.dp)); NIcon(NIcons.chevronRight, 16.dp, p.s) }
+    }
+}
+
+/** 滚轮选择：五行高，中间那行是选中的；停下来才回调 */
+@Composable
+internal fun Wheel(items: List<String>, selected: Int, modifier: Modifier = Modifier, key: Any? = null, onSelect: (Int) -> Unit) {
+    val p = c
+    val itemH = 40.dp
+    val st = rememberLazyListState(selected.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(key) { st.scrollToItem(selected.coerceIn(0, (items.size - 1).coerceAtLeast(0))) }
+    val center by remember {
+        derivedStateOf {
+            val li = st.layoutInfo
+            val mid = (li.viewportStartOffset + li.viewportEndOffset) / 2
+            li.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - mid) }?.index ?: st.firstVisibleItemIndex
+        }
+    }
+    val cb by rememberUpdatedState(onSelect)
+    val n by rememberUpdatedState(items.size)
+    LaunchedEffect(st) {
+        snapshotFlow { st.isScrollInProgress to center }.collect { (moving, i) -> if (!moving && n > 0) cb(i.coerceIn(0, n - 1)) }
+    }
+    Box(modifier.height(itemH * 5).nbf(1.dp, p.k)) {
+        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(itemH).background(p.p.copy(alpha = .12f)))
+        LazyColumn(
+            Modifier.fillMaxSize(), state = st,
+            flingBehavior = rememberSnapFlingBehavior(st, SnapPosition.Center),
+            contentPadding = PaddingValues(vertical = itemH * 2),
+        ) {
+            itemsIndexed(items) { i, s ->
+                val on = i == center
+                Box(Modifier.fillMaxWidth().height(itemH).press { scope.launch { st.animateScrollToItem(i) } }, contentAlignment = Alignment.Center) {
+                    T(s, if (on) 16 else 14, if (on) p.k else p.s, w = if (on) 800 else 500)
+                }
+            }
+        }
     }
 }
