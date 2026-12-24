@@ -116,6 +116,18 @@ private fun ymd(ms: Long): Triple<Int, Int, Int> {
 
 private fun birthdayText(ms: Long) = if (ms == 0L) tr("未设置") else ymd(ms).let { (y, m, d) -> "$y-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}" }
 
+/** 本机时区某天零点的毫秒；只用 get / set 单个字段，iOS 的日期类也有 */
+private fun dayStartMs(y: Int, m: Int, d: Int): Long = Calendar.getInstance().apply {
+    set(Calendar.DAY_OF_MONTH, 1); set(Calendar.YEAR, y); set(Calendar.MONTH, m - 1); set(Calendar.DAY_OF_MONTH, d)
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+private fun daysInMonth(y: Int, m: Int): Int = when (m) {
+    2 -> if ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) 29 else 28
+    4, 6, 9, 11 -> 30
+    else -> 31
+}
+
 /** 村龄：满几年，加上注册的年月 */
 internal fun memberAgeText(createTime: Long, now: Long = System.currentTimeMillis()): String {
     val (y, m, d) = ymd(createTime)
@@ -220,7 +232,7 @@ internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () 
                 if (t == cur.signature.trim()) editing = null else commit(mapOf("signature" to t)) { it.copy(signature = t) }
             }
             PField.BIRTHDAY -> {
-                val ms = Calendar.getInstance().apply { clear(); set(yy, mm - 1, dd) }.timeInMillis
+                val ms = dayStartMs(yy, mm, dd)
                 if (ms > System.currentTimeMillis()) { nav.toast = "生日不能晚于今天"; return }
                 if (cur.birthday != 0L && ymd(cur.birthday) == Triple(yy, mm, dd)) editing = null
                 else commit(mapOf("birthday" to ms)) { it.copy(birthday = ms) }
@@ -302,7 +314,7 @@ internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () 
                                 val (ty, tm, td) = ymd(System.currentTimeMillis())
                                 val years = (1900..ty).toList().reversed()
                                 val maxM = if (yy == ty) tm else 12
-                                val dim = Calendar.getInstance().apply { clear(); set(yy, mm - 1, 1) }.getActualMaximum(Calendar.DAY_OF_MONTH)
+                                val dim = daysInMonth(yy, mm)
                                 val maxD = if (yy == ty && mm == tm) minOf(td, dim) else dim
                                 if (mm > maxM) mm = maxM
                                 if (dd > maxD) dd = maxD
