@@ -21,9 +21,16 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Surface
 import java.io.File
+import java.net.InetSocketAddress
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -39,14 +46,34 @@ class CommentFloorTest {
     private val keepLang = lazy { Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO }
     private lateinit var src: JsSource
 
-    private val script = """
+    /** 出图用的头像：纯色底加个圆，本机起个小服务给界面加载 */
+    private val avatars by lazy {
+        val pngs = listOf(0xE2556B, 0x1E8FD8, 0xF2A541, 0x2BB673, 0x8E5BD8, 0x14B8A6).map { rgb ->
+            Surface.makeRasterN32Premul(96, 96).run {
+                canvas.clear((0xFF shl 24) or rgb)
+                canvas.drawCircle(48f, 40f, 18f, Paint().apply { color = 0x77FFFFFF })
+                makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
+            }
+        }
+        SingletonImageLoader.setUnsafe { ctx -> ImageLoader.Builder(ctx).components { add(OkHttpNetworkFetcherFactory()) }.build() }
+        HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex ->
+                val b = pngs[(ex.requestURI.path.filter { it.isDigit() }.toIntOrNull() ?: 0) % pngs.size]
+                ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) }
+            }
+            start()
+        }
+    }
+    private val avatarBase get() = if (System.getenv("SHOT_DIR") == null) "" else "http://127.0.0.1:${avatars.address.port}/"
+
+    private val script get() = """
         // @id $pid
         // @name 测试音源
         // @version 1.0.0
         // @api 4
         const now = Date.now(), min = 60000;
         const floors = [], posts = [];
-        const c = (id, user, content, liked, ago, replies, reply) => ({ id, user, uid: 'u' + id, avatar: '', content, liked, time: now - ago * min, replies: replies || 0, reply: reply || null, likedByMe: false });
+        const c = (id, user, content, liked, ago, replies, reply) => ({ id, user, uid: 'u' + id, avatar: '$avatarBase' && '$avatarBase' + id + '.png', content, liked, time: now - ago * min, replies: replies || 0, reply: reply || null, likedByMe: false });
         const top = [
           c(101, '晚风不等人', '前奏一出来就想起那年夏天的海边，整个假期都在循环这首。', 1286, 60 * 26, 26),
           c(102, '阿屿', '副歌那句转音听了好多遍，现场版比录音室版还好听。', 734, 60 * 50, 3),
@@ -75,6 +102,7 @@ class CommentFloorTest {
     }
 
     @AfterTest fun tearDown() {
+        if (avatarBase.isNotEmpty()) avatars.stop(0)
         Plugins.delete(pid)
         CommentBg.saveReply(0)
         I18n.set(keepLang.value)
@@ -157,7 +185,7 @@ class CommentFloorTest {
             Case("phone-popup-dark", 0, false, true), Case("phone-popup-light", 0, false, false), Case("phone-inline-dark", 1, false, true),
             Case("desktop-popup-dark", 0, true, true), Case("desktop-popup-light", 0, true, false), Case("desktop-inline-dark", 1, true, true),
             Case("desktop-player-popup-dark", 0, true, true, player = true),
-        ).filter { dir != null || it.dark && it.name != "phone-inline-dark" }
+        ).filter { dir != null || (it.dark && it.name != "phone-inline-dark") }
         try {
             for (k in cases) {
                 Plat.impl = if (k.wide) real else phone
@@ -203,7 +231,7 @@ class CommentFloorTest {
             }
             if (dir != null) for (wide in listOf(false, true)) {
                 Plat.impl = if (wide) real else phone
-                Screen.wide = wide; CommentBg.saveReply(0); clock = 0L
+                Screen.wide = wide; CommentBg.saveReply(0); clock = 0L; PlayerBus.openSeq.value = 0
                 ThemePref.set(2)
                 val w = if (wide) 1280 else 412
                 val s = ImageComposeScene(w, 3400, Density(1f)) { NekoTheme { Root() } }
