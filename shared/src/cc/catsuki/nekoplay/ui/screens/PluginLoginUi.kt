@@ -66,7 +66,7 @@ import org.json.JSONObject
             if (pid == Plugins.main()?.id) Store.refreshAll()
         }
         nav.toast = "${s?.name} 登录成功"
-        nav.back()
+        nav.pop()
     }
     val m = mode
     val web = m?.optBoolean("web") == true

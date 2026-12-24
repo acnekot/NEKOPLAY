@@ -117,7 +117,7 @@ import kotlinx.coroutines.withContext
         item { Group("EXIT") }
         item {
             ActRow("关闭开发者选项", "收起这个入口；在关于页连点版本号可以再打开", null, "关闭") {
-                Debug.saveDev(false); nav.back(); nav.toast = tr("已关闭开发者选项")
+                Debug.saveDev(false); nav.pop(); nav.toast = tr("已关闭开发者选项")
             }
         }
     }

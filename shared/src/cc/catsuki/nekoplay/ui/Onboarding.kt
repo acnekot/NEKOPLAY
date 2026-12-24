@@ -29,8 +29,8 @@ import kotlinx.coroutines.launch
     val depth = nav.stack.size
     LaunchedEffect(depth, Onboard.awayDepth) { if (Onboard.awayDepth > 0 && depth < Onboard.awayDepth) Onboard.clearAway() }
     val visible = Onboard.showing && !Onboard.hiddenFor(depth)
-    // 弹窗、输入框、插件权限确认开着时把返回键让给它们
-    Plat.impl.BackHandler(visible && nav.sheet == null && nav.input == null && PluginConsent.req == null) {
+    // 弹窗、输入框、插件权限确认开着时把返回键让给它们（由 Root 的那一个处理）
+    Plat.impl.BackHandler(visible && nav.dialogStep() == null) {
         if (Onboard.step > 0) Onboard.prev() else Onboard.finish()
     }
     AnimatedVisibility(visible, Modifier.fillMaxSize().padding(top = topInset), enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
@@ -215,7 +215,7 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
 
 @Composable private fun PlayerStep() {
     StepTitle("播放页和歌词", "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 外观 / 歌词 里再改。")
-    if (!Plat.isDesktop) SetLine("播放页样式", "手机竖屏播放页的样子") {
+    SetLine("播放页样式", null) {
         ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
     }
     SetLine("歌词样式", "歌词怎么滚动、当前句怎么突出") {

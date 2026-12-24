@@ -26,6 +26,9 @@ import kotlinx.coroutines.launch
 object PluginConsent {
     class Req(val info: PluginPerms.Inspect, val origin: String, val go: (approved: Set<String>, shown: Set<String>) -> Unit, val cancel: () -> Unit)
     var req by mutableStateOf<Req?>(null)
+
+    /** 不装了：弹窗里的「取消」和返回键都走这里，让等着的安装流程收尾（按钮从转圈恢复） */
+    fun cancel() { val r = req ?: return; req = null; r.cancel() }
 }
 private val io = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -93,7 +96,7 @@ suspend fun updateAllQuiet(ups: List<PluginSubs.Item>): Pair<Int, List<String>> 
     var last by remember { mutableStateOf<PluginConsent.Req?>(null) }
     PluginConsent.req?.let { last = it }
     val show = PluginConsent.req != null
-    fun close(r: PluginConsent.Req, approved: Set<String>?) { PluginConsent.req = null; if (approved == null) r.cancel() else r.go(approved, r.info.need) }
+    fun allow(r: PluginConsent.Req, approved: Set<String>) { PluginConsent.req = null; r.go(approved, r.info.need) }
     AnimatedVisibility(show, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
         Box(Modifier.fillMaxSize().background(Color(0x80000000)).pointerInput(Unit) { detectTapGestures { } })
     }
@@ -135,7 +138,7 @@ suspend fun updateAllQuiet(ups: List<PluginSubs.Item>): Pair<Int, List<String>> 
                     else T(tr("装好后可以在插件详情页随时收回某项权限。"), 12, p.s, lines = 2, modifier = Modifier.padding(top = 12.dp))
                 }
                 Spacer(Modifier.height(16.dp))
-                DialogBtns("取消", if (info.update) "允许并更新" else "允许并安装", onCancel = { close(r, null) }) { close(r, on) }
+                DialogBtns("取消", if (info.update) "允许并更新" else "允许并安装", onCancel = { PluginConsent.cancel() }) { allow(r, on) }
             }
         }
     }

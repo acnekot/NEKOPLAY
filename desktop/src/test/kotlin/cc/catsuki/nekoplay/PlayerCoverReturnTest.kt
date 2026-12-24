@@ -509,7 +509,8 @@ class PlayerCoverReturnTest {
     }
 
     @Test fun closingLyricsReturnsFromSmallYtmArtwork() = phone(3, lyrics = true) {
-        nav.back()
+        // 返回键在歌词页先回封面；在歌词页直接收起的是下拉和 Ctrl+P
+        nav.player = false
         val close = returning()
         assertEquals(48f, close.from.width, 1f)
         assertEquals(4f, close.fromCorners.radius, .01f, "从歌词页小图收起，应采用实际的 4dp 圆角")
@@ -622,7 +623,7 @@ class PlayerCoverReturnTest {
     /** 封面沉浸的歌词页：封面缩在底部歌名左边，收起时从这个小封面直接飞回底栏，不再在大封面位置凭空淡入 */
     @Test fun closingLyricsReturnsFromDockedCover() = phone(1, lyrics = true) {
         advance(4)
-        nav.back()
+        nav.player = false
         val f = returning()
         assertEquals(48f, f.from.width, 1f, "起点是歌名左边的小封面")
         assertTrue(f.from.top > 430f, "小封面在下面歌名那一行：${f.from}")

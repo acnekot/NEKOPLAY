@@ -119,7 +119,6 @@ import kotlin.math.roundToInt
 }
 
 @Composable internal fun SpQueuePanel(st: PlayState, top: Dp, bottom: Dp) {
-    val nav = LocalNav.current
     val sp = LocalSp.current
     val p = c
     val open = SpPanel.queue
@@ -137,31 +136,37 @@ import kotlin.math.roundToInt
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(spCard(sp)).pointerInput(Unit) { detectTapGestures { } }) {
             SpHandle(onExpand = { expanded = true }) { SpPanel.queue = false }
             T(tr("队列"), 20, p.k, 800, modifier = Modifier.padding(horizontal = 20.dp))
-            val srcName = playerSource(st)?.displayName()
-            val cur = st.current
-            val start = (st.index + 1).coerceIn(0, st.queue.size)
-            val remote by Remote.active.collectAsState()
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
-                if (cur != null) {
-                    item(key = "nowHead") { SpQueueHead(tr("正在播放"), srcName) }
-                    item(key = "now") { SpQueueRow(cur, st, st.index, false) { Ctl.toggle() } }
-                }
-                if (start < st.queue.size) item(key = "nextHead") {
-                    SpQueueHead(tr(if (st.mode == Mode.SHUFFLE) "正在随机播放" else "接下来播放"))
-                }
-                items(st.queue.size - start, key = { k -> "${start + k}:${st.queue[start + k].id}" }) { k ->
-                    val i = start + k
-                    SpQueueRow(st.queue[i], st, i, remote == null) { Ctl.playAt(i) }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val shuf = st.mode == Mode.SHUFFLE
-                SpBigBtn(NIcons.modeShuffle, tr("随机播放"), shuf) {
-                    val m = if (shuf) Mode.LOOP_ALL else Mode.SHUFFLE; Ctl.setMode(m); nav.toast = tr(m.label())
-                }
-                if (Features.on("sleep")) SpBigBtn(SP_TIMER, if (Sleep.active) Sleep.left() else tr("定时器"), Sleep.active) { sleepSheet(nav) }
-            }
+            SpQueueBody(st)
             Spacer(Modifier.height(bottom))
         }
+    }
+}
+
+/** 队列面板标题以下的内容：正在播放、接下来播放和底下两个大按钮；手机的弹出面板和宽屏右边那块共用 */
+@Composable internal fun ColumnScope.SpQueueBody(st: PlayState) {
+    val nav = LocalNav.current
+    val srcName = playerSource(st)?.displayName()
+    val cur = st.current
+    val start = (st.index + 1).coerceIn(0, st.queue.size)
+    val remote by Remote.active.collectAsState()
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
+        if (cur != null) {
+            item(key = "nowHead") { SpQueueHead(tr("正在播放"), srcName) }
+            item(key = "now") { SpQueueRow(cur, st, st.index, false) { Ctl.toggle() } }
+        }
+        if (start < st.queue.size) item(key = "nextHead") {
+            SpQueueHead(tr(if (st.mode == Mode.SHUFFLE) "正在随机播放" else "接下来播放"))
+        }
+        items(st.queue.size - start, key = { k -> "${start + k}:${st.queue[start + k].id}" }) { k ->
+            val i = start + k
+            SpQueueRow(st.queue[i], st, i, remote == null) { Ctl.playAt(i) }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val shuf = st.mode == Mode.SHUFFLE
+        SpBigBtn(NIcons.modeShuffle, tr("随机播放"), shuf) {
+            val m = if (shuf) Mode.LOOP_ALL else Mode.SHUFFLE; Ctl.setMode(m); nav.toast = tr(m.label())
+        }
+        if (Features.on("sleep")) SpBigBtn(SP_TIMER, if (Sleep.active) Sleep.left() else tr("定时器"), Sleep.active) { sleepSheet(nav) }
     }
 }

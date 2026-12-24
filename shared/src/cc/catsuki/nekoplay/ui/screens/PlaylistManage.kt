@@ -141,6 +141,7 @@ internal fun PlaylistManageView(
         }
     }
 
+    PageLayer(ownBar = true, onBack = onClose)
     Column(Modifier.fillMaxSize().background(p.page)) {
         Row(
             Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp),

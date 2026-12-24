@@ -158,7 +158,7 @@ internal fun PlaylistEditView(page: Page.Detail, onManage: () -> Unit, onClose: 
         }
     }
 
-    Plat.impl.BackHandler(nav.sheet == null && nav.input == null) { onClose() }
+    PageLayer(ownBar = true, onBack = onClose)
     Column(Modifier.fillMaxSize().background(p.page).imePadding()) {
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).press(.92f, onClick = onClose), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
@@ -199,7 +199,7 @@ internal fun PlaylistEditView(page: Page.Detail, onManage: () -> Unit, onClose: 
                 }
                 if (canDelete) {
                     EditRow("删除歌单", NIcons.trash, danger = true) {
-                        confirmDeletePlaylist(nav, page.kind, page.id, origName) { onClose(); nav.back() }
+                        confirmDeletePlaylist(nav, page.kind, page.id, origName) { onClose(); nav.pop() }
                     }
                 }
             }

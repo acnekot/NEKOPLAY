@@ -6,14 +6,6 @@ import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.DpSize
@@ -151,14 +143,7 @@ private fun boot() {
     if (MeterBar.visible && Plugins.enabledMeters.isNotEmpty()) MeterBarWindow(appIcon)
     val macNativeRound = remember { UiPref.isMac && UiPref.round }
     Window(onCloseRequest = close, state = state, visible = visible, title = "NEKOPLAY", icon = appIcon, undecorated = !macNativeRound, transparent = false,
-        onPreviewKeyEvent = { e ->
-            if (e.type != KeyEventType.KeyDown) false
-            else if (e.key == Key.Escape) DesktopPlat.back()
-            else if (e.key == Key.Q && (e.isCtrlPressed || e.isMetaPressed)) { quit(); true }
-            else if (Debug.on && e.key == Key.T && e.isCtrlPressed && e.isShiftPressed) { TrayState.menuAt = java.awt.MouseInfo.getPointerInfo().location; true }
-            else Keys.handleCtrl(e.key, e.isCtrlPressed || e.isMetaPressed)
-        },
-        onKeyEvent = { e -> e.type == KeyEventType.KeyDown && !e.isCtrlPressed && !e.isAltPressed && Keys.handlePlain(e.key) }) {
+        onPreviewKeyEvent = { WindowKeys.preview(it, quit = quit) }, onKeyEvent = { WindowKeys.bubble(it) }) {
         window.minimumSize = java.awt.Dimension(360, 560)
         winRef[0] = window
         var renderer by remember(window) { mutableStateOf(window.renderApi) }

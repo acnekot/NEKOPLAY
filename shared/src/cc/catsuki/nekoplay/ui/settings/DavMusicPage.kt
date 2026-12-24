@@ -30,6 +30,7 @@ import cc.catsuki.nekoplay.LocateTail
 import cc.catsuki.nekoplay.Mono
 import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.Now
+import cc.catsuki.nekoplay.PageLayer
 import cc.catsuki.nekoplay.PrimaryBar
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.StatusText
@@ -48,7 +49,14 @@ import cc.catsuki.nekoplay.rememberFileQuality
     val p = c
     val st by Now.state.collectAsState()
     var editing by remember { mutableStateOf(!DavMusic.ready) }
-    var path by remember { mutableStateOf(DavMusic.root) }
+    // 一路点进来的文件夹，最后一个是当前的。按点进来的次序往回退，不靠截地址：
+    // 服务器给的路径和设置里填的写法（编码、大小写）不一定一样，截出来的可能永远对不上起始文件夹
+    val dirs = remember { mutableStateListOf(DavMusic.root) }
+    val path = dirs.last()
+    fun up() { if (dirs.size > 1) dirs.removeAt(dirs.lastIndex) }
+    PageLayer(dirs.size > 1) { up() }
+    // 改地址时按返回回到文件夹；第一次用还没有地址，没有文件夹可回，照常离开
+    PageLayer(editing && DavMusic.ready) { editing = false }
     var list by remember { mutableStateOf<List<DavMusic.Entry>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
@@ -90,7 +98,7 @@ import cc.catsuki.nekoplay.rememberFileQuality
                 Spacer(Modifier.height(16.dp))
                 PrimaryBar("保存并打开", NIcons.check, Modifier.fillMaxWidth()) {
                     if (!u.trim().startsWith("http")) { nav.toast = "地址要以 http:// 或 https:// 开头"; return@PrimaryBar }
-                    DavMusic.save(u, n, pw); path = DavMusic.root; editing = false
+                    DavMusic.save(u, n, pw); dirs.clear(); dirs += DavMusic.root; editing = false
                 }
             }
         }
@@ -98,7 +106,7 @@ import cc.catsuki.nekoplay.rememberFileQuality
             item {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(DavMusic.dec(path), 12, p.s, mono = true, lines = 2, modifier = Modifier.weight(1f))
-                    if (path != DavMusic.root) LinkBtn("上一级", 13) { path = path.trimEnd('/').substringBeforeLast('/') + "/" }
+                    if (dirs.size > 1) LinkBtn("上一级", 13) { up() }
                 }
             }
             val l = list
@@ -112,7 +120,7 @@ import cc.catsuki.nekoplay.rememberFileQuality
                         ActionRow { PrimaryBar("播放这个文件夹", NIcons.play, Modifier.weight(1f)) { Ctl.playList(songs, 0) } }
                         Spacer(Modifier.height(8.dp))
                     }
-                    items(l.filter { it.dir }, key = { "d" + it.path }) { e -> ListRow({ IconCover(NIcons.disc, 56.dp) }, e.name, "文件夹") { path = e.path } }
+                    items(l.filter { it.dir }, key = { "d" + it.path }) { e -> ListRow({ IconCover(NIcons.disc, 56.dp) }, e.name, "文件夹") { dirs += e.path } }
                     items(songs.indices.toList(), key = { songs[it].id }) { i ->
                         val t = songs[i]
                         TrackRow(t, st.current?.id == t.id, rememberFileQuality(t.src, t.durationMs)) { Ctl.playList(songs, i) }

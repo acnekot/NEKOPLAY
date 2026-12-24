@@ -217,6 +217,7 @@ private fun Modifier.fmWheel(dial: FmDialState): Modifier = composed {
  * 放在 FmPage 最外层 Box 的最后，盖在别的东西上面；展开时点外面收起。
  */
 @Composable internal fun BoxScope.FmDialOverlay(modes: List<FmMode>, dial: FmDialState) {
+    PageLayer(dial.open) { dial.close() }
     val vis by animateFloatAsState(if (dial.open) 1f else 0f, Motion.timed(if (dial.open) 160 else 220), label = "fmDial")
     if (vis <= 0f || modes.isEmpty()) return
     val p = c

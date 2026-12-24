@@ -107,11 +107,7 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
 
 /** 细进度条 + 两头时间；进度条填充用前景色 */
 @Composable internal fun SpProgress(t: Track) {
-    Column(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) {
-        var scrub by remember { mutableStateOf<Float?>(null) }
-        ScrubBar(t.durationMs) { scrub = it }
-        YtmTime(t.durationMs, scrub)
-    }
+    Column(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center) { YtmProgress(t) }
 }
 
 @Composable private fun SpIcon(icon: String, size: Int, color: Color, dot: Boolean = false, onClick: () -> Unit) =
@@ -143,7 +139,7 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
     }
 }
 
-/** 最下面一行：左边播放设备，右边分享、播放队列；长按分享打开评论 */
+/** 最下面一行：左边播放设备，右边分享、播放队列；长按分享打开评论，宽屏位置够，评论单独放一个 */
 @Composable internal fun SpActions(t: Track) {
     val nav = LocalNav.current
     val p = c
@@ -153,8 +149,9 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
             NIcon(DEVICE_ICON, 22.dp, if (active != null || AudioOut.route.airplay) LocalSp.current.accent else p.k)
         }
         Spacer(Modifier.weight(1f))
+        if (Screen.wide) Box(Modifier.size(44.dp).press(.9f, true) { nav.comments = if (nav.comments != null) null else t }, contentAlignment = Alignment.Center) { NIcon(NIcons.comment, 21.dp, p.k) }
         Box(Modifier.size(44.dp).press(.9f, true, onLong = { nav.comments = t }) { SpPanel.share = true }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
-        Box(Modifier.size(44.dp).press(.9f, true) { SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }
+        Box(Modifier.size(44.dp).press(.9f, true) { if (Screen.wide) nav.queue = true else SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }
     }
 }
 

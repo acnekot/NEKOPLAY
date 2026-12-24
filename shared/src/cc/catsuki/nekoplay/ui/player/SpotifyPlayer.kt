@@ -35,7 +35,7 @@ import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-// ======================= Spotify 样式播放页（手机竖屏） =======================
+// ======================= Spotify 样式播放页（手机竖屏；宽屏版面在 WideStyles.kt，用同一套零件） =======================
 // 播放页盖住整屏（NEKOPLAY 顶栏收起），整页能往下滚：
 // 第一屏是顶栏（收起 / 「播放自 专辑名」/ 更多）、大圆角封面、当前一句歌词、左对齐的歌名歌手和右边的圆形加号、
 // 细进度条和时间、随机 / 上一首 / 圆形播放键 / 下一首 / 定时关闭、播放设备 / 分享 / 队列；
@@ -60,6 +60,9 @@ internal fun spPal(top: Color, dark: Boolean): Pal {
         bar = top, tagBg = k, tagFg = top, hl = k.copy(alpha = .08f), ph = k.copy(alpha = .06f), lyFg = k, lyFg2 = k.copy(alpha = .78f), page = top, sheet = top,
     )
 }
+
+/** 第一屏的背景：从封面主色渐变到页面底色 */
+internal fun spGradient(top: Color, base: Color): Brush = Brush.verticalGradient(0f to top, .55f to lerp(top, base, .45f), 1f to base)
 
 /** 卡片底色：深色在底色上提亮一点，浅色压暗一点 */
 internal fun spCard(sp: SpColors): Color = lerp(sp.base, if (sp.dark) Color.White else Color.Black, if (sp.dark) .08f else .05f)
@@ -152,9 +155,7 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
         Column(Modifier.fillMaxSize().drawWithContent { if (!lyricsCoverScreen) drawContent() }
             .verticalScroll(scroll)) {
             // 第一屏：背景从封面主色渐变到底色
-            Column(Modifier.fillMaxWidth().height(firstH).drawBehind {
-                drawRect(Brush.verticalGradient(0f to p.page, .55f to lerp(p.page, sp.base, .45f), 1f to sp.base))
-            }) {
+            Column(Modifier.fillMaxWidth().height(firstH).drawBehind { drawRect(spGradient(p.page, sp.base)) }) {
                 Spacer(Modifier.height(topDp))
                 SpTopBar(t, st)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

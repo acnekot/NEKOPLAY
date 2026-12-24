@@ -95,13 +95,18 @@ internal fun spExcerpt(lines: List<LyricLine>, index: Int) =
             }
         }
     }
+    // 宽屏是居中的一块，手机从底部弹出、铺满宽度
+    val wide = Screen.wide
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(.55f))
-        .pointerInput(Unit) { detectTapGestures { SpPanel.share = false } }, contentAlignment = Alignment.BottomCenter) {
-        val width = minOf(maxWidth * .56f, (maxHeight - top - bottom - 195.dp) * .5625f, 280.dp).coerceAtLeast(96.dp)
-        val inset = (maxWidth - width) / 2
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(spCard(sp))
+        .pointerInput(Unit) { detectTapGestures { SpPanel.share = false } }, contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter) {
+        val panelW = if (wide) minOf(maxWidth, 460.dp) else maxWidth
+        val width = minOf(panelW * .56f, (maxHeight - top - bottom - (if (wide) 243.dp else 195.dp)) * .5625f, 280.dp).coerceAtLeast(96.dp)
+        val inset = (panelW - width) / 2
+        val shape = if (wide) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+        Column(Modifier.width(panelW).clip(shape).background(spCard(sp))
             .pointerInput(Unit) { detectTapGestures { } }.padding(bottom = bottom + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SpHandle { SpPanel.share = false }
+            if (wide) Box(Modifier.align(Alignment.End).padding(4.dp)) { IconHit(NIcons.close) { SpPanel.share = false } }
+            else SpHandle { SpPanel.share = false }
             HorizontalPager(pager, pageSize = PageSize.Fixed(width), contentPadding = PaddingValues(horizontal = inset), pageSpacing = 12.dp) { page ->
                 val layer = if (page == 0) song else lyric
                 SpPoster(t, if (page == 0) null else excerpt, brushes[theme], Modifier.width(width).aspectRatio(.5625f)
