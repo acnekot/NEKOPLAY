@@ -1,0 +1,32 @@
+# 临时：远处歌词模糊的截图和帧耗时对比，拿到后删掉
+name: 歌词模糊截图和帧耗时（临时）
+on:
+  push:
+    branches: [claude/project-thread-cwmtxx]
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 中文字体
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - name: 改后
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots", BENCH_OUT: /tmp/after.txt }
+        run: chmod +x gradlew && ./gradlew ktlintCheck archCheck test --tests 'cc.catsuki.nekoplay.Lyric*' --tests 'cc.catsuki.nekoplay.PlayerLyricLoadTest' --tests 'cc.catsuki.nekoplay.DesktopRenderTest' --continue --no-daemon
+      - name: 改前
+        if: always()
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots-before", BENCH_OUT: /tmp/before.txt }
+        run: |
+          git checkout origin/main -- ../shared/src
+          ./gradlew test --tests 'cc.catsuki.nekoplay.LyricBlurProbe' --no-daemon || { rm src/test/kotlin/cc/catsuki/nekoplay/LyricFarBlurTest.kt; ./gradlew test --tests 'cc.catsuki.nekoplay.LyricBlurProbe' --no-daemon; }
+      - name: 结果打进日志
+        if: always()
+        run: |
+          echo BEFORE; cat /tmp/before.txt; echo AFTER; cat /tmp/after.txt
+          for d in shots shots-before; do for f in $d/*-classic.png $d/*-amll.png; do echo "==SHOT $d-$(basename $f)"; base64 -w 100 "$f"; echo "==END"; done; done
