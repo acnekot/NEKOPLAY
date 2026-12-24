@@ -162,7 +162,7 @@ nk.host.level('player.execute');   // 2；没有这个能力时是 0
 nk.registerFeature({
   // 入口：出现在侧栏（手机在曲库页）或主页「发现」卡片里，点了打开插件页面
   entries: [{ id: 'later', title: '稍后再听', icon: 'clock', where: ['nav'], route: 'later' }],
-  // 曲目菜单动作：列表长按、播放页「更多」里多出一项，点了调 onAction(id, { track })
+  // 曲目菜单动作：列表长按（电脑上右键也一样）、播放页「更多」里多出一项，点了调 onAction(id, { track })
   actions: [
     { id: 'add', title: '稍后再听', after: 'queue' },              // 插到「加入播放队列」后面
     { id: 'tag', title: '查看本地标签', sources: ['local'] },       // 只对本地歌显示
@@ -205,7 +205,9 @@ nk.registerFeature({
 | `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | `lyricSource` | 歌词来源（有音源插件时） |
 | `usbExclusive` | 独占 USB 通道（只在播放页「更多」，安卓） | | |
 
-播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `artist` `album` `similar` `quality` `usbExclusive` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。长按菜单不变。
+播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `next` `queue` `artist` `album` `similar` `quality` `usbExclusive` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。
+
+长按菜单（电脑上右键也是它）的开头固定是 `next` `queue` `addToPlaylist` `artist` `album`，歌单里多出来的 `pinTop` `manage` 紧跟在后面，再往后是 `like` 和其它项。插件动作照样用 `before` / `after` 定位，不受顺序变化影响。
 
 ## 宿主能力（API v3）
 

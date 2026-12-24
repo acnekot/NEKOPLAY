@@ -133,11 +133,13 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 @Composable internal fun FmAhead(ahead: List<Track>, acts: FmActs) {
     if (ahead.isEmpty()) return
     val p = c
+    val nav = LocalNav.current
     NavLabel("UP NEXT")
     Spacer(Modifier.height(8.dp))
     val st by Now.state.collectAsState()
     ahead.forEachIndexed { i, t ->
-        Row(Modifier.fillMaxWidth().height(52.dp).press { if (i == 0) acts.next() else Ctl.playAt(st.index + 1 + i) }, verticalAlignment = Alignment.CenterVertically) {
+        val menu = { trackActions(nav, t) }
+        Row(Modifier.fillMaxWidth().height(52.dp).press(onLong = menu, hover = Hov.ROW) { if (i == 0) acts.next() else Ctl.playAt(st.index + 1 + i) }, verticalAlignment = Alignment.CenterVertically) {
             T("0${i + 1}", Fs.META, p.s, 700, mono = true)
             Spacer(Modifier.width(12.dp))
             Cover(t.cover, 40.dp, t.title, decodeSize = 160.dp)

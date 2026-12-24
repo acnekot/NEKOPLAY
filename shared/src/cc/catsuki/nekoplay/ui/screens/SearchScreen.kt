@@ -216,7 +216,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     items(r.mine, key = { "m" + it.id }, contentType = { "row" }) { pl ->
                         val sub = "${two(pl.count)} 首 · ${Plugins.sourceName(pl.id) ?: tr("我的")}"
                         val route = if (pl.id.startsWith("lpl:")) "lpl" else "pl"
-                        ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, sub) { nav.push(Page.Detail(route, pl.id, pl.name, pl.cover)) }
+                        ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, sub, onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail(route, pl.id, pl.name, pl.cover)) }
                     }
                     if (r.playlists.isNotEmpty()) item { Box(Modifier.padding(top = 18.dp)) { TagRow("ONLINE", 12.dp) } }
                 }
@@ -225,9 +225,9 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                 else if (r != null && r.empty) item { StatusText("NO RESULTS", Modifier.padding(vertical = 24.dp)) }
                 if (r != null) {
                     itemsIndexed(r.tracks, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(r.tracks, i, src = QueueSrc("search", q, q)) } }
-                    items(r.albums, key = { "a" + it.id }, contentType = { "row" }) { al -> ListRow({ Cover(al.pic, 56.dp, al.name) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · ")) { nav.push(Page.Album(al.id, al.name, al.pic)) } }
+                    items(r.albums, key = { "a" + it.id }, contentType = { "row" }) { al -> AlbumHit(al, nav) }
                     items(r.artists, key = { "r" + it.id }, contentType = { "row" }) { ar -> ListRow({ Cover(ar.pic, 56.dp, ar.name) }, ar.name, "${two(ar.songs)} 首 · ${two(ar.albums)} 张专辑") { nav.push(Page.Artist(ar.id, ar.name)) } }
-                    items(r.playlists, key = { "p" + it.id }, contentType = { "row" }) { pl -> ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } }
+                    items(r.playlists, key = { "p" + it.id }, contentType = { "row" }) { pl -> PlaylistHit(pl, nav) }
                     items(r.users, key = { "u" + it.uid }, contentType = { "row" }) { u -> ListRow({ Cover(u.avatar, 56.dp, u.name) }, u.name, u.signature.ifBlank { "${Plugins.sourceName(u.uid) ?: "在线"}用户" }) { nav.push(Page.User(u.uid, u.name)) } }
                     if (busy && !r.empty) item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
                 }
@@ -235,6 +235,14 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         }
     }
 }
+
+@Composable private fun AlbumHit(al: Album, nav: Nav) =
+    ListRow({ Cover(al.pic, 56.dp, al.name) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · "),
+        onLong = { albumActions(nav, al) }) { nav.push(Page.Album(al.id, al.name, al.pic)) }
+
+@Composable private fun PlaylistHit(pl: Playlist, nav: Nav) =
+    ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首",
+        onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
 
 /** 换音源时新音源不支持当前类型就回到综合 */
 private fun keepType(t: Int, pid: String) =
@@ -265,20 +273,21 @@ private fun LazyListScope.aggResults(r: SearchRes, busy: Boolean, pending: Set<S
     if (r.albums.isNotEmpty()) {
         head("ALBUMS", "album")
         items(r.albums.take(cap("album")), key = { "aa" + it.id }, contentType = { "row" }) { al ->
-            ListRow({ Cover(al.pic, 56.dp, al.name) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · ")) { nav.push(Page.Album(al.id, al.name, al.pic)) }
+            AlbumHit(al, nav)
         }
     }
     if (r.mine.isNotEmpty()) {
         head("MY PLAYLISTS", "playlist")
         items(r.mine.take(cap("playlist")), key = { "am" + it.id }, contentType = { "row" }) { pl ->
             val route = if (pl.id.startsWith("lpl:")) "lpl" else "pl"
-            ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首 · ${Plugins.sourceName(pl.id) ?: tr("我的")}") { nav.push(Page.Detail(route, pl.id, pl.name, pl.cover)) }
+            ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首 · ${Plugins.sourceName(pl.id) ?: tr("我的")}",
+                onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail(route, pl.id, pl.name, pl.cover)) }
         }
     }
     if (r.playlists.isNotEmpty()) {
         head("PLAYLISTS", "playlist")
         items(r.playlists.take(cap("playlist")), key = { "ap" + it.id }, contentType = { "row" }) { pl ->
-            ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
+            PlaylistHit(pl, nav)
         }
     }
     if (r.users.isNotEmpty()) {

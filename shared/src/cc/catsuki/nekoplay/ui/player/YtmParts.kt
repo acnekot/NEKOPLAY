@@ -61,7 +61,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
 }
 
 /**
- * 胶囊按钮行（横向可滑）：喜欢、歌词、评论、收藏、下载、心动模式、定时关闭。
+ * 胶囊按钮行（横向可滑）：喜欢、歌词、评论、添加到歌单、下载、心动模式、定时关闭。
  * YT Music 的点赞数 / 点踩 / 分享这里没有对应功能，不显示；不编数字。
  */
 @Composable internal fun YtmChips(t: Track, st: PlayState) =
@@ -79,7 +79,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
     if (!Screen.wide) YChip(NIcons.lyric, tr("歌词")) { nav.lyrics = true } // 宽屏右边就有「歌词」标签
     val reading = Screen.wide && nav.comments != null // 手机的评论盖住整页，看不到这个按钮
     YChip(NIcons.comment, tr("评论"), reading) { nav.comments = if (reading) null else t }
-    YChip(NIcons.plus, tr("收藏")) { addToPlaylist(nav, t) }
+    YChip(NIcons.plus, tr("添加到歌单")) { addToPlaylist(nav, t) }
     if (!t.local && Features.on("dl")) {
         val dlIds by Downloads.downloadedIds.collectAsState()
         val prog by remember(t.id) { Downloads.active.map { it[t.id] }.distinctUntilChanged() }.collectAsState(Downloads.active.value[t.id])

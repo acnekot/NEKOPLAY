@@ -146,16 +146,16 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
             }
         }
         if (liked != null) item {
-            ProfileRow({ LikedCover(liked.cover, 56.dp) }, if (isMe) "我喜欢的音乐" else "TA 喜欢的音乐", "${two(liked.count)} 首") { open(liked) }
+            ProfileRow({ LikedCover(liked.cover, 56.dp) }, if (isMe) "我喜欢的音乐" else "TA 喜欢的音乐", "${two(liked.count)} 首", onLong = { playlistActions(nav, liked) }) { open(liked) }
         }
         if (made.isNotEmpty()) item { Box(Modifier.padding(top = 22.dp, bottom = 4.dp)) { TagRow("CREATED", 12.dp) { T(tr("${two(made.size)} 个"), 13, p.s, mono = true) } } }
-        items(made, key = { "m" + it.id }) { pl -> PlRow(pl) { open(pl) } }
+        items(made, key = { "m" + it.id }) { pl -> PlRow(pl, { playlistActions(nav, pl) }) { open(pl) } }
         if (faved.isNotEmpty()) item { Box(Modifier.padding(top = 22.dp, bottom = 4.dp)) { TagRow("COLLECTED", 12.dp) { T(tr("${two(faved.size)} 个"), 13, p.s, mono = true) } } }
-        items(faved, key = { "f" + it.id }) { pl -> PlRow(pl) { open(pl) } }
+        items(faved, key = { "f" + it.id }) { pl -> PlRow(pl, { playlistActions(nav, pl) }) { open(pl) } }
     }
     if (editing) ProfileEditView(pg.arg) { editing = false }
     }
 }
 
-@Composable private fun PlRow(pl: Playlist, onClick: () -> Unit) =
-    ProfileRow({ Cover(pl.cover, 56.dp, pl.name, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }, pl.name, "${two(pl.count)} 首", onClick)
+@Composable private fun PlRow(pl: Playlist, onLong: () -> Unit, onClick: () -> Unit) =
+    ProfileRow({ Cover(pl.cover, 56.dp, pl.name, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }, pl.name, "${two(pl.count)} 首", onLong, onClick)

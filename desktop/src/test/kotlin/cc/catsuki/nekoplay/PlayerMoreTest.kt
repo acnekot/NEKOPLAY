@@ -32,15 +32,15 @@ class PlayerMoreTest {
         assertEquals("addToPlaylist", big.first())
         assertEquals("device", big.last())
         val labels = s.items.map { it.label }
-        val lead = listOf("歌手：Blksmiith", "专辑：DIGITAL TWIN", "相似歌曲")
-        assertEquals(lead, labels.take(3))
-        assertTrue(labels[3].startsWith("音质："), "第 4 项应当是音质：$labels")
-        assertEquals(listOf("效果器 / 均衡器", "播放器样式"), labels.subList(4, 6))
-        assertTrue(labels[6].startsWith("定时关闭"))
-        assertEquals("播放设置", labels[7])
-        assertFalse("添加到歌单…" in labels, "收藏已经在大按钮里，列表里不重复")
-        assertTrue(labels.indexOf("下一首播放") > 7, "其余内置项排在后面")
-        assertTrue(s.items.take(8).all { it.icon != null }, "前面几项都有图标")
+        val lead = listOf("下一首播放", "加入播放队列", "歌手：Blksmiith", "专辑：DIGITAL TWIN", "相似歌曲")
+        assertEquals(lead, labels.take(5))
+        assertTrue(labels[5].startsWith("音质："), "第 6 项应当是音质：$labels")
+        assertEquals(listOf("效果器 / 均衡器", "播放器样式"), labels.subList(6, 8))
+        assertTrue(labels[8].startsWith("定时关闭"))
+        assertEquals("播放设置", labels[9])
+        assertFalse("添加到歌单…" in labels, "已经在大按钮里，列表里不重复")
+        assertTrue(labels.indexOf("查看评论") > 9, "其余内置项排在后面")
+        assertTrue(s.items.take(10).all { it.icon != null }, "前面几项都有图标")
     }
 
     private val script = """

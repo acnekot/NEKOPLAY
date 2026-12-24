@@ -35,6 +35,7 @@ import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.press
 import cc.catsuki.nekoplay.tr
+import cc.catsuki.nekoplay.trackActions
 import cc.catsuki.nekoplay.two
 
 @Composable fun StatsPage() {
@@ -100,7 +101,7 @@ import cc.catsuki.nekoplay.two
         itemsIndexed(top, key = { _, s -> "s" + s.t.id }) { i, s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T(two(i + 1), 13, if (i < 3) p.p else p.s, 700, mono = true, modifier = Modifier.width(30.dp))
-                Box(Modifier.weight(1f)) { TrackRow(s.t, st.current?.id == s.t.id, "${s.plays} 次") { Ctl.playList(top.map { it.t }, i) } }
+                Box(Modifier.weight(1f)) { TrackRow(s.t, st.current?.id == s.t.id, "${s.plays} 次", onLong = { trackActions(nav, s.t) }) { Ctl.playList(top.map { it.t }, i) } }
             }
         }
         if (top.isNotEmpty()) item { Box(Modifier.padding(top = 16.dp)) { LinkBtn("清空统计", 13, p.bad) { nav.sheet = SheetSpec("清空听歌统计？", "清空后无法恢复", listOf(SheetItem("清空", danger = true) { Stats.clear() })) } } }

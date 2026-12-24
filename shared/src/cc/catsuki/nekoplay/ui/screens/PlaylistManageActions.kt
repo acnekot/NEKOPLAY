@@ -1,6 +1,6 @@
 package cc.catsuki.nekoplay
 
-/** 批量收藏多首曲目到本机歌单或同源账号歌单 */
+/** 把多首歌一起添加到本机歌单或同源账号歌单 */
 fun addTracksToPlaylist(nav: Nav, tracks: List<Track>) {
     if (tracks.isEmpty()) return
     if (tracks.size == 1) {
@@ -32,7 +32,7 @@ fun addTracksToPlaylist(nav: Nav, tracks: List<Track>) {
     }
 
     nav.sheet = SheetSpec(
-        "收藏到歌单",
+        "添加到歌单",
         "${tracks.size} 首",
         buildList {
             add(

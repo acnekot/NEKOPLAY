@@ -18,7 +18,7 @@ import com.google.common.util.concurrent.ListenableFuture
 
 /**
  * 播放通知的自定义按钮（#113）：用 Media3 标准的 CommandButton + 自定义会话命令，不依赖厂商私有接口。
- * 系统、蓝牙、手表这些控制端连上来时把命令开放给它们；按钮被点时复用应用里的收藏、桌面歌词、播放模式逻辑。
+ * 系统、蓝牙、手表这些控制端连上来时把命令开放给它们；按钮被点时复用应用里的喜欢、桌面歌词、播放模式逻辑。
  */
 @UnstableApi
 class NotifyButtonsCallback(private val ctx: Context) : MediaSession.Callback {
@@ -72,11 +72,11 @@ class NotifyButtonsCallback(private val ctx: Context) : MediaSession.Callback {
         private const val PREFIX = "cc.catsuki.nekoplay.notify."
         private fun command(id: String) = SessionCommand(PREFIX + id, Bundle.EMPTY)
 
-        /** 按用户选的顺序生成按钮；状态（收藏、桌面歌词、播放模式）决定图标和文字。
-         *  已收藏用自带的红心图（颜色在图里），系统不给按钮重新上色时就显示红色 */
+        /** 按用户选的顺序生成按钮；状态（喜欢、桌面歌词、播放模式）决定图标和文字。
+         *  已喜欢用自带的红心图（颜色在图里），系统不给按钮重新上色时就显示红色 */
         fun buttons(): List<CommandButton> = NotifyButtons.chosen.value.map { id ->
             val (icon, name) = when (id) {
-                NotifyButtons.LIKE -> if (NotifyButtons.liked()) CommandButton.ICON_HEART_FILLED to "取消收藏" else CommandButton.ICON_HEART_UNFILLED to "收藏"
+                NotifyButtons.LIKE -> if (NotifyButtons.liked()) CommandButton.ICON_HEART_FILLED to "取消喜欢" else CommandButton.ICON_HEART_UNFILLED to "喜欢"
                 NotifyButtons.DESK -> if (DeskLyric.on) CommandButton.ICON_SUBTITLES to "关闭桌面歌词" else CommandButton.ICON_SUBTITLES_OFF to "打开桌面歌词"
                 else -> when (Now.state.value.mode) {
                     Mode.LOOP_ONE -> CommandButton.ICON_REPEAT_ONE

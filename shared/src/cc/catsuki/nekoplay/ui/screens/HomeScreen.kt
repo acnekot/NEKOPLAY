@@ -3,6 +3,8 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -37,14 +39,14 @@ import cc.catsuki.nekoplay.ui.settings.menu
 import coil3.SingletonImageLoader
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import java.io.File
+import java.util.Calendar
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Calendar
-import kotlin.math.roundToInt
 
 /** 底部细线 */
 @Composable fun Modifier.bottomLine(color: Color = c.l1, w: Dp = 1.dp, ext: Dp = 0.dp) = if (Look.flat) this else drawBehind {
@@ -191,7 +193,7 @@ import kotlin.math.roundToInt
                     item { Column(Modifier.padding(top = 24.dp, bottom = 12.dp)) { TagRow("FOR YOU", 12.dp) { LinkBtn("全部") { nav.push(Page.Playlists("rec", "", "推荐歌单")) } } } }
                     item {
                         LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(recPl.take(12), key = { "rp" + it.id }, contentType = { "card" }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首") { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                            items(recPl.take(12), key = { "rp" + it.id }, contentType = { "card" }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
                         }
                     }
                 }
@@ -209,11 +211,11 @@ import kotlin.math.roundToInt
                     LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         likedLists.forEach { (src, lk) ->
                             val name = if (likedLists.size > 1) "${src.name} 我喜欢" else "我喜欢"
-                            item(key = "lk" + lk.id) { CardItem({ LikedCover(lk.cover, 132.dp, Modifier.heroAnchor("pl:${lk.id}", lk.cover, name)) }, name, "${two(lk.count)} 首") { SharedHero.capture("pl:${lk.id}", lk.cover, name); nav.push(if (src.id == mainId) Page.Detail("liked", lk.id, name, lk.cover) else Page.Detail("pl", lk.id, name, lk.cover)) } }
+                            item(key = "lk" + lk.id) { CardItem({ LikedCover(lk.cover, 132.dp, Modifier.heroAnchor("pl:${lk.id}", lk.cover, name)) }, name, "${two(lk.count)} 首", { playlistActions(nav, lk, name) }) { SharedHero.capture("pl:${lk.id}", lk.cover, name); nav.push(if (src.id == mainId) Page.Detail("liked", lk.id, name, lk.cover) else Page.Detail("pl", lk.id, name, lk.cover)) } }
                         }
                         item { CardItem({ RecentCover(rec.firstOrNull()?.cover, 132.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
                         val others = homePls.filter { !it.liked }.take(24)
-                        items(others, key = { it.id }, contentType = { "card" }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首") { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                        items(others, key = { it.id }, contentType = { "card" }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
                     }
                 }
                 }
@@ -248,7 +250,7 @@ import kotlin.math.roundToInt
             l == null -> StatusText("LOADING")
             l.isEmpty() -> if (err != null) LoadFail(err) { tries++ } else StatusText("EMPTY")
             else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(l, key = { it.id }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单") { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                items(l, key = { it.id }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
             }
         }
     }
@@ -287,7 +289,7 @@ object HomeSrc {
         TagRow("NEW ALBUMS · " + name.uppercase()); Spacer(Modifier.height(2.dp))
         T(name + "新碟", 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
         LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(l, key = { it.id }) { a -> CardItem({ Cover(a.pic, 132.dp, a.name, modifier = Modifier.heroAnchor("alb:${a.id}", a.pic, a.name)) }, a.name, a.artist) { SharedHero.capture("alb:${a.id}", a.pic, a.name); nav.push(Page.Album(a.id, a.name, a.pic)) } }
+            items(l, key = { it.id }) { a -> CardItem({ Cover(a.pic, 132.dp, a.name, modifier = Modifier.heroAnchor("alb:${a.id}", a.pic, a.name)) }, a.name, a.artist, { albumActions(nav, a) }) { SharedHero.capture("alb:${a.id}", a.pic, a.name); nav.push(Page.Album(a.id, a.name, a.pic)) } }
         }
     }
 }
@@ -299,8 +301,11 @@ fun Modifier.layoutNoPad(pad: Dp) = this.layout { m, cons ->
     layout(cons.maxWidth, p.height) { p.place(-pad.roundToPx(), 0) }
 }
 
-@Composable fun CardItem(cover: @Composable () -> Unit, title: String, meta: String, onClick: () -> Unit) =
-    Column(Modifier.width(132.dp).press(onClick = onClick)) { cover(); Spacer(Modifier.height(8.dp)); T(trKnown(title), 15, w = 700, lh = 1.35f); T(trKnown(meta), 12, c.s, mono = true, ls = .04f) }
+@Composable fun CardItem(cover: @Composable () -> Unit, title: String, meta: String, onLong: (() -> Unit)? = null, onClick: () -> Unit) =
+    Column(Modifier.width(132.dp).press(onLong = onLong, onClick = onClick)) {
+        cover(); Spacer(Modifier.height(8.dp)); T(trKnown(title), 15, w = 700, lh = 1.35f)
+        T(trKnown(meta), 12, c.s, mono = true, ls = .04f)
+    }
 
 /** 我自己的全部歌单；没登录时没有这个列表，去曲库 */
 internal fun openMyPlaylists(nav: Nav) {
@@ -332,9 +337,13 @@ internal fun statLinks(nav: Nav, liked: Playlist?, daily: List<Track>): List<(()
 }
 
 // ======================= 曲库 =======================
-@Composable fun ListRow(cover: @Composable () -> Unit, title: String, meta: String, onLong: (() -> Unit)? = null, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().height(76.dp).cascadeEnter().originRippleItem().press(onLong = onLong, onClick = onClick).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun ListRow(cover: @Composable () -> Unit, title: String, meta: String, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val hovered = src.collectIsHoveredAsState()
+    Row(Modifier.fillMaxWidth().height(76.dp).cascadeEnter().originRippleItem()
+        .press(onLong = onLong, interactionSource = src, hover = Hov.ROW, onClick = onClick).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
         cover(); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) { T(trKnown(title), 16, w = 700, lh = 1.35f); T(trKnown(meta), 12, c.s, mono = true, ls = .04f) }
-        NIcon(NIcons.chevronRight, 16.dp)
+        HoverMore({ hovered.value }, onLong) { NIcon(NIcons.chevronRight, 16.dp) }
     }
+}
