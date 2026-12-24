@@ -7,7 +7,8 @@ import androidx.compose.runtime.setValue
 /**
  * 应用内更新的下载线路：GitHub 直连下不动时换公共加速镜像。
  * - 镜像都是「前缀式」：在 https://github.com/... 前面加上镜像地址，只用来下 Release 安装包
- * - 检查更新（api.github.com）始终走官方：版本号、大小、SHA-256 都以官方为准，镜像下回来的包照样逐字节核对
+ * - 版本号、大小、SHA-256 都以官方（api.github.com / github.com）为准，镜像下回来的包照样逐字节核对
+ * - 手动检查更新时两个官方入口都连不上，才问镜像有没有新版本，只提示、不在应用里装（见 [UpdateSource]）；选了「仅直连」就不问
  * - 官方没给 SHA-256 的资产不走镜像（只核对大小挡不住被改过的包），只走直连
  * 设置里的「下载线路」：自动 = 先直连再按顺序换镜像；仅直连；或指定某个镜像优先（失败再直连、再换别的镜像）。
  */
@@ -29,6 +30,10 @@ object UpdateMirror {
 
     fun load() { choice = prefs.getString("mirror", AUTO) ?: AUTO }
     fun choose(v: String) { choice = v; prefs.edit().putString("mirror", v).apply() }
+
+    /** 检查更新时可以问的镜像地址，选中的排最前；仅直连时为空 */
+    fun prefixes(pick: String = choice): List<String> =
+        if (pick == DIRECT) emptyList() else all.sortedByDescending { it.host == pick }.map { it.prefix }
 
     /** 一条线路：label 为 null 表示 GitHub 直连 */
     class Route(val url: String, val label: String?)

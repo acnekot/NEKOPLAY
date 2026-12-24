@@ -9,6 +9,11 @@ internal object I18nUpdateDict {
         "正在检查更新" to "Checking for Updates", "已是最新版本" to "You're Up to Date", "检查更新失败" to "Couldn't Check for Updates",
         "正在下载更新" to "Downloading Update", "正在校验安装包" to "Verifying Package", "更新已准备好" to "Update Ready",
         "下载没有完成" to "Download Didn't Finish", "用浏览器下载" to "Download in Browser",
+        "连不上 GitHub，检查网络或代理后再试" to "Can't reach GitHub. Check your network or proxy and try again.",
+        "GitHub 接口请求太频繁，过一会儿再试" to "Too many requests to GitHub. Try again in a few minutes.",
+        "GitHub 暂时出错，过一会儿再试" to "GitHub is having problems. Try again later.",
+        "还没有发布过正式版" to "No stable release yet", "还没有发布过预发布版" to "No beta release yet",
+        "检查更新出错，请再试一次" to "Something went wrong. Please try again.",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -18,5 +23,10 @@ internal object I18nUpdateDict {
         "正在检查更新" to "更新を確認中", "已是最新版本" to "最新バージョンです", "检查更新失败" to "更新を確認できませんでした",
         "正在下载更新" to "更新をダウンロード中", "正在校验安装包" to "パッケージを検証中", "更新已准备好" to "更新の準備完了",
         "下载没有完成" to "ダウンロードが完了しませんでした", "用浏览器下载" to "ブラウザでダウンロード",
+        "连不上 GitHub，检查网络或代理后再试" to "GitHub に接続できません。ネットワークやプロキシを確認してください",
+        "GitHub 接口请求太频繁，过一会儿再试" to "GitHub へのリクエストが多すぎます。しばらくしてからお試しください",
+        "GitHub 暂时出错，过一会儿再试" to "GitHub で一時的なエラーが発生しています。しばらくしてからお試しください",
+        "还没有发布过正式版" to "正式版はまだありません", "还没有发布过预发布版" to "ベータ版はまだありません",
+        "检查更新出错，请再试一次" to "エラーが発生しました。もう一度お試しください",
     )
 }

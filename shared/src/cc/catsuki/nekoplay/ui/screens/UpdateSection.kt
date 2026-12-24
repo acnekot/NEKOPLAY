@@ -129,7 +129,7 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
                 }
             }
             UpdPhase.CHECK_FAILED -> {
-                T(Updater.error.orEmpty(), 13, p.bad, lines = 3, lh = 1.45f, modifier = Modifier.padding(top = 10.dp))
+                T(tr(Updater.error.orEmpty()), 13, p.bad, lines = 3, lh = 1.45f, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(16.dp))
                 PrimaryBar("重试", NIcons.cloud, Modifier.fillMaxWidth()) { runCheck(scope) }
             }
