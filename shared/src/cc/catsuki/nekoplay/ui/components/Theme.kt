@@ -279,6 +279,7 @@ object UiPref {
     var lyricAutoHide by mutableStateOf(false)  // 歌词页播放时几秒没碰就淡出进度条和播放键，碰一下回来（LyricChrome.kt）
     var showTopBar by mutableStateOf(true)   // 手机竖屏最上面的 NEKOPLAY 顶栏；关掉后曲库最底下出现设置和搜索入口
     var libProfile by mutableStateOf(true)   // 曲库最顶上的个人资料（关掉后曲库从标题开始，不再拉资料）
+    var libProfileBg by mutableIntStateOf(0)   // 自己资料顶上的背景：0 主页图 / 1 自定义 / 2 关闭
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
     /** 歌曲行 VIP 小标放哪：0 歌名后、1 歌手前、2 行尾、3 不显示（所有歌曲列表统一生效） */
     var vipPos by mutableIntStateOf(VIP_AFTER_TITLE)
@@ -296,13 +297,14 @@ object UiPref {
         desktopPhoneLayout = Plat.isDesktop && k.getBoolean("desktopPhoneLayout", false)
         showTopBar = k.getBoolean("topBar", true)
         libProfile = k.getBoolean("libProfile", true)
+        libProfileBg = k.getInt("libProfileBg", 0).coerceIn(0, 2)
         vipPos = k.getInt("vipPos", VIP_AFTER_TITLE).coerceIn(VIP_AFTER_TITLE, VIP_HIDDEN)
         trackNum = k.getBoolean("trackNum", false)
         CommentBg.load()
     }
     fun save() {
         k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putBoolean("sideAutoTouch", autoHideSideTouch).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putBoolean("macTrafficLights", macTrafficLights).putString("homePlugin", homePlugin)
-            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("libProfile", libProfile).putBoolean("lyricAutoHide", lyricAutoHide)
+            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("libProfile", libProfile).putInt("libProfileBg", libProfileBg).putBoolean("lyricAutoHide", lyricAutoHide)
             .putInt("vipPos", vipPos).putBoolean("trackNum", trackNum)
             .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }

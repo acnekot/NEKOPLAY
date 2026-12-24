@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /**
  * 设置 → 布局：主题布局、播放页布局、评论区、其他布局。
@@ -28,6 +29,7 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
     item {
         SwitchRow("曲库显示个人资料", null, UiPref.libProfile) { UiPref.libProfile = it; UiPref.save() }
     }
+    item { ProfileBgSetting(nav) }
 
     item { Group(tr("播放页布局")) }
     item {
@@ -84,3 +86,32 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
         }
     }
 }
+
+/** 个人资料背景：曲库顶上的资料和「我的主页」顶上的横幅用哪张图 */
+@androidx.compose.runtime.Composable
+private fun ProfileBgSetting(nav: Nav) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ProfileBg.load() } }
+    val pick = Plat.impl.imagePicker { bytes ->
+        scope.launch {
+            runCatching { ProfileBg.set(bytes) }
+                .onSuccess { UiPref.libProfileBg = 1; UiPref.save() }
+                .onFailure { nav.toast = "读不了这张图片" }
+        }
+    }
+    SetLine("个人资料背景", null) {
+        ChipRow(PROFILE_BG_MODES.map { tr(it) }, UiPref.libProfileBg) { i ->
+            // 选自定义但还没有图：先去选一张，选好了才切过去
+            if (i == 1 && ProfileBg.image == null) pick() else { UiPref.libProfileBg = i; UiPref.save() }
+        }
+        if (UiPref.libProfileBg == 1 && ProfileBg.image != null) {
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlineBtn("换一张", Btn.M) { pick() }
+                OutlineBtn("清除", Btn.M) { ProfileBg.clear(); UiPref.libProfileBg = 0; UiPref.save() }
+            }
+        }
+    }
+}
+
+private val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
