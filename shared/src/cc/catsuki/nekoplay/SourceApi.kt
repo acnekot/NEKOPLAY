@@ -34,7 +34,7 @@ fun rowKey(index: Int, id: String): String = "$index:$id"
 
 data class Artist(val id: String, val name: String, val pic: String?, val brief: String, val songs: Int, val albums: Int, val hot: List<Track>, val followed: Boolean = false)
 data class Album(val id: String, val name: String, val pic: String?, val size: Int, val year: String, val artist: String = "")
-data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int, val followed: Boolean = false, val createDays: Int = 0)
+data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int, val followed: Boolean = false, val createDays: Int = 0, val listenedLabel: String = "", val listenedUnit: String = "")
 /** 自己的会员：名字（黑胶 VIP 等）、会员等级、到期时间（毫秒），没有的项是 0 */
 data class VipInfo(val name: String, val level: Int, val expireAt: Long)
 
@@ -139,6 +139,12 @@ object SourceApi {
     suspend fun profileInfo(uid: String): ProfileInfo? {
         val o = Plugins.callFor(uid, "profileInfo") as? JSONObject ?: return null
         return ProfileInfo(o.optString("name"), o.optString("avatar").takeIf { it.isNotEmpty() && it != "null" }, o.optString("signature"), o.optInt("gender"))
+    }
+    /** 某个音源当前登录的账号（曲库个人资料切到非主音源时用）；没登录是 null */
+    suspend fun accountOf(pid: String): Profile? {
+        val s = Plugins.get(pid) ?: return null
+        val a = (if (s.start() && s.has("account")) s.call("account") else null) as? JSONObject ?: return null
+        return Profile(Plugins.wrap(pid, a.opt("uid") ?: a.optString("name")), a.optString("name"), a.optString("avatar").takeIf { it.isNotEmpty() && it != "null" } ?: "")
     }
     /** 自己的会员信息；不是会员或插件没实现时是 null */
     suspend fun vipInfo(uid: String): VipInfo? {

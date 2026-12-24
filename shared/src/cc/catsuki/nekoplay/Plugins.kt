@@ -307,7 +307,8 @@ object Plugins {
     fun artistOf(pid: String, o: JSONObject) = Artist(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty { null }, o.optString("desc"), o.optInt("songs"), o.optInt("albums"), emptyList(), o.optBoolean("followed"))
         .also { ArtistPics.note(it.id, it.pic) }
     fun userOf(pid: String, o: JSONObject) = User(wrap(pid, o.opt("uid")), o.optString("name"), o.optString("avatar").ifEmpty { null }, o.optString("bg").ifEmpty { null }, o.optString("signature"),
-        o.optInt("level"), o.optInt("listened"), o.optInt("follows"), o.optInt("fans"), o.optBoolean("followed"), o.optInt("createDays"))
+        o.optInt("level"), o.optInt("listened"), o.optInt("follows"), o.optInt("fans"), o.optBoolean("followed"), o.optInt("createDays"),
+        o.optString("listenedLabel").take(8), o.optString("listenedUnit").take(4))
     /** 关注 / 粉丝项：kind 为 artist 的是歌手（id），其余是用户（uid，没有时用 id） */
     fun followOf(pid: String, o: JSONObject): FollowItem {
         val artist = o.optString("kind") == "artist"

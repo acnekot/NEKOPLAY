@@ -61,10 +61,11 @@ import kotlin.math.roundToInt
     val subAlbums by produceState<List<Album>?>(null, prof, ver, main?.id) { if (prof != null && main?.has("subAlbums") == true) runCatching { value = SourceApi.subAlbums() } }
     var albumCard by remember { mutableStateOf(Plat.prefs("ui").getInt("lib_album_style", 0) == 0) }
     var albumAll by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Profile?>(null) }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp)) {
-        item { LibraryProfileCard(main, prof) { editing = true } }
+        // 设置 → 布局「曲库显示个人资料」关掉时整块不放，也不去拉资料
+        if (UiPref.libProfile) item { LibraryProfileCard(main, prof) { editing = it } }
         item {
             Column {
                 Tag("LIBRARY"); Spacer(Modifier.height(4.dp))
@@ -112,6 +113,13 @@ import kotlin.math.roundToInt
                 lls.forEach { l ->
                     ListRow({ Cover(l.tracks.firstOrNull { it.cover != null }?.cover, 56.dp, l.name) }, l.name, "本地歌单 · ${two(l.tracks.size)} 首", onLong = { localPlaylistActions(nav, l.id, l.name) }) { nav.push(Page.Detail("lpl", l.id, l.name)) }
                 }
+            }
+        }
+        // 个人资料关着时，没登录的人从这里登录
+        if (!UiPref.libProfile && main != null && prof == null && main.canLogin) item {
+            Column(Modifier.padding(vertical = 24.dp)) {
+                T("NOT LOGGED IN", 12, c.s, mono = true, lines = 2, ls = .06f, lh = 1.7f)
+                Spacer(Modifier.height(12.dp)); ActionRow { PrimaryBar("登录" + main.name, NIcons.chevronRight, Modifier.weight(1f)) { nav.push(Page.PluginLogin(main.id)) } }
             }
         }
         if (main != null && prof != null && main.has("cloud")) {
@@ -204,7 +212,7 @@ import kotlin.math.roundToInt
             }
         }
     }
-    prof?.let { pr -> if (editing) ProfileEditView(pr.uid) { editing = false } }
+    editing?.let { pr -> ProfileEditView(pr.uid, pr) { editing = null } }
     }
 }
 
