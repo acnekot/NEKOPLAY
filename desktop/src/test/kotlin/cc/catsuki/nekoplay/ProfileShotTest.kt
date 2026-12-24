@@ -1,6 +1,3 @@
-            libProfileStartPage = 1
-            render("multi", false, true) { LibraryPage() }
-            render("multi", false, false) { LibraryPage() }
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
