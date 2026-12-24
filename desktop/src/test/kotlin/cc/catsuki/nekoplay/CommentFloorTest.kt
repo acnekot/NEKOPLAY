@@ -109,21 +109,21 @@ class CommentFloorTest {
         fun shown(text: String) = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
         // 发送键没有文字，按位置点：输入栏右下角
         fun send() = onNodeWithTag("box").performTouchInput { click(Offset(right - 32f, bottom - 30f)) }
-        waitUntil(10_000) { shown("26 条回复 ›") }
+        waitUntil(timeoutMillis = 10_000) { shown("26 条回复 ›") }
         onNodeWithText("26 条回复 ›").performClick()
-        waitUntil(10_000) { shown("同感，一听就回到暑假了。") }
+        waitUntil(timeoutMillis = 10_000) { shown("同感，一听就回到暑假了。") }
         assertEquals(101L, nav.floor?.parent?.id)
 
         val field = onAllNodes(hasSetTextAction())
         field[1].performTextInput("给楼主的")
         send()
-        waitUntil(10_000) { asked("posts") == """[["给楼主的",101]]""" && shown("REPLIES · 27") }
+        waitUntil(timeoutMillis = 10_000) { asked("posts") == """[["给楼主的",101]]""" && shown("REPLIES · 27") }
 
         onNodeWithText("那片海现在还去吗？").performClick()
-        waitUntil(10_000) { shown("回复 @南窗") }
+        waitUntil(timeoutMillis = 10_000) { shown("回复 @南窗") }
         field[1].performTextInput("给南窗的")
         send()
-        waitUntil(10_000) { asked("posts") == """[["给楼主的",101],["给南窗的",201]]""" }
+        waitUntil(timeoutMillis = 10_000) { asked("posts") == """[["给楼主的",101],["给南窗的",201]]""" }
 
         // 评论区被关掉时面板跟着收起，不会单独留在画面上
         runOnIdle { nav.comments = null }
