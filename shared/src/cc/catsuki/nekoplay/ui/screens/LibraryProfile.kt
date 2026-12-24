@@ -227,7 +227,6 @@ internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> 
 /** 横幅高度（设置里能调，下面的资料跟着下移） */
 internal val bannerH: Dp get() = UiPref.libProfileH.dp
 
-
 /** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（缓存在 PageMemo，来回切不再转圈） */
 @Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?, onBg: (String?) -> Unit) {
     val acc by PluginStore.accounts.collectAsState()
