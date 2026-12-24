@@ -7,26 +7,32 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [bench, bench2, shots, far, other] }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - name: 中文字体
-        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
-      - name: 改后
+      - name: 跑
         working-directory: desktop
-        env: { SHOT_DIR: "${{ github.workspace }}/shots", BENCH_OUT: /tmp/after.txt }
-        run: chmod +x gradlew && ./gradlew ktlintCheck archCheck test --tests 'cc.catsuki.nekoplay.Lyric*' --tests 'cc.catsuki.nekoplay.PlayerLyricLoadTest' --tests 'cc.catsuki.nekoplay.DesktopRenderTest' --continue --no-daemon
-      - name: 改前
-        if: always()
-        working-directory: desktop
-        env: { SHOT_DIR: "${{ github.workspace }}/shots-before", BENCH_OUT: /tmp/before.txt }
+        env: { P: "${{ matrix.part }}" }
         run: |
-          git checkout origin/main -- ../shared/src
-          ./gradlew test --tests 'cc.catsuki.nekoplay.LyricBlurProbe' --no-daemon || { rm src/test/kotlin/cc/catsuki/nekoplay/LyricFarBlurTest.kt; ./gradlew test --tests 'cc.catsuki.nekoplay.LyricBlurProbe' --no-daemon; }
-      - name: 结果打进日志
-        if: always()
-        run: |
-          echo BEFORE; cat /tmp/before.txt; echo AFTER; cat /tmp/after.txt
-          for d in shots shots-before; do for f in $d/*-classic.png $d/*-amll.png; do echo "==SHOT $d-$(basename $f)"; base64 -w 100 "$f"; echo "==END"; done; done
+          chmod +x gradlew
+          t() { ./gradlew --no-daemon "$@"; }
+          case $P in
+            far) t ktlintCheck archCheck test --tests '*LyricFarBlurTest' ;;
+            other) t test --tests '*LyricTapClipTest' --tests '*LyricBackJumpTest' --tests '*LyricScaleMotionTest' --tests '*LyricScrollMotionTest' --tests '*LyricTopAnchorTest' --tests '*PlayerLyricLoadTest' --tests '*DesktopRenderTest' ;;
+            shots) sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+              SHOT_DIR=$PWD/../shots t test --tests '*LyricBlurProbe.shots' ;;
+            bench*) # 同一台机器先后跑，改前改后才好比
+              one() { BENCH_OUT=/tmp/$1.txt t test --rerun --tests '*LyricBlurProbe.bench'; }
+              rm src/test/kotlin/cc/catsuki/nekoplay/LyricFarBlurTest.kt
+              one after; git checkout origin/main -- ../shared/src; one before
+              echo BEFORE; cat /tmp/before.txt; echo AFTER; cat /tmp/after.txt ;;
+          esac
+      - name: 截图打进日志
+        if: matrix.part == 'shots'
+        run: for f in shots/*.png; do echo "==SHOT $(basename $f)"; base64 -w 100 "$f"; echo "==END"; done

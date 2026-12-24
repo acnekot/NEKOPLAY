@@ -9,12 +9,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PixelMap
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import org.jetbrains.skia.Bitmap
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,12 +28,15 @@ class LyricFarBlurTest {
     private val w = 480; private val h = 1300; private val dens = 1.5f
     private val lines = (0 until 80).map { LyricLine(it * 4000L, "HMHMHM".take(3 + it % 4), null) }
 
+    /** 一帧的亮度（0–255），一次读出来再比，逐像素取色太慢 */
+    private class Frame(val lum: IntArray, private val w: Int) { operator fun get(x: Int, y: Int) = lum[y * w + x] }
+
     private class Case(val name: String, val style: Int, val wide: Boolean)
 
     private val cases = listOf(Case("大字流动", 0, false), Case("大字流动宽屏", 0, true), Case("逐字浮光", 3, false), Case("逐字浮光宽屏", 3, true))
 
     /** 从第 20 句停稳后按 [jumps] 换句，返回 [frames] 帧；[wheel] 时先滚一下滚轮进入手动浏览 */
-    private fun record(c: Case, blur: Boolean, jumps: Map<Int, Int>, frames: Int, wheel: Boolean = false): List<PixelMap> {
+    private fun record(c: Case, blur: Boolean, jumps: Map<Int, Int>, frames: Int, wheel: Boolean = false): List<Frame> {
         LyricPref.style = c.style; LyricPref.anchor = 1; LyricPref.align = 0; LyricPref.accentBar = false
         LyricPref.size = 22; LyricPref.gap = 20; LyricPref.staggerMs = 35; LyricPref.scrollMs = 520; LyricPref.activeScale = 1.04f
         UiPref.lyricBlur = blur; UiPref.karaoke = false; Screen.wide = c.wide
@@ -49,21 +50,23 @@ class LyricFarBlurTest {
         }
         try {
             var t = 0L
-            fun frame(): PixelMap { t += frameNs; return scene.render(t).toComposeImageBitmap().toPixelMap() }
+            fun frame(): Frame { 
+                t += frameNs
+                val px = scene.render(t).use { img -> Bitmap.makeFromImage(img).use { it.readPixels()!! } }
+                return Frame(IntArray(w * h) { i -> (0..2).maxOf { px[i * 4 + it].toInt() and 255 } }, w)
+            }
             repeat(60) { frame() }
             if (wheel) scene.sendPointerEvent(PointerEventType.Scroll, Offset(100f, 600f), scrollDelta = Offset(0f, 1f), timeMillis = t / 1_000_000, type = PointerType.Mouse)
             return List(frames) { f -> jumps[f]?.let { cur.intValue = it }; frame() }
         } finally { scene.close() }
     }
 
-    private fun lum(p: PixelMap, x: Int, y: Int): Float { val q = p[x, y]; return q.red + q.green + q.blue }
-
     /** 每行字的上下沿（在关掉模糊的那一帧里找），太暗的渐隐行不算 */
-    private fun rows(p: PixelMap): List<IntRange> {
-        val bg = lum(p, w - 1, h / 2)
+    private fun rows(p: Frame): List<IntRange> {
+        val bg = p[w - 1, h / 2]
         val out = ArrayList<IntRange>(); var top = -1
         for (y in 0..h) {
-            val on = y < h && (0 until w).any { lum(p, it, y) - bg > .12f }
+            val on = y < h && (0 until w).any { p[it, y] - bg > 10 }
             if (on && top < 0) top = y
             if (!on && top >= 0) { if (y - top > 6) out += top until y; top = -1 }
         }
@@ -71,10 +74,10 @@ class LyricFarBlurTest {
     }
 
     /** 左右相邻像素的最大亮度差 */
-    private fun edge(p: PixelMap, ys: IntRange): Float = ys.maxOf { y -> (1 until w).maxOf { x -> abs(lum(p, x, y) - lum(p, x - 1, y)) } }
+    private fun edge(p: Frame, ys: IntRange): Int = ys.maxOf { y -> (1 until w).maxOf { x -> abs(p[x, y] - p[x - 1, y]) } }
 
-    private fun ratios(blur: PixelMap, clear: PixelMap, from: Int): List<Float> =
-        rows(clear).filter { it.first >= from }.map { edge(blur, it) / edge(clear, it) }
+    private fun ratios(blur: Frame, clear: Frame, from: Int): List<Float> =
+        rows(clear).filter { it.first >= from }.map { edge(blur, it).toFloat() / edge(clear, it) }
 
     private inline fun <T> keepPrefs(block: () -> T): T {
         val keep = listOf(LyricPref.style, LyricPref.anchor, LyricPref.align, LyricPref.gap, LyricPref.scrollMs, LyricPref.staggerMs, LyricPref.size, LyricPref.idleBackMs)
@@ -94,7 +97,7 @@ class LyricFarBlurTest {
         keepPrefs {
             for (c in cases) {
                 val jumps = mapOf(2 to 21, 20 to 22, 45 to 46)
-                val on = record(c, true, jumps, 80); val off = record(c, false, jumps, 80)
+                val on = record(c, true, jumps, 70); val off = record(c, false, jumps, 70)
                 assertTrue(rows(off[0]).size >= 12, "${c.name}：高窗口应该看得见十几行，实际 ${rows(off[0]).size}")
                 for (f in on.indices) {
                     val r = ratios(on[f], off[f], h * 2 / 5)

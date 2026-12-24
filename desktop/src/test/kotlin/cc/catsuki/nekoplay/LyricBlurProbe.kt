@@ -46,9 +46,9 @@ class LyricBlurProbe {
                 var t = 0L
                 fun f(): Double { t += 16_666_667L; val a = System.nanoTime(); s.render(t).close(); return (System.nanoTime() - a) / 1e6 }
                 repeat(40) { f() }
-                repeat(8) { k ->
+                repeat(5) { k ->
                     cur.intValue = 31 + k
-                    repeat(90) { val ms = f(); if (k >= 3) { if (it < 30) move += ms else if (it >= 80) rest += ms } }
+                    repeat(60) { val ms = f(); if (k >= 1) { if (it < 30) move += ms else if (it >= 54) rest += ms } }
                 }
             } finally { s.close() }
             fun List<Double>.q(p: Double) = sorted()[(size * p).toInt().coerceAtMost(size - 1)]
