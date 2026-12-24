@@ -215,6 +215,20 @@ class SmoothWheelTest {
         assertTrue(!WheelSteps.on, "页面关掉后标记跟着撤")
     }
 
+    /** 歌词页自己听滚轮（AmllLyrics / PlayerLyrics），没改它们的代码：收到的就是拆好的小段，一段接一段加起来正好一格 */
+    @Test fun pagesReadingTheWheelThemselvesGetSmallSteps() {
+        val got = ArrayList<Float>()
+        rig(content = {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); if (e.type == PointerEventType.Scroll) got += e.changes[0].scrollDelta.y } }
+            })
+        }) {
+            roll(1.0); frames(30)
+            assertTrue(got.size >= 10 && got.max() < .3f, "拆成了小段：$got")
+            assertEquals(1f, got.sum(), 1e-3f)
+        }
+    }
+
     @Test fun clickStopsAndMotionOffJumps() {
         val st = ScrollState(0)
         rig(content = { Tall(st) }) {
