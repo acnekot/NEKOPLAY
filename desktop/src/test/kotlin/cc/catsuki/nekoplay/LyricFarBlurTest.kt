@@ -146,4 +146,26 @@ class LyricFarBlurTest {
         assertEquals(0, lyricBlurRows(rows, 0f, 1000f, 0).first)
         assertEquals(199, lyricBlurRows(rows, -9900f, 1000f, 0).last)
     }
+
+    @Test fun probe() {
+        TestEnv.init()
+        val sb = StringBuilder()
+        keepPrefs {
+            val jumps = mapOf(2 to 21, 20 to 22, 45 to 46)
+            for (style in listOf(0, 3)) for (soft in listOf(false, true)) {
+                val a = record(Case("a", style, true), true, jumps, 70); val b = record(Case("b", style, true, soft = soft), true, jumps, 70)
+                for (f in a.indices) {
+                    val bad = (h * 2 / 5 until h).filter { y -> (0 until w).any { x -> abs(a[f][x, y] - b[f][x, y]) > 16 } }
+                    val worst = (h * 2 / 5 until h).maxOf { y -> (0 until w).maxOf { x -> abs(a[f][x, y] - b[f][x, y]) } }
+                    sb.append("PROBE style=$style soft=$soft f=$f worst=$worst bad=${bad.size} ${bad.firstOrNull()}..${bad.lastOrNull()}\n")
+                    if (bad.isNotEmpty()) for ((n, fr) in listOf("live" to a[f], "other" to b[f])) {
+                        val y = bad[bad.size / 2]
+                        sb.append("PROBE   $n y=$y: ${(30 until 90).joinToString(" ") { fr[it, y].toString() }}\n")
+                        sb.append("PROBE   $n rows ${rows(fr)}\n")
+                    }
+                }
+            }
+        }
+        java.io.File("/tmp/probe.txt").writeText(sb.toString())
+    }
 }
