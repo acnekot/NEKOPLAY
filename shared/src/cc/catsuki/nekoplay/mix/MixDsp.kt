@@ -148,6 +148,31 @@ object MixDsp {
         )
     }
 
+    /** 只测拍子：不算调性和波形，BPM 也不取整（取整差的那一点，放几分钟后就对不上拍了） */
+    internal fun beats(pcm: FloatArray): BeatGrid? {
+        val frames = max(0, (pcm.size - WIN) / HOP + 1)
+        val fps = SR.toFloat() / HOP
+        val top = (5000 / (SR.toFloat() / WIN)).toInt()
+        val hann = window(WIN)
+        val fft = RealFft.of(WIN)
+        val buf = FloatArray(WIN); val mag2 = FloatArray(WIN / 2)
+        val prev = FloatArray(top); val onset = FloatArray(frames)
+        for (f in 0 until frames) {
+            for (i in 0 until WIN) buf[i] = pcm[f * HOP + i] * hann[i]
+            fft.power(buf, mag2, 1, top - 1)
+            var flux = 0f
+            for (k in 1 until top) {
+                val lg = lnFast(1f + 100f * sqrt(mag2[k]))
+                if (lg > prev[k]) flux += lg - prev[k]
+                prev[k] = lg
+            }
+            onset[f] = flux
+        }
+        val (bpm, phase) = rawTempo(normalizeOnset(onset, fps), fps)
+        // 和 analyze 一样补回起音包络早到的约 3 帧
+        return BeatGrid.of(bpm, (phase + 3f) * 1000f / fps)
+    }
+
     /** 减去 1 秒滑动平均、只留正值、归一化 */
     private fun normalizeOnset(x: FloatArray, fps: Float): FloatArray {
         val w = fps.toInt().coerceAtLeast(1)
@@ -164,7 +189,10 @@ object MixDsp {
     }
 
     /** 粗测（自相关 + 偏好 120 BPM 附近）后在整首歌上细扫 BPM 和相位；返回 (bpm, 第一拍所在帧) */
-    internal fun tempo(env: FloatArray, fps: Float): Pair<Float, Float> {
+    internal fun tempo(env: FloatArray, fps: Float): Pair<Float, Float> = rawTempo(env, fps).let { (bpm, ph) -> roundL(bpm * 10) / 10f to ph }
+
+    /** [tempo] 取整之前的结果 */
+    private fun rawTempo(env: FloatArray, fps: Float): Pair<Float, Float> {
         if (env.size < fps * 8) return 0f to 0f
         var best = 0f; var bestLag = 0
         val minLag = (fps * 60 / 180).toInt(); val maxLag = (fps * 60 / 70).toInt() + 1
@@ -212,7 +240,7 @@ object MixDsp {
         val onGrid = gridMean(env, pick.second, fps * 60 / pick.first.coerceAtLeast(1f))
         // 太弱就当没有节拍（纯人声、古典）
         if (pick.first <= 0f || onGrid < mean * 2.2f) return 0f to 0f
-        return roundL(pick.first * 10) / 10f to pick.second
+        return pick.first to pick.second
     }
 
     private fun gridMean(env: FloatArray, start: Float, period: Float): Float {

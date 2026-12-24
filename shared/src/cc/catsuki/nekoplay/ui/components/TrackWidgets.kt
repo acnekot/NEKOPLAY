@@ -35,7 +35,9 @@ import kotlinx.coroutines.launch
     t: Track, current: Boolean, label: String? = null, onLong: (() -> Unit)? = null,
     scrollState: androidx.compose.foundation.lazy.LazyListState? = null,
     /** 序号（从 1 数）；只有歌单 / 专辑这类有顺序的列表传，并且 设置 → 布局 → 歌单显示序号 开着才显示 */
-    num: Int? = null, numDigits: Int = 2, onClick: () -> Unit,
+    num: Int? = null, numDigits: Int = 2,
+    /** 点的是正在放的这首时暂停 / 继续，不从头放；点了另有用处的列表传 false */
+    tapToggles: Boolean = true, onClick: () -> Unit,
 ) {
     val p = c
     val fg = if (current) p.p else p.k
@@ -75,7 +77,7 @@ import kotlinx.coroutines.launch
                 }
             }
         } else Modifier)
-        .press(onLong = onLong, onClick = onClick)
+        .press(onLong = onLong) { if (tapToggles && current && Now.state.value.current?.id == t.id) Ctl.toggle() else onClick() }
         .drawBehind {
             val ext = 10.dp.toPx()
             val ca = curAnim?.value ?: 0f
@@ -253,4 +255,10 @@ val LOCATE_CLEARANCE = 72.dp
             }
         }.background(c.sheet).border(if (Look.flat) 0.dp else 1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.locate, 20.dp, c.p) }
     }
+}
+
+/** 歌在页面最后一段时用这个定位：前面有几块（按钮、专辑、下载中…）不固定，从列表总数倒着数。[count] 首歌里的第 [row] 首，-1 是不在里面 */
+@Composable fun BoxScope.LocateTail(ls: LazyListState, count: Int, row: Int) {
+    val total by remember(ls) { derivedStateOf { ls.layoutInfo.totalItemsCount } }
+    LocateBtn(ls, if (row < 0 || total < count) -1 else total - count + row)
 }

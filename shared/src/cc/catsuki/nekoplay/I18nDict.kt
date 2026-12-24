@@ -186,7 +186,7 @@ internal object I18nDict {
         "会覆盖本机现在的设置，包括里面带的账号登录凭证" to "This replaces the current settings on this device, including the sign-ins saved in it",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "Drag for live GPU zoom preview; release for crisp native density",
     ) + I18nPluginDict.en + I18nPlayerDict.en + I18nNotifyDict.en + I18nMixDict.en + I18nMixSetDict.en + I18nSettingsDict.en + I18nQualityDict.en + I18nDevDict.en + I18nCrashDict.en +
-        I18nOnboardDict.en + I18nSpotifyDict.en + I18nPeopleDict.en + I18nThemeDict.en + I18nUpdateDict.en + I18nCdDict.en
+        I18nOnboardDict.en + I18nSpotifyDict.en + I18nPeopleDict.en + I18nThemeDict.en + I18nUpdateDict.en + I18nCdDict.en + I18nUndoDict.en + I18nStateDict.en
 
     val ja: Map<String, String> = mapOf(
         // ナビゲーション
@@ -369,7 +369,7 @@ internal object I18nDict {
         "会覆盖本机现在的设置，包括里面带的账号登录凭证" to "この端末の現在の設定が、中に含まれるログイン情報も合わせて上書きされます",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "ドラッグ中は GPU でリアルタイム拡大縮小し、離すとネイティブ描画に切替えます",
     ) + I18nPluginDict.ja + I18nPlayerDict.ja + I18nNotifyDict.ja + I18nMixDict.ja + I18nMixSetDict.ja + I18nSettingsDict.ja + I18nQualityDict.ja + I18nDevDict.ja + I18nCrashDict.ja +
-        I18nOnboardDict.ja + I18nSpotifyDict.ja + I18nPeopleDict.ja + I18nThemeDict.ja + I18nUpdateDict.ja + I18nCdDict.ja
+        I18nOnboardDict.ja + I18nSpotifyDict.ja + I18nPeopleDict.ja + I18nThemeDict.ja + I18nUpdateDict.ja + I18nCdDict.ja + I18nUndoDict.ja + I18nStateDict.ja
 
     /** 繁體中文慣用語詞映射（優先於字表轉換） */
     val zhTw: Map<String, String> = mapOf(

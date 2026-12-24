@@ -122,7 +122,9 @@ internal val DARK_BGS = listOf("#1F242B", "#11141C", "#171624", "#181C18", "#201
                     if (!sk.builtin) {
                         nav.sheet = SheetSpec(sk.name, if (sk.paletteOnly) "自定义主题" else "自定义皮肤", listOf(
                             SheetItem("复制 JSON") { copy(SkinStore.exportJson(sk), "主题 JSON") },
-                            SheetItem("删除", danger = true) { SkinStore.deleteCustom(sk.id); nav.toast = tr("已删除") + " ${sk.name}" },
+                            SheetItem("删除", danger = true) {
+                                confirmDanger(nav, "删除这个主题？", "删除", sk.name) { SkinStore.deleteCustom(sk.id); nav.toast = tr("已删除") + " ${sk.name}" }
+                            },
                         ))
                     } else copy(SkinStore.exportJson(sk), "主题 JSON")
                 }) {

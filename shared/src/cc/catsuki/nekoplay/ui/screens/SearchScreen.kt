@@ -65,6 +65,8 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     var busy by remember { mutableStateOf(false) }
     /** 综合页还在等的类型 */
     var pending by remember { mutableStateOf(emptySet<String>()) }
+    /** 搜索失败的原因；有部分结果时不显示 */
+    var fail by remember { mutableStateOf<String?>(null) }
     var sugg by remember { mutableStateOf<List<String>>(emptyList()) }
     val hot by produceState<List<String>>(emptyList()) { runCatching { value = SourceApi.hotSearch() } }
     val scope = rememberCoroutineScope()
@@ -93,18 +95,18 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                         try {
                             @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind) as List<Any>
                             val cur = res; if (isActive && cur != null && cur.type == SEARCH_ALL) res = cur.plus(v, kind, 1)
-                        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (err == null) err = e.message }
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (err == null) err = e.message ?: tr("未知错误") }
                         if (isActive) pending = pending - kind
                     }
                 }
             }
-            if (isActive) { busy = false; if (res?.empty != false && err != null) nav.toast = "搜索失败：$err" }
+            if (isActive) { busy = false; if (res?.empty != false) fail = err }
         }
     }
     fun run(k: String, t: Int) {
         SearchSource.fix()
         job?.cancel()
-        pending = emptySet()
+        pending = emptySet(); fail = null
         val sp = SearchSource.plugin
         if (t == SEARCH_ALL && sp != null) { runAll(k, sp, Plugins.get(sp)?.searchTypes.orEmpty()); return }
         val kind = if (SearchSource.options.isEmpty()) "playlist" else SEARCH_KINDS[t]
@@ -119,7 +121,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
             try {
                 @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind) as List<Any>
                 if (isActive) res = initial.plus(v, kind, 1)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (isActive) nav.toast = "搜索失败：${e.message}" }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (isActive) fail = e.message ?: tr("未知错误") }
             if (isActive) busy = false
         }
     }
@@ -163,7 +165,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         if (SearchSource.labels.size > 1) LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(SearchSource.options) { _, (l, key) ->
                 val on = key == SearchSource.key
-                SmallBtn(l, on = on, color = p.s, hit = false) {
+                ChipBtn(l, on) {
                     if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), keepType(type, key)) }
                 }
             }
@@ -171,13 +173,12 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 歌单始终可以在本机搜索
             val kinds = SearchSource.plugin?.let { Plugins.get(it)?.searchTypes } ?: emptySet()
-            // 再点一下已选的类型 = 取消，回到综合
             fun pick(i: Int) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i }
             if (kinds.isNotEmpty()) item { ChipBtn(tr("综合"), type == SEARCH_ALL) { if (type != SEARCH_ALL) pick(SEARCH_ALL) } }
             items(SEARCH_TYPES.indices.filter { SEARCH_KINDS[it] == "playlist" || SEARCH_KINDS[it] in kinds }) { i ->
                 val l = SEARCH_TYPES[i]
                 val on = i == type
-                ChipBtn(tr(l), on) { pick(if (on) SEARCH_ALL else i) }
+                ChipBtn(tr(l), on) { if (!on) pick(i) }
             }
         }
         val ls = rememberLazyListState()
@@ -191,8 +192,8 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     }
                 }
             } else if (!searching) {
-                item { TagRow("HISTORY", 12.dp) { if (history.isNotEmpty()) LinkBtn("清空", 14) { saveHistory(emptyList()) } } }
-                if (history.isEmpty()) item { T("NO HISTORY", 12, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 18.dp)) }
+                item { TagRow("HISTORY", 12.dp) { if (history.isNotEmpty()) LinkBtn("清空", 14) { confirmDanger(nav, "清空搜索历史？", "清空") { saveHistory(emptyList()) } } } }
+                if (history.isEmpty()) item { StatusText("NO HISTORY", Modifier.padding(vertical = 18.dp)) }
                 items(history, key = { "h$it" }) { h ->
                     Row(Modifier.fillMaxWidth().height(48.dp).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).fillMaxHeight().press { go(h) }, verticalAlignment = Alignment.CenterVertically) { NIcon(NIcons.clockSmall, 14.dp, p.s); Spacer(Modifier.width(10.dp)); T(h, 16) }
@@ -208,7 +209,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     }
                 }
             } else if (r != null && r.type == SEARCH_ALL) {
-                aggResults(r, busy, pending, st.current?.id, q, nav) { run(q.trim(), it) }
+                aggResults(r, busy, pending, fail, st.current?.id, q, nav) { run(q.trim(), it) }
             } else {
                 if (r != null && r.mine.isNotEmpty()) {
                     item { TagRow("MY PLAYLISTS", 12.dp) }
@@ -219,8 +220,9 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     }
                     if (r.playlists.isNotEmpty()) item { Box(Modifier.padding(top = 18.dp)) { TagRow("ONLINE", 12.dp) } }
                 }
-                if (busy && (r == null || r.empty)) item { T("SEARCHING", 12, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 18.dp)) }
-                if (r != null && r.empty) item { StatusText("NO RESULTS", Modifier.padding(vertical = 24.dp)) }
+                if (busy && (r == null || r.empty)) item { StatusText("SEARCHING", Modifier.padding(vertical = 18.dp)) }
+                else if (fail != null && r?.empty != false) item { LoadFail(fail, Modifier.padding(vertical = 24.dp)) { run(q.trim(), type) } }
+                else if (r != null && r.empty) item { StatusText("NO RESULTS", Modifier.padding(vertical = 24.dp)) }
                 if (r != null) {
                     itemsIndexed(r.tracks, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(r.tracks, i, src = QueueSrc("search", q, q)) } }
                     items(r.albums, key = { "a" + it.id }, contentType = { "row" }) { al -> ListRow({ Cover(al.pic, 56.dp, al.name) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · ")) { nav.push(Page.Album(al.id, al.name, al.pic)) } }
@@ -239,7 +241,7 @@ private fun keepType(t: Int, pid: String) =
     if (t == SEARCH_ALL || SEARCH_KINDS[t] == "playlist" || SEARCH_KINDS[t] in (Plugins.get(pid)?.searchTypes ?: emptySet())) t else SEARCH_ALL
 
 /** 综合页：单曲 / 歌手 / 专辑 / 我的歌单 / 歌单 / 用户 分区列出，每区「全部」进对应类型 */
-private fun LazyListScope.aggResults(r: SearchRes, busy: Boolean, pending: Set<String>, playing: String?, q: String, nav: Nav, open: (Int) -> Unit) {
+private fun LazyListScope.aggResults(r: SearchRes, busy: Boolean, pending: Set<String>, fail: String?, playing: String?, q: String, nav: Nav, open: (Int) -> Unit) {
     var first = true
     fun head(tag: String, kind: String) {
         val top = if (first) 0.dp else 22.dp; first = false
@@ -288,6 +290,7 @@ private fun LazyListScope.aggResults(r: SearchRes, busy: Boolean, pending: Set<S
     when {
         busy && r.empty -> item(key = "agg-wait") { StatusText("SEARCHING", Modifier.padding(vertical = 18.dp)) }
         busy && pending.isNotEmpty() -> item(key = "agg-more") { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
+        r.empty && fail != null -> item(key = "agg-fail") { LoadFail(fail, Modifier.padding(vertical = 24.dp)) { open(SEARCH_ALL) } }
         r.empty -> item(key = "agg-none") { StatusText("NO RESULTS", Modifier.padding(vertical = 24.dp)) }
     }
 }

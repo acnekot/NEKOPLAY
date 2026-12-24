@@ -62,7 +62,7 @@ internal fun coverPal(bg: Color) = Dark.copy(
     val target = remember(seed, Monet.algo, sp, ytm, dark) {
         seed?.let { if (sp) spTop(it, dark) else if (ytm) ytmBg(it) else coverBg(it) } ?: fallback
     }
-    val bg by animateColorAsState(target, tween(700), label = "coverBg")
+    val bg by animateColorAsState(target, Motion.timed(700), label = "coverBg")
     SideEffect { CoverTint.bg = bg }
     if (sp) {
         val base = if (outer.dark) Color(0xFF101010) else outer.page
@@ -84,7 +84,7 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
     val tint = CoverTint.bg
     val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && !Screen.short && !YtmPanel.hidesTop() && tint != null) 1f else 0f
     val f = if (MotionEffects.effectiveCoverTransition == CoverTransition.CUT) target
-        else androidx.compose.animation.core.animateFloatAsState(target, tween(380), label = "barTint").value
+        else androidx.compose.animation.core.animateFloatAsState(target, Motion.timed(380), label = "barTint").value
     val base = c; val bar = barBg()
     if (f <= 0f || tint == null) { content(bar); return }
     val k = androidx.compose.ui.graphics.lerp(base.k, Color.White, f)

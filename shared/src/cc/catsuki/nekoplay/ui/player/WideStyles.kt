@@ -239,7 +239,7 @@ private val CTRL_MAX = 680.dp
                 when (v) {
                     WideView.QUEUE -> SpSidePanel(tr("队列"), panel.background(spCard(sp)), close = { nav.side = 0 }) { SpQueueBody(st) }
                     WideView.LYRICS -> SpSidePanel(tr("歌词"), panel.background(spLyricBg(sp)), close = { nav.lyrics = false }, tail = {
-                        if (lines?.any { it.tr != null } == true) IconHit(NIcons.globe, 20.dp, if (x.showTr) p.k else p.s) { x.toggleTr() }
+                        if (hasLyricTr(t.id)) LyricTrBtn(x.showTr, x.toggleTr)
                     }) { Box(Modifier.weight(1f).fillMaxWidth()) { Lyrics(t, x.showTr) } }
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp).navigationBarsPadding(),
                         Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {

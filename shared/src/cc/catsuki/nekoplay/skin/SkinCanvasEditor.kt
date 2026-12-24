@@ -199,7 +199,7 @@ private val PLAYER_CANVAS_NODES = listOf(
         }
 
         if (sorted.isEmpty()) {
-            T(tr("暂无自定义装饰图层，可点击上方按钮添加边框、角标或图片贴纸"), 12, p.s)
+            EmptyNote("EMPTY", "点上面的按钮添加边框、角标或图片贴纸")
         } else {
             sorted.forEach { layer ->
                 fun patchLayer(fn: (SkinLayer) -> SkinLayer) {

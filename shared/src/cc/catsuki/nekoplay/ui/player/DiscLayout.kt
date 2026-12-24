@@ -146,8 +146,9 @@ internal fun List<String>.discOps() = filter { it != "mode" && it != "queue" }
         }
         Spacer(Modifier.height(4.dp))
         val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+        val known by Now.posKnown.collectAsState()
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(fmt(scrub?.let { (it * t.durationMs).toLong() } ?: (sec * 1000L)), 11, p.s, mono = true, modifier = Modifier.width(44.dp))
+            T(posText(scrub?.let { (it * t.durationMs).toLong() } ?: (sec * 1000L), known || scrub != null), 11, p.s, mono = true, modifier = Modifier.width(44.dp))
             Box(Modifier.weight(1f)) { ScrubBar(t.durationMs) { scrub = it } }
             T(fmt(t.durationMs), 11, p.s, mono = true, modifier = Modifier.width(44.dp), align = androidx.compose.ui.text.style.TextAlign.End)
         }

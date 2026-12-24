@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.catsuki.nekoplay.*
+import cc.catsuki.nekoplay.EmptyNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -106,7 +107,7 @@ import kotlinx.coroutines.withContext
             Spacer(Modifier.height(18.dp))
             TagRow("ACTIVE CHAIN · ${host.chain.size}")
             Spacer(Modifier.height(8.dp))
-            if (host.chain.isEmpty()) T("还没有加载任何 VST 插件，请在下方扫描列表点击「添加」。", 13, p.s, modifier = Modifier.padding(vertical = 8.dp))
+            if (host.chain.isEmpty()) EmptyNote("EMPTY", "在下面的扫描列表里点「添加」", Modifier.padding(vertical = 8.dp))
         }
 
         itemsIndexed(host.chain, key = { _, s -> s.id }) { idx, slot ->

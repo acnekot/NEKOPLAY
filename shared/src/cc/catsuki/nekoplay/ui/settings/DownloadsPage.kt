@@ -15,6 +15,7 @@ import cc.catsuki.nekoplay.AudioQuality
 import cc.catsuki.nekoplay.Ctl
 import cc.catsuki.nekoplay.DlPref
 import cc.catsuki.nekoplay.Downloads
+import cc.catsuki.nekoplay.EmptyNote
 import cc.catsuki.nekoplay.Engine
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.IconHit
@@ -37,6 +38,7 @@ import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.TrackRow
+import cc.catsuki.nekoplay.Undo
 import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.pagePadding
@@ -78,7 +80,7 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
             Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
         }
         Spacer(Modifier.height(12.dp)); Rule()
-        if (empty) T(tr("还没有下载的歌：长按歌曲选「下载」，或在歌单页点下载按钮"), 13, p.s, lines = 3, modifier = Modifier.padding(vertical = 28.dp))
+        if (empty) EmptyNote("NO DOWNLOADS", "长按歌曲选「下载」，或在歌单页点下载按钮", Modifier.padding(vertical = 28.dp))
     }
 }
 
@@ -93,7 +95,10 @@ internal fun LazyListScope.downloadItems(
             val p = c
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Tag("DOWNLOADING · ${jobs.size}") }
-                LinkBtn("全部取消", 13, p.bad) { Downloads.cancelAll() }
+                LinkBtn("全部取消", 13, p.bad) {
+                    Downloads.cancelAll()
+                    Undo.offer("已取消全部下载") { jobs.forEach { (t, q) -> Downloads.download(t, q) } }
+                }
             }
         }
         items(jobs.size, key = { "j" + jobs[it].first.id }) { i ->

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +51,9 @@ const val STYLE_MAX_TAGS = 5
     var picked by remember { mutableStateOf(cache.picked) }
     var err by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (groups != null) return@LaunchedEffect
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tries) {
+        if (groups != null && tries == 0) return@LaunchedEffect
         try { val g = SourceApi.dailyStyles(); groups = g; StyleCache.take(ck).groups = g } catch (e: Exception) { err = e.message; groups = emptyList() }
     }
     LaunchedEffect(rev) {
@@ -67,7 +69,9 @@ const val STYLE_MAX_TAGS = 5
     LaunchedEffect(songs, picked) { if (songs != null && picked == null && err == null) open = true }
     val list = songs.orEmpty()
     val pickedNames = picked?.let { pk -> groups?.firstOrNull { it.id == pk.group }?.tags?.filter { it.first in pk.tags }?.map { it.second } }.orEmpty()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
+    val ls = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding(bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 DailyTabs(nav, 1)
@@ -93,15 +97,17 @@ const val STYLE_MAX_TAGS = 5
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
                 when {
-                    err != null && list.isEmpty() -> T(tr("加载失败：") + err, 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 24.dp))
+                    err != null && list.isEmpty() -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { err = null; tries++; rev++ }
                     songs == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
-                    list.isEmpty() -> T(if (picked == null) tr("还没选风格") else "NO TRACKS", 13, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 24.dp))
+                    list.isEmpty() -> EmptyNote("NO TRACKS", if (picked == null) "先在上面选风格" else null, Modifier.padding(vertical = 24.dp))
                 }
             }
         }
         items(list, key = { "ds" + it.id }) { t ->
             TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(list, list.indexOf(t)) }
         }
+    }
+    LocateTail(ls, list.size, list.indexOfFirst { it.id == st.current?.id })
     }
 }
 

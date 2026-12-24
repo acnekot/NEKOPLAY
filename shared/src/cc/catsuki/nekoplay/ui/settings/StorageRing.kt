@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,12 +34,14 @@ import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.AnimStyle
 import cc.catsuki.nekoplay.AppPart
 import cc.catsuki.nekoplay.AppUsageScan
+import cc.catsuki.nekoplay.StatusText
 import cc.catsuki.nekoplay.StorageCalc
 import cc.catsuki.nekoplay.StorageReveal
 import cc.catsuki.nekoplay.StorageSummary
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.press
+import cc.catsuki.nekoplay.themeShape
 import cc.catsuki.nekoplay.tr
 
 // 存储空间管理的环形图：整机 / 应用内两种视图，轻点切换；以及分类颜色、分段绘制、视图指示点、分类图例
@@ -92,7 +93,7 @@ internal fun ViewDots(appView: Boolean) {
                 Modifier
                     .height(6.dp)
                     .width(6.dp + 12.dp * on)
-                    .background(p.k.copy(alpha = .18f + .52f * on), RoundedCornerShape(3.dp)),
+                    .background(p.k.copy(alpha = .18f + .52f * on), themeShape(3.dp)),
             )
         }
     }
@@ -116,7 +117,7 @@ internal fun AppLegend(usage: Map<AppPart, Long>?, accent: Color) {
     }
     val items = AppUsageScan.legend(usage)
     if (items.isEmpty()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { T(tr("暂无占用"), 12, p.s) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { StatusText("EMPTY") }
         return
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -124,7 +125,7 @@ internal fun AppLegend(usage: Map<AppPart, Long>?, accent: Color) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 row.forEach { (part, bytes) ->
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).background(partColor(part, accent), RoundedCornerShape(2.dp)))
+                        Box(Modifier.size(8.dp).background(partColor(part, accent), themeShape(2.dp)))
                         Spacer(Modifier.width(6.dp))
                         T(tr(part.label), 12, p.s, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(6.dp))

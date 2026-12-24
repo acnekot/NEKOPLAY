@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -104,19 +105,19 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScrubRateTag(-1)
                 val modeSb = rememberSkinButton("btn.mode", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
-                Box(Modifier.size(36.dp).press { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }.then(modeSb.modifier),
+                Box(Modifier.size(36.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }.then(modeSb.modifier),
                     contentAlignment = Alignment.Center) {
                     NIcon(modeSb.iconSpec ?: st.mode.icon(),
                         modeSb.iconSizeDp?.dp ?: 18.dp, modeSb.fg)
                 }
                 Spacer(Modifier.width(14.dp))
                 val prevSb = rememberSkinButton("btn.prev", "transport", defaultBg = Color.Transparent, defaultFg = if (ScrubController.dir < 0) p.p else p.k)
-                Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null) { if (st.fm) Ctl.fmTrash() else Ctl.prev() }.then(prevSb.modifier),
+                Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null, haptic = true) { if (st.fm) FmTrash.trashCurrent() else Ctl.prev() }.then(prevSb.modifier),
                     contentAlignment = Alignment.Center) { NIcon(prevSb.iconSpec ?: if (st.fm) NIcons.trash else NIcons.prev, prevSb.iconSizeDp?.dp ?: 18.dp, prevSb.fg) }
                 Spacer(Modifier.width(14.dp))
                 val playSb = rememberSkinButton("btn.play", "primary", active = st.playing, defaultBg = p.p, defaultFg = Color.White)
                 val hasSkin = SkinStore.active() != null
-                Box(Modifier.size(40.dp).press(.94f) { Ctl.toggle() }.then(if (hasSkin) playSb.modifier else Modifier.background(p.p)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).press(.94f, true) { Ctl.toggle() }.then(if (hasSkin) playSb.modifier else Modifier.background(p.p)), contentAlignment = Alignment.Center) {
                     AnimatedContent(st.playing, transitionSpec = {
                         (fadeIn(Motion.quick()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .75f else 1f)) togetherWith
                             (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.pageScale) .75f else 1f))
@@ -126,7 +127,7 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
                 }
                 Spacer(Modifier.width(14.dp))
                 val nextSb = rememberSkinButton("btn.next", "transport", defaultBg = Color.Transparent, defaultFg = if (ScrubController.dir > 0) p.p else p.k)
-                Box(Modifier.size(36.dp).holdScrub(1, enabled = t != null) { Ctl.next() }.then(nextSb.modifier),
+                Box(Modifier.size(36.dp).holdScrub(1, enabled = t != null, haptic = true) { Ctl.next() }.then(nextSb.modifier),
                     contentAlignment = Alignment.Center) { NIcon(nextSb.iconSpec ?: NIcons.next, nextSb.iconSizeDp?.dp ?: 18.dp, nextSb.fg) }
                 Spacer(Modifier.width(14.dp))
                 val moreSb = rememberSkinButton("btn.more", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
@@ -143,7 +144,7 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
         // 右：喜欢 · 评论 · 歌词 · 队列 · 设备 · 音量（设备名按剩余空间截断，不挤掉音量滑条）
         Row(Modifier.widthIn(min = w.leftDp.dp, max = w.rightMaxDp.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             val on = t != null && t.id in liked
-            BarBtn(if (on) NIcons.heart else NIcons.heartLine, on) { if (t != null) Store.toggleLike(t) { nav.toast = it } }
+            BarBtn(if (on) NIcons.heart else NIcons.heartLine, on, haptic = true) { if (t != null) Store.toggleLike(t) { nav.toast = it } }
             BarBtn(NIcons.comment, nav.comments != null) { if (t != null) nav.comments = if (nav.comments != null) null else t }
             if (Features.on("desk")) { val toggle = rememberDeskToggle(nav); BarText("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
             BarText("词", nav.side == 1) { nav.side = if (nav.side == 1) 0 else 1 }
@@ -163,11 +164,12 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
     T(posText(sec * 1000L, known), 11, color, mono = true, modifier = modifier)
 }
 
-@Composable private fun BarBtn(icon: String, on: Boolean, onClick: () -> Unit) =
-    Box(Modifier.size(38.dp).press(onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, 18.dp, if (on) c.p else c.k) }
+/** [haptic]：切换状态（喜欢）震一下，打开面板不震 */
+@Composable private fun BarBtn(icon: String, on: Boolean, haptic: Boolean = false, onClick: () -> Unit) =
+    Box(Modifier.size(38.dp).press(haptic = haptic, onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, 18.dp, if (on) c.p else c.k) }
 
 @Composable private fun BarText(s: String, on: Boolean, onClick: () -> Unit) =
-    Box(Modifier.size(38.dp).press(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(38.dp).press(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
         Box(Modifier.size(22.dp).background(if (on) c.p else Color.Transparent).nbf(1.dp, c.k), contentAlignment = Alignment.Center) { T(s, 12, if (on) Color.White else c.k, 700) }
     }
 
@@ -186,7 +188,7 @@ object Vol {
 }
 
 /** 音量：本机点或拖动直接设置并持久化；远端设备支持调音量时拖动松手下发，不支持时置灰不可拖 */
-@Composable private fun VolumeBar() {
+@Composable internal fun VolumeBar() {
     val p = c
     val remote by Remote.active.collectAsState()
     val supported = DeviceVolume.supported(remote)
@@ -207,7 +209,22 @@ object Vol {
             }
         }
     } else Modifier
-    Box(Modifier.width(90.dp).height(24.dp).then(dragMod).drawBehind {
+    // 滚轮一格 5%，和 Ctrl + ↑ / ↓ 一样；wheelSteps 让平滑滚动别把一格拆碎。触控板一次只给零点几格，按比例走
+    val wheelMod = if (supported) Modifier.wheelSteps().pointerInput(remote?.key) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent()
+                if (e.type != PointerEventType.Scroll) continue
+                val d = e.changes.fold(0f) { a, ch -> a + ch.scrollDelta.y + ch.scrollDelta.x }.coerceIn(-2f, 2f)
+                e.changes.forEach { it.consume() }
+                if (d == 0f) continue
+                val to = ((if (remote == null) Vol.v else remoteVol) - d * .05f).coerceIn(0f, 1f)
+                if (remote != null) remoteVol = to
+                DeviceVolume.set(remote, to, true)
+            }
+        }
+    } else Modifier
+    Box(Modifier.width(90.dp).height(24.dp).then(dragMod).then(wheelMod).drawBehind {
         val y = size.height / 2; val h = 4.dp.toPx()
         drawRect(if (supported) p.l3 else p.l3.copy(alpha = 0.45f), Offset(0f, y - h / 2), Size(size.width, h))
         if (supported) {

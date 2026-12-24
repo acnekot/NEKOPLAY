@@ -66,6 +66,7 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
         }
     }
     item { CommentBgSettings() }
+    item { CommentReplySettings() }
     item { CommentEnterSettings() }
 
     item { Group(tr("歌曲列表")) }

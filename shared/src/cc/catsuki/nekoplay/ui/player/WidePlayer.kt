@@ -109,7 +109,7 @@ internal fun Nav.wideLyrics(): Boolean = when {
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.width(maxOf(cover, 200.dp)).skinNode("player.title"), verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
-                        T(t.title, Fs.PAGE, w = 800, lh = 1.25f, lines = 2, modifier = Modifier.press(onLong = { copy(t.title, "歌名") }) {})
+                        T(t.title, Fs.PAGE, w = 800, lh = 1.25f, lines = 2, modifier = Modifier.press(onLong = { copy(t.title, "歌名") }) { playerMore(nav, t) })
                         T(playbackArtist(t.artist, st.playbackBadge), 15, p.s, lh = 1.3f, lines = 2,
                             modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) })
                         val ainfo by Engine.info.collectAsState()

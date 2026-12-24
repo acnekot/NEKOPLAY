@@ -226,6 +226,7 @@ object Store {
         }
         if (Plugins.main() == null) { profile.value = null; return@launch }
         PluginStore.refresh().join()      // 先拿到各插件的登录状态
+        io.launch { PlaylistTrash.flush() } // 上次关掉软件或断网时没删完的歌接着删
         loading.value = true
         runCatching { SourceApi.profile() }.onSuccess { p ->
             profile.value = p
@@ -249,14 +250,14 @@ object Store {
 
     /** 歌单曲目：内存里不常驻，读缓存或联网 */
     suspend fun tracksOf(id: String, refresh: Boolean = false): List<Track> = withContext(Dispatchers.IO) {
-        if (!refresh) readTracks("pl_$id")?.let { return@withContext it }
+        if (!refresh) readTracks("pl_$id")?.let { return@withContext PlaylistTrash.visible(id, it) }
         val l = SourceApi.playlistTracks(id)
         writeTracks("pl_$id", l)
         if (playlists.value.firstOrNull { it.liked }?.id == id) {
             likedIds.value = l.map { it.id }.toSet() + LocalLib.liked.value.map { it.id }
             prefs.edit().putStringSet("liked", likedIds.value).apply()
         }
-        l
+        PlaylistTrash.visible(id, l)
     }
 
     /** 歌单增删改后：重新拉歌单列表，必要时刷新某个歌单的曲目缓存 */
@@ -266,7 +267,7 @@ object Store {
         plVersion.value++
     }
 
-    fun cachedTracks(id: String) = readTracks("pl_$id")
+    fun cachedTracks(id: String) = readTracks("pl_$id")?.let { PlaylistTrash.visible(id, it) }
 
     /** 能同步到账号的歌：来源插件开着、实现了收藏、并且登录了；其它的记在本机「我喜欢」 */
     fun cloudLike(t: Track): Boolean {

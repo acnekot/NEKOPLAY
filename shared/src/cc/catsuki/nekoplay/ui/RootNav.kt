@@ -113,7 +113,7 @@ import kotlinx.coroutines.launch
                 val on = nav.tab == k && active
                 val selA = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "bns$k")
                 val fg = if (disc) (if (on) p.p else p.s) else if (on) Color.White else p.k
-                Column(Modifier.weight(1f).fillMaxHeight().press(haptic = true) { nav.stack.clear(); nav.tab = k },
+                Column(Modifier.weight(1f).fillMaxHeight().press { nav.stack.clear(); nav.tab = k },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     val cGain = (MotionEffects.selectCoverScale - 1f).coerceAtLeast(0f)
                     val fGain = (MotionEffects.selectFontScale - 1f).coerceAtLeast(0f)
@@ -126,8 +126,8 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** 子页面层：整页从右侧推入；多级页面按前进/返回双向推拉；左边缘 22dp 支持跟手滑返与速度甩动返回 */
-@Composable fun SubLayer(sub: Animatable<Float, AnimationVector1D>, w: Float) {
+/** 子页面层：整页从右侧推入；多级页面按前进/返回双向推拉；左边缘 22dp 支持跟手滑返与速度甩动返回；私人 FM 还能按住返回栏往下拉退出（见 PagePull.kt） */
+@Composable internal fun SubLayer(sub: Animatable<Float, AnimationVector1D>, w: Float, pull: PagePull = rememberPagePull()) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf<Page?>(null) }
@@ -151,7 +151,7 @@ import kotlinx.coroutines.launch
                 Offset(-edgeW, 0f), androidx.compose.ui.geometry.Size(edgeW, size.height))
         }
     }
-    Box(containerMod.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
+    Box(Modifier.pagePull(pull, pg.pullable()).then(containerMod).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
         Box(Modifier.fillMaxSize().background(p.page)) { BgLayer() }
         Column(Modifier.fillMaxSize()) {
             AnimatedContent(pg, Modifier.weight(1f), transitionSpec = {
@@ -344,7 +344,7 @@ private fun Modifier.foldWhen(folded: () -> Boolean): Modifier = layout { m, cs 
     AnimatedVisibility(!hideSearch, enter = fadeIn(Motion.standard()) + expandHorizontally(Motion.standard()), exit = fadeOut(Motion.quick()) + shrinkHorizontally(Motion.quick())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(box).press(.92f, true) {
+                Modifier.size(box).press(.92f, inPage) {
                     nav.player = false; nav.comments = null
                     if (inPage) nav.togglePageFilter()
                     else if (top !is Page.Search) nav.push(Page.Search)

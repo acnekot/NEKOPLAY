@@ -211,7 +211,10 @@ private val CURVE_PRESETS = listOf(
                             T("导入 JSON", 12, p.tagFg, 700)
                         }
                         Spacer(Modifier.weight(1f))
-                        LinkBtn("恢复默认", 12) { AnimStyle.reset(); nav.toast = "已恢复默认动效"; playPreview() }
+                        LinkBtn("恢复默认", 12) {
+                            val back = AnimStyle.reset(); playPreview()
+                            Undo.offer("已恢复默认动效") { back(); playPreview() }
+                        }
                     }
                 }
             }

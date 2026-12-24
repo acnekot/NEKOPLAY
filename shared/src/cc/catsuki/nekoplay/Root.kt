@@ -129,6 +129,8 @@ class Nav {
     var menu by mutableStateOf(false)
     var sheet by mutableStateOf<SheetSpec?>(null)
     var comments by mutableStateOf<Track?>(null)
+    /** 评论区里弹出来看的那一楼回复，只在评论区开着时有 */
+    var floor by mutableStateOf<CommentFloor?>(null)
     /** 宽屏右侧面板：0 关 / 1 歌词 / 2 播放队列 */
     var side by mutableIntStateOf(0) // 默认不打开
     /** 封面墙宽屏模式下是否收起左侧边栏 */
@@ -267,6 +269,9 @@ object Boot {
                 Box(Modifier.fillMaxSize().onSizeChanged { subW = it.width.toFloat().coerceAtLeast(1f) }) {
                     val sub = remember { Animatable(0f) }
                     val inSub = nav.stack.isNotEmpty()
+                    // 往下拉退出后主页已经在原位露出来了，横向的退场直接跳到头
+                    val pull = rememberPagePull { if (nav.stack.isEmpty()) sub.snapTo(0f); reset() }
+                    LaunchedEffect(nav.stack.lastOrNull()) { pull.reset() }
                     LaunchedEffect(inSub) {
                         val spec = if (MotionEffects.geomContainer) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else spF
                         sub.animateTo(if (inSub) 1f else 0f, spec)
@@ -274,7 +279,7 @@ object Boot {
                     // 首页 / 曲库：源点模式下就地景深微缩，常规模式下往左退 28% 形成视差，全程纯 graphicsLayer/drawBehind 0 重组
                     val originExp = MotionEffects.originExpand
                     Column(Modifier.fillMaxSize().graphicsLayer {
-                        val sv = sub.value
+                        val sv = if (pull.active) 0f else sub.value
                         if (sv > 0.001f) {
                             if (originExp) {
                                 val sc = 1f - .04f * sv; scaleX = sc; scaleY = sc
@@ -289,8 +294,8 @@ object Boot {
                         BottomNav()
                     }
                     val showSubScrim by remember { derivedStateOf { sub.value > 0.001f } }
-                    if (showSubScrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .18f * sub.value)) })
-                    SubLayer(sub, subW)
+                    if (showSubScrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .18f * sub.value * (1f - pull.progress))) })
+                    SubLayer(sub, subW, pull)
                 }
             }
             }
@@ -311,6 +316,7 @@ object Boot {
             }
             if (!wide) QueueSheet()
             if (!wide) CommentSheet() // PC 宽屏：评论放在右栏
+            CommentFloorSheet(wide)
             ActionSheet(wide)
             DevicePanel(wide)
             InputDialog()
@@ -319,6 +325,8 @@ object Boot {
             UpdateDialog(wide)
             LaunchedEffect(Unit) { if (CrossResume.configured) CrossResume.syncNow() }
             cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
+            FmUndoHost(wide, chrome != null)
+            UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 150.dp else 90.dp, start = 18.dp, end = 18.dp).navigationBarsPadding())
             ToastHost(Modifier.align(Alignment.BottomCenter), hasTrack)
             PerfOverlay(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 6.dp, bottom = 140.dp))
             if (showSplash) MobileLaunchCover(splashReveal) { showSplash = false }
@@ -330,7 +338,10 @@ object Boot {
 @Composable
 private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
     val nav = LocalNav.current
-    val bottom by animateDpAsState(if (hasTrack) 150.dp else 90.dp, Motion.standard(), label = "toastBottom")
+    val base by animateDpAsState(if (hasTrack) 150.dp else 90.dp, Motion.standard(), label = "toastBottom")
+    val undo by Undo.pending.collectAsState()
+    // 撤销条占着这个位置时，提示让到它上面
+    val bottom = if (undo != null) base + UNDO_BAR + 10.dp else base
     val flash = remember { Animatable(1f) }
     // 每弹一次（含同一句话连弹）都闪两下；关闭动效时不闪
     LaunchedEffect(nav.toastSeq) {

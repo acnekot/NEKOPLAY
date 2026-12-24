@@ -67,26 +67,29 @@ internal fun playlistReorder(nav: Nav, p: Page.Detail, current: List<Track>, ord
     // 账号里自己建的歌单：音源支持时把新顺序同步到账号；本机记的顺序照样保留，同步失败也不影响这里的显示
     if (p.kind != "pl" || ids == before || PlaylistEdit.ownOnline(p.id) == null || Plugins.ofOrNull(p.id)?.has("reorderPlaylist") != true) return
     Store.run {
-        try { SourceApi.reorderPlaylist(p.id, ids) }
+        try {
+            // 顺序是按整张歌单同步的，刚删的歌得先真的删掉
+            Undo.settle(); PlaylistTrash.settle(p.id)
+            SourceApi.reorderPlaylist(p.id, ids)
+        }
         catch (e: Exception) { nav.toast = "顺序只保存在本机，同步到账号失败：${e.message}" }
     }
 }
 
-internal fun playlistRemoveMany(nav: Nav, p: Page.Detail, targets: List<Track>) {
+internal fun playlistRemoveMany(nav: Nav, p: Page.Detail, targets: List<Track>) = removeFromPlaylist(nav, p.id, targets)
+
+/** 从歌单删歌（单首、多选都走这里）：先不见，5 秒内能撤销；账号歌单过了 5 秒才同步到账号（见 [PlaylistTrash]） */
+internal fun removeFromPlaylist(nav: Nav, pl: String, targets: List<Track>) {
     if (targets.isEmpty()) return
     val ids = targets.map { it.id }
-    if (p.kind == "lpl" || p.kind == "llike") {
-        LocalLib.removeMany(p.id, ids.toSet())
-        nav.toast = "已从歌单删除"
+    val text = if (targets.size == 1) "已从歌单删除" else "已从歌单删除 ${targets.size} 首"
+    val name = targets.singleOrNull()?.title.orEmpty()
+    if (pl.startsWith("lpl:") || pl == "llike") {
+        val before = if (pl == "llike") LocalLib.liked.value else LocalLib.get(pl)?.tracks ?: return
+        LocalLib.removeMany(pl, ids.toSet())
+        Undo.offer(text, name) { LocalLib.putBack(pl, before, ids.toSet()) }
         return
     }
-    Store.run {
-        try {
-            SourceApi.playlistTracks(p.id, "del", ids)
-            nav.toast = "已从歌单删除"
-            Store.refreshPlaylists(p.id)
-        } catch (e: Exception) {
-            nav.toast = "删除失败：${e.message}"
-        }
-    }
+    val key = PlaylistTrash.remove(pl, ids)
+    Undo.offer(text, name, commit = { PlaylistTrash.commit(key) { why -> Store.run { nav.toast = "删除失败：$why" } } }) { PlaylistTrash.undo(key) }
 }

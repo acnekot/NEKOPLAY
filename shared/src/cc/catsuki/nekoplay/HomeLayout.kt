@@ -64,7 +64,13 @@ object HomeLayout {
     private fun save() { prefs?.edit()?.putString("home_layout", items.joinToString(",") { "${it.first}:${if (it.second) 1 else 0}" })?.apply() }
     fun toggle(i: Int) { items[i] = items[i].first to !items[i].second; save() }
     fun move(i: Int, d: Int) { val j = i + d; if (j !in items.indices) return; val x = items[i]; items[i] = items[j]; items[j] = x; save() }
-    fun reset() { items.clear(); items += ALL.map { it.first to (it.first !in OFF_BY_DEFAULT) }; save() }
+    /** 恢复默认；返回的函数用来放回原来的布局 */
+    fun reset(): () -> Unit {
+        val old = items.toList()
+        replace(ALL.map { it.first to (it.first !in OFF_BY_DEFAULT) })
+        return { replace(old) }
+    }
+    private fun replace(l: List<Pair<String, Boolean>>) { items.clear(); items += l; save() }
     /** 加一个并排组合（放在最前面，默认打开） */
     fun addPair(a: String, b: String) { val id = "pair:$a+$b"; if (items.none { it.first == id }) { items.add(0, id to true); save() } }
     fun remove(i: Int) { if (i in items.indices && pairOf(items[i].first) != null) { items.removeAt(i); save() } }
@@ -99,7 +105,7 @@ object HomeLayout {
                     }
                 }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 18.dp, p.s) }
                 T(two(i + 1), 13, if (on) p.p else p.s, 700, mono = true, modifier = Modifier.width(32.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).fillMaxHeight().switchRow(on) { HomeLayout.toggle(i) }, verticalArrangement = Arrangement.Center) {
                     T(HomeLayout.label(id), 16, if (on) p.k else p.s, 700, lines = 2)
                     if (!HomeLayout.availableNow(id)) T("当前首页来源没有这个，不显示", 11, p.s)
                     else if (HomeLayout.pairOf(id) != null) T("并排 · 各占一半", 11, p.s, mono = true)
@@ -119,7 +125,7 @@ object HomeLayout {
                     fun pickRight(a: String) { nav.sheet = SheetSpec("右边放什么", "左边：${HomeLayout.label(a)}", opts.filter { it.first != a }.map { (id, n) -> SheetItem(n) { HomeLayout.addPair(a, id) } }) }
                     nav.sheet = SheetSpec("左边放什么", "两块并排各占一半；只列出当前首页来源（${HomeSrc.options.firstOrNull { it.second == HomeSrc.current }?.first ?: ""}）有的模块", opts.map { (id, n) -> SheetItem(n) { pickRight(id) } })
                 }
-                Spacer(Modifier.width(10.dp)); OutlineBtn("恢复默认") { HomeLayout.reset() }
+                Spacer(Modifier.width(10.dp)); OutlineBtn("恢复默认") { Undo.offer("已恢复默认布局", undo = HomeLayout.reset()) }
             }
         }
     }

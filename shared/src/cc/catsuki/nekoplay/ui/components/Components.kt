@@ -223,6 +223,7 @@ object NIcons {
     // 本地音乐：手机 / 硬盘里放着一个音符
     const val localPhone = "s|M7 2.5h10v19H7zM10.5 18.5h3M13 7v5.6M13 7l2.5 1.2M13 12.6a1.6 1.6 0 1 1 -3.2 0a1.6 1.6 0 1 1 3.2 0"
     const val localDisk = "s|M3 13.5l3-8.5h12l3 8.5V19H3zM3 13.5h18M16 16.3h2M12 5.8v4.4M12 5.8l2.2 1M12 10.2a1.4 1.4 0 1 1 -2.8 0a1.4 1.4 0 1 1 2.8 0"
+    const val check = "s|M4 12.5l5.5 5.5L20 7"
     const val info = "s|M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v6M12 7v1"
 }
 private val iconCache = HashMap<String, ImageVector>()
@@ -267,7 +268,8 @@ private fun parseVector(spec: String): ImageVector {
     val sb = rememberSkinButton("btn.primary", "primary", defaultBg = c.p, defaultFg = Color.White)
     val hasSkin = SkinStore.active() != null
     val fg = sb.fg; val ic = sb.iconSpec ?: icon
-    Row(modifier.then(if (compact) Modifier.width(ACTION_W) else Modifier).press(.96f, true, onClick = onClick).height(48.dp)
+    // 带 › 的只是进下一页，不震；其它的马上执行，震一下
+    Row(modifier.then(if (compact) Modifier.width(ACTION_W) else Modifier).press(.96f, icon != NIcons.chevronRight, onClick = onClick).height(48.dp)
         .then(if (hasSkin) sb.modifier else Modifier.background(c.p))
         .padding(horizontal = if (compact) 14.dp else if (Screen.narrow) 8.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start) {
@@ -292,14 +294,20 @@ val LocalCompactAction = compositionLocalOf { false }
 /** 小号文字按钮：就是 S 档的 SmallBtn（细框方块，外面留出 44 的点击热区）；size 只为兼容旧调用保留，字号固定 12（以前也是这样） */
 @Composable fun LinkBtn(text: String, @Suppress("UNUSED_PARAMETER") size: Int = Fs.META, color: Color = c.k, onClick: () -> Unit) = SmallBtn(text, color = color, onClick = onClick)
 
+/** 带开关的一行：点哪里都能切换，开关自己那块照常（它先接住点击，不会切两次） */
+@Composable fun Modifier.switchRow(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit): Modifier =
+    if (enabled) press(haptic = true) { onChange(!on) } else this
+
 @Composable fun NSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val curOn by rememberUpdatedState(on)
     val curChange by rememberUpdatedState(onChange)
+    val haptic = LocalHapticFeedback.current
     val frac = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "sw")
     val bg = androidx.compose.animation.animateColorAsState(if (on) c.p else Color.Transparent, Motion.quick(), label = "swb")
     val p = c
     val swShape = SkinStore.active()?.defaultShape?.toComposeShape()
-    Box(Modifier.size(52.dp, 44.dp).pointerInput(Unit) { detectTapGestures { curChange(!curOn) } }, contentAlignment = Alignment.Center) {
+    val tap = Modifier.pointerInput(Unit) { detectTapGestures { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); curChange(!curOn) } }
+    Box(Modifier.size(52.dp, 44.dp).then(tap), contentAlignment = Alignment.Center) {
         Box(Modifier.size(44.dp, 24.dp).then(if (swShape != null) Modifier.clip(swShape) else Modifier).drawBehind { drawRect(bg.value) }.nbf(1.dp, p.k)) {
             Box(Modifier.graphicsLayer {
                 translationX = (3f + 20f * frac.value).dp.toPx()

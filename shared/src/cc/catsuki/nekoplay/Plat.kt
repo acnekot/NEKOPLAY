@@ -65,6 +65,8 @@ interface Audio {
     val isPlaying: Boolean
     val idle: Boolean
     val position: Long
+    /** 精确的当前位置（[position] 可能是定时刷新的缓存值） */
+    fun livePosition(): Long = position
     /** 已经缓冲（下载）到的位置 */
     val buffered: Long
     /** 解码器读到的当前这首总时长（毫秒，0 = 未知）；曲目信息里没有时长时用它补（#94） */

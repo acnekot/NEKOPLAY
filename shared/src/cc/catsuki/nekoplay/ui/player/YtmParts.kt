@@ -174,7 +174,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), ls, contentPadding = PaddingValues(bottom = 24.dp)) {
             itemsIndexed(st.queue, key = { i, x -> "$i:${x.id}" }, contentType = { _, _ -> "ytmq" }) { i, x ->
                 val cur = i == st.index
-                Row(Modifier.fillMaxWidth().height(72.dp).press { Ctl.playAt(i) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(72.dp).press { Ctl.tapAt(i) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(52.dp).clip(RoundedCornerShape(4.dp))) { Cover(x.cover, 52.dp, x.title, border = false) }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
@@ -225,11 +225,10 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
 
 /** 歌词底部的「翻译」悬浮按钮，有译文才显示 */
 @Composable internal fun BoxScope.YtmTrPill(t: Track, showTr: Boolean, toggleTr: () -> Unit) {
-    val lines by rememberLyricLines(t.id)
     // 外层只管摆在底部，胶囊本身和上面的胶囊按钮一样用 Row 定高、上下居中
     // 歌词页自动隐藏控件：翻译按钮跟着淡出
     val chrome = LocalLyricChrome.current
-    if (lines?.any { it.tr != null } == true) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
+    if (hasLyricTr(t.id)) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
         .graphicsLayer { alpha = 1f - (chrome?.hide() ?: 0f) }.lyricChromeGuard(chrome)) {
         Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
             .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {

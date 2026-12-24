@@ -19,22 +19,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cc.catsuki.nekoplay.ActRow
 import cc.catsuki.nekoplay.CrashLog
 import cc.catsuki.nekoplay.Fs
 import cc.catsuki.nekoplay.Group
 import cc.catsuki.nekoplay.LocalNav
 import cc.catsuki.nekoplay.LocalRowSubs
 import cc.catsuki.nekoplay.Nav
-import cc.catsuki.nekoplay.NavRow
 import cc.catsuki.nekoplay.Page
 import cc.catsuki.nekoplay.Plat
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
+import cc.catsuki.nekoplay.StatusText
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.confirmDanger
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.press
 import cc.catsuki.nekoplay.rememberCopy
@@ -63,12 +65,14 @@ import cc.catsuki.nekoplay.tr
             }
         }
         item { Group("TOOLS") }
-        item { NavRow("复制全部崩溃记录", "复制成纯文字，方便贴到 issue 里", "${entries.size}") { copy(CrashLog.report(entries), tr("崩溃记录")) } }
-        if (saver != null) item { NavRow("导出崩溃记录", "保存成文本文件", null) { saver("nekoplay-crash.txt", CrashLog.report(entries).encodeToByteArray()) } }
-        if (entries.isNotEmpty()) item { NavRow("清空崩溃记录", "删掉本机保存的所有出错信息", null) { CrashLog.clear(); nav.toast = tr("已清空崩溃记录") } }
+        item { ActRow("复制全部崩溃记录", "复制成纯文字，方便贴到 issue 里", "${entries.size}", "复制") { copy(CrashLog.report(entries), tr("崩溃记录")) } }
+        if (saver != null) item { ActRow("导出崩溃记录", "保存成文本文件", null, "导出") { saver("nekoplay-crash.txt", CrashLog.report(entries).encodeToByteArray()) } }
+        if (entries.isNotEmpty()) item { ActRow("清空崩溃记录", "删掉本机保存的所有出错信息", null, "清空", danger = true) {
+            confirmDanger(nav, "清空崩溃记录？", "清空") { CrashLog.clear(); nav.toast = tr("已清空崩溃记录") }
+        } }
 
         item { Group("RECORDS") }
-        if (entries.isEmpty()) item { T(tr("还没有崩溃记录"), 13, c.s, modifier = Modifier.padding(vertical = 10.dp)) }
+        if (entries.isEmpty()) item { StatusText("EMPTY", Modifier.padding(vertical = 10.dp)) }
         items(entries, key = { "crash" + it.at }) { e ->
             val expanded = open == e.at
             Column(Modifier.fillMaxWidth().press(onLong = { copy(e.text, tr("崩溃记录")) }) { open = if (expanded) null else e.at }.bottomLine().padding(vertical = 10.dp)) {

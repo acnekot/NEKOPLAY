@@ -92,9 +92,10 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
         // ---------- v3 ----------
         "switch" -> {
             var on by remember(node.optBoolean("value")) { mutableStateOf(node.optBoolean("value")) }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val flip = { v: Boolean -> on = v; act?.let { dispatch(it, withValue(payload, v)) }; Unit }
+            Row(Modifier.fillMaxWidth().switchRow(on, onChange = flip), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Label(node) }
-                NSwitch(on) { v -> on = v; act?.let { dispatch(it, withValue(payload, v)) } }
+                NSwitch(on, flip)
             }
         }
         "slider" -> {
@@ -164,7 +165,7 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
             val cur by Now.state.collectAsState()
             Column(Modifier.fillMaxWidth()) {
                 list.forEachIndexed { i, t ->
-                    TrackRow(t, cur.current?.id == t.id, onLong = { trackActions(nav, t) }) {
+                    TrackRow(t, cur.current?.id == t.id, onLong = { trackActions(nav, t) }, tapToggles = act == null) {
                         if (act != null) dispatch(act, withValue(payload, i)) else Ctl.playList(list, i)
                     }
                 }

@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class I18nCoverageTest {
     private val src = File("../shared/src/cc/catsuki/nekoplay")
     private val cjk = Regex("""[\u4e00-\u9fff]""")
-    private val rowRe = Regex("""(?:SetLine|SwitchRow|NavRow|SecRow)\(\s*"([^"$]+)"(?:\s*,\s*"([^"$]+)")?""")
+    private val rowRe = Regex("""(?:SetLine|SwitchRow|NavRow|ActRow|SecRow)\(\s*"([^"$]+)"(?:\s*,\s*"([^"$]+)")?""")
     private val chipRe = Regex("""ChipRow\(\s*listOf\(([^)]+)\)""")
     private val litRe = Regex(""""([^"$]+)"""")
 
@@ -30,7 +30,7 @@ class I18nCoverageTest {
             }
         }
         literals += LyricPref.ANCHORS + LyricPref.ALIGNS + LyricPref.STYLES +
-            DeskLyric.LINE_MODES + DeskLyric.ALIGNS + DeskLyric.COLOR_NAMES + Monet.MODES + Monet.ALGOS + CommentBg.MODES
+            DeskLyric.LINE_MODES + DeskLyric.ALIGNS + DeskLyric.COLOR_NAMES + Monet.MODES + Monet.ALGOS + CommentBg.MODES + CommentBg.REPLY_MODES
 
         assertTrue(literals.size > 100, "扫到的设置词条过少：${literals.size}")
         val missEn = literals.filter { it !in I18nDict.en }

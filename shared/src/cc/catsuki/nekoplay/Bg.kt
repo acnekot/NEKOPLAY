@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -195,6 +197,24 @@ class BgDraft {
     val changed get() = newImage || src != Bg.source || blur != Bg.blur || alpha != Bg.alpha || scale != Bg.scale || ox != Bg.ox || oy != Bg.oy
 }
 
+/** [awaitHold] 的结果：按够时间了 / 松手了 / 手指移走了 */
+internal enum class HoldEnd { HELD, UP, MOVED }
+
+/** 滑条的「按住再拖」：0.3 秒内松手或者明显移动 = 不是要拖滑条（交给页面滚动）；移动时把位移交给 [onMove] */
+internal suspend fun AwaitPointerEventScope.awaitHold(down: PointerInputChange, onMove: (Offset) -> Unit = {}): HoldEnd {
+    var end = HoldEnd.UP
+    val early = withTimeoutOrNull(300) {
+        while (true) {
+            val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+            if (ch == null || !ch.pressed) break
+            val d = ch.position - down.position
+            if (d.getDistance() > viewConfiguration.touchSlop) { end = HoldEnd.MOVED; onMove(d); break }
+        }
+        true
+    }
+    return if (early == null) HoldEnd.HELD else end
+}
+
 /** 方形滑块条（BenchLab 风格） */
 /**
  * 设置里的滑条：手指要按住约 0.3 秒才开始拖（防止滑动页面时误触），鼠标按下立刻生效；
@@ -230,19 +250,9 @@ class BgDraft {
             var ok = mouse
             if (!mouse) {
                 hold = true
-                // 0.3 秒内松手或者明显移动 = 不是要拖滑条（交给页面滚动）
-                val r = withTimeoutOrNull(300) {
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        val ch = e.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
-                        if (!ch.pressed) return@withTimeoutOrNull false
-                        val d = ch.position - down.position
-                        if (d.getDistance() > viewConfiguration.touchSlop) { if (kotlin.math.abs(d.x) > kotlin.math.abs(d.y) * 1.5f) tip++; return@withTimeoutOrNull false }
-                    }
-                    @Suppress("UNREACHABLE_CODE") false
-                }
+                val r = awaitHold(down) { d -> if (kotlin.math.abs(d.x) > kotlin.math.abs(d.y) * 1.5f) tip++ }
                 hold = false
-                ok = r == null
+                ok = r == HoldEnd.HELD
                 if (ok) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             }
             if (!ok) return@awaitEachGesture

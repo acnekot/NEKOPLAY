@@ -3,7 +3,6 @@ package cc.catsuki.nekoplay
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -219,7 +218,7 @@ private fun Modifier.fmWheel(dial: FmDialState): Modifier = composed {
  */
 @Composable internal fun BoxScope.FmDialOverlay(modes: List<FmMode>, dial: FmDialState) {
     PageLayer(dial.open) { dial.close() }
-    val vis by animateFloatAsState(if (dial.open) 1f else 0f, if (AnimStyle.off) tween(0) else tween(if (dial.open) 160 else 220), label = "fmDial")
+    val vis by animateFloatAsState(if (dial.open) 1f else 0f, Motion.timed(if (dial.open) 160 else 220), label = "fmDial")
     if (vis <= 0f || modes.isEmpty()) return
     val p = c
     val d = LocalDensity.current

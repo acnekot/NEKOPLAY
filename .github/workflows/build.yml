@@ -48,6 +48,7 @@ jobs:
       desktop_os: ${{ steps.calc.outputs.desktop_os }}
       has_desktop: ${{ steps.calc.outputs.has_desktop }}
       nightly: ${{ steps.nightly.outputs.tag }}
+      mac_late: ${{ steps.calc.outputs.mac_late }}
     steps:
       # 推到 main 时自动定 nightly 版本号：v<Version.kt>-nightly.<北京时间日期>.<当天第几个>
       - uses: actions/checkout@v5
@@ -69,11 +70,20 @@ jobs:
           INC_WIN: ${{ inputs.windows }}
           INC_MAC: ${{ inputs.macos }}
           INC_LINUX: ${{ inputs.linux }}
+          # 这次要发布的标签；只打包不发布、或者没填标签（按正式版发）时是空的
+          PUB_TAG: ${{ steps.nightly.outputs.tag || (github.ref_type == 'tag' && github.ref_name) || (inputs.release && inputs.tag) || '' }}
         run: |
           OS=()
           if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_WIN" = "true" ]; then OS+=('"windows-latest"'); fi
           # macOS 打两份：macos-latest 是 Apple 芯片（arm64），macos-15-intel 是 Intel（x64）
-          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_MAC" = "true" ]; then OS+=('"macos-latest"' '"macos-15-intel"'); fi
+          # Apple 芯片的机器常常排不到，等 15 分钟才放弃。发 nightly 不等它：其他包好了先发，发完由 mac-arm.yml 单独打、补进同一版。
+          # 正式版、只打包不发布时照旧一起打
+          late=false
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_MAC" = "true" ]; then
+            OS+=('"macos-15-intel"')
+            if [[ "$PUB_TAG" == *-nightly.* ]]; then late=true; else OS+=('"macos-latest"'); fi
+          fi
+          echo "mac_late=$late" >> "$GITHUB_OUTPUT"
           if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_LINUX" = "true" ]; then OS+=('"ubuntu-latest"'); fi
           if [ ${#OS[@]} -eq 0 ]; then
             echo "desktop_os=[]" >> "$GITHUB_OUTPUT"
@@ -129,143 +139,9 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(needs.plan.outputs.desktop_os) }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21, cache: gradle }
-
-      # 把播放内核 libmpv 放进 desktop/resources/<系统>/，安装包和免安装版都会带上
-      # 用 media-kit 固定版本的纯音频 libmpv（仅 ~15MB、无视频/LuaJIT/VapourSynth 组件、已有多年全球信誉），
-      # 避开 shinchiro 每日构建（~80MB、无信誉）频繁被 Windows 安全中心误报隔离的问题
-      - name: 准备 libmpv（Windows）
-        if: runner.os == 'Windows'
-        shell: bash
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          mkdir -p desktop/resources/windows mpvtmp
-          gh release download 2023-09-24 -R media-kit/libmpv-win32-audio-build --pattern "mpv-dev-x86_64-*.7z" -D mpvtmp
-          7z e mpvtmp/*.7z -omp libmpv-2.dll -r -y
-          cp mp/libmpv-2.dll desktop/resources/windows/
-      # 用 media-kit 编好的 libmpv（只含音频、通用二进制、最低 macOS 11）。
-      # 以前用 Homebrew 的，那些库要求和打包机一样新的系统（现在是 macOS 26），旧系统上加载失败
-      - name: 准备 libmpv（macOS）
-        if: runner.os == 'macOS'
-        shell: bash
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          mkdir -p desktop/resources/macos mpvtmp
-          gh release download v0.7.3 -R media-kit/libmpv-darwin-build --pattern "libmpv-libs_v0.7.3_macos-universal-audio-default.tar.gz" -D mpvtmp
-          tar xzf mpvtmp/*.tar.gz -C mpvtmp
-          cp mpvtmp/libmpv-libs_*/*.dylib desktop/resources/macos/
-          cd desktop/resources/macos
-          # 依赖都写成 @rpath/xxx.dylib：给每个库加上「自己所在目录」作为搜索路径
-          for f in *.dylib; do chmod u+w "$f"; install_name_tool -add_rpath @loader_path "$f" 2>/dev/null || true; done
-          codesign --force -s - ./*.dylib
-          for f in *.dylib; do vtool -show-build "$f" | grep -m1 minos; done
-      - name: 准备 libmpv（Linux）
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q libmpv-dev patchelf
-          D=desktop/resources/linux; mkdir -p $D
-          cp -L "$(ldconfig -p | awk '/libmpv\.so\.2 .*x86-64/{print $NF; exit}')" $D/libmpv.so.2
-          ldd $D/libmpv.so.2 | awk '/=> \//{print $3}' \
-            | grep -vE '/(libc|libm|libdl|libpthread|librt|libresolv|ld-linux[^/]*|libstdc\+\+|libgcc_s|libGL[^/]*|libEGL|libGLX|libGLdispatch|libX[^/]*|libxcb[^/]*|libwayland[^/]*|libdrm|libgbm|libasound|libpulse[^/]*|libsystemd|libdbus[^/]*|libudev|libz|libexpat|libffi|libselinux|libpcre2[^/]*)\.so' \
-            | xargs -I{} cp -L {} $D/
-          patchelf --set-rpath '$ORIGIN' $D/*.so*
-
-      - name: 编译原生 VST 宿主库（Windows / macOS / Linux）
-        shell: bash
-        run: chmod +x native/vst/build.sh && ./native/vst/build.sh
-
-      - name: 编译 Windows 系统媒体控制库
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./native/smtc/build.ps1 -Stage
-
-      - name: 打包免安装版
-        working-directory: desktop
-        shell: bash
-        run: chmod +x gradlew && ./gradlew createDistributable --no-daemon
-      - name: 压缩免安装版
-        shell: bash
-        run: |
-          mkdir -p out
-          cd desktop/build/compose/binaries/main/app
-          # macOS 文件名带上架构：Apple 芯片 arm64、Intel x64
-          name=NEKOPLAY-$RUNNER_OS
-          if [ "$RUNNER_OS" = "macOS" ]; then name=$name-$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]'); fi
-          if [ "$RUNNER_OS" = "Windows" ]; then 7z a ../../../../../../out/$name-portable.zip NEKOPLAY; else zip -qry ../../../../../../out/$name-portable.zip .; fi
-      - name: 确认 WiX 3（Windows）
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "C:\Program Files (x86)\WiX Toolset v3.14\bin\light.exe")) { choco install wixtoolset -y --no-progress }
-          echo "C:\Program Files (x86)\WiX Toolset v3.14\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - name: 打包安装包
-        working-directory: desktop
-        shell: bash
-        run: ./gradlew packageDistributionForCurrentOS --no-daemon
-      # 打出来的运行时和原生库必须是这台机器的架构（Intel 机 x86_64、Apple 芯片 arm64），防止混进另一种架构的包
-      - name: 核对 macOS 包的架构
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          want=$([ "$RUNNER_ARCH" = "X64" ] && echo x86_64 || echo arm64)
-          app=$(find desktop/build/compose/binaries/main/app -maxdepth 1 -name "*.app" | head -1)
-          jvm=$(find "$app/Contents/runtime" -name libjvm.dylib | head -1)
-          bad=0
-          libs=$(find "$app/Contents/app" -name "*.dylib")
-          [ -n "$jvm" ] && [ -n "$libs" ] || { echo "::error::没找到运行时或原生库"; exit 1; }
-          for f in $jvm $libs; do
-            a=$(lipo -archs "$f"); echo "$(basename "$f"): $a"
-            case " $a " in *" $want "*) ;; *) echo "::error::$f 不含 $want"; bad=1;; esac
-          done
-          exit $bad
-      - name: 出错时打印 jpackage 日志
-        if: failure()
-        shell: bash
-        run: find desktop/build/compose/logs -type f -exec sh -c 'echo "== $1"; cat "$1"' _ {} \; || true
-      # Microsoft Store 版：渠道标记改为 store 重新打免安装目录，再用 makeappx 打成 MSIX（不签名，上传后由微软签名）
-      - name: 打包 Microsoft Store 版 MSIX（Windows）
-        if: runner.os == 'Windows'
-        continue-on-error: true   # 商店包失败不影响直装版安装包发布
-        shell: bash
-        env:
-          NEKOPLAY_CHANNEL: store
-          MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
-          MSSTORE_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
-          MSSTORE_PUBLISHER_DISPLAY: ${{ vars.MSSTORE_PUBLISHER_DISPLAY }}
-        run: |
-          set -e
-          app=desktop/build/compose/binaries/main/app
-          rm -rf "$app"
-          (cd desktop && ./gradlew createDistributable --no-daemon)
-          pwsh -NoProfile -File desktop/msix/build-msix.ps1 -AppDir "$app/NEKOPLAY" -Out store/NEKOPLAY-store-x64.msix
-      - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
-        with: { name: store-msix, path: store/*.msix, if-no-files-found: warn }
-      - name: 收集安装包
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p out
-          find desktop/build/compose/binaries/main -maxdepth 2 -type f \( -name "*.msi" -o -name "*.exe" -o -name "*.dmg" -o -name "*.deb" \) -exec cp {} out/ \;
-          # dmg 改名成 NEKOPLAY-<版本>-arm64.dmg / NEKOPLAY-<版本>-x64.dmg，两份并列发布不会撞名；应用内更新按本机架构挑
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            arch=$(echo "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
-            for f in out/*.dmg; do
-              if [ -e "$f" ]; then mv "$f" "${f%.dmg}-$arch.dmg"; fi
-            done
-          fi
-          ls -l out
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: NEKOPLAY-${{ runner.os }}-${{ runner.arch }}
-          path: out/*
-          if-no-files-found: ignore
+    uses: ./.github/workflows/desktop.yml
+    with:
+      os: ${{ matrix.os }}
 
   # iOS 打包慢（macOS 机器常要排队），推到 main 的自动 nightly 不打；推 v 标签的正式版和手动勾选时才打
   ios:
@@ -279,6 +155,8 @@ jobs:
     if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.release || needs.plan.outputs.nightly != '') && (needs.android.result == 'success' || needs.desktop.result == 'success' || needs.ios.result == 'success') }}
     needs: [plan, android, ios, desktop]
     runs-on: ubuntu-latest
+    outputs:
+      tag: v${{ steps.ver.outputs.v }}
     steps:
       - uses: actions/checkout@v5
       - name: 版本号和这个版本的说明（从 CHANGELOG.md 取）
@@ -305,26 +183,15 @@ jobs:
         env:
           GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
-          FPR: 66F73825E5F5423038074ABE836EEEEEEEEEEEEE
+          MAC_LATE: ${{ needs.plan.outputs.mac_late }}
         run: |
-          if [ -z "$GPG_KEY" ]; then echo "::error::缺少 GPG_PRIVATE_KEY，拒绝发布未签名的安装包"; exit 1; fi
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
-          printf '%s\n' "$GPG_KEY" | gpg --batch --quiet --import
-          gpg --batch --list-secret-keys "$FPR" > /dev/null || { echo "::error::导入的钥匙不是 $FPR"; exit 1; }
-          cd dist
-          find . -maxdepth 1 -type f ! -name '*.asc' ! -name SHA256SUMS -printf '%f\n' | sort > ../files.txt
-          xargs -a ../files.txt sha256sum > SHA256SUMS
-          cat SHA256SUMS
-          for f in $(cat ../files.txt) SHA256SUMS; do
-            gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASS" --local-user "$FPR" --armor --detach-sign "$f"
-          done
-          gpg --batch --verify SHA256SUMS.asc SHA256SUMS
-          rm -rf "$GNUPGHOME"
+          .github/scripts/sign-dist.sh dist
           {
             echo; echo "---"; echo
-            echo "**校验**：安装包均由 OpenPGP 钥匙 \`${FPR}\` 签名（公钥：https://nekoplay.catsuki.cc/nekoplay.asc）。"
+            if [ "$MAC_LATE" = true ]; then echo "没看到 Apple 芯片 Mac 的包（arm64）时：它单独打包，排到机器后自动补进这一版。"; echo; fi
+            echo "**校验**：安装包均由 OpenPGP 钥匙 \`$(cat .github/scripts/signing-key.txt)\` 签名（公钥：https://nekoplay.catsuki.cc/nekoplay.asc）。"
             echo "下载 \`SHA256SUMS\` 与 \`SHA256SUMS.asc\` 后执行 \`gpg --verify SHA256SUMS.asc SHA256SUMS\`，再用 \`sha256sum -c SHA256SUMS --ignore-missing\` 核对安装包。"
-          } >> ../notes.md
+          } >> notes.md
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}
@@ -333,3 +200,17 @@ jobs:
           prerelease: ${{ contains(steps.ver.outputs.v, '-') }}
           body_path: notes.md
           files: dist/*
+
+  # nightly 发完再叫 Apple 芯片 Mac 的打包，用刚发的标签跑，打的就是同一个提交
+  mac-arm:
+    needs: [plan, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.plan.outputs.mac_late == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: 开始补 Apple 芯片 Mac 的包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh workflow run mac-arm.yml -R "$GITHUB_REPOSITORY" --ref "$TAG"

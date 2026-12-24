@@ -296,7 +296,7 @@ object SourceApi {
         val m = Plugins.provider("createPlaylist") ?: throw SourceError("当前插件不支持建歌单", ErrCode.UNSUPPORTED)
         return Plugins.wrap(m.id, m.call("createPlaylist", name, private))
     }
-    suspend fun deletePlaylist(id: String) { Plugins.callFor(id, "deletePlaylist", Plugins.raw(id)) }
+    suspend fun deletePlaylist(id: String) { Plugins.callFor(id, "deletePlaylist", Plugins.raw(id)); PlaylistTrash.forget(id) }
     /** 自建歌单的名称、封面、简介（编辑页用） */
     suspend fun playlistInfo(id: String): PlaylistInfo? {
         val o = Plugins.callFor(id, "playlistInfo", Plugins.raw(id)) as? JSONObject ?: return null
@@ -314,7 +314,10 @@ object SourceApi {
     }
     /** 往歌单加 / 删歌：op = add / del */
     suspend fun playlistTracks(pid: String, op: String, ids: List<String>) {
-        Plugins.callFor(pid, "editPlaylist", Plugins.raw(pid), op, JSONArray(ids.filter { Plugins.pidOf(it) == Plugins.pidOf(pid) }.map { Plugins.raw(it) }))
+        // 刚从这张歌单删掉、还没同步的歌又加回来：取消那次删除就行
+        val rest = if (op == "add") PlaylistTrash.beforeAdd(pid, ids) else ids
+        if (rest.isEmpty() && ids.isNotEmpty()) return
+        Plugins.callFor(pid, "editPlaylist", Plugins.raw(pid), op, JSONArray(rest.filter { Plugins.pidOf(it) == Plugins.pidOf(pid) }.map { Plugins.raw(it) }))
             ?: throw SourceError("这个歌单不支持修改", ErrCode.UNSUPPORTED)
     }
     suspend fun subscribePlaylist(id: String, sub: Boolean) { Plugins.callFor(id, "subscribePlaylist", Plugins.raw(id), sub) }

@@ -14,7 +14,9 @@ import androidx.compose.ui.unit.dp
     val nav = LocalNav.current
     val p = c
     var err by remember(t.id) { mutableStateOf<String?>(null) }
-    val wiki by produceState<SongWiki?>(null, t.id) {
+    var tries by remember(t.id) { mutableIntStateOf(0) }
+    val wiki by produceState<SongWiki?>(null, t.id, tries) {
+        err = null
         try { value = SourceApi.songWiki(t.id) ?: SongWiki(emptyList(), null) } catch (e: Exception) { err = e.message ?: "未知错误" }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
@@ -36,9 +38,9 @@ import androidx.compose.ui.unit.dp
         }
         val w = wiki
         when {
-            err != null -> item { T(tr("加载失败：") + err, 13, p.bad, lines = 4, modifier = Modifier.padding(vertical = 28.dp)) }
+            err != null -> item { LoadFail(err, Modifier.padding(vertical = 28.dp)) { tries++ } }
             w == null -> item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
-            w.entries.isEmpty() -> item { T(tr("这首歌还没有百科信息"), 13, p.s, modifier = Modifier.padding(vertical = 28.dp)) }
+            w.entries.isEmpty() -> item { StatusText("EMPTY", Modifier.padding(vertical = 28.dp)) }
             // key 带序号：插件给了同名的两项（比如两个「标签」）也不会让列表崩掉
             else -> itemsIndexed(w.entries, key = { i, e -> rowKey(i, e.title) }) { _, e ->
                 Column(Modifier.fillMaxWidth().cascadeEnter().bottomLine().padding(vertical = 12.dp)) {

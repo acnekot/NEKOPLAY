@@ -1,7 +1,6 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -64,7 +63,7 @@ internal fun spSungLines(lines: List<LyricLine>?) = lines.orEmpty().filter { it.
         if (l.isEmpty()) return@Box
         val i by index
         val text = l.getOrNull(i.coerceAtLeast(0))?.text?.takeIf { it.isNotBlank() } ?: "♪"
-        Crossfade(text, animationSpec = tween(260), label = "spLine") { s ->
+        Crossfade(text, animationSpec = Motion.standard(), label = "spLine") { s ->
             Row(Modifier.press { nav.lyrics = true }, verticalAlignment = Alignment.CenterVertically) {
                 T(s, 15, c.k, 700)
             }
@@ -127,9 +126,8 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
     val p = c
     Row(Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         val m = st.mode
-        val modeIcon = when (m) { Mode.SHUFFLE -> NIcons.modeShuffle; Mode.LOOP_ONE -> NIcons.modeOne; Mode.HEARTBEAT -> NIcons.modeHeart; else -> NIcons.modeShuffle }
         val lit = m != Mode.LOOP_ALL
-        SpIcon(modeIcon, 24, if (lit) sp.accent else p.s, dot = lit) {
+        SpIcon(m.icon(), 24, if (lit) sp.accent else p.s, dot = lit) {
             val n = when (m) { Mode.LOOP_ALL -> Mode.SHUFFLE; Mode.SHUFFLE -> Mode.LOOP_ONE; else -> Mode.LOOP_ALL }
             Ctl.setMode(n); nav.toast = tr(n.label())
         }
@@ -140,7 +138,7 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
     }
 }
 
-/** 最下面一行：左边播放设备，右边分享、播放队列；长按分享打开评论，宽屏位置够，评论单独放一个 */
+/** 最下面一行：左边播放设备，右边评论、分享、播放队列 */
 @Composable internal fun SpActions(t: Track) {
     val nav = LocalNav.current
     val p = c
@@ -150,8 +148,8 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
             NIcon(DEVICE_ICON, 22.dp, if (active != null || AudioOut.route.airplay) LocalSp.current.accent else p.k)
         }
         Spacer(Modifier.weight(1f))
-        if (Screen.wide) Box(Modifier.size(44.dp).press(.9f, true) { nav.comments = if (nav.comments != null) null else t }, contentAlignment = Alignment.Center) { NIcon(NIcons.comment, 21.dp, p.k) }
-        Box(Modifier.size(44.dp).press(.9f, true, onLong = { nav.comments = t }) { SpPanel.share = true }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
+        Box(Modifier.size(44.dp).press(.9f, true) { nav.comments = if (Screen.wide && nav.comments != null) null else t }, contentAlignment = Alignment.Center) { NIcon(NIcons.comment, 22.dp, p.k) }
+        Box(Modifier.size(44.dp).press(.9f, true) { SpPanel.share = true }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
         Box(Modifier.size(44.dp).press(.9f, true) { if (Screen.wide) nav.queue = true else SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }
     }
 }

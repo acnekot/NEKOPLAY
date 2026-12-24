@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
  * 撤销就把那首切回来。控制别的设备时没法撤销，直接走 [Ctl.fmTrash]。
  */
 object FmTrash {
-    const val WINDOW_MS = 5_000L
+    const val WINDOW_MS = Undo.WINDOW_MS
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
 
@@ -30,6 +30,9 @@ object FmTrash {
             if (pending.value?.id == t.id) commit()
         }
     }
+
+    /** 不喜欢正在放的这首（播放页、迷你播放条、电脑底栏的按钮） */
+    fun trashCurrent() { Now.state.value.current?.let { trash(it) } }
 
     /** 撤销：不发给音源，切回那首 */
     fun undo() {

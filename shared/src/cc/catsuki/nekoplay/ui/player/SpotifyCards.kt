@@ -131,9 +131,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
     var on by remember(id, followed) { mutableStateOf(followed) }
     Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, p.s, RoundedCornerShape(16.dp)).press(.95f, true) {
         val n = !on; on = n
-        Store.run {
-            try { SourceApi.followArtist(id, n); nav.toast = tr(if (n) "已关注" else "已取消关注") } catch (e: Exception) { on = !n; nav.toast = tr("操作失败") + "：${e.message}" }
-        }
+        toggleWithUndo(nav, "关注", "", n, onFail = { on = !on }, onUndo = { on = true }) { SourceApi.followArtist(id, it) }
     }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T(tr(if (on) "已关注" else "关注"), 13, p.k, 700) }
 }
 
@@ -170,10 +168,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
             Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(t.title, 15, p.k, 700); T(t.artist, 13, p.s)
             }
-            val lines by rememberLyricLines(t.id)
-            if (lines?.any { it.tr != null } == true) Box(Modifier.size(44.dp).press(.9f, true) { toggleTr() }, contentAlignment = Alignment.Center) {
-                NIcon(NIcons.globe, 20.dp, if (showTr) p.k else p.s)
-            } else Spacer(Modifier.width(44.dp))
+            if (hasLyricTr(t.id)) LyricTrBtn(showTr, toggleTr) else Spacer(Modifier.width(44.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
         // 歌词页自动隐藏控件：进度条和播放键往下收、淡出，歌词区跟着变高

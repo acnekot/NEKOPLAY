@@ -80,7 +80,8 @@ object PlayerLayout {
         l[i] = l[j]; l[j] = k
         put(isPc, get(isPc) + (s to l))
     }
-    fun reset(isPc: Boolean) = put(isPc, if (isPc) PC_DEF else PHONE_DEF)
+    /** 恢复默认；返回的函数用来放回原来的布局 */
+    fun reset(isPc: Boolean): () -> Unit { val old = get(isPc); put(isPc, if (isPc) PC_DEF else PHONE_DEF); return { put(isPc, old) } }
 
     private fun enc(m: Map<String, List<String>>) = m.entries.joinToString(";") { "${it.key}=${it.value.joinToString(",")}" }
     private fun dec(s: String?): Map<String, List<String>>? = s?.takeIf { it.isNotBlank() }?.split(";")?.mapNotNull {
@@ -126,7 +127,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                 }
             }
         }
-        "tr" -> TextBtn("译", x.showTr) { x.toggleTr() }
+        "tr" -> if (hasLyricTr(t.id)) LyricTrBtn(x.showTr, x.toggleTr)
         "desk" -> { val toggle = rememberDeskToggle(nav); TextBtn("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
         "mode" -> Box(Modifier.size(44.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }, contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedContent(x.st.mode, transitionSpec = {
@@ -171,14 +172,17 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
     }
 }
 
+/** 现在要画的按钮：没译文时不画译文开关，也不留它那份间距 */
+@Composable private fun List<String>.shown(x: BtnCtx): List<String> = if ("tr" in this && !hasLyricTr(x.t.id)) this - "tr" else this
+
 /** 一个槽位横排 */
 @Composable fun SlotRow(isPc: Boolean, slot: String, x: BtnCtx, gap: Dp = 6.dp) {
-    val ks = PlayerLayout.keys(isPc, slot)
+    val ks = PlayerLayout.keys(isPc, slot).shown(x)
     ks.forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.width(gap)); PBtn(k, x) }
 }
 /** 几个按钮竖排 */
 @Composable internal fun BtnCol(ks: List<String>, x: BtnCtx, gap: Dp) =
-    ks.forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.height(gap)); PBtn(k, x) }
+    ks.shown(x).forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.height(gap)); PBtn(k, x) }
 
 // ======================= 设置 → 播放页布局 =======================
 @Composable fun PlayerLayoutPage() {
@@ -219,7 +223,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                 }
             }
         }
-        item { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, p.bad) { PlayerLayout.reset(isPc); nav.toast = "已恢复默认" } } }
+        item { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, p.bad) { Undo.offer("已恢复默认布局", undo = PlayerLayout.reset(isPc)) } } }
     }
 }
 
@@ -291,7 +295,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fmDockItems(nav: Nav)
         }
     }
     item(key = "fm-note") { T(tr("「喜欢」放进底栏后，歌名右边的喜欢键就不显示了"), 13, c.s, modifier = Modifier.padding(top = 14.dp)) }
-    item(key = "fm-reset") { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, c.bad) { FmDockLayout.reset(); nav.toast = "已恢复默认" } } }
+    item(key = "fm-reset") { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, c.bad) { Undo.offer("已恢复默认布局", undo = FmDockLayout.reset()) } } }
 }
 
 @Composable private fun FmDockRow(k: String, actions: @Composable RowScope.() -> Unit) {

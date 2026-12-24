@@ -45,6 +45,21 @@ internal class PlayerMotion(private val scope: CoroutineScope, open: Boolean, va
         if (interactive) settle(0f, Motion.hero())
     }
 
+    /** 滑到底边外面，走完或被叫停才返回；之后不再跟手，直到 [reset] */
+    suspend fun slideOut() {
+        interactive = false
+        settle(1f, Motion.standard())
+        settling?.join()
+    }
+
+    /** 立刻回到原位 */
+    fun reset() {
+        settling?.cancel()
+        settling = null
+        offset = 0f
+        interactive = true
+    }
+
     private fun settle(target: Float, spec: FiniteAnimationSpec<Float>) {
         settling?.cancel()
         if (offset == target) return

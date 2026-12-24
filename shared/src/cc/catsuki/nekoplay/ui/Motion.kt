@@ -189,12 +189,16 @@ object AnimStyle {
         if (switchCustom) style = 4
         if (persist) save()
     }
-    fun reset() {
+    /** 恢复默认；返回的函数用来放回原来调的 */
+    fun reset(): () -> Unit {
+        val old = exportJson()
+        val slide = MotionEffects.playerSlide
         style = 0; Anim.set(1)
         x1 = 0.22f; y1 = 1f; x2 = 0.36f; y2 = 1f
         springDamping = 0.85f; springStiffness = 400f
         quickBaseMs = 120; standardBaseMs = 240; pageBaseMs = 320; crossfadeBaseMs = 400
         save(); MotionEffects.reset()
+        return { MotionEffects.playerSlide = slide; importJson(old) }
     }
     fun exportJson(): String = JSONObject()
         .put("format", "nekoplay-motion-v2")
@@ -250,6 +254,8 @@ object Motion {
     fun <T> crossfade(): FiniteAnimationSpec<T> =
         if (AnimStyle.off) snap()
         else AnimStyle.pluginProfile?.crossfade?.spec() ?: tween(crossfadeMs, easing = AnimStyle.activeEasing)
+    /** 上面几档都不合适的时长（背景慢慢换色、旧页面飞快淡出）：[ms] 按「标准」速度写，照样跟着动效速度和「关闭」走 */
+    fun <T> timed(ms: Int): FiniteAnimationSpec<T> = if (AnimStyle.off) snap() else tween((ms / Anim.f).toInt().coerceAtLeast(1))
     fun <T> hero(): FiniteAnimationSpec<T> =
         if (AnimStyle.off) snap()
         else AnimStyle.pluginProfile?.hero?.spec()

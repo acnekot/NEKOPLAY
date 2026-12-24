@@ -79,7 +79,7 @@ class PlayerSheetTest {
         val seen = mutableListOf<Float>()
         fun move(dy: Float) { off = (off + dy).coerceAtLeast(0f); seen += off }
         val s = ImageComposeScene(400, 800, Density(1f)) {
-            Box(Modifier.fillMaxSize().pullToClose(true, ::move) { }.graphicsLayer { translationY = off })
+            Box(Modifier.fillMaxSize().pullToClose(true, ::move, { }).graphicsLayer { translationY = off })
         }
         try {
             s.pump(0, 16)

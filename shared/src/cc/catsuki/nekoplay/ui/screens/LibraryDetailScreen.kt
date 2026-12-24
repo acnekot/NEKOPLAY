@@ -130,7 +130,7 @@ import kotlin.math.roundToInt
             fun openAl(al: Album) { SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic)) }
             fun longAl(al: Album) {
                 nav.sheet = SheetSpec(al.name, al.artist, listOf(SheetItem("取消收藏", danger = true) {
-                    Store.run { try { SourceApi.subAlbum(al.id, false); nav.toast = "已取消收藏"; Store.refreshPlaylists() } catch (e: Exception) { nav.toast = "操作失败：${e.message}" } }
+                    toggleWithUndo(nav, "收藏", al.name, false, onFail = {}) { on -> SourceApi.subAlbum(al.id, on); Store.refreshPlaylists() }
                 }))
             }
             item {
@@ -143,7 +143,7 @@ import kotlin.math.roundToInt
                                 Plat.prefs("ui").edit().putInt("lib_album_style", if (albumCard) 0 else 1).apply()
                             }
                             if (albumCard || albums.size > 5) {
-                                LinkBtn(if (albumAll) "收起" else "显示全部", 12) { albumAll = !albumAll }
+                                LinkBtn(if (albumAll) "收起" else "全部", 12) { albumAll = !albumAll }
                             }
                         }
                     }
@@ -196,8 +196,7 @@ import kotlin.math.roundToInt
         // 没有任何插件：本体只剩本地功能
         if (main == null) item {
             Column(Modifier.padding(vertical = 24.dp)) {
-                T("NO SOURCE", 12, c.s, mono = true, ls = .06f); Spacer(Modifier.height(6.dp))
-                T("还没有在线音源插件：到 设置 → 插件 导入脚本后，这里会出现它的歌单", 13, c.s, lines = 3, lh = 1.4f)
+                EmptyNote("NO SOURCE", "到 设置 → 插件 导入音源脚本后，这里会出现它的歌单")
                 Spacer(Modifier.height(12.dp)); ActionRow { PrimaryBar("管理插件", NIcons.chevronRight, Modifier.weight(1f)) { nav.push(Page.PluginMgr) } }
             }
         }
@@ -232,7 +231,9 @@ import kotlin.math.roundToInt
     val canEdit = remember(p.kind, p.id, ownPl, localPl != null) { PlaylistEdit.canEdit(p.kind, p.id) }
     var editing by remember(p.id) { mutableStateOf(false) }
     LaunchedEffect(p.id) { if (PlaylistEdit.pending == p.id) { PlaylistEdit.pending = null; if (PlaylistEdit.canEdit(p.kind, p.id)) editing = true } }
-    val tracks by produceState<List<Track>?>(null, p, ver) {
+    var tries by remember(p.id) { mutableIntStateOf(0) }
+    val tracks by produceState<List<Track>?>(null, p, ver, tries) {
+        err = null
         when (p.kind) {
             "daily" -> Store.daily.collect { value = it }
             "recent" -> value = emptyList()
@@ -347,10 +348,11 @@ import kotlin.math.roundToInt
                     TrackFilterBar(fq, hitIdx?.size ?: list.size, list.size, p.searchPlaceholder(), onGlobalSearch = { nav.push(Page.Search) }) { nav.pageFilterQuery = it }
                 }
                 Spacer(Modifier.height(12.dp)); Rule()
-                if (err != null) T("加载失败：$err", 13, c.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(vertical = 28.dp))
-                else if (!isRecent && tracks == null) T("LOADING", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
-                else if (list.isEmpty()) T("NO TRACKS", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
-                else if (hitIdx?.isEmpty() == true) T("NO MATCH", 13, c.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 28.dp))
+                val gap = Modifier.padding(vertical = 28.dp)
+                if (err != null) LoadFail(err, gap) { tries++ }
+                else if (!isRecent && tracks == null) StatusText("LOADING", gap)
+                else if (list.isEmpty()) StatusText("NO TRACKS", gap)
+                else if (hitIdx?.isEmpty() == true) StatusText("NO MATCH", gap)
             }
         }
         if (isRecent) {

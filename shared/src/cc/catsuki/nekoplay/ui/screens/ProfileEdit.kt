@@ -105,6 +105,13 @@ internal var profileEditStartField: String? = null
 
 private enum class PField(val title: String) { NAME("昵称"), GENDER("性别"), BIRTHDAY("生日"), REGION("地区"), SIGN("简介") }
 
+/** 打开「地区」时滚轮停着的省和市：没填过的停在第一个，那不算改过 */
+private fun shownRegion(cur: ProfileInfo, all: List<Region>?): Pair<Int, Int> {
+    if (cur.province != 0) return cur.province to cur.city
+    val first = all?.firstOrNull() ?: return 0 to 0
+    return first.code to (first.cities.firstOrNull()?.code ?: 0)
+}
+
 /** 主页 / 歌单页上的「编辑资料」按钮 */
 @Composable
 internal fun ProfileEditBtn(onClick: () -> Unit) = OutlineBtn("编辑资料", Btn.M, onClick = onClick)
@@ -246,11 +253,31 @@ internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () 
         }
     }
 
-    PageLayer(ownBar = true) { if (editing != null) editing = null else onClose() }
+    /** 正在改的这一项和存着的不一样了没有（性别点了就提交，不算） */
+    fun dirty(): Boolean {
+        val cur = info ?: return false
+        return when (editing) {
+            PField.NAME -> draft.trim() != cur.name
+            PField.SIGN -> draft.trim() != cur.signature.trim()
+            PField.BIRTHDAY -> Triple(yy, mm, dd) != Triple(y0, m0, d0)
+            PField.REGION -> rc != 0 && (rp to rc) != shownRegion(cur, regions)
+            else -> false
+        }
+    }
+    // 改到一半往回走，先问要不要保存；保存中按返回等它存完
+    fun leave() {
+        when {
+            editing == null -> onClose()
+            busy -> return
+            dirty() -> askSave(nav, save = { save() }, discard = { editing = null })
+            else -> editing = null
+        }
+    }
+    PageLayer(ownBar = true) { leave() }
     Column(Modifier.fillMaxSize().background(p.page).imePadding()) {
         val ed = editing
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).press(.92f, true) { if (ed != null) editing = null else onClose() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
+            Box(Modifier.size(44.dp).press(.92f) { leave() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
             Spacer(Modifier.width(4.dp))
             T(tr(ed?.title ?: "编辑资料"), 17, w = 800, modifier = Modifier.weight(1f))
             if (ed != null && ed != PField.GENDER) {
@@ -372,7 +399,7 @@ private fun InfoRow(label: String, onClick: (() -> Unit)?, onCopy: (() -> Unit)?
     val p = c
     val tap = onClick ?: onCopy
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (tap != null) Modifier.press(.98f, true, onClick = tap) else Modifier)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (tap != null) Modifier.press(.98f, onClick = tap) else Modifier)
             .bottomLine().padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
