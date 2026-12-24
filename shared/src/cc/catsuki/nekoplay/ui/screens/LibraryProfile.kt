@@ -101,7 +101,7 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
                 AsyncImage(img(u, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 val page = p.page
                 val stops = if (style == 0) {
-                    arrayOf(0f to page.copy(alpha = .08f), .32f to page.copy(alpha = .45f), .62f to page.copy(alpha = .9f), 1f to page)
+                    arrayOf(0f to page.copy(alpha = .1f), .28f to page.copy(alpha = .62f), .55f to page.copy(alpha = .92f), 1f to page)
                 } else {
                     arrayOf(0f to page.copy(alpha = 0f), .55f to page.copy(alpha = .15f), 1f to page)
                 }
