@@ -79,7 +79,8 @@ class QueueUiTest {
     @Composable private fun Stage(body: @Composable () -> Unit) {
         CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
             Box(Modifier.fillMaxSize().background(Dark.page)) {
-                body()
+                // Spotify 的面板自己带 zIndex，在应用里也是包在播放页那一层里
+                Box(Modifier.fillMaxSize()) { body() }
                 ActionSheet()
                 UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp, start = 18.dp, end = 18.dp))
             }
@@ -107,7 +108,7 @@ class QueueUiTest {
         val first = if (k == Kind.SPOTIFY) 0 else 1
         handles()[first].performTouchInput {
             down(center)
-            repeat(20) { moveBy(Offset(0f, 8f)) }
+            repeat(22) { moveBy(Offset(0f, 8f)) }
             up()
         }
         mainClock.advanceTimeBy(600); waitForIdle()
@@ -152,10 +153,11 @@ class QueueUiTest {
     /** 拖到底边停住：列表自己往下滚，歌跟着走到很后面 */
     @Test fun scrollsByItselfNearTheEdge() = every(songs(60), 0) { k ->
         val first = if (k == Kind.SPOTIFY) 0 else 1
+        mainClock.autoAdvance = false // 拖着的时候每帧都在算要不要滚，等不到空闲
         handles()[first].performTouchInput { down(center); moveBy(Offset(0f, 40f)); moveBy(Offset(0f, 3000f)) }
         mainClock.advanceTimeBy(2_500)
         handles()[0].performTouchInput { up() }
-        mainClock.advanceTimeBy(600); waitForIdle()
+        mainClock.advanceTimeBy(600); mainClock.autoAdvance = true; waitForIdle()
         val at = titles().indexOf("雨后的街角")
         assertTrue(at > 20, "${k.label}：2.5 秒只到第 $at 首")
         assertEquals(songs(60).map { it.id }.toSet(), Engine.state.value.queue.map { it.id }.toSet())
