@@ -111,7 +111,7 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
                 }
                 Spacer(Modifier.width(14.dp))
                 val prevSb = rememberSkinButton("btn.prev", "transport", defaultBg = Color.Transparent, defaultFg = if (ScrubController.dir < 0) p.p else p.k)
-                Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null) { if (st.fm) Ctl.fmTrash() else Ctl.prev() }.then(prevSb.modifier),
+                Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null) { if (st.fm) FmTrash.trashCurrent() else Ctl.prev() }.then(prevSb.modifier),
                     contentAlignment = Alignment.Center) { NIcon(prevSb.iconSpec ?: if (st.fm) NIcons.trash else NIcons.prev, prevSb.iconSizeDp?.dp ?: 18.dp, prevSb.fg) }
                 Spacer(Modifier.width(14.dp))
                 val playSb = rememberSkinButton("btn.play", "primary", active = st.playing, defaultBg = p.p, defaultFg = Color.White)

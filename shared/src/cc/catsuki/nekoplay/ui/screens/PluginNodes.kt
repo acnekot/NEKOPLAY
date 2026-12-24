@@ -164,7 +164,7 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
             val cur by Now.state.collectAsState()
             Column(Modifier.fillMaxWidth()) {
                 list.forEachIndexed { i, t ->
-                    TrackRow(t, cur.current?.id == t.id, onLong = { trackActions(nav, t) }) {
+                    TrackRow(t, cur.current?.id == t.id, onLong = { trackActions(nav, t) }, tapToggles = act == null) {
                         if (act != null) dispatch(act, withValue(payload, i)) else Ctl.playList(list, i)
                     }
                 }

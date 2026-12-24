@@ -305,6 +305,13 @@ object Ctl {
         val st = Engine.state.value
         QueueHistory.record(src ?: QueueSrc.fromPage(QueueHistory.nav?.stack?.lastOrNull()), st.queue, st.index, prev, gen = st.queueGen)
     }
+    /** 点了队列里的第 [i] 首：正在放的就是它时暂停 / 继续，不从头放 */
+    fun tapAt(i: Int) { val s = Now.state.value; if (i == s.index && s.current != null) toggle() else playAt(i) }
+    /** 点了列表里的一首：正在放的就是它时暂停 / 继续，队列不换；别的歌照常整队替换 */
+    fun tapList(list: List<Track>, i: Int, src: QueueSrc? = null) {
+        val cur = Now.state.value.current
+        if (cur != null && list.getOrNull(i)?.id == cur.id) toggle() else playList(list, i, src = src)
+    }
     fun startFm(onError: (String) -> Unit = {}) = route({ Engine.startFm(onError) }) { null }
     fun fmTrash() = route({ Engine.fmTrash() }) { null }
     /** 换了电台模式：当前这首接着放，后面排着的换成新模式的歌（控制别的设备时那边自己的 FM 不动） */

@@ -35,7 +35,9 @@ import kotlinx.coroutines.launch
     t: Track, current: Boolean, label: String? = null, onLong: (() -> Unit)? = null,
     scrollState: androidx.compose.foundation.lazy.LazyListState? = null,
     /** 序号（从 1 数）；只有歌单 / 专辑这类有顺序的列表传，并且 设置 → 布局 → 歌单显示序号 开着才显示 */
-    num: Int? = null, numDigits: Int = 2, onClick: () -> Unit,
+    num: Int? = null, numDigits: Int = 2,
+    /** 点的是正在放的这首时暂停 / 继续，不从头放；点了另有用处的列表传 false */
+    tapToggles: Boolean = true, onClick: () -> Unit,
 ) {
     val p = c
     val fg = if (current) p.p else p.k
@@ -75,7 +77,7 @@ import kotlinx.coroutines.launch
                 }
             }
         } else Modifier)
-        .press(onLong = onLong, onClick = onClick)
+        .press(onLong = onLong) { if (tapToggles && current && Now.state.value.current?.id == t.id) Ctl.toggle() else onClick() }
         .drawBehind {
             val ext = 10.dp.toPx()
             val ca = curAnim?.value ?: 0f

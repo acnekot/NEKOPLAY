@@ -170,10 +170,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
             Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(t.title, 15, p.k, 700); T(t.artist, 13, p.s)
             }
-            val lines by rememberLyricLines(t.id)
-            if (lines?.any { it.tr != null } == true) Box(Modifier.size(44.dp).press(.9f, true) { toggleTr() }, contentAlignment = Alignment.Center) {
-                NIcon(NIcons.globe, 20.dp, if (showTr) p.k else p.s)
-            } else Spacer(Modifier.width(44.dp))
+            if (hasLyricTr(t.id)) LyricTrBtn(showTr, toggleTr) else Spacer(Modifier.width(44.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
         // 歌词页自动隐藏控件：进度条和播放键往下收、淡出，歌词区跟着变高

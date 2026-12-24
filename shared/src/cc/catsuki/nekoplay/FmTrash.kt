@@ -31,6 +31,9 @@ object FmTrash {
         }
     }
 
+    /** 不喜欢正在放的这首（播放页、迷你播放条、电脑底栏的按钮） */
+    fun trashCurrent() { Now.state.value.current?.let { trash(it) } }
+
     /** 撤销：不发给音源，切回那首 */
     fun undo() {
         val t = pending.value ?: return

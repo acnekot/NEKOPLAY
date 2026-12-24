@@ -319,6 +319,7 @@ object Boot {
             UpdateDialog(wide)
             LaunchedEffect(Unit) { if (CrossResume.configured) CrossResume.syncNow() }
             cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
+            FmUndoHost(wide, chrome != null)
             ToastHost(Modifier.align(Alignment.BottomCenter), hasTrack)
             PerfOverlay(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 6.dp, bottom = 140.dp))
             if (showSplash) MobileLaunchCover(splashReveal) { showSplash = false }
