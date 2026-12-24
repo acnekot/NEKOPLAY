@@ -130,7 +130,7 @@ import kotlin.math.roundToInt
             fun openAl(al: Album) { SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic)) }
             fun longAl(al: Album) {
                 nav.sheet = SheetSpec(al.name, al.artist, listOf(SheetItem("取消收藏", danger = true) {
-                    Store.run { try { SourceApi.subAlbum(al.id, false); nav.toast = "已取消收藏"; Store.refreshPlaylists() } catch (e: Exception) { nav.toast = "操作失败：${e.message}" } }
+                    toggleWithUndo(nav, "收藏", al.name, false, onFail = {}) { on -> SourceApi.subAlbum(al.id, on); Store.refreshPlaylists() }
                 }))
             }
             item {

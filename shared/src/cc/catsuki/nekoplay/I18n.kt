@@ -88,6 +88,7 @@ object I18n {
 
     private val rxTracksDur = Regex("""^(\d+)\s*首\s*·\s*(.+)$""")
     private val rxTracks = Regex("""^(\d+)\s*首$""")
+    private val rxRemoved = Regex("""^已从歌单删除 (\d+) 首$""")
     private val rxPlaylists = Regex("""^(\d+)\s*个歌单$""")
     private val rxCount = Regex("""^(\d+)\s*个$""")
     private val rxAlbums = Regex("""^(\d+)\s*张$""")
@@ -127,6 +128,10 @@ object I18n {
         rxTracks.matchEntire(s)?.let { m ->
             val n = m.groupValues[1]
             return when (lang) { EN -> "$n tracks"; JA -> "$n 曲"; else -> "$n 首" }
+        }
+        rxRemoved.matchEntire(s)?.let { m ->
+            val n = m.groupValues[1]
+            return when (lang) { EN -> "Removed $n tracks"; JA -> "$n 曲を削除しました"; else -> "已從歌單刪除 $n 首" }
         }
         rxPlaylists.matchEntire(s)?.let { m ->
             val n = m.groupValues[1]

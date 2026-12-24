@@ -49,6 +49,13 @@ object MixSet {
         MixPlanner.savePairs(m)
     }
 
+    /** 记下整单现在的逐段设置；调用返回的函数就放回去（整单套用、还原默认之后撤销用） */
+    fun snapshot(q: List<Track>): () -> Unit {
+        val m = LinkedHashMap<Pair<String, String>, MixPair?>()
+        for (i in 0 until q.size - 1) m[q[i].id to q[i + 1].id] = MixPlanner.pair(q[i].id, q[i + 1].id)
+        return { MixPlanner.savePairs(m) }
+    }
+
     /** 清掉整单的逐段设置，全部回到默认 */
     fun resetAll(q: List<Track>) {
         val m = LinkedHashMap<Pair<String, String>, MixPair?>()

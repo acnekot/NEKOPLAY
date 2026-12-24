@@ -110,6 +110,18 @@ object LocalLib {
         }
         save()
     }
+    /** 撤销删歌：把 [trackIds] 放回 [before]（删之前的曲目）里原来的位置；期间加的歌、排的序都留着 */
+    fun putBack(id: String, before: List<Track>, trackIds: Set<String>) {
+        fun merge(cur: List<Track>): List<Track> {
+            val have = cur.mapTo(HashSet()) { it.id }
+            val out = cur.toMutableList()
+            before.forEachIndexed { i, t -> if (t.id in trackIds && have.add(t.id)) out.add(i.coerceAtMost(out.size), t) }
+            return out
+        }
+        if (id == "llike") liked.value = merge(liked.value)
+        else lists.value = lists.value.map { l -> if (l.id != id) l else l.copy(tracks = merge(l.tracks)) }
+        save()
+    }
     fun reorder(id: String, trackIds: List<String>) {
         fun arrange(src: List<Track>): List<Track> {
             val byId = src.associateBy { it.id }

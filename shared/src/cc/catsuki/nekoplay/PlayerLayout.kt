@@ -80,7 +80,8 @@ object PlayerLayout {
         l[i] = l[j]; l[j] = k
         put(isPc, get(isPc) + (s to l))
     }
-    fun reset(isPc: Boolean) = put(isPc, if (isPc) PC_DEF else PHONE_DEF)
+    /** 恢复默认；返回的函数用来放回原来的布局 */
+    fun reset(isPc: Boolean): () -> Unit { val old = get(isPc); put(isPc, if (isPc) PC_DEF else PHONE_DEF); return { put(isPc, old) } }
 
     private fun enc(m: Map<String, List<String>>) = m.entries.joinToString(";") { "${it.key}=${it.value.joinToString(",")}" }
     private fun dec(s: String?): Map<String, List<String>>? = s?.takeIf { it.isNotBlank() }?.split(";")?.mapNotNull {
@@ -221,7 +222,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                 }
             }
         }
-        item { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, p.bad) { PlayerLayout.reset(isPc); nav.toast = "已恢复默认" } } }
+        item { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, p.bad) { Undo.offer("已恢复默认布局", undo = PlayerLayout.reset(isPc)) } } }
     }
 }
 
@@ -293,7 +294,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fmDockItems(nav: Nav)
         }
     }
     item(key = "fm-note") { T(tr("「喜欢」放进底栏后，歌名右边的喜欢键就不显示了"), 13, c.s, modifier = Modifier.padding(top = 14.dp)) }
-    item(key = "fm-reset") { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, c.bad) { FmDockLayout.reset(); nav.toast = "已恢复默认" } } }
+    item(key = "fm-reset") { Box(Modifier.padding(top = 22.dp)) { LinkBtn("恢复默认布局", 14, c.bad) { Undo.offer("已恢复默认布局", undo = FmDockLayout.reset()) } } }
 }
 
 @Composable private fun FmDockRow(k: String, actions: @Composable RowScope.() -> Unit) {

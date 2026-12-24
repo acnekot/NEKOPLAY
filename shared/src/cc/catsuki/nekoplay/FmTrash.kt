@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
  * 撤销就把那首切回来。控制别的设备时没法撤销，直接走 [Ctl.fmTrash]。
  */
 object FmTrash {
-    const val WINDOW_MS = 5_000L
+    const val WINDOW_MS = Undo.WINDOW_MS
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
 

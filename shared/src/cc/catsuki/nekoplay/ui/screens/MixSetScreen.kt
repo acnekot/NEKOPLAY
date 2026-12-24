@@ -85,11 +85,12 @@ import kotlin.math.roundToInt
                     TagRow("APPLY TO ALL", 0.dp); Spacer(Modifier.height(10.dp))
                     val presets = MixPreset.entries.filter { it != MixPreset.CUSTOM }
                     ChipRow(listOf("还原默认") + presets.map { it.label }, -1) { k ->
-                        if (k == 0) { MixSet.resetAll(q); nav.toast = tr("整个歌单都回到默认过渡") }
+                        val back = MixSet.snapshot(q)
+                        if (k == 0) { MixSet.resetAll(q); Undo.offer("整个歌单都回到默认过渡", undo = back) }
                         else {
                             val pr = presets[k - 1]
                             MixSet.applyAll(q, if (pr == MixPreset.AUTO) MixStyle(bars = MixPlanner.style.bars) else MixStyle.of(pr))
-                            nav.toast = tr("整个歌单都用「%s」过渡").replace("%s", trKnown(pr.label))
+                            Undo.offer(tr("整个歌单都用「%s」过渡").replace("%s", trKnown(pr.label)), undo = back)
                         }
                     }
                 }

@@ -323,6 +323,7 @@ object Boot {
             UpdateDialog(wide)
             LaunchedEffect(Unit) { if (CrossResume.configured) CrossResume.syncNow() }
             cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
+            UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 150.dp else 90.dp, start = 18.dp, end = 18.dp).navigationBarsPadding())
             ToastHost(Modifier.align(Alignment.BottomCenter), hasTrack)
             PerfOverlay(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 6.dp, bottom = 140.dp))
             if (showSplash) MobileLaunchCover(splashReveal) { showSplash = false }
@@ -334,7 +335,10 @@ object Boot {
 @Composable
 private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
     val nav = LocalNav.current
-    val bottom by animateDpAsState(if (hasTrack) 150.dp else 90.dp, Motion.standard(), label = "toastBottom")
+    val base by animateDpAsState(if (hasTrack) 150.dp else 90.dp, Motion.standard(), label = "toastBottom")
+    val undo by Undo.pending.collectAsState()
+    // 撤销条占着这个位置时，提示让到它上面
+    val bottom = if (undo != null) base + UNDO_BAR + 10.dp else base
     val flash = remember { Animatable(1f) }
     // 每弹一次（含同一句话连弹）都闪两下；关闭动效时不闪
     LaunchedEffect(nav.toastSeq) {

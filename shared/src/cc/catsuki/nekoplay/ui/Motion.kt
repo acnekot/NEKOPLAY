@@ -189,12 +189,16 @@ object AnimStyle {
         if (switchCustom) style = 4
         if (persist) save()
     }
-    fun reset() {
+    /** 恢复默认；返回的函数用来放回原来调的 */
+    fun reset(): () -> Unit {
+        val old = exportJson()
+        val slide = MotionEffects.playerSlide
         style = 0; Anim.set(1)
         x1 = 0.22f; y1 = 1f; x2 = 0.36f; y2 = 1f
         springDamping = 0.85f; springStiffness = 400f
         quickBaseMs = 120; standardBaseMs = 240; pageBaseMs = 320; crossfadeBaseMs = 400
         save(); MotionEffects.reset()
+        return { MotionEffects.playerSlide = slide; importJson(old) }
     }
     fun exportJson(): String = JSONObject()
         .put("format", "nekoplay-motion-v2")

@@ -131,9 +131,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
     var on by remember(id, followed) { mutableStateOf(followed) }
     Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, p.s, RoundedCornerShape(16.dp)).press(.95f, true) {
         val n = !on; on = n
-        Store.run {
-            try { SourceApi.followArtist(id, n); nav.toast = tr(if (n) "已关注" else "已取消关注") } catch (e: Exception) { on = !n; nav.toast = tr("操作失败") + "：${e.message}" }
-        }
+        toggleWithUndo(nav, "关注", "", n, onFail = { on = !on }, onUndo = { on = true }) { SourceApi.followArtist(id, it) }
     }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T(tr(if (on) "已关注" else "关注"), 13, p.k, 700) }
 }
 

@@ -191,7 +191,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     }
                 }
             } else if (!searching) {
-                item { TagRow("HISTORY", 12.dp) { if (history.isNotEmpty()) LinkBtn("清空", 14) { saveHistory(emptyList()) } } }
+                item { TagRow("HISTORY", 12.dp) { if (history.isNotEmpty()) LinkBtn("清空", 14) { confirmDanger(nav, "清空搜索历史？", "清空") { saveHistory(emptyList()) } } } }
                 if (history.isEmpty()) item { T("NO HISTORY", 12, p.s, mono = true, ls = .08f, modifier = Modifier.padding(vertical = 18.dp)) }
                 items(history, key = { "h$it" }) { h ->
                     Row(Modifier.fillMaxWidth().height(48.dp).bottomLine(), verticalAlignment = Alignment.CenterVertically) {

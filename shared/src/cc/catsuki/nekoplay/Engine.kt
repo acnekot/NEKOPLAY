@@ -423,8 +423,18 @@ object Engine {
         }
     }
     /** 插件按队列项改队列（#57）：正在放的那项在新队列的 newIndex 处，不重新加载 */
-    fun editQueue(q: List<Track>, newIndex: Int) { dropNext(); EngineHistory.clear(); state.value = state.value.copy(queue = q, index = newIndex, fm = false) }
+    fun editQueue(q: List<Track>, newIndex: Int, fm: Boolean = false) { dropNext(); EngineHistory.clear(); state.value = state.value.copy(queue = q, index = newIndex, fm = fm) }
     fun clearUpcoming() { dropNext(); EngineHistory.clear(); val s = state.value; s.current?.let { state.value = s.copy(queue = listOf(it), index = 0) } }
+    /** 撤销清空待播：[before] 是清空之前的样子。清空后又加的歌留在正在放的后面；这期间换过整张列表就不动 */
+    fun undoClearUpcoming(before: PlayState) {
+        val now = state.value
+        val cur = before.current ?: return
+        if (now.queueGen != before.queueGen || now.queue.isEmpty()) return
+        val kept = now.queue.first().id == cur.id
+        val at = before.index + (if (kept) 0 else 1)
+        val q = before.queue.take(at) + now.queue + before.queue.drop(before.index + 1)
+        editQueue(q, (at + now.index).coerceIn(0, q.lastIndex), now.fm)
+    }
     internal fun migrateLocalIds(ids: LocalIds) {
         val s = state.value
         val queue = s.queue.map(ids::track)

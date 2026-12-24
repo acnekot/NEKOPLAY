@@ -65,7 +65,9 @@ import cc.catsuki.nekoplay.tr
         item { Group("TOOLS") }
         item { NavRow("复制全部崩溃记录", "复制成纯文字，方便贴到 issue 里", "${entries.size}") { copy(CrashLog.report(entries), tr("崩溃记录")) } }
         if (saver != null) item { NavRow("导出崩溃记录", "保存成文本文件", null) { saver("nekoplay-crash.txt", CrashLog.report(entries).encodeToByteArray()) } }
-        if (entries.isNotEmpty()) item { NavRow("清空崩溃记录", "删掉本机保存的所有出错信息", null) { CrashLog.clear(); nav.toast = tr("已清空崩溃记录") } }
+        if (entries.isNotEmpty()) item { NavRow("清空崩溃记录", "删掉本机保存的所有出错信息", null) {
+            confirmDanger(nav, "清空崩溃记录？", "清空") { CrashLog.clear(); nav.toast = tr("已清空崩溃记录") }
+        } }
 
         item { Group("RECORDS") }
         if (entries.isEmpty()) item { T(tr("还没有崩溃记录"), 13, c.s, modifier = Modifier.padding(vertical = 10.dp)) }

@@ -43,7 +43,8 @@ object FmDockLayout {
         if (i < 0 || j !in l.indices) return
         l[i] = l[j]; l[j] = k; put(l)
     }
-    fun reset() = put(DEF)
+    /** 恢复默认；返回的函数用来放回原来的按钮 */
+    fun reset(): () -> Unit { val old = keys; put(DEF); return { put(old) } }
 
     /** 存下来的串转回列表：不认识的去掉、重复的去掉、播放键补回去、超出的截掉 */
     internal fun dec(s: String?): List<String>? {
