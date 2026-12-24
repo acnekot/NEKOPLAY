@@ -180,6 +180,10 @@ internal object I18nDict {
         "允许读取音乐" to "Grant Audio Access", "重新扫描" to "Rescan", "扫描中…" to "Scanning…", "没有找到本地音乐" to "No local tracks found",
         "只统计这台设备上的播放" to "Tracks playback on this device only", "今天" to "Today", "7 天" to "7 Days", "30 天" to "30 Days",
         "WebDAV 备份" to "WebDAV Backup", "备份到网盘" to "Back Up", "从网盘恢复" to "Restore", "处理中…" to "Working…",
+        "恢复 %s 的备份？" to "Restore the backup from %s?", "恢复并覆盖" to "Restore and Replace",
+        "导入配置？" to "Import this configuration?", "导入并覆盖" to "Import and Replace",
+        "会覆盖本机现在的设置" to "This replaces the current settings on this device",
+        "会覆盖本机现在的设置，包括里面带的账号登录凭证" to "This replaces the current settings on this device, including the sign-ins saved in it",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "Drag for live GPU zoom preview; release for crisp native density",
     ) + I18nPluginDict.en + I18nPlayerDict.en + I18nNotifyDict.en + I18nMixDict.en + I18nMixSetDict.en + I18nSettingsDict.en + I18nQualityDict.en + I18nDevDict.en + I18nCrashDict.en +
         I18nOnboardDict.en + I18nSpotifyDict.en + I18nPeopleDict.en + I18nThemeDict.en + I18nUpdateDict.en + I18nCdDict.en
@@ -359,6 +363,10 @@ internal object I18nDict {
         "允许读取音乐" to "音楽へのアクセスを許可", "重新扫描" to "再スキャン", "扫描中…" to "スキャン中…", "没有找到本地音乐" to "ローカル音楽が見つかりません",
         "只统计这台设备上的播放" to "この端末での再生のみを集計します", "今天" to "今日", "7 天" to "7日間", "30 天" to "30日間",
         "WebDAV 备份" to "WebDAV バックアップ", "备份到网盘" to "バックアップ", "从网盘恢复" to "復元", "处理中…" to "処理中…",
+        "恢复 %s 的备份？" to "%s のバックアップを復元しますか？", "恢复并覆盖" to "復元して上書き",
+        "导入配置？" to "設定を読み込みますか？", "导入并覆盖" to "読み込んで上書き",
+        "会覆盖本机现在的设置" to "この端末の現在の設定が上書きされます",
+        "会覆盖本机现在的设置，包括里面带的账号登录凭证" to "この端末の現在の設定が、中に含まれるログイン情報も合わせて上書きされます",
         "拖动实时预览界面缩放，松手无感切回原生清晰渲染；小屏手机调小能看到更多内容" to "ドラッグ中は GPU でリアルタイム拡大縮小し、離すとネイティブ描画に切替えます",
     ) + I18nPluginDict.ja + I18nPlayerDict.ja + I18nNotifyDict.ja + I18nMixDict.ja + I18nMixSetDict.ja + I18nSettingsDict.ja + I18nQualityDict.ja + I18nDevDict.ja + I18nCrashDict.ja +
         I18nOnboardDict.ja + I18nSpotifyDict.ja + I18nPeopleDict.ja + I18nThemeDict.ja + I18nUpdateDict.ja + I18nCdDict.ja

@@ -41,11 +41,26 @@ import cc.catsuki.nekoplay.tr
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+/** 恢复和导入都是整份盖掉本机设置，没有撤销，确认框里先说清楚 */
+private fun overwriteNote(root: JSONObject) = if (Backup.hasLogin(root)) "会覆盖本机现在的设置，包括里面带的账号登录凭证" else "会覆盖本机现在的设置"
+
 @Composable fun BackupPage() {
     val nav = LocalNav.current
     val p = c
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    // 备份已经下载好，写上是哪天的，点了才动本机
+    fun confirmRestore(root: JSONObject) {
+        val at = java.text.SimpleDateFormat("MM-dd HH:mm").format(java.util.Date(root.optLong("at")))
+        nav.sheet = SheetSpec(tr("恢复 %s 的备份？").replace("%s", at), overwriteNote(root), listOf(SheetItem("恢复并覆盖", danger = true) {
+            if (busy) return@SheetItem
+            busy = true
+            scope.launch {
+                runCatching { Backup.apply(root) }.onSuccess { Boot.reloadPrefs(); nav.toast = "已恢复（备份于 $at），部分设置重启后生效" }.onFailure { nav.toast = "恢复失败：${it.message}" }
+                busy = false
+            }
+        }))
+    }
     @Composable fun Field(label: String, v: String, hint: String, secret: Boolean = false, set: (String) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             T(tr(label), 13, p.s); Spacer(Modifier.height(4.dp))
@@ -89,10 +104,7 @@ import org.json.JSONObject
                     OutlineBtn("从网盘恢复") {
                         if (busy) return@OutlineBtn; busy = true
                         scope.launch {
-                            runCatching { Backup.restore() }.onSuccess {
-                                Boot.reloadPrefs()
-                                nav.toast = "已恢复（备份于 ${java.text.SimpleDateFormat("MM-dd HH:mm").format(java.util.Date(it))}），部分设置重启后生效"
-                            }.onFailure { nav.toast = "恢复失败：${it.message}" }
+                            runCatching { Backup.download() }.onSuccess { confirmRestore(it) }.onFailure { nav.toast = "恢复失败：${it.message}" }
                             busy = false
                         }
                     }
@@ -115,7 +127,6 @@ import org.json.JSONObject
     var pwd by remember { mutableStateOf(Backup.cryptPass) }
 
     fun confirmApply(root: JSONObject) {
-        val sub = "会覆盖本机现在的设置" + (if (Backup.hasLogin(root)) "，包括里面带的账号登录凭证" else "")
         val items = listOf(
             SheetItem("导入并覆盖", danger = true) {
                 scope.launch {
@@ -123,7 +134,7 @@ import org.json.JSONObject
                 }
             },
         )
-        nav.sheet = SheetSpec("导入配置？", sub, items)
+        nav.sheet = SheetSpec("导入配置？", overwriteNote(root), items)
     }
     fun importText(text: String) {
         val raw = runCatching { JSONObject(text.trim()) }.getOrNull() ?: run { nav.toast = "不是有效的配置"; return }
