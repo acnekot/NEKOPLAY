@@ -11,6 +11,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.AfterTest
@@ -33,11 +35,14 @@ class MiniSwipeTest {
     @AfterTest fun tearDown() {
         TestEnv.init()
         FmTrash.pending.value = null
-        Engine.pause()
+        onMain { Engine.pause() }
         AppTheme.set(0); PlayerLayout.setStyle(0); LayoutTheme.set(0); Screen.wide = false
         SharedHero.resetForTest()
         Engine.state.value = keep
     }
+
+    /** 引擎和界面平时都在主线程上改状态；测试线程直接动会和引擎里的加载协程抢着写 */
+    private fun onMain(run: () -> Unit) = runBlocking(Dispatchers.Main) { run() }
 
     /** 412×200 的一块，迷你播放条贴底 */
     private class Bar(val nav: Nav, val scene: ImageComposeScene) {
@@ -52,7 +57,7 @@ class MiniSwipeTest {
         }
     }
 
-    private fun bar(theme: Int, fm: Boolean = false, index: Int = 1, run: Bar.() -> Unit) {
+    private fun bar(theme: Int, fm: Boolean = false, index: Int = 1, run: Bar.() -> Unit) = onMain {
         TestEnv.init()
         Screen.wide = false
         AppTheme.set(theme)
@@ -91,7 +96,7 @@ class MiniSwipeTest {
         assertFalse(nav.player)
     }
 
-    @Test fun tappingTheCurrentTrackTogglesInsteadOfRestarting() {
+    @Test fun tappingTheCurrentTrackTogglesInsteadOfRestarting() = onMain {
         TestEnv.init()
         Engine.state.value = PlayState(q, 1, playing = true, loading = true, want = true)
         Engine.position.value = 90_000L
@@ -110,7 +115,7 @@ class MiniSwipeTest {
         assertEquals(1, Engine.state.value.queue.size, "点别的歌照常换成这个列表")
     }
 
-    @Test fun dislikeOutsideTheFmPageCanBeUndone() {
+    @Test fun dislikeOutsideTheFmPageCanBeUndone() = onMain {
         TestEnv.init()
         Engine.state.value = PlayState(q, 1, fm = true)
         FmTrash.trashCurrent()
@@ -121,7 +126,7 @@ class MiniSwipeTest {
         assertEquals(1, Engine.state.value.index)
     }
 
-    @Test fun tappingTheTitleOpensMoreOnEveryPlayer() {
+    @Test fun tappingTheTitleOpensMoreOnEveryPlayer() = onMain {
         TestEnv.init()
         for (style in listOf(0, 2)) {
             Screen.wide = false
