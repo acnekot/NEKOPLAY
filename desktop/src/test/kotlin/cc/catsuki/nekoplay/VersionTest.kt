@@ -80,6 +80,23 @@ class VersionTest {
         assertEquals("nekoplay_0.8.4_amd64.deb", Updater.pickDesktop(both, "Linux", "amd64"))
     }
 
+    /** nightly 先发别的平台，Apple 芯片 Mac 的包后补：没补上时停在上一个有包的版本，不会拿到 Intel 的包；补上后才提示新版 */
+    @Test fun appleSiliconWaitsForLatePackage() {
+        TestEnv.init()
+        fun rel(n: Int, vararg files: String) = JSONObject().put("tag_name", "v0.8.6-nightly.20261225.$n").put("published_at", "2026-12-25T0$n:00:00Z")
+            .put("prerelease", true)
+            .put("assets", org.json.JSONArray(files.map { JSONObject().put("name", it).put("browser_download_url", "https://example.invalid/$n/$it") }))
+        val arm = "NEKOPLAY-1.8.6-arm64.dmg"; val intel = "NEKOPLAY-1.8.6-x64.dmg"
+        val full = rel(1, arm, intel); val waiting = rel(2, intel, "NEKOPLAY-1.8.6.msi"); val filled = rel(2, intel, "NEKOPLAY-1.8.6.msi", arm)
+        fun got(cpu: String, vararg list: JSONObject): String? {
+            val by = { names: List<String> -> Updater.pickDesktop(names, "Mac OS X", cpu) }
+            return Updater.nightlyFor(list.toList(), by)?.let { Updater.assetOf(it, by)?.url }
+        }
+        assertEquals("https://example.invalid/1/$arm", got("aarch64", waiting, full))
+        assertEquals("https://example.invalid/2/$intel", got("x86_64", waiting, full))
+        assertEquals("https://example.invalid/2/$arm", got("aarch64", filled, full))
+    }
+
     @Test fun md5MatchesJdk() {
         val r = Random(42)
         repeat(50) {
