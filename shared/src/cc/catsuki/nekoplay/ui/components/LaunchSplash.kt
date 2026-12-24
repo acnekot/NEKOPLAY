@@ -151,11 +151,11 @@ private val IconCatInk = Color(0xFF111318)
                 clipPath(clipIconPath) {
                     drawRect(IconTileBg.copy(alpha = iconAlpha), Offset(ix, iy), Size(iconSide, iconSide))
 
-                    // 精确还原应用图标里的几何黑猫剪影（两边竖直、身子连到图标底边、双尖耳成 M 形，和图标一样比正中偏右 12/1024）
+                    // 精确还原应用图标里的几何黑猫剪影（两边竖直、身子连到图标底边、双尖耳成 M 形，和图标一样比正中偏右 4/1024）
                     // 探上来时整只猫往下错开，超出图标的部分被圆角方框裁掉
                     val dy = iconSide * 0.42f * (1f - r)
                     val cy = iy + dy
-                    val cx = ix + iconSide * (12f / 1024f)
+                    val cx = ix + iconSide * (4f / 1024f)
                     catPath.reset()
                     catPath.moveTo(cx + iconSide * 0.198f, cy + iconSide * 1.02f)
                     catPath.lineTo(cx + iconSide * 0.198f, cy + iconSide * 0.320f)

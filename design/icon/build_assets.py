@@ -4,8 +4,8 @@ from PIL import Image
 R = "../.."; SC, ANG, CHIN, TOP = "2.38", "0", "4.5", ".32"
 # 投影浓度、透视收窄比例：都不要，完全平面，猫两边竖直
 SHADOW, PERSP = "0", "0"
-# 猫和眼睛整体右移 12 像素（按 1024 图算，视觉上才居中）；LaunchSplash.kt 开屏动画里的猫用同样的偏移，改这里时一起改
-DX = "12"
+# 猫和眼睛整体右移 4 像素（按 1024 图算，视觉上才居中）；LaunchSplash.kt 开屏动画里的猫用同样的偏移，改这里时一起改
+DX = "4"
 # pad：四周多留的比例；安卓自适应前景用 .25，启动器只显示中间 72/108，这样看到的构图和桌面图标一样，耳尖离圆形遮罩还有余量
 run = lambda pad="0": subprocess.run(["python3", "peek_cat.py", SC, ANG, pad, CHIN, TOP, SHADOW, PERSP, DX], check=True)
 BG = (232, 229, 221, 255)
