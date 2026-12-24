@@ -259,8 +259,8 @@ import kotlinx.coroutines.launch
                                 UStat("粉丝", two(u?.fans ?: 0), true, false, if (canFans) ({ nav.push(Page.Follows(pg.uid, uname, true, u?.fans ?: 0)) }) else null)
                             }
                             Row {
-                                UStat("听歌", "${u?.listened ?: 0} 首", false, true)
-                                UStat("歌单", "${two(made.size)} 个", true, true, if (!pls.isNullOrEmpty()) ({ nav.push(Page.Playlists("user", pg.uid, if (isMe) "我的歌单" else "TA 的歌单")) }) else null)
+                                UStat("听歌", "${u?.listened ?: 0}", false, true, unit = "首")
+                                UStat("歌单", two(made.size), true, true, unit = "个", onClick = if (!pls.isNullOrEmpty()) ({ nav.push(Page.Playlists("user", pg.uid, if (isMe) "我的歌单" else "TA 的歌单")) }) else null)
                             }
                         }
                     }
@@ -287,7 +287,7 @@ import kotlinx.coroutines.launch
 }
 
 /** 主页上的一格数字；能点的（关注、粉丝、歌单）标签后面带个小箭头 */
-@Composable private fun RowScope.UStat(k: String, v: String, left: Boolean, top: Boolean, onClick: (() -> Unit)? = null) {
+@Composable private fun RowScope.UStat(k: String, v: String, left: Boolean, top: Boolean, onClick: (() -> Unit)? = null, unit: String = "") {
     val p = c
     Column(Modifier.weight(1f).drawBehindLines(p.l2, left, top).then(if (onClick != null) Modifier.press(onClick = onClick) else Modifier)
         .padding(start = if (left) 16.dp else 0.dp, top = 12.dp, bottom = 12.dp)) {
@@ -295,7 +295,11 @@ import kotlinx.coroutines.launch
             T(k, 11, p.s, mono = true, ls = .08f)
             if (onClick != null) { Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 12.dp, p.s) }
         }
-        T(v, 24, mono = true)
+        // 和曲库顶上的格子一样：数字等宽字体，单位小一号、正文字体，按基线对齐
+        Row(verticalAlignment = Alignment.Bottom) {
+            T(v, 24, mono = true, lh = 1.2f, modifier = Modifier.alignByBaseline())
+            if (unit.isNotEmpty()) { Spacer(Modifier.width(4.dp)); T(tr(unit), 14, p.s, lh = 1.2f, modifier = Modifier.alignByBaseline()) }
+        }
     }
 }
 
