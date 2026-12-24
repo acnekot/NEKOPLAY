@@ -85,18 +85,18 @@ class UndoUiTest {
         fun rename(to: String) { onAllNodes(hasSetTextAction()).onFirst().performTextReplacement(to); waitForIdle() }
 
         rename("改了名")
-        runOnIdle { DesktopPlat.back() }
+        runOnIdle { nav.back() }
         waitForIdle()
         assertEquals(0, closed, "有改动时先问")
         assertEquals("要保存改动吗？", assertNotNull(nav.sheet).title)
         onNodeWithText("取消").performClick(); waitForIdle()
         assertEquals(0, closed); onNodeWithText("改了名").assertExists("取消就接着改")
 
-        runOnIdle { DesktopPlat.back() }; waitForIdle()
+        runOnIdle { nav.back() }; waitForIdle()
         onNodeWithText("不保存").performClick(); waitForIdle()
         assertEquals(1, closed); assertEquals("周末晚上", LocalLib.get(l.id)!!.name)
 
-        rename("周末晚上"); runOnIdle { DesktopPlat.back() }; waitForIdle()
+        rename("周末晚上"); runOnIdle { nav.back() }; waitForIdle()
         assertEquals(2, closed, "改回原样就不用问"); assertNull(nav.sheet)
     }
 
