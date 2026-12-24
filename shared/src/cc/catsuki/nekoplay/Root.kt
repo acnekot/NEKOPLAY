@@ -129,6 +129,8 @@ class Nav {
     var menu by mutableStateOf(false)
     var sheet by mutableStateOf<SheetSpec?>(null)
     var comments by mutableStateOf<Track?>(null)
+    /** 评论区里弹出来看的那一楼回复，只在评论区开着时有 */
+    var floor by mutableStateOf<CommentFloor?>(null)
     /** 宽屏右侧面板：0 关 / 1 歌词 / 2 播放队列 */
     var side by mutableIntStateOf(0) // 默认不打开
     /** 封面墙宽屏模式下是否收起左侧边栏 */
@@ -314,6 +316,7 @@ object Boot {
             }
             if (!wide) QueueSheet()
             if (!wide) CommentSheet() // PC 宽屏：评论放在右栏
+            CommentFloorSheet(wide)
             ActionSheet(wide)
             DevicePanel(wide)
             InputDialog()

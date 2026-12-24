@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -130,47 +131,61 @@ import kotlinx.coroutines.launch
             itemsIndexed(list, key = { _, x -> x.id }, contentType = { _, _ -> "comment" }) { _, x ->
                 val replyOf: (Comment) -> Unit = { r -> if (me == null) nav.toast = "登录后才能回复" else { replyTo = r; fr.requestFocus() } }
                 val userOf: (Comment) -> Unit = { r -> fm.clearFocus(); nav.comments = null; nav.player = false; nav.push(Page.User(r.uid, r.user)) }
-                CommentRow(x, t.id, Modifier.commentEnter(x.id, enterFx), onReply = { replyOf(x) }, onUserOf = userOf, onReplyOf = replyOf) { userOf(x) }
+                CommentRow(x, t.id, Modifier.commentEnter(x.id, enterFx), onReply = { replyOf(x) }, onUserOf = userOf, onReplyOf = replyOf,
+                    onFloor = { like -> fm.clearFocus(); nav.floor = CommentFloor(t, x, like) }) { userOf(x) }
             }
             item {
                 ListTail(err, busy, list.isEmpty(), !end, emptyTag = "NO COMMENTS") { err = null; end = false; more() }
             }
         }
-        // 聊天式输入栏：贴在键盘上
-        Column(Modifier.fillMaxWidth().background(if (onImage) p.bar.copy(alpha = UiPref.barAlpha) else p.bar).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 2.dp.toPx())) }) {
-            replyTo?.let { r ->
-                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(3.dp).height(30.dp).background(p.p)); Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) { T("回复 @${r.user}", 12, p.p, 700); T(r.content, 12, p.s) }
-                    IconHit(NIcons.close, Sz.ICON_ROW) { replyTo = null }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f).heightIn(min = 44.dp).nbf(1.dp, p.k).background(p.page).padding(horizontal = 12.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty()) T(if (me == null) "登录后才能评论" else if (replyTo != null) "回复 @${replyTo!!.user}…" else "说点什么…", 15, p.s)
-                    androidx.compose.foundation.text.BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(fr), enabled = me != null, maxLines = 5,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = p.k, fontSize = 15.sp, fontFamily = Typo.family, lineHeight = 21.sp),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(p.p))
-                }
-                Spacer(Modifier.width(8.dp))
-                val can = text.isNotBlank() && !sending
-                Box(Modifier.size(44.dp).press(.92f, true) { send() }.background(if (can) p.p else p.l3), contentAlignment = Alignment.Center) {
-                    if (sending) T("…", 16, Color.White, 800) else NIcon(NIcons.send, 20.dp, Color.White)
-                }
-            }
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
-        }
+        val hint = if (replyTo != null) "回复 @${replyTo!!.user}…" else "说点什么…"
+        CommentInputBar(text, { text = it }, me != null, hint, replyTo, { replyTo = null }, sending, fr, if (onImage) p.bar.copy(alpha = UiPref.barAlpha) else p.bar) { send() }
     }
 }
 
-@Composable private fun CommentRow(
+/** 聊天式输入栏：贴在键盘上，回复某条时上面带一行引用。评论区和楼层回复面板共用；[insets] 为 false 时键盘和导航栏由外层让开 */
+@Composable internal fun CommentInputBar(
+    text: String, onText: (String) -> Unit, canType: Boolean, hint: String, quote: Comment?, onUnquote: () -> Unit, sending: Boolean,
+    fr: androidx.compose.ui.focus.FocusRequester, bg: Color, insets: Boolean = true, onFocus: () -> Unit = {}, onSend: () -> Unit,
+) {
+    val p = c
+    Column(Modifier.fillMaxWidth().background(bg).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 2.dp.toPx())) }) {
+        quote?.let { r ->
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(3.dp).height(30.dp).background(p.p)); Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) { T("回复 @${r.user}", 12, p.p, 700); T(r.content, 12, p.s) }
+                IconHit(NIcons.close, Sz.ICON_ROW) { onUnquote() }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).nbf(1.dp, p.k).background(p.page).padding(horizontal = 12.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
+                if (text.isEmpty()) T(if (canType) hint else "登录后才能评论", 15, p.s)
+                androidx.compose.foundation.text.BasicTextField(text, onText, Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { if (it.isFocused) onFocus() },
+                    enabled = canType, maxLines = 5,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = p.k, fontSize = 15.sp, fontFamily = Typo.family, lineHeight = 21.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(p.p))
+            }
+            Spacer(Modifier.width(8.dp))
+            val can = text.isNotBlank() && !sending
+            Box(Modifier.size(44.dp).press(.92f, true) { onSend() }.background(if (can) p.p else p.l3), contentAlignment = Alignment.Center) {
+                if (sending) T("…", 16, Color.White, 800) else NIcon(NIcons.send, 20.dp, Color.White)
+            }
+        }
+        if (insets) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
+    }
+}
+
+/** 一条评论。[onFloor] 为空时不带「N 条回复」；[like] 不为空时点赞状态由外面拿着 */
+@Composable internal fun CommentRow(
     x: Comment, songId: String, modifier: Modifier = Modifier, nested: Boolean = false, parentUser: String? = null,
+    like: MutableState<Boolean>? = null, onFloor: ((MutableState<Boolean>) -> Unit)? = null,
     onReply: () -> Unit, onUserOf: (Comment) -> Unit = {}, onReplyOf: (Comment) -> Unit = {}, onUser: () -> Unit,
 ) {
     val p = c
     val nav = LocalNav.current
     val copy = rememberCopy()
-    var liked by remember(x.id) { mutableStateOf(x.likedByMe) }
+    val likeState = like ?: remember(x.id) { mutableStateOf(x.likedByMe) }
+    var liked by likeState
     val n = x.liked + (if (liked) 1 else 0) - (if (x.likedByMe) 1 else 0)
     Row(modifier.fillMaxWidth().drawBehind { if (!Look.flat) drawRect(p.l1, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(vertical = 14.dp)) {
         Box(Modifier.size(36.dp).background(p.ph).nb(1.dp, p.k).press(onClick = onUser)) {
@@ -204,18 +219,19 @@ import kotlinx.coroutines.launch
                 T(ago, 11, p.s, mono = true, modifier = Modifier.weight(1f))
                 T("回复", 12, p.s, 600, modifier = Modifier.press(onClick = onReply).padding(vertical = 4.dp, horizontal = 2.dp))
             }
-            if (!nested && x.replies > 0) FloorReplies(x, songId, onUserOf, onReplyOf)
+            if (onFloor != null && x.replies > 0) FloorReplies(x, songId, onUserOf, onReplyOf) { onFloor(likeState) }
         }
     }
 }
 
 val LikeRed = Color(0xFFE5484D)
 
-/** 楼层回复：点「N 条回复」展开，楼里的回复缩进显示，可以继续加载更多 */
-@Composable private fun FloorReplies(x: Comment, songId: String, onUserOf: (Comment) -> Unit, onReplyOf: (Comment) -> Unit) {
+/** 楼层回复：点「N 条回复」弹出面板（[onPopup]），或就地展开、楼里的回复缩进显示，跟着 设置 → 布局 → 评论回复 走 */
+@Composable private fun FloorReplies(x: Comment, songId: String, onUserOf: (Comment) -> Unit, onReplyOf: (Comment) -> Unit, onPopup: () -> Unit) {
     val p = c
     val nav = LocalNav.current
-    var open by remember(x.id) { mutableStateOf(false) }
+    var expanded by remember(x.id) { mutableStateOf(false) }
+    val open = expanded && !CommentBg.replyPopup
     var list by remember(x.id) { mutableStateOf<List<Comment>>(emptyList()) }
     var cursor by remember(x.id) { mutableStateOf(-1L) }
     var busy by remember(x.id) { mutableStateOf(false) }
@@ -239,8 +255,8 @@ val LikeRed = Color(0xFFE5484D)
             if (busy) StatusText("LOADING", Modifier.padding(vertical = 8.dp))
             else if (cursor != -1L) T("加载更多回复", 12, p.s, 600, modifier = Modifier.press { more() }.padding(vertical = 8.dp))
         }
-        T(if (open) "收起回复" else "${x.replies} 条回复 ›", 12, p.p, 600, modifier = Modifier.press {
-            open = !open; if (open && !loadedOnce) more()
+        T(tr(if (open) "收起回复" else "${x.replies} 条回复 ›"), 12, p.p, 600, modifier = Modifier.press {
+            if (CommentBg.replyPopup) onPopup() else { expanded = !expanded; if (expanded && !loadedOnce) more() }
         }.padding(vertical = 4.dp))
     }
 }
