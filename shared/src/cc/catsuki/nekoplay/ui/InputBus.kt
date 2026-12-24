@@ -15,7 +15,10 @@ object Keys {
         "媒体键" to "播放 / 暂停、上一首、下一首（窗口在前台时）",
     )
 
-    /** 带 Ctrl 的组合键和媒体键：输入框里也生效 */
+    /** Ctrl + 方向键（切歌、音量）：输入框要拿它按词移动光标，所以要等输入框没用掉才轮到这里 */
+    fun yieldsToText(key: Key) = key == Key.DirectionLeft || key == Key.DirectionRight || key == Key.DirectionUp || key == Key.DirectionDown
+
+    /** 带 Ctrl 的组合键和媒体键：除了 [yieldsToText] 的几个，输入框里也生效 */
     fun handleCtrl(key: Key, ctrl: Boolean): Boolean {
         val n = nav ?: return false
         when (key) {
@@ -36,12 +39,40 @@ object Keys {
             }
             Key.P -> { if (Now.state.value.current != null) { n.lyrics = false; n.player = !n.player } }
             Key.F -> { n.player = false; n.stack.clear(); n.push(Page.Search) }
-            Key.Q -> n.queue = true
-            Key.D -> n.side = if (n.side == 1) 0 else 1
+            Key.Q -> toggleQueue(n)
+            Key.D -> toggleLyrics(n)
             Key.Comma -> { n.player = false; n.stack.clear(); n.push(Page.Settings) }
             else -> return false
         }
         return true
+    }
+
+    /** 播放队列开 / 关。Spotify 和 YT Music 样式的播放页各有自己的队列面板，开的是那一个 */
+    private fun toggleQueue(n: Nav) {
+        when {
+            Screen.wide -> toggleSide(n, 2)
+            // 这两种样式的歌词页盖在队列上面，先让开
+            n.player && PlayerLayout.spotify -> { val open = SpPanel.queue && !n.lyrics; SpPanel.dismiss(); n.lyrics = false; SpPanel.queue = !open }
+            n.player && PlayerLayout.ytm -> { val open = YtmPanel.open && !n.lyrics; n.lyrics = false; YtmPanel.open = !open }
+            else -> n.queue = !n.queue
+        }
+    }
+
+    /** 歌词：宽窗口开关右边的歌词栏；窄窗口没有那一栏，打开播放页的歌词，再按一次回封面 */
+    private fun toggleLyrics(n: Nav) {
+        if (Screen.wide) return toggleSide(n, 1)
+        if (Now.state.value.current == null) return
+        n.lyrics = !(n.player && n.lyrics)
+        n.player = true
+    }
+
+    /** 右侧栏切到 [which]，已经看着这一栏就收起。没有歌时右侧栏不显示，不改，免得一放歌突然冒出来 */
+    private fun toggleSide(n: Nav, which: Int) {
+        if (Now.state.value.current == null) return
+        // 评论和歌词、队列共用这一栏并且盖在上面；播放页里评论在中间，不挡
+        val hidden = n.comments != null && !n.player
+        if (hidden) n.comments = null
+        n.side = if (n.side == which && !hidden) 0 else which
     }
 
     /** 不带修饰键的：输入框没用掉才会到这里 */
