@@ -102,7 +102,7 @@ nightly 不等 Apple 芯片 Mac 的包（GitHub 的机器常常排不到）：
 
 1. 其他平台打好就发布
 2. 发布后自动运行「补 Apple 芯片 Mac 的包」（`mac-arm.yml`），打好后把 arm64 的 dmg 和免安装 zip 连同签名补进同一个 Release，并更新 `SHA256SUMS`，已经发布的包不动
-3. 没排上机器时自动重跑，最多 2 次；还是没有就空着，要补的话在 Actions 里手动运行这个工作流，「Use workflow from」选那个版本的标签
+3. 没排上机器时自动再排，最多 2 次；还是没有就空着，要补的话在 Actions 里手动运行这个工作流，「Use workflow from」选那个版本的标签
 
 正式版仍然等所有平台都有结果才发布，不会自动补；缺 Apple 芯片 Mac 的包时可以用上面的办法手动补。
 
