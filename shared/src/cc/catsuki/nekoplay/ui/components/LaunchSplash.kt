@@ -151,17 +151,18 @@ private val IconCatInk = Color(0xFF111318)
                 clipPath(clipIconPath) {
                     drawRect(IconTileBg.copy(alpha = iconAlpha), Offset(ix, iy), Size(iconSide, iconSide))
 
-                    // 精确还原应用图标里的几何黑猫剪影（左右居中、两边竖直、身子连到图标底边、双尖耳成 M 形）
+                    // 精确还原应用图标里的几何黑猫剪影（两边竖直、身子连到图标底边、双尖耳成 M 形，和图标一样比正中偏右 4/1024）
                     // 探上来时整只猫往下错开，超出图标的部分被圆角方框裁掉
                     val dy = iconSide * 0.42f * (1f - r)
                     val cy = iy + dy
+                    val cx = ix + iconSide * (4f / 1024f)
                     catPath.reset()
-                    catPath.moveTo(ix + iconSide * 0.198f, cy + iconSide * 1.02f)
-                    catPath.lineTo(ix + iconSide * 0.198f, cy + iconSide * 0.320f)
-                    catPath.lineTo(ix + iconSide * 0.403f, cy + iconSide * 0.513f)
-                    catPath.lineTo(ix + iconSide * 0.597f, cy + iconSide * 0.513f)
-                    catPath.lineTo(ix + iconSide * 0.802f, cy + iconSide * 0.320f)
-                    catPath.lineTo(ix + iconSide * 0.802f, cy + iconSide * 1.02f)
+                    catPath.moveTo(cx + iconSide * 0.198f, cy + iconSide * 1.02f)
+                    catPath.lineTo(cx + iconSide * 0.198f, cy + iconSide * 0.320f)
+                    catPath.lineTo(cx + iconSide * 0.403f, cy + iconSide * 0.513f)
+                    catPath.lineTo(cx + iconSide * 0.597f, cy + iconSide * 0.513f)
+                    catPath.lineTo(cx + iconSide * 0.802f, cy + iconSide * 0.320f)
+                    catPath.lineTo(cx + iconSide * 0.802f, cy + iconSide * 1.02f)
                     catPath.close()
                     drawPath(catPath, IconCatInk.copy(alpha = iconAlpha))
 
@@ -170,8 +171,8 @@ private val IconCatInk = Color(0xFF111318)
                     val eh = (iconSide * 0.094f * eyeScaleY).coerceAtLeast(1.5f)
                     val ey = cy + iconSide * 0.699f - eh * 0.5f
                     val eyeColor = Color.White.copy(alpha = iconAlpha)
-                    drawRect(eyeColor, Offset(ix + iconSide * 0.367f - ew * 0.5f, ey), Size(ew, eh))
-                    drawRect(eyeColor, Offset(ix + iconSide * 0.633f - ew * 0.5f, ey), Size(ew, eh))
+                    drawRect(eyeColor, Offset(cx + iconSide * 0.367f - ew * 0.5f, ey), Size(ew, eh))
+                    drawRect(eyeColor, Offset(cx + iconSide * 0.633f - ew * 0.5f, ey), Size(ew, eh))
                 }
                 // 图标外轮廓细线
                 drawRoundRect(
