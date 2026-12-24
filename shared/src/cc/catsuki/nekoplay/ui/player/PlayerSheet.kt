@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 
 /**
@@ -110,14 +111,17 @@ internal fun Modifier.swipeUpOpen(enabled: Boolean, catchAll: Boolean = false, o
  * 之后这次触摸的移动和抬起都归它；横着划、往上划、点按钮都原样交给子控件。
  * 要挂在跟着拖动平移的那层 graphicsLayer 外面：挂在里面时手指的页面内坐标随页面一起挪，
  * 页面每挪一下增量就被抵掉一截，拖动时在两个位置间来回跳。
+ * [within] 是从顶上算起认手指的高度：私人 FM 只认按在返回栏里的，下面的封面卡和拨轮有自己的上下手势。
  */
 internal fun Modifier.pullToClose(
     enabled: Boolean,
     onDrag: (Float) -> Unit,
     onEnd: (Float) -> Unit,
+    within: Dp = Dp.Infinity,
 ): Modifier = if (!enabled) this else pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (down.position.y > within.toPx()) return@awaitEachGesture
         val slop = viewConfiguration.touchSlop
         val vt = VelocityTracker(); vt.addPosition(down.uptimeMillis, down.position)
         // 先在 Final 阶段看：子控件自己接走的移动不算；接管前页面还没动，页面内坐标就是手指位移

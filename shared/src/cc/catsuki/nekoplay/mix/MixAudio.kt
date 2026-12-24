@@ -21,8 +21,6 @@ interface MixDeck : Audio {
     fun setMixFx(lowDb: Float, hpHz: Float, lpHz: Float)
     /** 主播放器：拿通知栏 / 锁屏、系统音频焦点、仪表采样 */
     fun setLead(lead: Boolean) {}
-    /** 精确的当前位置（[position] 可能是定时刷新的缓存值） */
-    fun livePosition(): Long = position
     /** 现在能不能拿来做过渡（比如桌面原生引擎开着却缺第二路管道时不能） */
     val mixable: Boolean get() = true
 }
@@ -99,6 +97,7 @@ class MixAudio(private val decks: Array<MixDeck>) : Audio {
     override val isPlaying get() = act.isPlaying
     override val idle get() = act.idle
     override val position get() = act.position
+    override fun livePosition(): Long = act.livePosition()
     override val buffered get() = act.buffered
     override val duration get() = act.duration
     override fun isCached(key: String) = decks[0].isCached(key)

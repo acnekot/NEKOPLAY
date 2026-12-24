@@ -96,6 +96,26 @@ object MixAnalysis {
         }
     }
 
+    /** 只测拍子时解开头这么长：够把 BPM 定准，又不用把整首下完 */
+    private const val BEAT_MS = 90_000L
+    /** 测过拍子的歌；值是 null 表示测了、没有明显节拍 */
+    private val beats = HashMap<String, BeatGrid?>()
+
+    /**
+     * 这首歌的拍子（私人 FM 的红点用，在主线程调）。混音过渡分析过整首的直接用，没有就只解开头 [BEAT_MS]。
+     * 只记在内存里，不冒充整首的分析。没有明显节拍、拿不到音频、平台不能解码时返回 null。
+     */
+    internal suspend fun beat(t: Track): BeatGrid? {
+        withContext(Dispatchers.IO) { get(t.id) }?.let { return BeatGrid.of(it) }
+        if (t.id in beats) return beats[t.id]
+        if (!MixPlanner.supported) return null
+        return gate.withPermit {
+            val (url, key) = withContext(Dispatchers.IO) { media(t) } ?: return@withPermit null
+            val pcm = withContext(Dispatchers.IO) { runCatching { Plat.impl.decodeMono(url, key, MixDsp.SR, BEAT_MS) }.getOrNull() } ?: return@withPermit null
+            withContext(Dispatchers.Default) { MixDsp.beats(pcm) }.also { beats[t.id] = it }
+        }
+    }
+
     /** 和 Engine 排下一首同样的取地址顺序：本地文件 → 下载 → 播放缓存 → 在线（受限 / 试听 / 借用的流不分析） */
     private suspend fun media(t: Track): Pair<String?, String>? {
         t.src?.let {

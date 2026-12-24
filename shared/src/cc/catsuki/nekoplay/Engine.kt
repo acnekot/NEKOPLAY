@@ -187,6 +187,9 @@ object Engine {
         Store.restoreQueue()?.let { (q, i, pos) -> state.value = state.value.copy(queue = q, index = i); load(i, false, pos) }
     }
 
+    /** 此刻的精确进度，不等定时刷新（[position] 在桌面端可能旧 0.4 秒，对拍子不够用）；还没打开音频时是 null */
+    internal fun livePosition(): Long? = if (opened && !audio.idle) audio.livePosition() else null
+
     internal fun pollPosition() {
         if (!audio.idle && opened) { val p = audio.position; if (position.value != p) position.value = p; EngineDuration.fill(state, audio.duration) }
     }
