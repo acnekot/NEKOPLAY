@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
@@ -13,7 +16,9 @@ import cc.catsuki.nekoplay.ui.settings.BackupPage
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -83,5 +88,37 @@ class BackupRestoreTest {
         nav.sheet = null; again.items.single().run()
         waitUntil(timeoutMillis = 5_000) { ui.getString("_restore", null) == "网盘" && nav.toast != null }
         assertTrue(nav.toast!!.startsWith("已恢复"), nav.toast)
+    }
+
+    /** 点了确认就离开这一页：没有撤销，写到一半停下比不恢复还糟，要写完 */
+    @Test fun leavingRightAfterConfirmStillFinishes() = runDesktopComposeUiTest(412, 892) {
+        val nav = Nav()
+        var open by mutableStateOf(true)
+        setContent { CompositionLocalProvider(LocalPal provides Light, LocalNav provides nav) { Box(Modifier.fillMaxSize().background(Light.page)) { if (open) BackupPage() } } }
+        val recents = JSONArray().put(RecentEntry(Track("bk1", "雨后的街角", "林间", "专辑", 1000L, null), 1_766_000_000_000L).toJson())
+        server.enqueue(MockResponse().setBody(backup { put("recents", recents) }.toString()))
+        onNodeWithText("从网盘恢复").performClick()
+        waitUntil(timeoutMillis = 5_000) { nav.sheet != null }
+        val go = assertNotNull(nav.sheet).items.single()
+        nav.sheet = null; go.run(); open = false
+        waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { nav.toast != null }
+        assertTrue(nav.toast!!.startsWith("已恢复"), nav.toast)
+        assertEquals("网盘", ui.getString("_restore", null))
+        assertTrue(Store.recents.value.any { it.id == "bk1" }, "最近播放也写进来了")
+    }
+
+    /** 还在下载就离开：当作不恢复了，不弹确认框，也不报失败 */
+    @Test fun leavingWhileDownloadingJustStops() = runDesktopComposeUiTest(412, 892) {
+        val nav = Nav()
+        var open by mutableStateOf(true)
+        setContent { CompositionLocalProvider(LocalPal provides Light, LocalNav provides nav) { Box(Modifier.fillMaxSize().background(Light.page)) { if (open) BackupPage() } } }
+        server.enqueue(MockResponse().setBody(backup().toString()).setBodyDelay(400, TimeUnit.MILLISECONDS))
+        onNodeWithText("从网盘恢复").performClick()
+        assertNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+        open = false; waitForIdle()
+        Thread.sleep(900); waitForIdle()
+        assertNull(nav.sheet); assertNull(nav.toast)
+        assertEquals("本机", ui.getString("_restore", null))
     }
 }

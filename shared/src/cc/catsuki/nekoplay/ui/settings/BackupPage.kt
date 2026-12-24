@@ -30,6 +30,7 @@ import cc.catsuki.nekoplay.Plugins
 import cc.catsuki.nekoplay.PrimaryBar
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
+import cc.catsuki.nekoplay.Store
 import cc.catsuki.nekoplay.SwitchRow
 import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
@@ -38,11 +39,17 @@ import cc.catsuki.nekoplay.fieldBox
 import cc.catsuki.nekoplay.nbf
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.tr
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** 恢复和导入都是整份盖掉本机设置，没有撤销，确认框里先说清楚 */
 private fun overwriteNote(root: JSONObject) = if (Backup.hasLogin(root)) "会覆盖本机现在的设置，包括里面带的账号登录凭证" else "会覆盖本机现在的设置"
+
+/** 把整份配置写进本机。不跟着页面走：点了确认就离开这一页也要写完，停在一半会留下新旧混着的设置 */
+private fun applyConfig(root: JSONObject, done: (Throwable?) -> Unit) {
+    Store.run { done(runCatching { Backup.apply(root); Boot.reloadPrefs() }.exceptionOrNull()) }
+}
 
 @Composable fun BackupPage() {
     val nav = LocalNav.current
@@ -55,8 +62,8 @@ private fun overwriteNote(root: JSONObject) = if (Backup.hasLogin(root)) "会覆
         nav.sheet = SheetSpec(tr("恢复 %s 的备份？").replace("%s", at), overwriteNote(root), listOf(SheetItem("恢复并覆盖", danger = true) {
             if (busy) return@SheetItem
             busy = true
-            scope.launch {
-                runCatching { Backup.apply(root) }.onSuccess { Boot.reloadPrefs(); nav.toast = "已恢复（备份于 $at），部分设置重启后生效" }.onFailure { nav.toast = "恢复失败：${it.message}" }
+            applyConfig(root) { e ->
+                nav.toast = if (e == null) "已恢复（备份于 $at），部分设置重启后生效" else "恢复失败：${e.message}"
                 busy = false
             }
         }))
@@ -104,7 +111,9 @@ private fun overwriteNote(root: JSONObject) = if (Backup.hasLogin(root)) "会覆
                     OutlineBtn("从网盘恢复") {
                         if (busy) return@OutlineBtn; busy = true
                         scope.launch {
-                            runCatching { Backup.download() }.onSuccess { confirmRestore(it) }.onFailure { nav.toast = "恢复失败：${it.message}" }
+                            // 还在下载就离开了这一页：当作不恢复了，不报失败
+                            runCatching { Backup.download() }.onSuccess { confirmRestore(it) }
+                                .onFailure { if (it !is CancellationException) nav.toast = "恢复失败：${it.message}" }
                             busy = false
                         }
                     }
@@ -120,7 +129,6 @@ private fun overwriteNote(root: JSONObject) = if (Backup.hasLogin(root)) "会覆
 @Composable private fun LocalBackup() {
     val nav = LocalNav.current
     val p = c
-    val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     var login by remember { mutableStateOf(false) }
@@ -129,9 +137,7 @@ private fun overwriteNote(root: JSONObject) = if (Backup.hasLogin(root)) "会覆
     fun confirmApply(root: JSONObject) {
         val items = listOf(
             SheetItem("导入并覆盖", danger = true) {
-                scope.launch {
-                    runCatching { Backup.apply(root) }.onSuccess { Boot.reloadPrefs(); nav.toast = "已导入，部分设置和登录重启后生效" }.onFailure { nav.toast = "导入失败：${it.message}" }
-                }
+                applyConfig(root) { e -> nav.toast = if (e == null) "已导入，部分设置和登录重启后生效" else "导入失败：${e.message}" }
             },
         )
         nav.sheet = SheetSpec("导入配置？", overwriteNote(root), items)
