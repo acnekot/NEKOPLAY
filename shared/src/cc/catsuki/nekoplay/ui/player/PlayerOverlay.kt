@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
     val swipe = rememberMiniSwipe()
     Box(outerMod.miniSwipe(swipe, st.fm, open)) {
         Row(Modifier.fillMaxSize().then(rowBgMod)
-            .press(onClick = open).padding(start = 14.dp, end = 6.dp, top = 4.dp).miniSwipeShift(swipe), verticalAlignment = Alignment.CenterVertically) {
+            .press(hover = Hov.FILL, onClick = open).padding(start = 14.dp, end = 6.dp, top = 4.dp).miniSwipeShift(swipe), verticalAlignment = Alignment.CenterVertically) {
             if (LayoutTheme.disc) { DiscMiniContent(t, st); return@Row }
             Cover(t.cover, 40.dp, t.title, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true).geomReveal(t.id))
             Spacer(Modifier.width(12.dp))

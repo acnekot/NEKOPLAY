@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
     val pluginOk = Plugins.ofOrNull(lastHits.firstOrNull()?.track?.id ?: "1") != null
     val playable = lastHits.isNotEmpty() && pluginOk
     val needPlugin = { nav.toast = tr("需要「网易云音乐」插件：到 设置 → 插件 导入或打开") }
+    fun hitMenu(t: Track) { if (playable) trackActions(nav, t) else needPlugin() }
     fun play(i: Int) { if (playable) Engine.playList(lastHits.map { it.track }, i) else needPlugin() }
     fun playHistory(e: RecognizeHistory.Entry) {
         if (Plugins.ofOrNull(e.track.id) == null) needPlugin()
@@ -115,7 +116,7 @@ import androidx.compose.ui.unit.dp
                     Column {
                         Spacer(Modifier.height(24.dp)); TagRow("RESULT"); Spacer(Modifier.height(12.dp))
                         lastHits.firstOrNull()?.let { h ->
-                            HitCard(h, st.current?.id == h.track.id) { play(0) }
+                            HitCard(h, st.current?.id == h.track.id, { hitMenu(h.track) }) { play(0) }
                             LiveLyric(h.track, h.startMs, lastRecAt, Modifier.padding(top = 14.dp))
                             Spacer(Modifier.height(12.dp))
                             HitActions(h.track, playable, needPlugin)
@@ -124,7 +125,7 @@ import androidx.compose.ui.unit.dp
                         if (lastHits.size > 1) { Spacer(Modifier.height(22.dp)); TagRow(tr("其他可能")); Spacer(Modifier.height(6.dp)) }
                         // 候选只有几条，和卡片一起进出
                         lastHits.drop(1).forEachIndexed { i, h ->
-                            key(h.track.id) { TrackRow(h.track, st.current?.id == h.track.id, tr("片段") + " " + mmss(h.startMs)) { play(i + 1) } }
+                            key(h.track.id) { TrackRow(h.track, st.current?.id == h.track.id, tr("片段") + " " + mmss(h.startMs), onLong = { hitMenu(h.track) }) { play(i + 1) } }
                         }
                     }
                 }
@@ -203,9 +204,9 @@ private enum class Status { Idle, Listening, Waiting, NoPerm, Found, NotFound, S
 }
 
 /** 第一条结果：封面、歌名、歌手、专辑、片段位置，右边播放 */
-@Composable private fun HitCard(h: AudioMatch.Hit, current: Boolean, onPlay: () -> Unit) {
+@Composable private fun HitCard(h: AudioMatch.Hit, current: Boolean, onLong: () -> Unit, onPlay: () -> Unit) {
     val p = c; val t = h.track
-    Row(Modifier.fillMaxWidth().nbf(1.dp, p.k).press(.98f, onClick = onPlay).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().nbf(1.dp, p.k).press(.98f, onLong = onLong, onClick = onPlay).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(t.cover, 84.dp, t.title)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

@@ -88,7 +88,9 @@ private val recCache = HashMap<String, List<Playlist>>()
                 val l by produceState(recCache[recKey], recKey) { if (value == null) runCatching { value = SourceApi.recPlaylists().also { recCache[recKey] = it } } }
                 Tag("FOR YOU"); Spacer(Modifier.height(10.dp))
                 val pl = l?.firstOrNull()
-                Column(Modifier.press { if (pl != null) { SharedHero.capture("pl:${pl.id}", pl.cover, pl.name); nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } }) {
+                Column(Modifier.press(onLong = pl?.let { x -> { playlistActions(nav, x) } }) {
+                    if (pl != null) { SharedHero.capture("pl:${pl.id}", pl.cover, pl.name); nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
+                }) {
                     Cover(pl?.cover, 64.dp, pl?.name ?: "", modifier = Modifier.heroAnchor(pl?.let { "pl:${it.id}" }, pl?.cover, pl?.name ?: "")); Spacer(Modifier.height(8.dp))
                     T(pl?.name ?: "LOADING", 14, w = 700, lines = 3, lh = 1.25f)
                 }
@@ -103,7 +105,8 @@ private val recCache = HashMap<String, List<Playlist>>()
                 val lk = HomeSrc.plugins.mapNotNull { s -> allPls[s.id]?.firstOrNull { it.liked }?.let { s to it } }
                 lk.forEach { (src, pl) ->
                     val name = if (lk.size > 1) "${src.name} 我喜欢" else "我喜欢"
-                    Row(Modifier.fillMaxWidth().press { nav.push(Page.Detail(if (src.id == mainId) "liked" else "pl", pl.id, name, pl.cover)) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().press(onLong = { playlistActions(nav, pl, name) }) { nav.push(Page.Detail(if (src.id == mainId) "liked" else "pl", pl.id, name, pl.cover)) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         LikedCover(pl.cover, 40.dp); Spacer(Modifier.width(8.dp)); Column { T(name, 14, w = 700); T("${two(pl.count)} 首", 11, p.s, mono = true) }
                     }
                 }
@@ -118,7 +121,8 @@ private val recCache = HashMap<String, List<Playlist>>()
                 val list = l
                 if (list == null) StatusText("LOADING")
                 else list.take(5).forEach { pl ->
-                    Row(Modifier.fillMaxWidth().press { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().press(onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Cover(pl.cover, 32.dp, pl.name); Spacer(Modifier.width(8.dp)); T(pl.name, 13, w = 700, modifier = Modifier.weight(1f))
                     }
                 }
@@ -130,7 +134,8 @@ private val recCache = HashMap<String, List<Playlist>>()
                 val list = l
                 if (list == null) StatusText("LOADING")
                 else list.take(4).forEach { a ->
-                    Row(Modifier.fillMaxWidth().press { nav.push(Page.Album(a.id, a.name, a.pic)) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().press(onLong = { albumActions(nav, a) }) { nav.push(Page.Album(a.id, a.name, a.pic)) }.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Cover(a.pic, 32.dp, a.name); Spacer(Modifier.width(8.dp)); Column(Modifier.weight(1f)) { T(a.name, 13, w = 700); T(a.artist, 11, p.s) }
                     }
                 }

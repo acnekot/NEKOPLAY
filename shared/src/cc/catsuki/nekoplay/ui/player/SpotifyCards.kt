@@ -128,10 +128,11 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
 @Composable private fun SpFollow(id: String, followed: Boolean) {
     val nav = LocalNav.current
     val p = c
-    var on by remember(id, followed) { mutableStateOf(followed) }
+    LaunchedEffect(id, followed) { ArtistFollow.note(id, followed) }
+    val on = ArtistFollow.on(id)
     Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, p.s, RoundedCornerShape(16.dp)).press(.95f, true) {
-        val n = !on; on = n
-        toggleWithUndo(nav, "关注", "", n, onFail = { on = !on }, onUndo = { on = true }) { SourceApi.followArtist(id, it) }
+        val n = !on; ArtistFollow.note(id, n)
+        toggleWithUndo(nav, "关注", "", n, onFail = { ArtistFollow.note(id, !n) }, onUndo = { ArtistFollow.note(id, true) }) { SourceApi.followArtist(id, it) }
     }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { T(tr(if (on) "已关注" else "关注"), 13, p.k, 700) }
 }
 

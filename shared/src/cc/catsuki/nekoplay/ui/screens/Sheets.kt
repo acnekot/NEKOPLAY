@@ -49,9 +49,10 @@ data class SheetSpec(val title: String, val sub: String?, val items: List<SheetI
  */
 fun trackActions(nav: Nav, t: Track, fromPl: String? = null, onPinTop: (() -> Unit)? = null, onManage: (() -> Unit)? = null) {
     val items = trackItems(nav, t, fromPl)
-    // 歌单里长按才有：置顶、排序与多选（进入歌单管理模式，默认选中长按的这首）
-    if (onManage != null) items.add(0, "manage" to SheetItem("排序与多选", icon = NIcons.queue) { onManage() })
-    if (onPinTop != null) items.add(0, "pinTop" to SheetItem("置顶", icon = NIcons.pinTop) { onPinTop() })
+    // 歌单里长按才有：置顶、排序与多选（进入歌单管理模式，默认选中长按的这首）。排在固定的前几项后面，哪里长按开头都一样
+    val at = items.indexOfLast { it.first in TRACK_MENU_HEAD } + 1
+    if (onManage != null) items.add(at, "manage" to SheetItem("排序与多选", icon = NIcons.queue) { onManage() })
+    if (onPinTop != null) items.add(at, "pinTop" to SheetItem("置顶", icon = NIcons.pinTop) { onPinTop() })
     val onArtist: (() -> Unit)? = if (t.local) null else ({ nav.sheet = null; openArtists(nav, t) })
     nav.sheet = SheetSpec(
         t.title,
@@ -60,6 +61,9 @@ fun trackActions(nav: Nav, t: Track, fromPl: String? = null, onPinTop: (() -> Un
         head = SheetHead(t.cover, t.title, t.artist, onSub = onArtist),
     )
 }
+
+/** 曲目菜单开头固定的几项和顺序：不管在哪里长按、还是播放页「更多」，前面都是这几项（没有的跳过） */
+internal val TRACK_MENU_HEAD = listOf("next", "queue", "addToPlaylist", "artist", "album")
 
 /** 曲目菜单的内置项（带固定 id），长按菜单和播放页「更多」共用 */
 fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<String, SheetItem>> {
@@ -70,8 +74,8 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     add("queue", SheetItem("加入播放队列", icon = NIcons.queue) { Ctl.enqueue(t); nav.toast = "已加入播放队列" })
     // 本地 / WebDAV 的歌：没有在线来源的那几项
     if (t.local) {
-        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
         add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
+        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
         if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
         if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) })
         if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移", icon = NIcons.shift) { offsetSheet(nav, t) })
@@ -80,10 +84,10 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
         if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)", icon = NIcons.code) { nav.player = false; nav.push(Page.Vst) })
         return items
     }
-    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
+    add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
     t.artists.forEach { (id, name) -> add("artist", SheetItem("歌手：$name", icon = NIcons.user) { nav.player = false; nav.push(Page.Artist(id, name)) }) }
     if (t.albumId.isNotEmpty() && t.albumId != "0") add("album", SheetItem("专辑：${t.album}", icon = NIcons.disc) { nav.player = false; nav.push(Page.Album(t.albumId, t.album, t.cover)) })
-    add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
+    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
     if (fromPl != null) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
     if (Downloads.has(t.id)) add("deleteDownload", SheetItem("删除下载", danger = true, icon = NIcons.trash) {
         confirmDanger(nav, "删除下载的文件？", "删除", t.title) { Downloads.delete(t.id); nav.toast = "已删除下载" }
@@ -141,25 +145,6 @@ fun newPlaylist(nav: Nav) {
     ))
 }
 fun newLocalPlaylist(nav: Nav) { nav.input = InputSpec("新建本地歌单", "歌单名称") { name -> LocalLib.create(name); nav.toast = "已新建「$name」" } }
-
-/** 长按本地歌单：编辑 / 删除 */
-fun localPlaylistActions(nav: Nav, id: String, name: String) {
-    nav.sheet = SheetSpec(name, "本地歌单", listOf(
-        SheetItem("编辑歌单") { PlaylistEdit.openFromLibrary(nav, Page.Detail("lpl", id, name)) },
-        SheetItem("删除歌单", danger = true) { confirmDeletePlaylist(nav, "lpl", id, name) },
-    ))
-}
-
-/** 曲库里长按歌单：自己的可以删除，收藏的可以取消收藏 */
-fun playlistActions(nav: Nav, pl: Playlist) {
-    nav.sheet = SheetSpec(pl.name, "${pl.count} 首", buildList {
-        if (pl.mine && PlaylistEdit.canEdit("pl", pl.id)) add(SheetItem("编辑歌单") { PlaylistEdit.openFromLibrary(nav, Page.Detail("pl", pl.id, pl.name, pl.cover)) })
-        if (pl.mine) add(SheetItem("删除歌单", danger = true) { confirmDeletePlaylist(nav, "pl", pl.id, pl.name) })
-        else add(SheetItem("取消收藏", danger = true) {
-            toggleWithUndo(nav, "收藏", pl.name, false, onFail = {}) { on -> SourceApi.subscribePlaylist(pl.id, on); Store.refreshPlaylists() }
-        })
-    })
-}
 
 // ======================= 文字输入框 =======================
 data class InputSpec(val title: String, val hint: String, val onDone: (String) -> Unit)

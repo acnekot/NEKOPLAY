@@ -28,6 +28,7 @@ import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.trKnown
+import cc.catsuki.nekoplay.trackActions
 import cc.catsuki.nekoplay.two
 
 /** 曲库 / 侧栏入口的副标题：光驱里放了盘就显示专辑名 */
@@ -98,7 +99,7 @@ private fun mmss(ms: Long): String { val s = ms / 1000; return "${s / 60}:${(s %
             }
         }
         if (disc != null) itemsIndexed(disc.tracks, key = { _, t -> t.id }) { i, t ->
-            TrackRow(t, st.current?.id == t.id, lossless, num = i + 1) { Ctl.playList(disc.tracks, i) }
+            TrackRow(t, st.current?.id == t.id, lossless, num = i + 1, onLong = { trackActions(nav, t) }) { Ctl.playList(disc.tracks, i) }
         }
     }
 }

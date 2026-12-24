@@ -86,7 +86,7 @@ import kotlin.math.roundToInt
             }
         }
         val net = main != null
-        if (net && liked != null) item { ListRow({ LikedCover(liked.cover, 56.dp, Modifier.heroAnchor("pl:${liked.id}", liked.cover, "我喜欢")) }, "我喜欢", "${two(liked.count)} 首") { SharedHero.capture("pl:${liked.id}", liked.cover, "我喜欢"); nav.push(Page.Detail("liked", liked.id, "我喜欢", liked.cover)) } }
+        if (net && liked != null) item { ListRow({ LikedCover(liked.cover, 56.dp, Modifier.heroAnchor("pl:${liked.id}", liked.cover, "我喜欢")) }, "我喜欢", "${two(liked.count)} 首", { playlistActions(nav, liked, tr("我喜欢")) }) { SharedHero.capture("pl:${liked.id}", liked.cover, "我喜欢"); nav.push(Page.Detail("liked", liked.id, "我喜欢", liked.cover)) } }
         item { ListRow({ RecentCover(rec.firstOrNull()?.cover, 56.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
         // 本地下载和本机扫到的歌合成一个入口，进去再分「全部 / 下载 / 本机」
         if (Features.on("dl") || Features.on("local")) item { ListRow({ LocalMusicCover(56.dp) }, "本地音乐", localMeta()) { nav.push(Page.Local) } }
@@ -108,7 +108,7 @@ import kotlin.math.roundToInt
             val lls by LocalLib.lists.collectAsState()
             Column {
                 Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("ON THIS DEVICE", 12.dp) { LinkBtn("新建本地歌单", 13) { newLocalPlaylist(nav) } } }
-                ListRow({ LikedCover(ll.firstOrNull { it.cover != null }?.cover, 56.dp) }, "本机喜欢", if (ll.isEmpty()) "本地歌和没登录的来源点喜欢会记在这里" else "${two(ll.size)} 首") { nav.push(Page.Detail("llike", "llike", "本机喜欢")) }
+                ListRow({ LikedCover(ll.firstOrNull { it.cover != null }?.cover, 56.dp) }, "本机喜欢", if (ll.isEmpty()) "本地歌和没登录的来源点喜欢会记在这里" else "${two(ll.size)} 首", { localLikedActions(nav) }) { nav.push(Page.Detail("llike", "llike", "本机喜欢")) }
                 lls.forEach { l ->
                     ListRow({ Cover(l.tracks.firstOrNull { it.cover != null }?.cover, 56.dp, l.name) }, l.name, "本地歌单 · ${two(l.tracks.size)} 首", onLong = { localPlaylistActions(nav, l.id, l.name) }) { nav.push(Page.Detail("lpl", l.id, l.name)) }
                 }
@@ -128,11 +128,7 @@ import kotlin.math.roundToInt
         val albums = if (net) subAlbums ?: emptyList() else emptyList()
         if (albums.isNotEmpty()) {
             fun openAl(al: Album) { SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic)) }
-            fun longAl(al: Album) {
-                nav.sheet = SheetSpec(al.name, al.artist, listOf(SheetItem("取消收藏", danger = true) {
-                    toggleWithUndo(nav, "收藏", al.name, false, onFail = {}) { on -> SourceApi.subAlbum(al.id, on); Store.refreshPlaylists() }
-                }))
-            }
+            fun longAl(al: Album) = albumActions(nav, al, subbed = true)
             item {
                 Column(Modifier.padding(top = 26.dp, bottom = 6.dp)) {
                     TagRow("ALBUMS · 专辑", 12.dp) {

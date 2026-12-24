@@ -198,7 +198,7 @@ object ScrubController {
     DisposableEffect(dir) {
         onDispose { if (ScrubController.dir == dir) ScrubController.stop() }
     }
-    return pointerInput(dir) {
+    return hoverDim().pointerInput(dir) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
             var scrubbing = false

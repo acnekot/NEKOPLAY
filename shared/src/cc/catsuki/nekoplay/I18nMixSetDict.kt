@@ -13,8 +13,8 @@ internal object I18nMixSetDict {
         "添加歌曲" to "Add songs", "混音预设" to "Mix preset", "还原默认" to "Reset all",
         "整个歌单都回到默认过渡" to "Every transition is back to the default", "整个歌单都用「%s」过渡" to "Every transition now uses %s",
         "播放列表是空的：先加几首歌，再来排过渡" to "The queue is empty. Add a few songs, then arrange the transitions",
-        "点歌可以挪位置或移出；点两首之间的过渡可以调长度、曲线和对齐位置" to
-            "Tap a song to move or remove it; tap a transition to change its length, curves and alignment",
+        "按住右边的三横线可以挪位置，点歌可以从这首播放或移出；点两首之间的过渡可以调长度、曲线和对齐位置" to
+            "Drag the handle on the right to move a song, tap a song to play from it or remove it; tap a transition to change its length, curves and alignment",
         "单独设置" to "Custom", "没分析：按普通淡入淡出接" to "Not analyzed: plain crossfade", "节拍没测出" to "No beat found",
         "差太多不对齐" to "too far to match", "调性顺" to "keys match", "调性跨度大" to "keys clash",
         "从这首开始播放" to "Play from here", "上移" to "Move up", "下移" to "Move down", "移出混音" to "Remove from mix",
@@ -43,7 +43,7 @@ internal object I18nMixSetDict {
         "添加歌曲" to "曲を追加", "混音预设" to "ミックスプリセット", "还原默认" to "すべて既定に戻す",
         "整个歌单都回到默认过渡" to "すべての遷移を既定に戻しました", "整个歌单都用「%s」过渡" to "すべての遷移を「%s」にしました",
         "播放列表是空的：先加几首歌，再来排过渡" to "キューが空です。曲を追加してから遷移を並べましょう",
-        "点歌可以挪位置或移出；点两首之间的过渡可以调长度、曲线和对齐位置" to "曲をタップで移動・削除、遷移をタップで長さ・カーブ・位置を調整",
+        "按住右边的三横线可以挪位置，点歌可以从这首播放或移出；点两首之间的过渡可以调长度、曲线和对齐位置" to "右の三本線をドラッグで移動、曲をタップでそこから再生・削除、遷移をタップで長さ・カーブ・位置を調整",
         "单独设置" to "個別設定", "没分析：按普通淡入淡出接" to "未解析：通常のクロスフェード", "节拍没测出" to "ビート未検出",
         "差太多不对齐" to "差が大きく合わせない", "调性顺" to "キー相性良", "调性跨度大" to "キーが離れている",
         "从这首开始播放" to "ここから再生", "上移" to "上へ", "下移" to "下へ", "移出混音" to "ミックスから外す",

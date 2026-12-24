@@ -94,6 +94,7 @@ import kotlinx.coroutines.launch
                             tr("我喜欢"),
                             (top as? Page.Detail)?.id == liked.id,
                             { LikedCover(liked.cover, 32.dp, Modifier.heroAnchor("pl:${liked.id}", liked.cover, "我喜欢", tag = "side")) },
+                            onLong = { playlistActions(nav, liked, tr("我喜欢")) },
                         ) {
                             SharedHero.capture("pl:${liked.id}", liked.cover, "我喜欢", tag = "side")
                             nav.stack.clear()
@@ -129,6 +130,7 @@ import kotlinx.coroutines.launch
                             pl.name,
                             (top as? Page.Detail)?.id == pl.id,
                             { Cover(pl.cover, 32.dp, pl.name, decodeSize = 64.dp, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name, tag = "side")) },
+                            onLong = { playlistActions(nav, pl) },
                         ) {
                             SharedHero.capture("pl:${pl.id}", pl.cover, pl.name, tag = "side")
                             nav.stack.clear()
@@ -182,7 +184,7 @@ import kotlinx.coroutines.launch
     Row(
         Modifier.fillMaxWidth().height(44.dp).originRippleItem()
             .then(if (deskHover) Modifier.hoverable(src) else Modifier)
-            .press(interactionSource = src, onClick = onClick)
+            .press(interactionSource = src, hover = Hov.OFF, onClick = onClick)
             .drawBehind {
                 if (on && !slidingBg) drawRect(sideHighlight(p))
                 else if (showTint && !on && hov != null && hov.value > 0.01f) drawRect(p.k.copy(alpha = .06f * hov.value))
@@ -201,7 +203,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable private fun SideList(label: String, on: Boolean, cover: @Composable () -> Unit, onClick: () -> Unit) {
+@Composable private fun SideList(label: String, on: Boolean, cover: @Composable () -> Unit, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val p = c
     val selAnim = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "slSel")
     val deskHover = Plat.isDesktop && !AnimStyle.off && (MotionEffects.hoverTint || MotionEffects.hoverShiftDp > 0.1f)
@@ -228,7 +230,7 @@ import kotlinx.coroutines.launch
     Row(
         Modifier.fillMaxWidth().height(44.dp).originRippleItem()
             .then(if (deskHover) Modifier.hoverable(src) else Modifier)
-            .press(interactionSource = src, onClick = onClick)
+            .press(onLong = onLong, interactionSource = src, hover = Hov.OFF, onClick = onClick)
             .drawBehind {
                 val sa = selAnim.value
                 if (sa > 0.01f) {

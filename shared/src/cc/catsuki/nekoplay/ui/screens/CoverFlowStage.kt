@@ -58,6 +58,7 @@ import kotlin.math.sign
     sideLoading: Boolean,
     onCloseExpand: () -> Unit,
     onOpenDetail: (FlowItem) -> Unit,
+    onLong: (() -> Unit)?,
     onTap: () -> Unit,
 ) {
     val isCenter = index == curIdx
@@ -107,8 +108,8 @@ import kotlin.math.sign
             Box(Modifier.matchParentSize()
                 .graphicsLayer { rotationY = -180f * lidP(); transformOrigin = TransformOrigin(0f, 0.5f); cameraDistance = 18f * density }
                 .pointerInput(item.key, isCenter, canExpand) {
-                    detectTapGestures { onTap() }
-                }) {
+                    detectTapGestures(onLongPress = onLong?.let { f -> { f() } }) { onTap() }
+                }.then(if (onLong != null && Plat.isDesktop) Modifier.rightClick(onLong) else Modifier)) {
                 val sweep = { kotlin.math.sin((lidP() * kotlin.math.PI)).toFloat() }
                 if (!isCenter || !lidPastHalf) {
                     CdCaseFrontLid(item, coverDp, spineDp, rimDp, isCenter, { index - posValue() }, tiltXValue, tiltYValue, sweep)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -37,7 +39,9 @@ import kotlinx.coroutines.launch
     /** 序号（从 1 数）；只有歌单 / 专辑这类有顺序的列表传，并且 设置 → 布局 → 歌单显示序号 开着才显示 */
     num: Int? = null, numDigits: Int = 2,
     /** 点的是正在放的这首时暂停 / 继续，不从头放；点了另有用处的列表传 false */
-    tapToggles: Boolean = true, onClick: () -> Unit,
+    tapToggles: Boolean = true,
+    /** 行尾的按钮（队列的移除和拖动），和整行共用选中底色 */
+    tail: (@Composable RowScope.() -> Unit)? = null, onClick: () -> Unit,
 ) {
     val p = c
     val fg = if (current) p.p else p.k
@@ -60,13 +64,15 @@ import kotlinx.coroutines.launch
             hovAnim.animateTo(if (hovered) 1f else 0f, if (hovered) Motion.quick() else Motion.standard())
         }
     }
+    // 关了悬停效果也要知道鼠标在不在行上：行尾的「…」靠它显示
+    val hoverMore = Plat.isDesktop && onLong != null
     val shiftDp = if (desktopHover && MotionEffects.hoverShiftDp > 0.1f) MotionEffects.hoverShiftDp * 0.55f else 0f
     val showTint = desktopHover && MotionEffects.hoverTint
     // 只有首屏走错峰入场。滚轮带入的新行直接显示，停下来也不再补播入场。
     val skipEntry = remember(t.id, scrollState) { Plat.isDesktop && scrollState?.isScrollInProgress == true }
     Row(Modifier.fillMaxWidth().height(64.dp).then(if (skipEntry) Modifier else Modifier.cascadeEnter()).originRippleItem()
         .then(if (hovAnim != null && shiftDp > 0f) Modifier.graphicsLayer { val h = hovAnim.value; if (h > 0.001f) translationX = (h * shiftDp).dp.toPx() } else Modifier)
-        .then(if (desktopHover) Modifier.pointerInput(Unit) {
+        .then(if (desktopHover || hoverMore) Modifier.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent()
@@ -77,7 +83,7 @@ import kotlinx.coroutines.launch
                 }
             }
         } else Modifier)
-        .press(onLong = onLong) { if (tapToggles && current && Now.state.value.current?.id == t.id) Ctl.toggle() else onClick() }
+        .press(onLong = onLong, hover = Hov.OFF) { if (tapToggles && current && Now.state.value.current?.id == t.id) Ctl.toggle() else onClick() }
         .drawBehind {
             val ext = 10.dp.toPx()
             val ca = curAnim?.value ?: 0f
@@ -124,9 +130,27 @@ import kotlinx.coroutines.launch
         }
         Spacer(Modifier.width(12.dp))
         if (t.vip && UiPref.vipPos == UiPref.VIP_ROW_END) { VipTag(); Spacer(Modifier.width(10.dp)) }
-        Column(horizontalAlignment = Alignment.End) {
-            T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
-            TrackDownloadLabel(t.id, label)
+        HoverMore({ hovered }, onLong) {
+            Column(horizontalAlignment = Alignment.End) {
+                T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
+                TrackDownloadLabel(t.id, label)
+            }
+        }
+        tail?.invoke(this)
+    }
+}
+
+/**
+ * 行尾的 [content]（时长、箭头）：电脑上鼠标移到这一行时换成「…」，点了和长按、右键出同一个菜单。
+ * 手机和平板没有这个按钮，靠长按。换的时候宽度不变，歌名不会跟着挪
+ */
+@Composable internal fun HoverMore(hovered: () -> Boolean, onMore: (() -> Unit)?, content: @Composable () -> Unit) {
+    if (onMore == null || !Plat.isDesktop) { content(); return }
+    val on by remember { derivedStateOf(hovered) }
+    Box(contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.graphicsLayer { alpha = if (on) 0f else 1f }) { content() }
+        if (on) Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.requiredSize(44.dp).press(.92f, onClick = onMore), contentAlignment = Alignment.Center) { NIcon(NIcons.more, 18.dp) }
         }
     }
 }
@@ -236,7 +260,9 @@ internal fun coverDecodePx(px: Int): Int = when { px <= 160 -> 160; px <= 256 ->
 val LOCATE_CLEARANCE = 72.dp
 
 /** 定位到正在播放：当前曲目不在可见视口内时右下角显示定位按钮 */
-@Composable fun BoxScope.LocateBtn(ls: LazyListState, target: Int, bottom: Dp = 16.dp, end: Dp = 16.dp) {
+@Composable fun BoxScope.LocateBtn(ls: LazyListState, target: Int, bottom: Dp = 16.dp, end: Dp = 16.dp,
+    /** YT Music、Spotify 样式的队列用圆的，和那边的按钮一个样子 */
+    round: Boolean = false) {
     val scope = rememberCoroutineScope()
     // 列表第一帧还没排版（可见项为空）时先不显示：以前把这一帧当成「看不到当前曲」，
     // 打开播放列表时按钮会整个冒出来一帧再淡出，看着像样式闪了一下
@@ -253,7 +279,8 @@ val LOCATE_CLEARANCE = 72.dp
                 if (kotlin.math.abs(ls.firstVisibleItemIndex - target) > 25) ls.scrollToItem(target, off)
                 else ls.animateScrollToItem(target, off)
             }
-        }.background(c.sheet).border(if (Look.flat) 0.dp else 1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.locate, 20.dp, c.p) }
+        }.then(if (round) Modifier.background(lerp(c.sheet, c.k, .16f), CircleShape)
+            else Modifier.background(c.sheet).border(if (Look.flat) 0.dp else 1.dp, c.k)), contentAlignment = Alignment.Center) { NIcon(NIcons.locate, 20.dp, c.p) }
     }
 }
 

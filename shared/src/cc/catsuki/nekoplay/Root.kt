@@ -141,7 +141,7 @@ class Nav {
     var input by mutableStateOf<InputSpec?>(null)
     fun clearPageFilter() { pageFilterOn = false; pageFilterQuery = "" }
     fun togglePageFilter() { if (pageFilterOn) clearPageFilter() else pageFilterOn = true }
-    fun push(p: Page) { clearPageFilter(); stack.add(p) }
+    fun push(p: Page) { clearPageFilter(); queue = false; stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
     /** 页面里要先收起来的层（多选、编辑、子文件夹……），由 [PageLayer] 登记，后开的排在后面 */
     internal val layers = mutableStateListOf<NavLayer>()
     /** 返回键、Esc、边缘滑返：只退最上面的一层，顺序见 ui/NavBack.kt；没有可退的返回 false */

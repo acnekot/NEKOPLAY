@@ -71,7 +71,7 @@ internal fun spSungLines(lines: List<LyricLine>?) = lines.orEmpty().filter { it.
     }
 }
 
-/** 圆形加号：点了加入 / 取消「喜欢」，已喜欢时是强调色实心圆 + 对勾；长按收藏到歌单 */
+/** 圆形加号：点了加入 / 取消「喜欢」，已喜欢时是强调色实心圆 + 对勾；长按添加到歌单 */
 @Composable internal fun SpAddBtn(t: Track, size: Dp = 28.dp) {
     val nav = LocalNav.current
     val sp = LocalSp.current

@@ -249,7 +249,7 @@ internal object RowSz {
 
 @Composable fun SwitchRow(title: String, sub: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
     Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().switchRow(on, enabled, onChange).bottomLine().padding(vertical = RowSz.PAD_V),
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().switchRow(on, enabled, Hov.ROW, onChange).bottomLine().padding(vertical = RowSz.PAD_V),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) { T(tr(title), 16, if (enabled) c.k else c.s, lines = 2); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3) }
@@ -263,7 +263,7 @@ private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
 @Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, pick: Boolean = false, onClick: () -> Unit) =
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem()
-            .then(if (clickable) Modifier.press(onClick = onClick) else Modifier).bottomLine().padding(vertical = RowSz.PAD_V),
+            .then(if (clickable) Modifier.press(hover = Hov.ROW, onClick = onClick) else Modifier).bottomLine().padding(vertical = RowSz.PAD_V),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 图标跟标题同色，跟着深浅色主题和皮肤的文字色走

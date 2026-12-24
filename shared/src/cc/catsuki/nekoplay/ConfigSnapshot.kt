@@ -151,7 +151,7 @@ object ConfigSnapshot {
         val a = info.optJSONArray("scopes") ?: return ""
         val o = (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("scope") == k } ?: return ""
         return when (k) {
-            "library" -> tr("喜欢") + " ${o.optInt("liked")} · " + tr("歌单") + " ${o.optInt("lists")}"
+            "library" -> tr("我喜欢") + " ${o.optInt("liked")} · " + tr("歌单") + " ${o.optInt("lists")}"
             "skins" -> if (o.optBoolean("image")) tr("含背景图片") else tr("不含背景图片")
             "settings", "recents" -> "${o.optInt("count")} " + tr("项")
             else -> ""

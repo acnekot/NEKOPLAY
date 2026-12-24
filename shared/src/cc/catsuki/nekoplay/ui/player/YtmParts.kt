@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,7 +60,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
 }
 
 /**
- * 胶囊按钮行（横向可滑）：喜欢、歌词、评论、收藏、下载、心动模式、定时关闭。
+ * 胶囊按钮行（横向可滑）：喜欢、歌词、评论、添加到歌单、下载、心动模式、定时关闭。
  * YT Music 的点赞数 / 点踩 / 分享这里没有对应功能，不显示；不编数字。
  */
 @Composable internal fun YtmChips(t: Track, st: PlayState) =
@@ -79,7 +78,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
     if (!Screen.wide) YChip(NIcons.lyric, tr("歌词")) { nav.lyrics = true } // 宽屏右边就有「歌词」标签
     val reading = Screen.wide && nav.comments != null // 手机的评论盖住整页，看不到这个按钮
     YChip(NIcons.comment, tr("评论"), reading) { nav.comments = if (reading) null else t }
-    YChip(NIcons.plus, tr("收藏")) { addToPlaylist(nav, t) }
+    YChip(NIcons.plus, tr("添加到歌单")) { addToPlaylist(nav, t) }
     if (!t.local && Features.on("dl")) {
         val dlIds by Downloads.downloadedIds.collectAsState()
         val prog by remember(t.id) { Downloads.active.map { it[t.id] }.distinctUntilChanged() }.collectAsState(Downloads.active.value[t.id])
@@ -158,32 +157,39 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
     T(queueName(st), 14, Color.White.copy(alpha = .85f), 600, modifier = Modifier.graphicsLayer { alpha = labelAlpha() }.padding(horizontal = 24.dp))
 }
 
-/** 拉开后的播放队列：标题（来源名）+ 存为歌单，下面一行行歌，点了播放那首 */
+/** 拉开后的播放队列：标题（来源名）+ 存为歌单、清空待播，下面一行行歌，点了播放那首；能做的事和别的队列一样（QueueKit.kt） */
 @Composable internal fun YtmQueue(st: PlayState) {
     val nav = LocalNav.current
     val p = c
     val name = queueName(st)
+    val ls = rememberLazyListState((st.index - 1).coerceAtLeast(0))
+    val kit = rememberQueueKit(st, ls)
     val named = !Screen.wide || playerSource(st) != null // 宽屏的标签上已经写着「接下来播放」，没有来源名时不再写一遍
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             T(if (named) name else "", 20, p.k, 800, modifier = Modifier.weight(1f))
             T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.padding(end = 4.dp))
-            if (st.queue.isNotEmpty()) IconHit(NIcons.plus, 22.dp) { saveAsPlaylist(nav, st.queue, name) }
+            QueueHeadTools(kit, st, name, 22.dp)
         }
-        val ls = rememberLazyListState((st.index - 1).coerceAtLeast(0))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), ls, contentPadding = PaddingValues(bottom = 24.dp)) {
-            itemsIndexed(st.queue, key = { i, x -> "$i:${x.id}" }, contentType = { _, _ -> "ytmq" }) { i, x ->
-                val cur = i == st.index
-                Row(Modifier.fillMaxWidth().height(72.dp).press { Ctl.tapAt(i) }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(4.dp))) { Cover(x.cover, 52.dp, x.title, border = false) }
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        T(x.title, 16, if (cur) Color.White else p.k.copy(alpha = .9f), if (cur) 700 else 500)
-                        T(x.artist + " · " + fmt(x.durationMs), 14, p.s)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(bottom = LOCATE_CLEARANCE)) {
+                sortItems(kit.sort, kit.keys, contentType = "ytmq", bg = p.page) { _, i ->
+                    val x = st.queue[i]
+                    val cur = i == st.index
+                    Row(Modifier.fillMaxWidth().height(72.dp).press(onLong = { queueTrackMenu(nav, i, x, cur, kit) }) { Ctl.tapAt(i) }
+                        .padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(4.dp))) { Cover(x.cover, 52.dp, x.title, border = false) }
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            T(x.title, 16, if (cur) Color.White else p.k.copy(alpha = .9f), if (cur) 700 else 500)
+                            T(x.artist + " · " + fmt(x.durationMs), 14, p.s)
+                        }
+                        if (cur) NIcon(NIcons.headphones, 20.dp, Color.White)
+                        QueueTail(kit, i, x, cur)
                     }
-                    if (cur) NIcon(NIcons.headphones, 20.dp, Color.White)
                 }
             }
+            LocateBtn(ls, kit.locate(st.index), end = 10.dp, round = true)
         }
         Spacer(Modifier.navigationBarsPadding())
     }

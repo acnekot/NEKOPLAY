@@ -298,6 +298,7 @@ import kotlin.math.roundToInt
                         sideLoading = sideLoading,
                         onCloseExpand = { expandedKey = null },
                         onOpenDetail = ::openDetail,
+                        onLong = itemMenu(nav, item),
                         onTap = { if (isCenter) onCenterTap(item) else if (expandedKey == null) snapTo(i) },
                     )
                 }
@@ -330,4 +331,12 @@ import kotlin.math.roundToInt
             )
         }
     }
+}
+
+/** 封面的长按 / 右键菜单：专辑和歌单各用自己的，最近播放那种一串单曲的没有 */
+private fun itemMenu(nav: Nav, it: FlowItem): (() -> Unit)? = when (it.kind) {
+    "album" -> ({ albumActions(nav, Album(it.id, it.title, it.cover, 0, "", it.sub)) })
+    "pl" -> ({ playlistActions(nav, Playlist(it.id, it.title, 0, it.cover)) })
+    "lpl" -> ({ localPlaylistActions(nav, it.id, it.title) })
+    else -> null
 }

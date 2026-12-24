@@ -90,7 +90,9 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
             (androidx.compose.animation.slideInVertically(tween(ms, easing = ease)) { it / 3 } + fadeIn(tween(ms, easing = ease))) togetherWith
                 (androidx.compose.animation.slideOutVertically(tween((ms * .7f).toInt(), easing = ease)) { -it / 3 } + fadeOut(tween((ms * .6f).toInt())))
         }, label = "barTrack") { cur ->
-            Row(Modifier.fillMaxWidth().press { if (cur != null) { SharedHero.capture("now:${cur.id}", cur.cover, cur.title, tag = "bar"); nav.lyrics = false; nav.player = true } }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().press(onLong = cur?.let { x -> { playerMore(nav, x) } }) {
+                if (cur != null) { SharedHero.capture("now:${cur.id}", cur.cover, cur.title, tag = "bar"); nav.lyrics = false; nav.player = true }
+            }, verticalAlignment = Alignment.CenterVertically) {
                 Cover(cur?.cover, 56.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(cur?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "bar", priority = 2))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

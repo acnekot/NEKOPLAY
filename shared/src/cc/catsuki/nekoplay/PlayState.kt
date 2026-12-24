@@ -22,6 +22,14 @@ internal object EngineQueueOps {
         return s.copy(queue = q, index = if (i < s.index) s.index - 1 else s.index)
     }
 
+    /** 第 [from] 首挪到第 [to] 首之后，原来的第 [index] 首在哪 */
+    fun indexAfterMove(index: Int, from: Int, to: Int): Int = when {
+        index == from -> to
+        from < index && to >= index -> index - 1
+        from > index && to <= index -> index + 1
+        else -> index
+    }
+
     fun enqueueNext(s: PlayState, t: Track): PlayState {
         val q = s.queue.filterIndexed { i, x -> x.id != t.id || i == s.index }.toMutableList()
         val cur = s.index - (0 until s.index).count { s.queue[it].id == t.id }
