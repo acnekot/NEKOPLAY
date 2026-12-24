@@ -6,6 +6,11 @@ on:
     branches: [main, PLUGIN]
   workflow_dispatch:
 
+# 同一个 PR 推了新提交，旧提交的检查就取消；推到 main 的和手动跑的互不影响
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   arch-and-desktop:
     runs-on: ubuntu-latest
@@ -45,8 +50,10 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:compileReleaseKotlin --no-daemon || { echo "::warning::第一次失败，20 秒后重试"; sleep 20; ./gradlew :app:compileReleaseKotlin --no-daemon; }
 
+  # 只编译不链接，用 Linux 就行（ios/gradle.properties 打开了 klib 跨编译），不用排 Mac 机器。
+  # 前提是 iOS 端没有 cinterop 依赖，加了就得换回 Mac。链接和打包 IPA 仍在 Mac 上做（ios.yml）
   ios-compile:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
