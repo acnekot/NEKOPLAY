@@ -68,7 +68,7 @@ class UndoUiTest {
         stage { DetailPage(Page.Detail("lpl", l.id, l.name)) }
         waitForIdle()
         runOnIdle { removeFromPlaylist(nav, l.id, listOf(l.tracks[1])) }
-        waitUntil(3_000) { Undo.pending.value != null }
+        waitUntil(timeoutMillis = 3_000) { Undo.pending.value != null }
         waitForIdle()
         assertEquals(5, LocalLib.get(l.id)!!.tracks.size)
         onNodeWithText("撤销").performClick()

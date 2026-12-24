@@ -19,6 +19,7 @@ class PlaylistTrashTest {
         /** 音源删掉了，但回应没收到 */
         @Volatile var loseReply = false
         @Volatile var refuse: String? = null
+        fun now(playlist: String): List<String> = lists[playlist].orEmpty().toList()
         override fun account(playlist: String) = who
         override suspend fun tracks(playlist: String): List<String> { if (offline) throw IOException("offline"); return lists[playlist].orEmpty().toList() }
         override suspend fun delete(playlist: String, ids: List<String>) {
@@ -69,7 +70,7 @@ class PlaylistTrashTest {
         waitUntil("删完") { PlaylistTrash.hidden(pl).isEmpty() }
         PlaylistTrash.flush()
         assertEquals(listOf(listOf("b", "c")), net.calls.toList(), "到时间只删一次")
-        assertEquals(listOf("a", "d"), net.lists[pl])
+        assertEquals(listOf("a", "d"), net.now(pl))
     }
 
     @Test fun survivesRestart() = runBlocking {
@@ -77,7 +78,7 @@ class PlaylistTrashTest {
         PlaylistTrash.reload() // 5 秒没到就关掉软件，再打开
         assertEquals(setOf("a", "b"), PlaylistTrash.hidden(pl), "重启后还是不显示")
         PlaylistTrash.flush()
-        assertEquals(listOf("c", "d"), net.lists[pl])
+        assertEquals(listOf("c", "d"), net.now(pl))
         PlaylistTrash.reload(); PlaylistTrash.flush()
         assertEquals(1, net.calls.size, "删完就不再删")
     }
@@ -131,13 +132,13 @@ class PlaylistTrashTest {
         PlaylistTrash.commit(key)
         waitUntil("删完") { PlaylistTrash.hidden(pl).isEmpty() }
         assertEquals(listOf(listOf("b")), net.calls.toList())
-        assertEquals(listOf("a", "c", "d"), net.lists[pl])
+        assertEquals(listOf("a", "c", "d"), net.now(pl))
     }
 
     @Test fun settleDeletesBeforeReorder() = runBlocking {
         val key = PlaylistTrash.remove(pl, listOf("d"))
         PlaylistTrash.settle(pl)
-        assertEquals(listOf("a", "b", "c"), net.lists[pl])
+        assertEquals(listOf("a", "b", "c"), net.now(pl))
         PlaylistTrash.undo(key)
         assertEquals(1, net.calls.size)
     }
