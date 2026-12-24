@@ -36,7 +36,7 @@ import java.util.Locale
     val p = c
     val days by Stats.days.collectAsState()
     val localSec = remember(days) { if (Features.on("stats")) days.values.sum() else 0L }
-    val localCell = if (localSec > 0) Cell("本机听歌", if (localSec >= 3600) "${localSec / 3600} 小时" else Stats.fmtTime(localSec)) else null
+    val localCell = if (localSec > 0) Cell("本机听歌", if (localSec >= 3600) "${localSec / 3600}" else if (localSec >= 60) "${localSec / 60}" else "$localSec", if (localSec >= 3600) "小时" else if (localSec >= 60) "分钟" else "秒") else null
     if (prof == null) {
         val canLogin = main?.canLogin == true
         if (!canLogin && localCell == null) return
@@ -94,19 +94,19 @@ import java.util.Locale
         val (canFollows, canFans) = followListCaps(prof.uid)
         val cells = buildList {
             if (canUser && uu != null) {
-                add(Cell("关注", two(uu.follows), if (canFollows) ({ nav.push(Page.Follows(prof.uid, prof.name, false, uu.follows)) }) else null))
-                add(Cell("粉丝", two(uu.fans), if (canFans) ({ nav.push(Page.Follows(prof.uid, prof.name, true, uu.fans)) }) else null))
+                add(Cell("关注", two(uu.follows), onClick = if (canFollows) ({ nav.push(Page.Follows(prof.uid, prof.name, false, uu.follows)) }) else null))
+                add(Cell("粉丝", two(uu.fans), onClick = if (canFans) ({ nav.push(Page.Follows(prof.uid, prof.name, true, uu.fans)) }) else null))
                 if (uu.level > 0) add(Cell("等级", "LV.${uu.level}"))
-                if (uu.listened > 0) add(Cell("累计听歌", "${uu.listened} 首"))
+                if (uu.listened > 0) add(Cell("累计听歌", "${uu.listened}", "首"))
             }
             localCell?.let { add(it) }
-            if (uu != null && uu.createDays > 0) add(Cell("村龄", "${uu.createDays} 天"))
+            if (uu != null && uu.createDays > 0) add(Cell("村龄", "${uu.createDays}", "天"))
         }
         if (cells.isNotEmpty()) CellGrid(cells)
     }
 }
 
-private class Cell(val k: String, val v: String, val onClick: (() -> Unit)? = null)
+private class Cell(val k: String, val v: String, val unit: String = "", val onClick: (() -> Unit)? = null)
 
 /** 资料格子：手机一行三格，宽屏一行放下 */
 @Composable private fun CellGrid(cells: List<Cell>) {
@@ -128,11 +128,15 @@ private class Cell(val k: String, val v: String, val onClick: (() -> Unit)? = nu
                             .padding(start = if (left) 14.dp else 0.dp, top = 12.dp, bottom = if (r == (cells.size - 1) / per) 4.dp else 12.dp),
                     ) {
                         if (cell != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.height(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 T(tr(cell.k), 11, p.s, mono = true, ls = .08f, lines = 1)
                                 if (cell.onClick != null) { Spacer(Modifier.width(2.dp)); NIcon(NIcons.chevronRight, 12.dp, p.s) }
                             }
-                            T(trKnown(cell.v), 20, mono = true, lines = 1)
+                            // 数字用等宽字体、单位用正文字体，按基线对齐；行高固定，格子一样高
+                            Row(Modifier.height(30.dp), verticalAlignment = Alignment.Bottom) {
+                                T(cell.v, 20, mono = true, lines = 1, lh = 1.2f, modifier = Modifier.alignByBaseline())
+                                if (cell.unit.isNotEmpty()) { Spacer(Modifier.width(4.dp)); T(tr(cell.unit), 13, p.s, lines = 1, lh = 1.2f, modifier = Modifier.alignByBaseline()) }
+                            }
                         }
                     }
                 }
