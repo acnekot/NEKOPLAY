@@ -82,6 +82,9 @@ object ProfileBg {
 
     fun clear() { runCatching { file.delete() }; image = null; loaded = true; blurCache.clear() }
 
+    /** 测试用：当作刚启动，下次 [load] 重新从磁盘读 */
+    internal fun forget() { image = null; loaded = false; synchronized(blurCache) { blurCache.clear() } }
+
     /**
      * 模糊好的横幅图：按（图、模糊值）缓存，滑列表、来回切音源都直接拿缓存，不每帧重算。
      * 模糊在 CPU 上做（和全局自定义背景同一套盒式模糊，边缘取最近的像素，不会露出透明或黑边），
