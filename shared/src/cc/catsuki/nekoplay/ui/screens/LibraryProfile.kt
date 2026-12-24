@@ -117,6 +117,22 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
 
 private val BANNER_H = 150.dp
 
+/** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（缓存在 PageMemo，来回切不再转圈） */
+@Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?, onBg: (String?) -> Unit) {
+    val acc by PluginStore.accounts.collectAsState()
+    val isMain = pid.isNotEmpty() && pid == main?.id
+    val other by produceState(PageMemo.peek<Profile>("acct:$pid"), pid, acc[pid], ProfileEdit.rev) {
+        if (isMain || pid.isEmpty() || !acc.containsKey(pid)) { value = null; return@produceState }
+        runCatching { SourceApi.accountOf(pid) }.getOrNull()?.let { PageMemo.put("acct:$pid", it); value = it }
+    }
+    val prof = if (isMain) mainProf else if (pid.isNotEmpty() && acc.containsKey(pid)) other else null
+    val src = if (pid.isEmpty()) null else Plugins.get(pid)
+    if (prof == null) {
+        LaunchedEffect(pid) { onBg(null) }
+        GuestProfile(src)
+    } else AccountProfile(prof, onBg)
+}
+
 @Composable private fun localCell(): Cell? {
     val days by Stats.days.collectAsState()
     val localSec = remember(days) { if (Features.on("stats")) days.values.sum() else 0L }
