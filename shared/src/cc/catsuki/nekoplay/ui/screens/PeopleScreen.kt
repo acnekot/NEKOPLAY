@@ -211,7 +211,9 @@ import kotlinx.coroutines.launch
     val (canFollows, canFans) = followListCaps(pg.uid)
     var err by remember(pg.uid) { mutableStateOf<String?>(null) }
     // 从关注 / 粉丝 / 歌单返回时先显示上次的资料和背景图（PageMemo），后台再刷新，不再整页回到 00 再重新加载图片
-    val u by rememberPageData<User>("user:${pg.uid}:$canUser", { e, had -> if (!had) err = e.message; null }) {
+    val canEditMe = isMe && ProfileEdit.canEdit(pg.uid)
+    var editing by remember(pg.uid) { mutableStateOf(false) }
+    val u by rememberPageData<User>("user:${pg.uid}:$canUser", { e, had -> if (!had) err = e.message; null }, refresh = ProfileEdit.rev) {
         if (canUser) userPageFetch(pg.uid)
         else User(pg.uid, if (isMe) me.name else pg.name, if (isMe) me.avatar.ifEmpty { null } else null, null, "${src?.name}未提供详细主页信息", 0, 0, 0, 0, false)
     }
@@ -222,6 +224,7 @@ import kotlinx.coroutines.launch
     val liked = pls?.firstOrNull { it.liked }
     val made = pls?.filter { !it.liked && it.mine } ?: emptyList()
     val faved = pls?.filter { !it.liked && !it.mine } ?: emptyList()
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
             // 顶部背景图 + 头像
@@ -242,6 +245,7 @@ import kotlinx.coroutines.launch
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         T(u?.name ?: pg.name, Fs.HERO, w = 800, lh = 1.2f, modifier = Modifier.weight(1f))
                         if (SourceApi.loggedIn && u != null && !isMe && canFollow) FollowBtn(u!!.followed, "关注", "已关注") { on -> SourceApi.followUser(pg.uid, on) }
+                        if (canEditMe) ProfileEditBtn { editing = true }
                     }
                     if (!u?.signature.isNullOrBlank()) T(u!!.signature, 13, p.s, lines = 3, lh = 1.6f, modifier = Modifier.padding(top = 6.dp))
                     if (err != null) T("加载失败：$err", 13, p.bad, lines = if (Debug.on) 12 else 3, modifier = Modifier.padding(top = 10.dp))
@@ -276,6 +280,8 @@ import kotlinx.coroutines.launch
         if (faved.isNotEmpty()) item { Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 4.dp)) { TagRow("COLLECTED", 12.dp) { T("${two(faved.size)} 个", 13, p.s, mono = true) } } }
         items(faved, key = { "f" + it.id }) { pl -> Box(Modifier.padding(horizontal = 18.dp)) { ProfileRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } } }
         if (pls == null) item { StatusText("LOADING", Modifier.padding(18.dp)) }
+    }
+    if (editing) ProfileEditView(pg.uid) { editing = false }
     }
 }
 

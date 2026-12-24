@@ -209,7 +209,7 @@ internal fun PlaylistEditView(page: Page.Detail, onManage: () -> Unit, onClose: 
 }
 
 @Composable
-private fun EditField(label: String, value: String, singleLine: Boolean, onChange: (String) -> Unit) {
+internal fun EditField(label: String, value: String, singleLine: Boolean, onChange: (String) -> Unit) {
     val p = c
     T(tr(label), 13, p.s, w = 700)
     Spacer(Modifier.height(8.dp))

@@ -31,6 +31,8 @@ object PluginFeatures {
         "player.cast",
         // 编辑自建歌单：nk.http 的 bodyBase64 二进制请求体（传封面图），宿主会调 playlistInfo / updatePlaylist / playlistCover / reorderPlaylist
         "net.bodyBase64", "playlist.edit",
+        // 编辑个人资料：宿主会调 profileInfo / updateProfile / avatarUpload（头像也走 bodyBase64）
+        "profile.edit",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

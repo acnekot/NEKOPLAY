@@ -125,12 +125,17 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
     val made = pls?.filter { !it.liked && it.mine } ?: emptyList()
     val faved = pls?.filter { !it.liked && !it.mine } ?: emptyList()
     fun open(pl: Playlist) { SharedHero.capture("pl:${pl.id}", pl.cover, pl.name); nav.push(Page.Detail(if (pl.liked && isMe) "liked" else "pl", pl.id, pl.name, pl.cover)) }
+    // 「我的歌单」：标题右边放编辑资料入口
+    val canEditMe = isMe && ProfileEdit.canEdit(pg.arg)
+    var editing by remember(pg) { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     T(tr(pg.title), Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
+                    if (canEditMe) { LinkBtn("编辑资料", 14) { editing = true }; Spacer(Modifier.width(10.dp)) }
                     T(tr("${two(pls?.size ?: 0)} 个"), 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 Spacer(Modifier.height(10.dp)); Rule()
@@ -146,6 +151,8 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
         items(made, key = { "m" + it.id }) { pl -> PlRow(pl) { open(pl) } }
         if (faved.isNotEmpty()) item { Box(Modifier.padding(top = 22.dp, bottom = 4.dp)) { TagRow("COLLECTED", 12.dp) { T(tr("${two(faved.size)} 个"), 13, p.s, mono = true) } } }
         items(faved, key = { "f" + it.id }) { pl -> PlRow(pl) { open(pl) } }
+    }
+    if (editing) ProfileEditView(pg.arg) { editing = false }
     }
 }
 
