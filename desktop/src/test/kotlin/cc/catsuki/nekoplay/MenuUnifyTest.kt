@@ -133,7 +133,7 @@ class MenuUnifyTest {
           async subscribePlaylist(id, on) {},
           async deletePlaylist(id) {},
           async updatePlaylist(id) {},
-          async playlist(id) { return [1, 2, 3].map(i => ({ id: id + i, name: '歌' + i, artists: [{ id: 'a', name: '甲' }], duration: 1000 })); },
+          async playlist(id) { return [1, 2, 3].map(i => ({ id: id + i, title: '歌' + i, artist: '甲', duration: 1000 })); },
         });
     """.trimIndent()
 
