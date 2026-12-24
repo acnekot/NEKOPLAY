@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Alignment
@@ -110,6 +111,44 @@ private fun ProfileBgSetting(nav: Nav) {
                 OutlineBtn("换一张", Btn.M) { pick() }
                 OutlineBtn("清除", Btn.M) { ProfileBg.clear(); UiPref.libProfileBg = 0; UiPref.save() }
             }
+        }
+        // 小预览：当前这张横幅，拖下面的滑块时跟着变；没有可显示的图（没登录、音源不给）时不放
+        val me = Store.profile.value
+        val home = me?.let { PageMemo.peek<User>("user:${it.uid}:true")?.bg ?: PageMemo.peek<User>("user:${it.uid}:false")?.bg }
+        val shown = ProfileBg.pick(home)
+        if (shown != null) {
+            Spacer(Modifier.height(12.dp))
+            ProfileBgPreview(shown, me?.avatar)
+        }
+    }
+    if (UiPref.libProfileBg != 2) {
+        SetLine("模糊", null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { NSlider(UiPref.libProfileBlur.toFloat(), 0f..30f, onDone = { UiPref.save() }) { UiPref.libProfileBlur = it.toInt() } }
+                Spacer(Modifier.width(10.dp)); T("${UiPref.libProfileBlur}", 14, c.p, 700, mono = true)
+            }
+        }
+        SetLine("渐变区域", null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { NSlider(UiPref.libProfileFade.toFloat(), 10f..100f, onDone = { UiPref.save() }) { UiPref.libProfileFade = it.toInt() } }
+                Spacer(Modifier.width(10.dp)); T("${UiPref.libProfileFade}%", 14, c.p, 700, mono = true)
+            }
+        }
+    }
+}
+
+/** 设置页里的横幅小样：和曲库顶上同一个横幅，左下角压一个头像，看字和头像在图上清不清楚 */
+@androidx.compose.runtime.Composable
+private fun ProfileBgPreview(b: Any, avatar: String?) {
+    val p = c
+    Box(Modifier.fillMaxWidth().height(132.dp).background(p.page).nb(1.dp, p.l2)) {
+        ProfileBanner(b, Modifier.fillMaxWidth().height(104.dp))
+        Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).background(p.p).nb(1.dp, p.k)) {
+                if (!avatar.isNullOrEmpty()) coil3.compose.AsyncImage(img(avatar, 128), null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
+            Spacer(Modifier.width(10.dp))
+            T(Store.profile.value?.name ?: tr("本地用户"), 15, w = 800, lines = 1)
         }
     }
 }

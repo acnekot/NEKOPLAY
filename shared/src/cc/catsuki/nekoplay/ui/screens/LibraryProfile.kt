@@ -72,10 +72,40 @@ object ProfileBg {
     suspend fun set(bytes: ByteArray) = withContext(Dispatchers.IO) {
         val bm = Plat.impl.decodeImage(bytes, 1600) ?: throw IllegalArgumentException("读不了这张图片")
         Plat.impl.saveJpeg(bm, file)
-        withContext(Dispatchers.Main) { image = bm; loaded = true }
+        withContext(Dispatchers.Main) { image = bm; loaded = true; synchronized(blurCache) { blurCache.clear() } }
     }
 
-    fun clear() { runCatching { file.delete() }; image = null; loaded = true }
+    fun clear() { runCatching { file.delete() }; image = null; loaded = true; blurCache.clear() }
+
+    /**
+     * 模糊好的横幅图：按（图、模糊值）缓存，滑列表、来回切音源都直接拿缓存，不每帧重算。
+     * 模糊在 CPU 上做（和全局自定义背景同一套盒式模糊，边缘取最近的像素，不会露出透明或黑边），
+     * 安卓旧版本、电脑和 iOS 都一样能用。模糊值为 0 或还没算好时返回 null，横幅先显示原图。
+     */
+    @Composable fun blurredOf(b: Any, blur: Int): ImageBitmap? {
+        if (blur <= 0) return null
+        val key = (if (b is ImageBitmap) "custom@" + b.hashCode() else b.toString()) + "#" + blur
+        var out by remember(b) { mutableStateOf(synchronized(blurCache) { blurCache[key] }) }
+        LaunchedEffect(key) {
+            synchronized(blurCache) { blurCache[key] }?.let { out = it; return@LaunchedEffect }
+            kotlinx.coroutines.delay(80)   // 拖滑块时停手再算
+            val src = withContext(Dispatchers.IO) { if (b is ImageBitmap) b else fetch(b as String) } ?: return@LaunchedEffect
+            val r = withContext(Dispatchers.Default) { Bg.blurred(src, blur.toFloat()) }
+            synchronized(blurCache) { blurCache[key] = r; while (blurCache.size > 8) blurCache.remove(blurCache.keys.first()) }
+            out = r
+        }
+        return out
+    }
+
+    private val blurCache = LinkedHashMap<String, ImageBitmap>()
+
+    /** 主页图原图（模糊用，720 宽就够了） */
+    private fun fetch(url: String): ImageBitmap? = runCatching {
+        val u = MediaHeaders.resize(url, 720)
+        val req = okhttp3.Request.Builder().url(u).apply { MediaHeaders.forUrl(u).forEach { (k, v) -> header(k, v) } }.build()
+        SourceApi.http.newCall(req).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
+            ?.let { Plat.impl.decodeImage(it, 720) }
+    }.getOrNull()
 
     /** 按设置决定显示什么：主页图地址、自定义图，或什么都不显示 */
     @Composable fun pick(homeUrl: String?): Any? {
@@ -143,14 +173,29 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
     }
 }
 
-/** 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图 */
+/**
+ * 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
+ * 模糊和渐变区域跟着 设置 → 布局 → 个人资料背景 下面的两个滑块走。
+ */
 @Composable internal fun ProfileBanner(b: Any, modifier: Modifier) {
     val page = c.page
+    val blur = UiPref.libProfileBlur
+    val blurred = ProfileBg.blurredOf(b, blur)
     Box(modifier) {
-        if (b is ImageBitmap) Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        else AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to page.copy(alpha = 0f), .55f to page.copy(alpha = .15f), 1f to page)))
+        when {
+            blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        }
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(*profileFadeStops(page, UiPref.libProfileFade))))
     }
+}
+
+/** 渐变区域：横幅下面 [pct]% 从透明过渡到页面底色；默认 45% 就是最早的样子 */
+internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> {
+    val s = 1f - pct.coerceIn(10, 100) / 100f
+    return if (s <= 0f) arrayOf(0f to page.copy(alpha = .15f), 1f to page)
+    else arrayOf(0f to page.copy(alpha = 0f), s to page.copy(alpha = .15f), 1f to page)
 }
 
 private val BANNER_H = 150.dp
