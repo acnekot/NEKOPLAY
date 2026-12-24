@@ -1,0 +1,33 @@
+# 临时：滚轮平滑滚动的测试、曲线和帧耗时对比，拿到后删掉
+name: 滚轮平滑滚动试验（临时）
+on:
+  push:
+    branches: [claude/project-thread-cgd4sy]
+concurrency: { group: wheel-probe, cancel-in-progress: true }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env: { WHEEL_OUT: /tmp/wheel }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 编译
+        working-directory: desktop
+        run: mkdir -p /tmp/wheel; chmod +x gradlew; ./gradlew compileTestKotlin
+      - name: 单测
+        working-directory: desktop
+        run: ./gradlew test --tests 'cc.catsuki.nekoplay.*Wheel*Test'
+      - name: 改后
+        if: always()
+        working-directory: desktop
+        run: xvfb-run -s '-screen 0 1280x900x24' ./gradlew test --tests '*WheelProbe'
+      - name: 改前
+        if: always()
+        working-directory: desktop
+        run: |
+          sed -i 's/compose.scrolling.smooth.enabled", "false"/compose.scrolling.smooth.enabled", "true"/' build.gradle.kts
+          WHEEL_MODE=before xvfb-run -s '-screen 0 1280x900x24' ./gradlew test --tests '*WheelProbe'
+      - name: 结果
+        if: always()
+        run: for f in /tmp/wheel/*; do echo "==$f"; cat $f; echo; echo "==END"; done

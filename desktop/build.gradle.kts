@@ -241,6 +241,8 @@ tasks.test {
     doFirst { home.deleteRecursively(); home.mkdirs() }
     systemProperty("user.home", home.absolutePath)
     systemProperty("nekoplay.repo", rootDir.parentFile.absolutePath)
+    // 和正式运行一样关掉 Compose 自带的滚轮动画（SmoothWheel 接管）。它只在第一次滚动时读一次，得在启动参数里给
+    systemProperty("compose.scrolling.smooth.enabled", "false")
     // PluginRepoTest 读的官方插件目录：目录或里面的插件变了要重跑，不能当成 up-to-date
     val pluginsDir = System.getenv("NEKOPLAY_PLUGINS_DIR").orEmpty()
     inputs.property("pluginsDir", pluginsDir)

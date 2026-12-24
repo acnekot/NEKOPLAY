@@ -200,7 +200,7 @@ private fun Modifier.fmDrag(dial: FmDialState): Modifier = composed {
 /** 鼠标滚轮一格换一档 */
 private fun Modifier.fmWheel(dial: FmDialState): Modifier = composed {
     val h = LocalHapticFeedback.current
-    pointerInput(dial) {
+    wheelSteps().pointerInput(dial) {
         awaitPointerEventScope {
             while (true) {
                 val ev = awaitPointerEvent()
