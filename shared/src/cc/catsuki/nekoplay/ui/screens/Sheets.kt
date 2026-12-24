@@ -213,6 +213,12 @@ fun openArtists(nav: Nav, t: Track) {
     }
 }
 
+/** 宽屏居中弹窗的开合：淡入 + 从 [origin] 放大一点，菜单和楼层回复面板共用 */
+internal fun widePopupEnter(origin: androidx.compose.ui.graphics.TransformOrigin): EnterTransition = fadeIn(Motion.standard()) +
+    scaleIn(Motion.hero(), initialScale = if (MotionEffects.originExpand) .84f else if (MotionEffects.pageScale) .92f else 1f, transformOrigin = origin)
+internal fun widePopupExit(origin: androidx.compose.ui.graphics.TransformOrigin): ExitTransition = fadeOut(Motion.quick()) +
+    scaleOut(Motion.quick(), targetScale = if (MotionEffects.originExpand) .86f else if (MotionEffects.pageScale) .96f else 1f, transformOrigin = origin)
+
 @Composable fun ActionSheet(wide: Boolean = false) {
     val nav = LocalNav.current
     val p = c
@@ -224,9 +230,7 @@ fun openArtists(nav: Nav, t: Track) {
     // PC 宽屏：居中的小弹窗（源点插件启用时从被点控件方向展开并缩回）；手机：底部弹出
     var sheetOrigin by remember { mutableStateOf(OriginBus.tapTransformOrigin()) }
     if (nav.sheet != null) sheetOrigin = remember(nav.sheet) { OriginBus.tapTransformOrigin() }
-    if (wide) AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(),
-        enter = fadeIn(Motion.standard()) + scaleIn(Motion.hero(), initialScale = if (MotionEffects.originExpand) .84f else if (MotionEffects.pageScale) .92f else 1f, transformOrigin = sheetOrigin),
-        exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.originExpand) .86f else if (MotionEffects.pageScale) .96f else 1f, transformOrigin = sheetOrigin)) {
+    if (wide) AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = widePopupEnter(sheetOrigin), exit = widePopupExit(sheetOrigin)) {
         val s = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(Modifier.width(380.dp).heightIn(max = 620.dp).background(p.sheet).nb(1.dp, p.k).topLine().pointerInput(Unit) { detectTapGestures { } }

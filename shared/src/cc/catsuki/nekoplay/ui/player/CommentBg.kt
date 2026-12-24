@@ -33,12 +33,19 @@ object CommentBg {
     /** 评论区动效：评论逐条浮现（设置 → 外观里的开关，默认开） */
     var enter by mutableStateOf(true)
 
+    /** 楼层回复怎么看：弹出面板，或在那条评论下面就地展开 */
+    val REPLY_MODES = listOf("弹出面板", "就地展开")
+    var reply by mutableIntStateOf(0)
+    val replyPopup: Boolean get() = reply == 0
+
     fun load() {
         mode = Plat.prefs("ui").getInt("commentBg", 0).coerceIn(0, MODES.size - 1)
         enter = Plat.prefs("ui").getBoolean("commentEnter", true)
+        reply = Plat.prefs("ui").getInt("commentReply", 0).coerceIn(0, REPLY_MODES.size - 1)
     }
     fun set(m: Int) { mode = m; Plat.prefs("ui").edit().putInt("commentBg", m).apply() }
     fun saveEnter(on: Boolean) { enter = on; Plat.prefs("ui").edit().putBoolean("commentEnter", on).apply() }
+    fun saveReply(m: Int) { reply = m; Plat.prefs("ui").edit().putInt("commentReply", m).apply() }
 }
 
 /** 封面主色配色：深色主题沿用封面沉浸播放页的压暗底 + 白字；浅色主题用同色相的浅底 + 深字，文字对比度都够 */
@@ -57,6 +64,17 @@ internal fun commentCoverPal(bg: Color, dark: Boolean): Pal {
 /** 封面种子色 → 评论区底色（深色压暗、浅色提亮，色相跟封面一致） */
 internal fun commentCoverBg(argb: Int, dark: Boolean): Color = if (dark) coverBg(argb) else Monet.coverLight(argb)
 
+/** 评论区现在用的配色：选了「封面主色」时跟着这首歌的封面走，其余跟主题 */
+@Composable internal fun rememberCommentPal(t: Track): Pal {
+    val p = c
+    if (CommentBg.mode != 2) return p
+    var seed by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(t.cover, Monet.algo) { seed = t.cover?.let { Monet.fromCover(it) } }
+    val target = remember(seed, Monet.algo, p.dark) { seed?.let { commentCoverBg(it, p.dark) } } ?: p.sheet
+    val bg by animateColorAsState(target, tween(600), label = "commentBg")
+    return commentCoverPal(bg, p.dark)
+}
+
 /** 给评论区套上背景：自定义背景图（叠一层底色保证文字可读）或封面主色配色 */
 @Composable fun CommentSurface(t: Track, content: @Composable () -> Unit) {
     val p = c
@@ -66,13 +84,7 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color = if (dark) coverBg
             Box(Modifier.fillMaxSize().background(p.sheet.copy(alpha = .35f)))
             content()
         }
-        CommentBg.mode == 2 -> {
-            var seed by remember { mutableStateOf<Int?>(null) }
-            LaunchedEffect(t.cover, Monet.algo) { seed = t.cover?.let { Monet.fromCover(it) } }
-            val target = remember(seed, Monet.algo, p.dark) { seed?.let { commentCoverBg(it, p.dark) } } ?: p.sheet
-            val bg by animateColorAsState(target, tween(600), label = "commentBg")
-            CompositionLocalProvider(LocalPal provides commentCoverPal(bg, p.dark), content = content)
-        }
+        CommentBg.mode == 2 -> CompositionLocalProvider(LocalPal provides rememberCommentPal(t), content = content)
         else -> content()
     }
 }

@@ -52,7 +52,7 @@ class SettingsTopicTest {
 
     @Test fun commentOptionsAreOneGroup() {
         val group = block(layout, "Group(tr(\"评论区\"))", "Group(tr(\"其他布局\"))")
-        listOf("SwitchRow(\"上滑打开评论区\"", "CommentBgSettings()", "CommentEnterSettings()").forEach {
+        listOf("SwitchRow(\"上滑打开评论区\"", "CommentBgSettings()", "CommentReplySettings()", "CommentEnterSettings()").forEach {
             assertTrue(it in group, "$it 应当在评论区这一组")
         }
         assertTrue("CommentBgSettings()" !in sections && "CommentEnterSettings()" !in sections, "外观页不应再放评论区选项")
