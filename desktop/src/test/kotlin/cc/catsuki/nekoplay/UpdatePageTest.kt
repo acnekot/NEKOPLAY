@@ -78,7 +78,7 @@ class UpdatePageTest {
                 Updater.preview(f, beta = true)
                 UpdateDownload.preview(UpdateDownload.State.Failed(f.title, "下载失败（直连和 3 个镜像都试过了）：GitHub HTTP 502"))
             },
-            "check-failed" to { Updater.preview(null, err = "GitHub 接口请求太频繁，过一会儿再试", beta = false); UpdateDownload.preview(null) },
+            "check-failed" to { Updater.preview(null, err = UpdateSource.MSG_NET, beta = false); UpdateDownload.preview(null) },
         )
         val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)

@@ -3,9 +3,7 @@ package cc.catsuki.nekoplay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.Request
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,11 +11,10 @@ import org.json.JSONObject
  * 检查更新：
  * - 正式版（默认）：GitHub Release 的最新正式版，版本号比本机新就提示，下载对应平台的安装包
  * - 测试版 nightly：GitHub Pre-release 预发布包，直接下载对应平台的安装包（不再经由 Actions / nightly.link）
+ * 走哪条线路、断了怎么重试见 [UpdateSource]。
  * 安卓和桌面在应用里直接下载、核对大小和 SHA-256 后调起安装（见 [UpdateDownload]），iOS 仍然打开网页。
  */
 object Updater {
-    private const val REPO = "acnekot/NEKOPLAY"
-
     /** 本平台的安装包：size 是 GitHub 记录的字节数（0 = 未知），sha256 来自资产的 digest（老的发布没有就是 null） */
     class Asset(val name: String, val url: String, val size: Long, val sha256: String?)
 
@@ -54,17 +51,8 @@ object Updater {
     /** 本机这一版的说明：正式版只显示版本号，测试版带上提交号 */
     val current: String get() = APP_VERSION + (BuildMeta.COMMIT.takeIf { it.length >= 7 }?.let { " · " + it.take(7) } ?: "")
 
-    private suspend fun api(path: String): String = withContext(Dispatchers.IO) {
-        SourceApi.http.newCall(Request.Builder().url("https://api.github.com/repos/$REPO/$path").header("Accept", "application/vnd.github+json").build()).execute().use { r ->
-            if (r.code == 404) throw SourceError("还没有发布过正式版", ErrCode.NOT_FOUND)
-            if (r.code == 403) throw SourceError("GitHub 接口请求太频繁，过一会儿再试", ErrCode.LIMIT)
-            if (!r.isSuccessful) throw SourceError("GitHub 返回 HTTP ${r.code}", ErrCode.NETWORK)
-            r.body?.string() ?: ""
-        }
-    }
-
     /** 本平台该下哪个文件：按文件名挑 */
-    private fun pick(names: List<String>): String? {
+    internal fun pick(names: List<String>): String? {
         val n = names.map { it.lowercase() }
         val i = when (Plat.impl.name) {
             "android" -> return pickAndroid(names, Plat.impl.cpuAbis())
@@ -107,13 +95,11 @@ object Updater {
         return i.takeIf { it >= 0 }?.let { names[it] }
     }
 
-    private fun pickAsset(o: JSONObject): String? = assetOf(o)?.url
-
     /** 本平台的安装包（名字、下载地址、大小、SHA-256） */
-    private fun assetOf(o: JSONObject): Asset? {
+    internal fun assetOf(o: JSONObject, by: (List<String>) -> String? = Updater::pick): Asset? {
         val assets = o.optJSONArray("assets") ?: JSONArray()
         val names = (0 until assets.length()).map { assets.getJSONObject(it).optString("name") }
-        val n = pick(names) ?: return null
+        val n = by(names) ?: return null
         return toAsset((0 until assets.length()).map { assets.getJSONObject(it) }.first { it.optString("name") == n })
     }
 
@@ -125,47 +111,40 @@ object Updater {
         return Asset(a.optString("name"), url, a.optLong("size", 0L).coerceAtLeast(0L), sha)
     }
 
-    suspend fun check(): Info {
+    private fun source(mirrors: Boolean) = UpdateSource(
+        SourceApi.http, UpdateSource.Local(APP_VERSION, BuildMeta.COMMIT, BuildMeta.COMMIT_TIME), Updater::pick,
+        if (mirrors) UpdateMirror.prefixes() else emptyList(),
+    )
+
+    /** mirrors：GitHub 都连不上时，要不要再问第三方镜像有没有新版本 */
+    suspend fun check(mirrors: Boolean = true): Info {
         checking = true; error = null
         try {
-            val info = if (nightly) checkNightly() else checkRelease()
-            lastAt = System.currentTimeMillis()
-            latest = info; prefs.edit().putLong("last", lastAt).apply()
-            return info
-        } catch (e: Exception) { error = e.message; throw e } finally { checking = false }
-    }
-
-    private suspend fun checkRelease(): Info {
-        val o = JSONObject(api("releases/latest"))
-        val tag = o.optString("tag_name").removePrefix("v")
-        val asset = assetOf(o)
-        return Info(PluginSubs.newer(tag, APP_VERSION), "v$tag", o.optString("body").take(1500), asset?.url, o.optString("html_url"), asset)
-    }
-
-    private suspend fun checkNightly(): Info {
-        val arr = JSONArray(api("releases?per_page=100"))
-        val list = (0 until arr.length()).map { arr.getJSONObject(it) }
-        val o = nightlyFor(list) ?: throw SourceError("还没有发布过预发布版", ErrCode.NOT_FOUND)
-        val tag = o.optString("tag_name").removePrefix("v")
-        val baseVer = tag.substringBefore('-')
-        val pubTime = epoch(o.optString("published_at").ifEmpty { o.optString("created_at") })
-        val sha = o.optString("target_commitish")
-        val sameCommit = sha.length >= 7 && BuildMeta.COMMIT.length >= 7 && sha.startsWith(BuildMeta.COMMIT.take(7))
-        val found = when {
-            sameCommit -> false
-            PluginSubs.newer(baseVer, APP_VERSION) -> true
-            baseVer == APP_VERSION -> BuildMeta.COMMIT_TIME == 0L || (pubTime > 0L && pubTime > BuildMeta.COMMIT_TIME + 120)
-            else -> false
-        }
-        val asset = assetOf(o)
-        return Info(found, "v$tag", o.optString("body").take(1500), asset?.url, o.optString("html_url"), asset)
+            while (true) {
+                val beta = nightly
+                val res = runCatching { source(mirrors).check(beta) }
+                (res.exceptionOrNull() as? CancellationException)?.let { throw it }
+                // 查的时候换了更新源：这次的结果作废，按新的源再查
+                if (beta != nightly) continue
+                val info = res.getOrThrow()
+                lastAt = System.currentTimeMillis()
+                latest = info; prefs.edit().putLong("last", lastAt).apply()
+                return info
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = (e as? SourceError)?.message ?: "检查更新出错，请再试一次"
+            throw e
+        } finally { checking = false }
     }
 
     /**
      * 本平台该升到的预发布版：取带本平台安装包的最新一个。自动 nightly 不打 iOS、某个平台打包失败时，
      * 最新那个里没有本平台的包，这时退回上一个有包的；一个都没有才用最新的（只能去网页看）。
      */
-    internal fun nightlyFor(list: List<JSONObject>): JSONObject? = newestPrerelease(list.filter { pickAsset(it) != null }) ?: newestPrerelease(list)
+    internal fun nightlyFor(list: List<JSONObject>, by: (List<String>) -> String? = Updater::pick): JSONObject? =
+        newestPrerelease(list.filter { assetOf(it, by) != null }) ?: newestPrerelease(list)
 
     /**
      * 最新的预发布版。GitHub 的 releases 列表不按发布时间排：同一天的 nightly 里 .13 会排在 .9 后面，
@@ -195,12 +174,12 @@ object Updater {
         return sec
     }
 
-    /** 启动时自动检查：默认开启，10 分钟内不重复请求，已跳过的版本不再弹窗，出错不打扰 */
+    /** 启动时自动检查：默认开启，10 分钟内不重复请求，已跳过的版本不再弹窗，出错不打扰；只问 GitHub，不问镜像 */
     suspend fun autoCheck(): Info? {
         load()
-        if (!autoOn) return null
+        if (!autoOn || checking) return null
         if (System.currentTimeMillis() - prefs.getLong("last", 0) < 10 * 60_000L) return null
-        val info = runCatching { check() }.getOrNull()?.takeIf { it.found && it.title != skipped } ?: return null
+        val info = runCatching { check(mirrors = false) }.getOrNull()?.takeIf { it.found && it.title != skipped } ?: return null
         dialog = info
         return info
     }
