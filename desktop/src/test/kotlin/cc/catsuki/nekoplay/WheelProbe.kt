@@ -62,7 +62,7 @@ class WheelProbe {
             Window(::exitApplication, rememberWindowState(size = DpSize(900.dp, 800.dp), position = WindowPosition(0.dp, 0.dp)), undecorated = true) {
                 val m = if (before) Modifier else Modifier.nestedScroll(rememberSmoothWheel(window))
                 Box(m) { Rows(st, list) }
-                LaunchedEffect(Unit) { while (true) withFrameNanos { log += "$it,${st.px()}" } }
+                LaunchedEffect(Unit) { while (true) withFrameNanos { log += "${System.nanoTime()},${st.px()}" } }
                 LaunchedEffect(Unit) {
                     Thread {
                         val r = Robot()
@@ -74,7 +74,7 @@ class WheelProbe {
                 }
             }
         }
-        File(out, "window-${if (before) "before" else "after"}.csv").writeText(log.joinToString("\n"))
+        File(out, "window-${if (before) "before" else "after"}-${System.getenv("ROUND")}.csv").writeText(log.joinToString("\n"))
     }
 
     @Test fun frameCost() {
@@ -83,7 +83,7 @@ class WheelProbe {
         val list = tracks()
         val panel = JPanel()
         val rows = StringBuilder()
-        repeat(4) { round ->
+        repeat(8) { round ->
             val st = LazyListState()
             var t = 1_000_000_000L
             var wheel: SmoothWheel? = null
@@ -104,10 +104,11 @@ class WheelProbe {
             repeat(40) { roll(1); frame(5) }
             repeat(40) { roll(-1); frame(5) }
             frame(30)
-            val s = cost.sorted()
+            val moved = cost.filterIndexed { i, _ -> i > 0 && curve[i] != curve[i - 1] }
+            val s = moved.sorted()
             rows.append("$round 平均=%.2f 中位=%.2f p95=%.2f p99=%.2f 最大=%.2f 超16.7ms=%d/%d 最远=%d\n".format(s.average(), s[s.size / 2], s[s.size * 95 / 100], s[s.size * 99 / 100], s.last(), s.count { it > 16.7 }, s.size, curve.max()))
             scene.close()
         }
-        File(out, "cost-${if (before) "before" else "after"}.txt").writeText(rows.toString())
+        File(out, "cost-${if (before) "before" else "after"}-${System.getenv("ROUND")}.txt").writeText(rows.toString())
     }
 }

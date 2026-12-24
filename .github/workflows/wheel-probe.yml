@@ -5,6 +5,15 @@ on:
     branches: [claude/project-thread-cgd4sy]
 concurrency: { group: wheel-probe, cancel-in-progress: true }
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 单测
+        working-directory: desktop
+        run: chmod +x gradlew; ./gradlew ktlintCheck archCheck test --tests 'cc.catsuki.nekoplay.*Wheel*Test' --continue
   probe:
     runs-on: ubuntu-latest
     env: { WHEEL_OUT: /tmp/wheel }
@@ -15,19 +24,16 @@ jobs:
       - name: 编译
         working-directory: desktop
         run: mkdir -p /tmp/wheel; chmod +x gradlew; ./gradlew compileTestKotlin
-      - name: 单测
-        working-directory: desktop
-        run: ./gradlew test --tests 'cc.catsuki.nekoplay.*Wheel*Test'
-      - name: 改后
-        if: always()
-        working-directory: desktop
-        run: xvfb-run -s '-screen 0 1280x900x24' ./gradlew test --tests '*WheelProbe'
-      - name: 改前
-        if: always()
+      - name: 前后交替跑两轮
         working-directory: desktop
         run: |
-          sed -i 's/compose.scrolling.smooth.enabled", "false"/compose.scrolling.smooth.enabled", "true"/' build.gradle.kts
-          WHEEL_MODE=before xvfb-run -s '-screen 0 1280x900x24' ./gradlew test --tests '*WheelProbe'
+          F=build.gradle.kts; K='compose.scrolling.smooth.enabled"'
+          for r in 1 2; do
+            sed -i "s/$K, \"true\"/$K, \"false\"/" $F
+            ROUND=$r WHEEL_MODE=after xvfb-run -a -s '-screen 0 1280x900x24' ./gradlew test --tests '*WheelProbe'
+            sed -i "s/$K, \"false\"/$K, \"true\"/" $F
+            ROUND=$r WHEEL_MODE=before xvfb-run -a -s '-screen 0 1280x900x24' ./gradlew test --tests '*WheelProbe'
+          done
       - name: 结果
         if: always()
         run: for f in /tmp/wheel/*; do echo "==$f"; cat $f; echo; echo "==END"; done

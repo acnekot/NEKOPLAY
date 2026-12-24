@@ -89,7 +89,7 @@ internal class SmoothWheel(
         if (fresh) { clock = t; carry = 0f; sentNotches = 0f; sentPx = 0f; seen = false; silent = 0 }
         glide.push(rot, Anim.f)
         if (fresh) tick(t)
-        if (loop?.isActive != true) loop = scope.launch { while (glide.moving) withFrameNanos { tick(it) } }
+        if (loop?.isActive != true) loop = scope.launch { while (glide.moving) withFrameNanos { tick(now()) } }
     }
 
     /** 点鼠标、按翻页键时停下，把滚动让给它们 */
@@ -100,6 +100,7 @@ internal class SmoothWheel(
         if (p.distance(start) > LEAVE_DP) stop()
     }
 
+    /** [time] 用系统时钟：窗口给的帧时间从窗口打开时算起，和事件到达的时间对不上 */
     private fun tick(time: Long) {
         if (!glide.moving) return
         val target = time + LEAD_NS

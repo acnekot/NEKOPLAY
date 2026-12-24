@@ -68,8 +68,8 @@ class SmoothWheelTest {
 
         fun frames(n: Int, each: () -> Unit = {}) = repeat(n) { t += 1_000_000_000L / hz; scene.render(t); each() }
 
-        /** 滑完，并等 Compose 收掉这次滚动（它按真实时间等 50 ms） */
-        fun settle() { frames(60); repeat(12) { Thread.sleep(10); frames(1) } }
+        /** 滑完，并等 Compose 收掉这次滚动。它按真实时间等 50 ms，所以这里的帧也按真实时间走 */
+        fun settle() = repeat(50) { Thread.sleep(1000L / hz); frames(1) }
     }
 
     @Composable private fun Tall(st: ScrollState, rows: Int = 100) = Column(Modifier.fillMaxSize().verticalScroll(st)) { repeat(rows) { Box(Modifier.fillMaxWidth().height(60.dp)) } }
@@ -128,10 +128,11 @@ class SmoothWheelTest {
     @Test fun stopsDeadAtTheEnd() {
         val st = ScrollState(0)
         rig(content = { Tall(st, 8) }) {
-            repeat(6) { roll(1.0); frames(2) }
-            frames(8)
+            roll(6.0); frames(8)
             assertEquals(st.maxValue, st.value)
             assertTrue(!wheel.moving, "到底就停，不再空滚")
+            repeat(3) { roll(1.0); frames(2) }
+            assertEquals(st.maxValue, st.value)
             Thread.sleep(80); frames(2)
             roll(-1.0); frames(1)
             assertTrue(st.value < st.maxValue, "往回滚立刻动")
