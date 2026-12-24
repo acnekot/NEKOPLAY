@@ -25,6 +25,9 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
             UiPref.showTopBar = it; UiPref.save()
         }
     }
+    item {
+        SwitchRow("曲库显示个人资料", null, UiPref.libProfile) { UiPref.libProfile = it; UiPref.save() }
+    }
 
     item { Group(tr("播放页布局")) }
     item {

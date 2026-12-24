@@ -55,8 +55,10 @@ object ProfileEdit {
 
     /** 当前登录的这个账号能不能改资料 */
     fun canEdit(uid: String): Boolean {
-        val me = Store.profile.value ?: return false
-        if (uid != me.uid) return false
+        if (uid.isEmpty()) return false
+        val me = Store.profile.value
+        // 主音源看当前账号；其它音源（曲库个人资料左右滑到的）看它有没有登录着
+        if (me?.uid != uid && !PluginStore.accounts.value.containsKey(Plugins.pidOf(uid))) return false
         val s = Plugins.ofOrNull(uid) ?: return false
         return s.has("updateProfile") || s.has("avatarUpload")
     }
@@ -90,13 +92,13 @@ internal fun ProfileEditBtn(onClick: () -> Unit) = OutlineBtn("编辑资料", Bt
 
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
-internal fun ProfileEditView(uid: String, onClose: () -> Unit) {
+internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () -> Unit) {
     val nav = LocalNav.current
     val p = c
     val src = Plugins.ofOrNull(uid)
     val canInfo = src?.has("updateProfile") == true
     val canAvatar = src?.has("avatarUpload") == true
-    val me = Store.profile.value
+    val me = initial ?: Store.profile.value?.takeIf { it.uid == uid }
 
     var origName by remember(uid) { mutableStateOf(me?.name ?: "") }
     var origSign by remember(uid) { mutableStateOf("") }
@@ -150,7 +152,8 @@ internal fun ProfileEditView(uid: String, onClose: () -> Unit) {
                     val b64 = withContext(Dispatchers.IO) { Base64.encode(ProfileEdit.avatarJpeg(bytes)) }
                     SourceApi.avatarUpload(uid, b64)
                 }
-                Store.refreshProfile()
+                if (Store.profile.value?.uid == uid) Store.refreshProfile()
+                PageMemo.drop("acct:${Plugins.pidOf(uid)}")
                 ProfileEdit.rev++
                 nav.toast = "已保存"
                 onClose()
