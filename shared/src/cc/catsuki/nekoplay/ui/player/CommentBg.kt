@@ -148,7 +148,7 @@ internal class CommentEnterState {
         if (v < 1f) {
             alpha = v
             translationY = (1f - v) * CommentEnterState.RISE_DP.dp.toPx()
-            // 整行一起淡入。逐笔乘透明度（ModulateAlpha）在电脑和 iOS 上会把淡入时的透明度留在头像上，淡入完头像还是看不见
+            // 整行一起淡入。逐笔乘透明度（ModulateAlpha）在电脑上会把淡入时的透明度留在头像上，淡入完头像还是看不见
         }
     }
 }
