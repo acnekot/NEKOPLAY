@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,16 +17,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -38,6 +46,9 @@ import kotlinx.coroutines.launch
 /** 打开时停在第几个音源（主音源是 0；测试出图时换） */
 internal var libProfileStartPage = 0
 
+/** 资料背景的样子（出方案截图用）：0 背景铺满整块、往下渐隐，资料压在图上；1 顶上一条横幅，头像压在横幅下缘 */
+internal var libProfileBgStyle = 0
+
 @Composable internal fun LibraryProfileCard(main: JsSource?, prof: Profile?) {
     val acc by PluginStore.accounts.collectAsState()
     // 每个能登录的音源一页，主音源在最前；一个都没有时只有本机这一页
@@ -45,33 +56,66 @@ internal var libProfileStartPage = 0
         val all = Plugins.enabledSources.filter { it.canLogin || acc.containsKey(it.id) }.map { it.id }
         (listOfNotNull(main?.id?.takeIf { it in all }) + all.filter { it != main?.id }).ifEmpty { listOf("") }
     }
-    if (pids.size == 1) { SourceProfile(pids[0], main, prof); return }
+    // 各页报上来的主页背景图；切音源时背景跟着当前页换
+    val bgs = remember { mutableStateMapOf<String, String>() }
+    val report = { pid: String, url: String? -> if (url == null) bgs.remove(pid) else bgs[pid] = url }
+    if (pids.size == 1) {
+        ProfileBgBox(bgs[pids[0]]) { SourceProfile(pids[0], main, prof) { report(pids[0], it) } }
+        return
+    }
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(libProfileStartPage.coerceIn(0, pids.size - 1)) { pids.size }
-    Column(Modifier.fillMaxWidth()) {
-        // 音源切换按钮：和左右滑同步，电脑上靠它切；只换这块显示的资料，不改正在用的音源
-        Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pids.forEachIndexed { i, pid -> ChipBtn(Plugins.nameOf(pid), pager.currentPage == i) { scope.launch { pager.animateScrollToPage(i) } } }
-        }
-        // 一次只显示一个音源；各页格子数不同时高度平滑过渡
-        HorizontalPager(pager, Modifier.fillMaxWidth().animateContentSize(Motion.standard()), verticalAlignment = Alignment.Top, key = { pids[it] }) { i ->
-            SourceProfile(pids[i], main, prof)
+    ProfileBgBox(bgs[pids[pager.currentPage.coerceIn(0, pids.size - 1)]]) {
+        Column(Modifier.fillMaxWidth()) {
+            // 音源切换按钮：和左右滑同步，电脑上靠它切；只换这块显示的资料，不改正在用的音源
+            Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pids.forEachIndexed { i, pid -> ChipBtn(Plugins.nameOf(pid), pager.currentPage == i) { scope.launch { pager.animateScrollToPage(i) } } }
+            }
+            // 一次只显示一个音源；各页格子数不同时高度平滑过渡
+            HorizontalPager(pager, Modifier.fillMaxWidth().animateContentSize(Motion.standard()), verticalAlignment = Alignment.Top, key = { pids[it] }) { i ->
+                SourceProfile(pids[i], main, prof) { report(pids[i], it) }
+            }
         }
     }
 }
 
-/** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（缓存在 PageMemo，来回切不再转圈） */
-@Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?) {
-    val acc by PluginStore.accounts.collectAsState()
-    val isMain = pid.isNotEmpty() && pid == main?.id
-    val other by produceState(PageMemo.peek<Profile>("acct:$pid"), pid, acc[pid], ProfileEdit.rev) {
-        if (isMain || pid.isEmpty() || !acc.containsKey(pid)) { value = null; return@produceState }
-        runCatching { SourceApi.accountOf(pid) }.getOrNull()?.let { PageMemo.put("acct:$pid", it); value = it }
-    }
-    val prof = if (isMain) mainProf else if (pid.isNotEmpty() && acc.containsKey(pid)) other else null
-    val src = if (pid.isEmpty()) null else Plugins.get(pid)
-    if (prof == null) GuestProfile(src) else AccountProfile(prof)
+/** 曲库列表四周留了 18dp，背景要贴满左右和顶上：往外扩出去画 */
+private fun Modifier.bleed(px: Int) = layout { m, c ->
+    val pl = m.measure(Constraints.fixed(c.maxWidth + px * 2, c.maxHeight + px))
+    layout(c.maxWidth, c.maxHeight) { pl.place(-px, -px) }
 }
+
+/**
+ * 资料块的背景：有主页图时铺上图，下缘渐变到页面底色，没有硬边；资料整体往下挪，让图露出来。
+ * 没图（音源不给、没登录、加载失败）就是原来的纯色样子。换图时淡入淡出。
+ */
+@Composable private fun ProfileBgBox(url: String?, content: @Composable () -> Unit) {
+    val p = c
+    val bleed = with(LocalDensity.current) { 18.dp.roundToPx() }
+    val style = libProfileBgStyle
+    Box(Modifier.fillMaxWidth()) {
+        val shown = url != null
+        Crossfade(url, Modifier.matchParentSize().bleed(bleed), animationSpec = Motion.standard(), label = "profileBg") { u ->
+            if (u == null) return@Crossfade
+            Box(Modifier.fillMaxWidth().then(if (style == 0) Modifier.fillMaxSize() else Modifier.height(BANNER_H + 18.dp))) {
+                AsyncImage(img(u, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                val page = p.page
+                val stops = if (style == 0) {
+                    arrayOf(0f to page.copy(alpha = .08f), .32f to page.copy(alpha = .45f), .62f to page.copy(alpha = .9f), 1f to page)
+                } else {
+                    arrayOf(0f to page.copy(alpha = 0f), .55f to page.copy(alpha = .15f), 1f to page)
+                }
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(*stops)))
+            }
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(if (!shown) 0.dp else if (style == 0) 64.dp else BANNER_H - 40.dp))
+            content()
+        }
+    }
+}
+
+private val BANNER_H = 150.dp
 
 @Composable private fun localCell(): Cell? {
     val days by Stats.days.collectAsState()
@@ -101,7 +145,7 @@ internal var libProfileStartPage = 0
     }
 }
 
-@Composable private fun AccountProfile(prof: Profile) {
+@Composable private fun AccountProfile(prof: Profile, onBg: (String?) -> Unit) {
     val nav = LocalNav.current
     val p = c
     val localCell = localCell()
@@ -115,6 +159,7 @@ internal var libProfileStartPage = 0
     val vip by produceState(PageMemo.peek<VipBox>(vipKey)?.v, prof.uid, src?.caps, ProfileEdit.rev) {
         if (src?.has("vipInfo") == true) runCatching { SourceApi.vipInfo(prof.uid) }.onSuccess { PageMemo.put(vipKey, VipBox(it)); value = it }
     }
+    LaunchedEffect(u?.bg) { onBg(u?.bg) }
     val openMe = { nav.push(Page.User(prof.uid, prof.name)) }
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         // 整行点进「我的主页」，改资料在主页里
