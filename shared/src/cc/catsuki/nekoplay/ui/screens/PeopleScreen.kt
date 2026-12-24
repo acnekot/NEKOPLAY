@@ -7,6 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -38,7 +40,7 @@ import kotlinx.coroutines.launch
     var err by remember { mutableStateOf<String?>(null) }
     // 从专辑、MV 返回时先显示上次的结果（PageMemo），不再整页回到 LOADING
     var tries by remember(pg.id) { mutableIntStateOf(0) }
-    val info by rememberPageData<Artist>("artist:${pg.id}", { e, had -> if (artistGone(e)) gone = true else if (!had) err = e.message; null }, tries) { err = null; artistPageFetch(pg.id) }
+    val info by rememberPageData<Artist>("artist:${pg.id}", { e, had -> if (artistGone(e)) gone = true else if (!had) err = e.message; null }, tries) { err = null; artistPageFetch(pg.id).also { ArtistFollow.note(pg.id, it.followed) } }
     val albums = rememberPageData<List<Album>>("artistAlbums:${pg.id}") { SourceApi.artistAlbums(pg.id) }.value ?: emptyList()
     val mvs = rememberPageData<List<Mv>>("artistMvs:${pg.id}") { SourceApi.artistMvs(pg.id) }.value ?: emptyList()
     val login = SourceApi.loggedIn
@@ -82,7 +84,7 @@ import kotlinx.coroutines.launch
                     Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(hot, 0, shuffle = true) }
                     if (SourceApi.loggedIn && a != null) {
                         Spacer(Modifier.width(10.dp))
-                        FollowBtn(a.followed, "关注", "已关注") { on -> SourceApi.followArtist(pg.id, on) }
+                        FollowBtn(ArtistFollow.on(pg.id), "关注", "已关注") { on -> SourceApi.followArtist(pg.id, on); ArtistFollow.note(pg.id, on) }
                     }
                 }
                 if (filterOn) {
@@ -105,7 +107,9 @@ import kotlinx.coroutines.launch
         if (hitAlbums.isNotEmpty()) item {
             LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(hitAlbums, key = { it.id }) { al ->
-                    Column(Modifier.width(120.dp).press { SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic)) }) {
+                    Column(Modifier.width(120.dp).press(onLong = { albumActions(nav, al) }) {
+                        SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic))
+                    }) {
                         Cover(al.pic, 120.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)); Spacer(Modifier.height(8.dp))
                         T(al.name, 15, w = 700, lh = 1.35f); T(listOf(al.year, if (al.size > 0) "${al.size} 首" else "").filter { it.isNotEmpty() }.joinToString(" · "), 13, p.s)
                     }
@@ -286,15 +290,23 @@ import kotlinx.coroutines.launch
         if (isMe && canSubArtists) item { Box(Modifier.padding(horizontal = 18.dp)) { ProfileRow({ IconCover(NIcons.user, 56.dp) }, "关注的歌手", "ARTISTS") { nav.push(Page.Subs("artist")) } } }
         if (liked != null) item {
             Column(Modifier.padding(horizontal = 18.dp)) {
-                ProfileRow({ LikedCover(liked.cover, 56.dp) }, if (isMe) "我喜欢的音乐" else "TA 喜欢的音乐", "${two(liked.count)} 首") {
+                ProfileRow({ LikedCover(liked.cover, 56.dp) }, if (isMe) "我喜欢的音乐" else "TA 喜欢的音乐", "${two(liked.count)} 首", onLong = { playlistActions(nav, liked) }) {
                     nav.push(Page.Detail(if (isMe) "liked" else "pl", liked.id, liked.name, liked.cover))
                 }
             }
         }
         if (made.isNotEmpty()) item { Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 4.dp)) { TagRow("CREATED", 12.dp) { T("${two(made.size)} 个", 13, p.s, mono = true) } } }
-        items(made, key = { "m" + it.id }) { pl -> Box(Modifier.padding(horizontal = 18.dp)) { ProfileRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } } }
+        items(made, key = { "m" + it.id }) { pl ->
+            Box(Modifier.padding(horizontal = 18.dp)) {
+                ProfileRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首", onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
+            }
+        }
         if (faved.isNotEmpty()) item { Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 4.dp)) { TagRow("COLLECTED", 12.dp) { T("${two(faved.size)} 个", 13, p.s, mono = true) } } }
-        items(faved, key = { "f" + it.id }) { pl -> Box(Modifier.padding(horizontal = 18.dp)) { ProfileRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首") { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) } } }
+        items(faved, key = { "f" + it.id }) { pl ->
+            Box(Modifier.padding(horizontal = 18.dp)) {
+                ProfileRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首", onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
+            }
+        }
         if (pls == null) item { StatusText("LOADING", Modifier.padding(18.dp)) }
     }
     if (editing) ProfileEditView(pg.uid) { editing = false }
@@ -323,12 +335,16 @@ private fun Modifier.drawBehindLines(col: Color, left: Boolean, top: Boolean) = 
     if (top) drawRect(col, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
 }
 
-@Composable internal fun ProfileRow(cover: @Composable () -> Unit, title: String, meta: String, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().height(76.dp).press(onClick = onClick).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+@Composable internal fun ProfileRow(cover: @Composable () -> Unit, title: String, meta: String, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val hovered = src.collectIsHoveredAsState()
+    Row(Modifier.fillMaxWidth().height(76.dp).press(onLong = onLong, interactionSource = src, hover = Hov.ROW, onClick = onClick).bottomLine(),
+        verticalAlignment = Alignment.CenterVertically) {
         cover(); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) { T(title, 16, w = 700, lh = 1.35f); T(meta, 12, c.s, mono = true, ls = .04f) }
-        NIcon(NIcons.chevronRight, 16.dp)
+        HoverMore({ hovered.value }, onLong) { NIcon(NIcons.chevronRight, 16.dp) }
     }
+}
 
 /** 音质选择菜单（设置页和播放页共用） */
 
@@ -359,7 +375,9 @@ private fun Modifier.drawBehindLines(col: Color, left: Boolean, top: Boolean) = 
         }
         items(list.size, key = { list[it].id }) { i ->
             val al = list[i]
-            Column(Modifier.press { SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic)) }) {
+            Column(Modifier.press(onLong = { albumActions(nav, al) }) {
+                SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic))
+            }) {
                 CoverFill(al.pic, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name))
                 Spacer(Modifier.height(8.dp))
                 T(al.name, 15, w = 700, lh = 1.35f, lines = 2); T(listOf(al.year, if (al.size > 0) "${al.size} 首" else "").filter { it.isNotEmpty() }.joinToString(" · "), 13, p.s)

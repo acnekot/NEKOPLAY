@@ -136,7 +136,7 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
                     }
                 }
                 itemsIndexed(scanned, key = { _, t -> t.id }) { i, t ->
-                    TrackRow(t, st.current?.id == t.id, rememberFileQuality(t.src, t.durationMs)) { Ctl.playList(scanned, i) }
+                    TrackRow(t, st.current?.id == t.id, rememberFileQuality(t.src, t.durationMs), onLong = { trackActions(nav, t) }) { Ctl.playList(scanned, i) }
                 }
             }
             else -> {
@@ -153,7 +153,7 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
                 val dlPaths = items.associate { it.track.id to it.path }
                 itemsIndexed(all, key = { _, t -> "a" + t.id }) { i, t ->
                     val path = dlPaths[t.id]
-                    TrackRow(t, st.current?.id == t.id, rememberFileQuality(path ?: t.src, t.durationMs), onLong = if (path != null) ({ trackActions(nav, t) }) else null) { Ctl.playList(all, i) }
+                    TrackRow(t, st.current?.id == t.id, rememberFileQuality(path ?: t.src, t.durationMs), onLong = { trackActions(nav, t) }) { Ctl.playList(all, i) }
                 }
             }
         }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -40,6 +41,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -82,6 +85,40 @@ import kotlin.math.roundToInt
     return remember(cb, nav) { { text, what -> cb.setText(androidx.compose.ui.text.AnnotatedString(text)); nav.toast = "已复制$what" } }
 }
 
+/**
+ * 电脑上鼠标移到能点的东西上的样子：[DIM] 整块淡一点（按钮、图标、卡片）；[ROW] 垫一层浅底、左右各出去一点（列表里没有内边距的整行）；
+ * [FILL] 垫一层浅底、正好盖满（自己有内边距的行）；[OFF] 调用处自己画
+ */
+enum class Hov { DIM, ROW, FILL, OFF }
+
+/** 电脑右键：和长按做同一件事。接在点击的后面，先吃掉这次按下，外层能右键的行就不会再弹一次 */
+@Composable internal fun Modifier.rightClick(act: () -> Unit): Modifier {
+    val cur by rememberUpdatedState(act)
+    return pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent()
+                if (e.type != PointerEventType.Press || !e.buttons.isSecondaryPressed || e.changes.any { it.isConsumed }) continue
+                e.changes.forEach { it.consume() }
+                cur()
+            }
+        }
+    }
+}
+
+/** 自己处理手势、没走 [press] 的按钮用的悬停效果，样子和 [Hov.DIM] 一样 */
+@Composable internal fun Modifier.hoverDim(): Modifier {
+    if (!Plat.isDesktop || AnimStyle.off || !MotionEffects.hoverTint) return this
+    val src = remember { MutableInteractionSource() }
+    val on by src.collectIsHoveredAsState()
+    val a = animateFloatAsState(if (on) .8f else 1f, Motion.quick(), label = "hoverDim")
+    return hoverable(src).graphicsLayer { alpha = a.value }
+}
+
+/**
+ * 所有能点的东西都走这里：按下变淡、松手弹回；[onLong] 是长按，电脑上右键等于长按；
+ * [hover] 是电脑上鼠标移上去的样子，跟着 设置 → 动效 里的「悬停底色高亮」开关走
+ */
 @Composable fun Modifier.press(
     scale: Float = 1f,
     haptic: Boolean = false,
@@ -92,21 +129,35 @@ import kotlin.math.roundToInt
      * （歌词行：点一句跳过去，那句一边放大一边松手回弹，右边会少一截）。只适合里面没有叠在一起的内容
      */
     modulateAlpha: Boolean = false,
+    hover: Hov = Hov.DIM,
     onClick: () -> Unit,
 ): Modifier {
     val src = interactionSource ?: remember { MutableInteractionSource() }
     val h = LocalHapticFeedback.current
     val trackOrigin = MotionEffects.originActive
     val tapRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val clickMod = combinedClickable(src, null,
-        onLongClick = onLong?.let { { if (trackOrigin) OriginBus.recordTap(tapRef[0]); h.performHapticFeedback(HapticFeedbackType.LongPress); it() } }) {
+    val long: (() -> Unit)? = onLong?.let { { if (trackOrigin) OriginBus.recordTap(tapRef[0]); h.performHapticFeedback(HapticFeedbackType.LongPress); it() } }
+    val clickMod = combinedClickable(src, null, onLongClick = long) {
         if (trackOrigin) OriginBus.recordTap(tapRef[0])
         if (haptic) h.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick()
-    }
+    }.then(if (long != null && Plat.isDesktop) Modifier.rightClick(long) else Modifier)
     val placedMod = if (trackOrigin) Modifier.onPlaced { tapRef[0] = it } else Modifier
     if (AnimStyle.off) return this.then(placedMod).then(clickMod)
     val effScale = if (scale != 1f) scale else MotionEffects.pressScale
     var prog by remember(src) { mutableStateOf<androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?>(null) }
+    // 悬停和按下一样，第一次碰到才分配动画，列表里没碰过的行不花开销
+    val hoverOn = Plat.isDesktop && hover != Hov.OFF && MotionEffects.hoverTint
+    var hov by remember(src) { mutableStateOf<androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?>(null) }
+    if (hoverOn) LaunchedEffect(src) {
+        var job: kotlinx.coroutines.Job? = null
+        src.interactions.collect { ev ->
+            val enter = ev is HoverInteraction.Enter
+            if (!enter && ev !is HoverInteraction.Exit) return@collect
+            val a = hov ?: androidx.compose.animation.core.Animatable(0f).also { hov = it }
+            job?.cancel()
+            job = launch { a.animateTo(if (enter) 1f else 0f, if (enter) Motion.quick() else Motion.standard()) }
+        }
+    }
     LaunchedEffect(src) {
         var animJob: kotlinx.coroutines.Job? = null
         src.interactions.collect { ev ->
@@ -130,16 +181,25 @@ import kotlin.math.roundToInt
             }
         }
     }
-    return this.then(placedMod).then(if (prog != null) Modifier.graphicsLayer {
+    val dim = hov?.takeIf { hoverOn && hover == Hov.DIM }
+    val tint = hov?.takeIf { hoverOn && hover != Hov.DIM }
+    val ink = c.k
+    return this.then(placedMod).then(if (prog != null || dim != null) Modifier.graphicsLayer {
         val v = prog?.value ?: 0f
-        if (v > 0.001f) {
-            alpha = 1f - 0.28f * v
+        val hv = dim?.value ?: 0f
+        if (v > 0.001f || hv > 0.001f) {
+            // 大块的（整张卡片、整条播放条）只淡一点点，不然像被禁用了
+            val most = if (size.minDimension > 96.dp.toPx()) .08f else .2f
+            alpha = 1f - maxOf(0.28f * v, most * hv)
             if (modulateAlpha) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-            if (effScale < 0.999f) {
+            if (effScale < 0.999f && v > 0.001f) {
                 val sc = 1f - (1f - effScale) * v
                 scaleX = sc; scaleY = sc
             }
         }
+    } else Modifier).then(if (tint != null) Modifier.drawBehind {
+        val ext = if (hover == Hov.ROW) 10.dp.toPx() else 0f
+        if (tint.value > 0.01f) drawRect(ink.copy(alpha = .05f * tint.value), Offset(-ext, 0f), Size(size.width + ext * 2, size.height))
     } else Modifier).then(clickMod)
 }
 
@@ -295,8 +355,8 @@ val LocalCompactAction = compositionLocalOf { false }
 @Composable fun LinkBtn(text: String, @Suppress("UNUSED_PARAMETER") size: Int = Fs.META, color: Color = c.k, onClick: () -> Unit) = SmallBtn(text, color = color, onClick = onClick)
 
 /** 带开关的一行：点哪里都能切换，开关自己那块照常（它先接住点击，不会切两次） */
-@Composable fun Modifier.switchRow(on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit): Modifier =
-    if (enabled) press(haptic = true) { onChange(!on) } else this
+@Composable fun Modifier.switchRow(on: Boolean, enabled: Boolean = true, hover: Hov = Hov.FILL, onChange: (Boolean) -> Unit): Modifier =
+    if (enabled) press(haptic = true, hover = hover) { onChange(!on) } else this
 
 @Composable fun NSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val curOn by rememberUpdatedState(on)

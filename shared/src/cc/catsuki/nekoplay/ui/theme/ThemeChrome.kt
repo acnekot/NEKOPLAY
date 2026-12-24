@@ -133,7 +133,7 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
     val open = { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }
     val card = androidx.compose.ui.graphics.lerp(p.sheet, p.p, if (p.dark) .10f else .06f)
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(56.dp).clip(RoundedCornerShape(8.dp)).background(card)
-        .miniSwipe(swipe, st.fm, open).press(onClick = open)) {
+        .miniSwipe(swipe, st.fm, open).press(hover = Hov.FILL, onClick = open)) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp).miniSwipeShift(swipe),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(4.dp))) {
@@ -161,7 +161,7 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
     Box(Modifier.fillMaxWidth().height(64.dp).background(p.sheet).drawBehind {
         drawRect(p.k.copy(alpha = .18f), size = Size(size.width, 2.dp.toPx()))
         drawRect(p.k, size = Size(size.width * frac.value, 2.dp.toPx()))
-    }.miniSwipe(swipe, st.fm, open).press(onClick = open)) {
+    }.miniSwipe(swipe, st.fm, open).press(hover = Hov.FILL, onClick = open)) {
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 4.dp, top = 2.dp).miniSwipeShift(swipe), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(3.dp))) {
                 Cover(t.cover, 44.dp, t.title, border = false, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true))

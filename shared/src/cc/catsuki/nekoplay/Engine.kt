@@ -390,12 +390,14 @@ object Engine {
         state.value = EngineQueueOps.enqueueNext(s, t)
     }
 
-    fun enqueue(t: Track) {
+    fun enqueue(t: Track) = enqueueAll(listOf(t))
+    fun enqueueAll(l: List<Track>) {
         val s = state.value
-        if (s.queue.isEmpty()) { playList(listOf(t), 0); return }
+        if (l.isEmpty()) return
+        if (s.queue.isEmpty()) { playList(l, 0); return }
         // 正在放最后一首时，已排好的「下一首」是绕回开头的那首，加歌后要改排新加的这首
         if (s.index == s.queue.lastIndex) dropNext()
-        state.value = s.copy(queue = s.queue + t)
+        state.value = s.copy(queue = s.queue + l)
     }
 
     private var prefs: KV? = null

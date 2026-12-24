@@ -60,13 +60,15 @@ import kotlinx.coroutines.launch
             hovAnim.animateTo(if (hovered) 1f else 0f, if (hovered) Motion.quick() else Motion.standard())
         }
     }
+    // 关了悬停效果也要知道鼠标在不在行上：行尾的「…」靠它显示
+    val hoverMore = Plat.isDesktop && onLong != null
     val shiftDp = if (desktopHover && MotionEffects.hoverShiftDp > 0.1f) MotionEffects.hoverShiftDp * 0.55f else 0f
     val showTint = desktopHover && MotionEffects.hoverTint
     // 只有首屏走错峰入场。滚轮带入的新行直接显示，停下来也不再补播入场。
     val skipEntry = remember(t.id, scrollState) { Plat.isDesktop && scrollState?.isScrollInProgress == true }
     Row(Modifier.fillMaxWidth().height(64.dp).then(if (skipEntry) Modifier else Modifier.cascadeEnter()).originRippleItem()
         .then(if (hovAnim != null && shiftDp > 0f) Modifier.graphicsLayer { val h = hovAnim.value; if (h > 0.001f) translationX = (h * shiftDp).dp.toPx() } else Modifier)
-        .then(if (desktopHover) Modifier.pointerInput(Unit) {
+        .then(if (desktopHover || hoverMore) Modifier.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent()
@@ -77,7 +79,7 @@ import kotlinx.coroutines.launch
                 }
             }
         } else Modifier)
-        .press(onLong = onLong) { if (tapToggles && current && Now.state.value.current?.id == t.id) Ctl.toggle() else onClick() }
+        .press(onLong = onLong, hover = Hov.OFF) { if (tapToggles && current && Now.state.value.current?.id == t.id) Ctl.toggle() else onClick() }
         .drawBehind {
             val ext = 10.dp.toPx()
             val ca = curAnim?.value ?: 0f
@@ -124,9 +126,26 @@ import kotlinx.coroutines.launch
         }
         Spacer(Modifier.width(12.dp))
         if (t.vip && UiPref.vipPos == UiPref.VIP_ROW_END) { VipTag(); Spacer(Modifier.width(10.dp)) }
-        Column(horizontalAlignment = Alignment.End) {
-            T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
-            TrackDownloadLabel(t.id, label)
+        HoverMore({ hovered }, onLong) {
+            Column(horizontalAlignment = Alignment.End) {
+                T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
+                TrackDownloadLabel(t.id, label)
+            }
+        }
+    }
+}
+
+/**
+ * 行尾的 [content]（时长、箭头）：电脑上鼠标移到这一行时换成「…」，点了和长按、右键出同一个菜单。
+ * 手机和平板没有这个按钮，靠长按。换的时候宽度不变，歌名不会跟着挪
+ */
+@Composable internal fun HoverMore(hovered: () -> Boolean, onMore: (() -> Unit)?, content: @Composable () -> Unit) {
+    if (onMore == null || !Plat.isDesktop) { content(); return }
+    val on by remember { derivedStateOf(hovered) }
+    Box(contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.graphicsLayer { alpha = if (on) 0f else 1f }) { content() }
+        if (on) Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.requiredSize(44.dp).press(.92f, onClick = onMore), contentAlignment = Alignment.Center) { NIcon(NIcons.more, 18.dp) }
         }
     }
 }

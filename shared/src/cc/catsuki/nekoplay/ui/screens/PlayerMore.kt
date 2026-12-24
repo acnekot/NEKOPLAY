@@ -19,11 +19,11 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 data class SheetHead(val cover: String?, val title: String, val sub: String, val onSub: (() -> Unit)? = null, val actions: List<SheetAction> = emptyList())
 /** 头部下面的大按钮 */
 data class SheetAction(val id: String, val label: String, val icon: String, val on: Boolean = false, val run: () -> Unit)
-/** 列表行尾的小按钮（比如歌手行的「关注」） */
-data class SheetChip(val label: String, val run: () -> Unit)
+/** 列表行尾的小按钮（比如歌手行的「关注」）；[on] 时文字换成 [onLabel]，变成描边 */
+data class SheetChip(val label: String, val onLabel: String = label, val on: () -> Boolean = { false }, val run: () -> Unit)
 
-/** 播放页「更多」里排在最前面的内置项，其余项按长按菜单的顺序跟在后面 */
-internal val PLAYER_MORE_ORDER = listOf("artist", "album", "similar", "quality", "usbExclusive", "effects", "style", "mix", "sleep", "playSettings")
+/** 播放页「更多」里排在最前面的内置项：先是和长按菜单一样的开头，再是播放相关的；其余项按长按菜单的顺序跟在后面 */
+internal val PLAYER_MORE_ORDER = TRACK_MENU_HEAD + listOf("similar", "quality", "usbExclusive", "effects", "style", "mix", "sleep", "playSettings")
 /** 放进头部大按钮、不再在列表里重复的项 */
 internal val PLAYER_MORE_BIG = setOf("addToPlaylist", "download", "deleteDownload")
 
@@ -39,10 +39,10 @@ fun playerMore(nav: Nav, t: Track) {
         if (id == "artist") t.artists.getOrNull(ai++)?.let { (aid, an) -> base[i] = id to it.copy(chip = followChip(nav, t, aid, an)) }
     }
     val byId = base.groupBy { it.first }
-    val ordered = PLAYER_MORE_ORDER.flatMap { byId[it].orEmpty() } +
+    val ordered = (PLAYER_MORE_ORDER - PLAYER_MORE_BIG).flatMap { byId[it].orEmpty() } +
         base.filter { it.first !in PLAYER_MORE_ORDER && it.first !in PLAYER_MORE_BIG }
     val big = buildList {
-        if ("addToPlaylist" !in hidden) add(SheetAction("addToPlaylist", "收藏", NIcons.plus) { addToPlaylist(nav, t) })
+        if ("addToPlaylist" !in hidden) add(SheetAction("addToPlaylist", "添加到歌单", NIcons.plus) { addToPlaylist(nav, t) })
         if (Downloads.has(t.id)) { if ("deleteDownload" !in hidden) add(SheetAction("download", "已下载", NIcons.download, on = true) { nav.toast = "已下载，可在列表里删除下载" }) }
         else if (!t.local && Features.on("dl") && "download" !in hidden) add(SheetAction("download", "下载", NIcons.download) { downloadSheet(nav, listOf(t)) })
         add(SheetAction("device", "播放设备", DEVICE_ICON) { deviceSheet(nav) })
@@ -77,13 +77,28 @@ private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = bu
     }
 }
 
-/** 歌手行的「关注」：登录了、这首歌的音源支持 followArtist 才有 */
+/** 歌手行的「关注 / 已关注」：登录了、这首歌的音源支持 followArtist 才有；关没关注没查过的现查，查到了按钮自己变 */
 internal fun followChip(nav: Nav, t: Track, id: String, name: String): SheetChip? {
     val src = if (Plugins.isPlugin(t.id)) Plugins.get(Plugins.pidOf(t.id)) else null
-    val loggedIn = src != null && (if (src.id == Plugins.main()?.id) SourceApi.loggedIn else PluginStore.accounts.value[src.id] != null)
-    if (!loggedIn || src?.has("followArtist") != true) return null
-    return SheetChip("关注") {
-        Store.run { try { SourceApi.followArtist(id, true); nav.toast = "已关注「$name」" } catch (e: Exception) { nav.toast = "关注失败：${e.message}" } }
+    if (src == null || !sourceLoggedIn(src) || !src.has("followArtist")) return null
+    ArtistFollow.lookUp(id)
+    return SheetChip("关注", "已关注", { ArtistFollow.on(id) }) {
+        val n = !ArtistFollow.on(id)
+        ArtistFollow.note(id, n)
+        toggleWithUndo(nav, "关注", name, n, onFail = { ArtistFollow.note(id, !n) }, onUndo = { ArtistFollow.note(id, true) }) { SourceApi.followArtist(id, it) }
+    }
+}
+
+/** 哪些歌手关注了：歌手页、Spotify 样式的歌手卡和「更多」共用，一处改了别处跟着变。换账号后重新查 */
+internal object ArtistFollow {
+    private val known = mutableStateMapOf<String, Boolean>()
+    private fun key(id: String) = Plugins.pidOf(id).let { "$it|${PluginStore.accounts.value[it].orEmpty()}|$id" }
+
+    fun on(id: String): Boolean = known[key(id)] == true
+    fun note(id: String, on: Boolean) { known[key(id)] = on }
+    fun lookUp(id: String) {
+        if (key(id) in known) return
+        Store.run { runCatching { SourceApi.artist(id) }.onSuccess { a -> if (key(id) !in known) note(id, a.followed) } }
     }
 }
 
@@ -118,11 +133,11 @@ internal fun followChip(nav: Nav, t: Track, id: String, name: String): SheetChip
 @Composable fun SheetRow(it: SheetItem, height: Dp, font: Int, icons: Boolean, onClick: () -> Unit) {
     val p = c
     val col = if (it.danger) p.bad else p.k
-    Row(Modifier.fillMaxWidth().height(height).press(onClick = onClick).padding(horizontal = Sz.PAGE).topLine(p.l1, 1.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(height).press(hover = Hov.FILL, onClick = onClick).padding(horizontal = Sz.PAGE).topLine(p.l1, 1.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icons) { Box(Modifier.width(32.dp)) { if (it.icon != null) NIcon(it.icon, 20.dp, col) } }
         it.lead?.let { l -> l(height * .66f); Spacer(Modifier.width(12.dp)) }
         T(trKnown(it.label), font, col, modifier = Modifier.weight(1f))
-        it.chip?.let { ch -> SmallBtn(ch.label, on = true) { ch.run() } }
+        it.chip?.let { ch -> SmallBtn(if (ch.on()) ch.onLabel else ch.label, on = !ch.on()) { ch.run() } }
     }
 }
 

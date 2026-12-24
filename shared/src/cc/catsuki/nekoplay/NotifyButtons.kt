@@ -20,9 +20,9 @@ object NotifyButtons {
     private fun save() { prefs.edit().putString("notifyButtons", chosen.value.joinToString(",")).apply() }
     internal fun parse(raw: String) = raw.split(',').map { it.trim() }.filter { it in ALL }.distinct()
 
-    fun label(id: String): String = when (id) { LIKE -> "收藏"; DESK -> "桌面歌词"; else -> "播放模式" }
+    fun label(id: String): String = when (id) { LIKE -> "喜欢"; DESK -> "桌面歌词"; else -> "播放模式" }
     fun desc(id: String): String = when (id) {
-        LIKE -> "收藏 / 取消收藏正在放的歌，图标跟着变"
+        LIKE -> "喜欢 / 取消喜欢正在放的歌，图标跟着变"
         DESK -> "开关桌面歌词；没有悬浮窗权限时提示去授权"
         else -> "在列表循环、单曲循环、随机播放之间切换"
     }
@@ -39,7 +39,7 @@ object NotifyButtons {
         l.removeAt(i); l.add(j, id); chosen.value = l; save()
     }
 
-    /** 收藏和播放模式的按钮被点了；桌面歌词要看悬浮窗权限，由平台处理 */
+    /** 喜欢和播放模式的按钮被点了；桌面歌词要看悬浮窗权限，由平台处理 */
     fun run(id: String) {
         when (id) {
             LIKE -> Now.state.value.current?.let { t -> Store.toggleLike(t) { Engine.error.value = it } }

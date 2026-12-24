@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** 主页上的一张快捷入口 / 卡片 */
-private class HomeEntry(val key: String, val title: String, val meta: String, val cover: @Composable (Dp) -> Unit, val go: () -> Unit)
+private class HomeEntry(val key: String, val title: String, val meta: String, val cover: @Composable (Dp) -> Unit,
+    /** 歌曲、歌单的长按 / 右键菜单；私人 FM、最近播放这些入口没有 */
+    val long: (() -> Unit)? = null, val go: () -> Unit)
 
 /** 两套主题共用的数据：快捷入口、歌单、日推、最近播放、推荐歌单 */
 private class HomeData(val shortcuts: List<HomeEntry>, val daily: List<Track>, val recents: List<Track>, val mine: List<Playlist>, val rec: List<Playlist>)
@@ -35,14 +37,16 @@ private class HomeData(val shortcuts: List<HomeEntry>, val daily: List<Track>, v
     val liked = pls.firstOrNull { it.liked }
     val mine = pls.filter { !it.liked }
     val shortcuts = buildList {
-        liked?.let { l -> add(HomeEntry("liked", tr("我喜欢的音乐"), "", { s -> LikedCover(l.cover, s) }) { nav.push(Page.Detail("liked", l.id, "我喜欢", l.cover)) }) }
+        liked?.let { l -> add(HomeEntry("liked", tr("我喜欢的音乐"), "", { s -> LikedCover(l.cover, s) }, { playlistActions(nav, l, tr("我喜欢的音乐")) }) {
+            nav.push(Page.Detail("liked", l.id, "我喜欢", l.cover))
+        }) }
         if (HomeSrc.has("daily")) add(HomeEntry("daily", tr("每日推荐"), "", { s -> Cover(daily.firstOrNull()?.cover, s, tr("每日推荐"), border = false) }) {
             nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover))
         })
         if (HomeSrc.has("fm")) add(HomeEntry("fm", tr("私人 FM"), "", { s -> IconCover(NIcons.radio, s, true, s * .45f) }) { nav.push(Page.Fm) })
         add(HomeEntry("recent", tr("最近播放"), "", { s -> RecentCover(rec.firstOrNull()?.cover, s) }) { nav.push(Page.Detail("recent", "recent", "最近播放")) })
         if (Features.on("local")) add(HomeEntry("local", tr("本地音乐"), "", { s -> IconCover(NIcons.disc, s, false, s * .45f) }) { nav.push(Page.Local) })
-        mine.forEach { pl -> add(HomeEntry("pl" + pl.id, pl.name, "", { s -> Cover(pl.cover, s, pl.name, border = false) }) { openPl(nav, pl) }) }
+        mine.forEach { pl -> add(HomeEntry("pl" + pl.id, pl.name, "", { s -> Cover(pl.cover, s, pl.name, border = false) }, { playlistActions(nav, pl) }) { openPl(nav, pl) }) }
     }.take(8)
     return HomeData(shortcuts, daily, rec, mine, recPl)
 }
@@ -53,10 +57,11 @@ private fun openPl(nav: Nav, pl: Playlist) {
 }
 
 private fun plEntry(nav: Nav, pl: Playlist, meta: String) =
-    HomeEntry("p" + pl.id, pl.name, meta, { s -> Cover(pl.cover, s, pl.name, border = false, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }) { openPl(nav, pl) }
+    HomeEntry("p" + pl.id, pl.name, meta, { s -> Cover(pl.cover, s, pl.name, border = false, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) },
+        { playlistActions(nav, pl) }) { openPl(nav, pl) }
 
-private fun trackEntries(list: List<Track>, src: QueueSrc? = null) = list.take(20).mapIndexed { i, t ->
-    HomeEntry("t" + t.id + i, t.title, t.artist, { s -> Cover(t.cover, s, t.title, border = false) }) { Ctl.tapList(list, i, src) }
+private fun trackEntries(nav: Nav, list: List<Track>, src: QueueSrc? = null) = list.take(20).mapIndexed { i, t ->
+    HomeEntry("t" + t.id + i, t.title, t.artist, { s -> Cover(t.cover, s, t.title, border = false) }, { trackActions(nav, t) }) { Ctl.tapList(list, i, src) }
 }
 
 // ======================= Spotify 主页 =======================
@@ -78,8 +83,8 @@ private fun trackEntries(list: List<Track>, src: QueueSrc? = null) = list.take(2
                 }
             }
             if (f == 0) item { SpShortcutGrid(d.shortcuts) }
-            if (f != 2 && d.daily.isNotEmpty()) spShelf(tr("每日推荐"), trackEntries(d.daily, QueueSrc.DAILY))
-            if (f != 2 && d.recents.isNotEmpty()) spShelf(tr("最近播放"), trackEntries(d.recents))
+            if (f != 2 && d.daily.isNotEmpty()) spShelf(tr("每日推荐"), trackEntries(nav, d.daily, QueueSrc.DAILY))
+            if (f != 2 && d.recents.isNotEmpty()) spShelf(tr("最近播放"), trackEntries(nav, d.recents))
             if (f != 1 && d.rec.isNotEmpty()) spShelf(tr("为你推荐"), d.rec.take(12).map { plEntry(nav, it, tr("${it.count} 首")) })
             if (f != 1 && d.mine.isNotEmpty()) spShelf(tr("你的歌单"), d.mine.map { plEntry(nav, it, tr("${it.count} 首")) })
             if (f == 2 && d.rec.isEmpty() && d.mine.isEmpty()) item { StatusText("EMPTY", Modifier.padding(32.dp)) }
@@ -94,7 +99,8 @@ private fun trackEntries(list: List<Track>, src: QueueSrc? = null) = list.take(2
         list.chunked(if (Screen.wide) 4 else 2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { e ->
-                    Row(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(4.dp)).background(p.sheet).press(.97f, onClick = e.go), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(4.dp)).background(p.sheet).press(.97f, onLong = e.long, onClick = e.go),
+                        verticalAlignment = Alignment.CenterVertically) {
                         e.cover(56.dp)
                         Spacer(Modifier.width(8.dp))
                         T(e.title, 13, w = 700, lines = 2, lh = 1.25f, modifier = Modifier.weight(1f).padding(end = 6.dp))
@@ -111,7 +117,7 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
     item(key = "sp_r_$title") {
         LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(list, key = { it.key }) { e ->
-                Column(Modifier.width(144.dp).press(.97f, onClick = e.go)) {
+                Column(Modifier.width(144.dp).press(.97f, onLong = e.long, onClick = e.go)) {
                     Box(Modifier.clip(RoundedCornerShape(6.dp))) { e.cover(144.dp) }
                     Spacer(Modifier.height(8.dp))
                     T(e.title, 13, w = 700, lines = 1)
@@ -146,7 +152,7 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
         if (quick.isNotEmpty()) item { YtQuickPicks(quick) }
         if (d.rec.isNotEmpty()) ytShelf(tr("推荐歌单"), d.rec.take(12).map { plEntry(nav, it, tr("${it.count} 首")) }, 148.dp)
         if (d.mine.isNotEmpty()) ytShelf(tr("你的歌单"), d.mine.map { plEntry(nav, it, tr("${it.count} 首")) }, 148.dp)
-        if (d.recents.isNotEmpty()) ytShelf(tr("再听一次"), trackEntries(d.recents), 120.dp)
+        if (d.recents.isNotEmpty()) ytShelf(tr("再听一次"), trackEntries(nav, d.recents), 120.dp)
         if (quick.isEmpty() && d.rec.isEmpty() && d.mine.isEmpty()) item { StatusText("EMPTY", Modifier.padding(32.dp)) }
     }
 }
@@ -168,7 +174,8 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
                 Column(Modifier.fillParentMaxWidth(if (Screen.wide) .45f else .88f).padding(end = 12.dp)) {
                     col.forEachIndexed { j, t ->
                         val idx = page * 4 + j
-                        Row(Modifier.fillMaxWidth().height(60.dp).press(onLong = { trackActions(nav, t) }) { Ctl.tapList(list, idx) }, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(60.dp).press(onLong = { trackActions(nav, t) }, hover = Hov.FILL) { Ctl.tapList(list, idx) },
+                            verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.clip(RoundedCornerShape(3.dp))) { Cover(t.cover, 48.dp, t.title, border = false) }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T(t.artist, 12, p.s) }
@@ -186,7 +193,7 @@ private fun LazyListScope.ytShelf(title: String, list: List<HomeEntry>, size: Dp
     item(key = "yt_r_$title") {
         LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(list, key = { it.key }) { e ->
-                Column(Modifier.width(size).press(.97f, onClick = e.go)) {
+                Column(Modifier.width(size).press(.97f, onLong = e.long, onClick = e.go)) {
                     Box(Modifier.clip(RoundedCornerShape(4.dp))) { e.cover(size) }
                     Spacer(Modifier.height(8.dp))
                     T(e.title, 14, w = 600, lines = 2, lh = 1.25f)

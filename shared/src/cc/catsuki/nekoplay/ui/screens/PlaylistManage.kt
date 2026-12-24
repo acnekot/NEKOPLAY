@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
 /**
  * 歌单管理 / 排列模式（入口在曲目长按菜单「排序与多选」）：
  * 顶部「已选择 N 项」+「全选」，每行左侧多选框 + 封面 + 歌名/歌手专辑 + 右侧三横线拖拽换位（拖动时整行连封面一起走），
- * 底部「下一首播放 / 收藏到歌单 / 下载 / 删除」批量操作栏。
+ * 底部「下一首播放 / 添加到歌单 / 下载 / 删除」批量操作栏。
  * initialSelected：从哪首歌长按进来的，进入时默认选中并滚到它那里。
  */
 @Composable
@@ -258,7 +258,7 @@ internal fun PlaylistManageView(
                 picked.asReversed().forEach { Ctl.enqueueNext(it) }
                 nav.toast = "已加入「下一首播放」"
             }
-            ManageBarBtn("收藏到歌单", NIcons.plus, active, Modifier.weight(1f)) {
+            ManageBarBtn("添加到歌单", NIcons.plus, active, Modifier.weight(1f)) {
                 addTracksToPlaylist(nav, picked)
             }
             if (Features.on("dl")) {

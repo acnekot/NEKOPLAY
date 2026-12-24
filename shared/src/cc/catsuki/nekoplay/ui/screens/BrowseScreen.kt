@@ -51,7 +51,8 @@ import kotlinx.coroutines.launch
             }
         }
         items(list ?: emptyList(), key = { it.id }) { pl ->
-            ProfileRow({ Cover(pl.cover, 56.dp, pl.name, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }, pl.name, if (pl.desc.isNotEmpty()) pl.desc else "${two(pl.count)} 首") {
+            ProfileRow({ Cover(pl.cover, 56.dp, pl.name, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }, pl.name, if (pl.desc.isNotEmpty()) pl.desc else "${two(pl.count)} 首",
+                onLong = { playlistActions(nav, pl) }) {
                 SharedHero.capture("pl:${pl.id}", pl.cover, pl.name)
                 nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover))
             }
@@ -92,7 +93,8 @@ import kotlinx.coroutines.launch
             }
         }
         items(list, key = { "sq" + it.id }) { pl ->
-            ProfileRow({ Cover(pl.cover, 56.dp, pl.name, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }, pl.name, "${two(pl.count)} 首") {
+            ProfileRow({ Cover(pl.cover, 56.dp, pl.name, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }, pl.name, "${two(pl.count)} 首",
+                onLong = { playlistActions(nav, pl) }) {
                 SharedHero.capture("pl:${pl.id}", pl.cover, pl.name)
                 nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover))
             }
@@ -132,7 +134,8 @@ import kotlinx.coroutines.launch
             }
         }
         items(list, key = { "na" + it.id }) { al ->
-            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · ")) {
+            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · "),
+                onLong = { albumActions(nav, al) }) {
                 SharedHero.capture("alb:${al.id}", al.pic, al.name)
                 nav.push(Page.Album(al.id, al.name, al.pic))
             }
@@ -195,7 +198,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             }
         }
         items(albums ?: emptyList(), key = { "a" + it.id }) { al ->
-            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist, if (al.size > 0) "${al.size} 首" else "").filter { it.isNotEmpty() }.joinToString(" · ")) {
+            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist, if (al.size > 0) "${al.size} 首" else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                onLong = { albumActions(nav, al, subbed = true) }) {
                 SharedHero.capture("alb:${al.id}", al.pic, al.name)
                 nav.push(Page.Album(al.id, al.name, al.pic))
             }

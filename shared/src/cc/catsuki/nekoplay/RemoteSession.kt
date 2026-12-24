@@ -294,6 +294,8 @@ object Ctl {
     fun cycleMode() = setMode(nextMode(Now.state.value.mode, cur() == null && Heartbeat.available(Now.state.value.current)))
     fun removeAt(i: Int) = route({ Engine.removeAt(i) }) { a -> a.items.getOrNull(i)?.let { op("remove").put("item", it) } }
     fun enqueue(t: Track) = route({ Engine.enqueue(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "end") }
+    /** 整张歌单 / 专辑加到队列末尾 */
+    fun enqueueAll(l: List<Track>) = route({ Engine.enqueueAll(l) }) { op("add").put("tracks", JSONArray(l.map { enc(it) })).put("after", "end") }
     fun enqueueNext(t: Track) = route({ Engine.enqueueNext(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "current") }
     fun clearUpcoming() = route({ Engine.clearUpcoming() }) { op("clearUpcoming") }
     /** 整队替换；src 不给时按当前页面猜来源，记进「历史播放」（#106，远程控制时不记） */

@@ -136,7 +136,7 @@ internal object I18nPluginDict {
         "不需要权限" to "No permissions needed",
         "会授予：" to "Will grant: ",
         "含背景图片" to "Includes background image",
-        "喜欢" to "Liked",
+        "喜欢" to "Like",
         "图片会随快照一起交给插件" to "The image is handed to the plugin with the snapshot",
         "在你确认后把选中的设置、插件、歌单等生成快照交给插件（不含账号），或用插件带来的快照恢复" to
             "After you confirm, hand the plugin a snapshot of the settings, plugins and playlists you pick (no accounts), or restore from a snapshot it brings",
