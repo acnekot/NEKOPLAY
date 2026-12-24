@@ -61,11 +61,10 @@ import kotlin.math.roundToInt
     val subAlbums by produceState<List<Album>?>(null, prof, ver, main?.id) { if (prof != null && main?.has("subAlbums") == true) runCatching { value = SourceApi.subAlbums() } }
     var albumCard by remember { mutableStateOf(Plat.prefs("ui").getInt("lib_album_style", 0) == 0) }
     var albumAll by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Profile?>(null) }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp)) {
         // 设置 → 布局「曲库显示个人资料」关掉时整块不放，也不去拉资料
-        if (UiPref.libProfile) item { LibraryProfileCard(main, prof) { editing = it } }
+        if (UiPref.libProfile) item { LibraryProfileCard(main, prof) }
         item {
             Column {
                 Tag("LIBRARY"); Spacer(Modifier.height(4.dp))
@@ -212,7 +211,6 @@ import kotlin.math.roundToInt
             }
         }
     }
-    editing?.let { pr -> ProfileEditView(pr.uid, pr) { editing = null } }
     }
 }
 

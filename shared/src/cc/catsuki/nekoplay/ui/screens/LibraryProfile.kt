@@ -28,27 +28,24 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
- * 曲库最顶上的个人中心：头像、昵称、会员（名字、等级、到期日）、签名，下面一格格资料：
+ * 曲库最顶上的个人中心：头像、昵称、会员（名字、等级）、签名，下面一格格资料：
  * 关注、粉丝、账号等级、累计听歌（音源给的首数）、本机听歌（本机统计的时长）、村龄。
- * 拿不到的项不显示。点头像和名字进「我的主页」，右边「编辑资料」。没登录时显示本地用户和登录按钮。
+ * 拿不到的项不显示。点整行进「我的主页」，在那里改资料。没登录时显示本地用户和登录按钮。
  * 能登录的音源不止一个时，一次显示一个，左右滑或点上面的音源按钮切换。
  */
 /** 打开时停在第几个音源（主音源是 0；测试出图时换） */
 internal var libProfileStartPage = 0
 
-@Composable internal fun LibraryProfileCard(main: JsSource?, prof: Profile?, onEdit: (Profile) -> Unit) {
+@Composable internal fun LibraryProfileCard(main: JsSource?, prof: Profile?) {
     val acc by PluginStore.accounts.collectAsState()
     // 每个能登录的音源一页，主音源在最前；一个都没有时只有本机这一页
     val pids = remember(main?.id, acc, Plugins.rev) {
         val all = Plugins.enabledSources.filter { it.canLogin || acc.containsKey(it.id) }.map { it.id }
         (listOfNotNull(main?.id?.takeIf { it in all }) + all.filter { it != main?.id }).ifEmpty { listOf("") }
     }
-    if (pids.size == 1) { SourceProfile(pids[0], main, prof, onEdit); return }
+    if (pids.size == 1) { SourceProfile(pids[0], main, prof); return }
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(libProfileStartPage.coerceIn(0, pids.size - 1)) { pids.size }
     Column(Modifier.fillMaxWidth()) {
@@ -58,13 +55,13 @@ internal var libProfileStartPage = 0
         }
         // 一次只显示一个音源；各页格子数不同时高度平滑过渡
         HorizontalPager(pager, Modifier.fillMaxWidth().animateContentSize(Motion.standard()), verticalAlignment = Alignment.Top, key = { pids[it] }) { i ->
-            SourceProfile(pids[i], main, prof, onEdit)
+            SourceProfile(pids[i], main, prof)
         }
     }
 }
 
 /** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（缓存在 PageMemo，来回切不再转圈） */
-@Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?, onEdit: (Profile) -> Unit) {
+@Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?) {
     val acc by PluginStore.accounts.collectAsState()
     val isMain = pid.isNotEmpty() && pid == main?.id
     val other by produceState(PageMemo.peek<Profile>("acct:$pid"), pid, acc[pid], ProfileEdit.rev) {
@@ -73,7 +70,7 @@ internal var libProfileStartPage = 0
     }
     val prof = if (isMain) mainProf else if (pid.isNotEmpty() && acc.containsKey(pid)) other else null
     val src = if (pid.isEmpty()) null else Plugins.get(pid)
-    if (prof == null) GuestProfile(src) else AccountProfile(prof) { onEdit(prof) }
+    if (prof == null) GuestProfile(src) else AccountProfile(prof)
 }
 
 @Composable private fun localCell(): Cell? {
@@ -104,7 +101,7 @@ internal var libProfileStartPage = 0
     }
 }
 
-@Composable private fun AccountProfile(prof: Profile, onEdit: () -> Unit) {
+@Composable private fun AccountProfile(prof: Profile) {
     val nav = LocalNav.current
     val p = c
     val localCell = localCell()
@@ -118,32 +115,26 @@ internal var libProfileStartPage = 0
     val vip by produceState(PageMemo.peek<VipBox>(vipKey)?.v, prof.uid, src?.caps, ProfileEdit.rev) {
         if (src?.has("vipInfo") == true) runCatching { SourceApi.vipInfo(prof.uid) }.onSuccess { PageMemo.put(vipKey, VipBox(it)); value = it }
     }
-    val canEdit = ProfileEdit.canEdit(prof.uid)
     val openMe = { nav.push(Page.User(prof.uid, prof.name)) }
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.press(onClick = openMe)) { ProfileFace(prof.avatar.ifEmpty { null } ?: u?.avatar) }
+        // 整行点进「我的主页」，改资料在主页里
+        Row(Modifier.fillMaxWidth().press(onClick = openMe), verticalAlignment = Alignment.CenterVertically) {
+            ProfileFace(prof.avatar.ifEmpty { null } ?: u?.avatar)
             Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f).press(onClick = openMe)) {
+            Column(Modifier.weight(1f)) {
                 T(prof.name, 20, w = 800, lines = 1)
                 val v = vip
                 if (v != null) {
                     Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.background(p.p).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                            T(v.name + if (v.level > 0) " Lv.${v.level}" else "", 11, Color.White, 800, lines = 1)
-                        }
-                        if (v.expireAt > 0) {
-                            Spacer(Modifier.width(8.dp))
-                            T(remember(v.expireAt) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(v.expireAt)) } + " " + tr("到期"), 12, p.s, mono = true, lines = 1)
-                        }
+                    Box(Modifier.background(p.p).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                        T(v.name + if (v.level > 0) " Lv.${v.level}" else "", 11, Color.White, 800, lines = 1)
                     }
                 } else if (!canUser) T(Plugins.sourceName(prof.uid) ?: tr("已登录"), 12, p.s, mono = true, ls = .04f, lines = 1)
                 val sign = u?.signature
                 if (!sign.isNullOrBlank()) T(sign, 13, p.s, lines = 1, modifier = Modifier.padding(top = 4.dp))
             }
             Spacer(Modifier.width(10.dp))
-            if (canEdit) ProfileEditBtn(onEdit) else Box(Modifier.press(onClick = openMe)) { NIcon(NIcons.chevronRight, 16.dp, p.s) }
+            NIcon(NIcons.chevronRight, 16.dp, p.s)
         }
         val uu = u
         val (canFollows, canFans) = followListCaps(prof.uid)
