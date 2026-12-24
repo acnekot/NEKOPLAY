@@ -1,12 +1,10 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 /**
  * 设置 → 布局：主题布局、播放页布局、评论区、其他布局。
@@ -30,7 +28,7 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
     item {
         SwitchRow("曲库显示个人资料", null, UiPref.libProfile) { UiPref.libProfile = it; UiPref.save() }
     }
-    item { ProfileBgSetting(nav) }
+    item { NavRow("个人资料背景", null, PROFILE_BG_MODES[UiPref.libProfileBg.coerceIn(0, 2)]) { nav.push(Page.ProfileBg) } }
 
     item { Group(tr("播放页布局")) }
     item {
@@ -87,70 +85,3 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
         }
     }
 }
-
-/** 个人资料背景：曲库顶上的资料和「我的主页」顶上的横幅用哪张图 */
-@androidx.compose.runtime.Composable
-private fun ProfileBgSetting(nav: Nav) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ProfileBg.load() } }
-    val pick = Plat.impl.imagePicker { bytes ->
-        scope.launch {
-            runCatching { ProfileBg.set(bytes) }
-                .onSuccess { UiPref.libProfileBg = 1; UiPref.save() }
-                .onFailure { nav.toast = "读不了这张图片" }
-        }
-    }
-    SetLine("个人资料背景", null) {
-        ChipRow(PROFILE_BG_MODES.map { tr(it) }, UiPref.libProfileBg) { i ->
-            // 选自定义但还没有图：先去选一张，选好了才切过去
-            if (i == 1 && ProfileBg.image == null) pick() else { UiPref.libProfileBg = i; UiPref.save() }
-        }
-        if (UiPref.libProfileBg == 1 && ProfileBg.image != null) {
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineBtn("换一张", Btn.M) { pick() }
-                OutlineBtn("清除", Btn.M) { ProfileBg.clear(); UiPref.libProfileBg = 0; UiPref.save() }
-            }
-        }
-        // 小预览：当前这张横幅，拖下面的滑块时跟着变；没有可显示的图（没登录、音源不给）时不放
-        val me = Store.profile.value
-        val home = me?.let { PageMemo.peek<User>("user:${it.uid}:true")?.bg ?: PageMemo.peek<User>("user:${it.uid}:false")?.bg }
-        val shown = ProfileBg.pick(home)
-        if (shown != null) {
-            Spacer(Modifier.height(12.dp))
-            ProfileBgPreview(shown, me?.avatar)
-        }
-    }
-    if (UiPref.libProfileBg != 2) {
-        SetLine("模糊", null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { NSlider(UiPref.libProfileBlur.toFloat(), 0f..30f, onDone = { UiPref.save() }) { UiPref.libProfileBlur = it.toInt() } }
-                Spacer(Modifier.width(10.dp)); T("${UiPref.libProfileBlur}", 14, c.p, 700, mono = true)
-            }
-        }
-        SetLine("渐变区域", null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { NSlider(UiPref.libProfileFade.toFloat(), 10f..100f, onDone = { UiPref.save() }) { UiPref.libProfileFade = it.toInt() } }
-                Spacer(Modifier.width(10.dp)); T("${UiPref.libProfileFade}%", 14, c.p, 700, mono = true)
-            }
-        }
-    }
-}
-
-/** 设置页里的横幅小样：和曲库顶上同一个横幅，左下角压一个头像，看字和头像在图上清不清楚 */
-@androidx.compose.runtime.Composable
-private fun ProfileBgPreview(b: Any, avatar: String?) {
-    val p = c
-    Box(Modifier.fillMaxWidth().height(132.dp).background(p.page).nb(1.dp, p.l2)) {
-        ProfileBanner(b, Modifier.fillMaxWidth().height(104.dp))
-        Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).background(p.p).nb(1.dp, p.k)) {
-                if (!avatar.isNullOrEmpty()) coil3.compose.AsyncImage(img(avatar, 128), null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            }
-            Spacer(Modifier.width(10.dp))
-            T(Store.profile.value?.name ?: tr("本地用户"), 15, w = 800, lines = 1)
-        }
-    }
-}
-
-private val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")

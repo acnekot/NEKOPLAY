@@ -27,16 +27,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
@@ -164,10 +169,10 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
     val bg = ProfileBg.pick(url)
     Box(Modifier.fillMaxWidth()) {
         Crossfade(bg, Modifier.matchParentSize().bleed(bleed), animationSpec = Motion.standard(), label = "profileBg") { b ->
-            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(BANNER_H + 18.dp))
+            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + 18.dp))
         }
         Column(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.height(if (bg == null) 0.dp else BANNER_H - 40.dp))
+            Spacer(Modifier.height(if (bg == null) 0.dp else bannerH - 40.dp))
             content()
         }
     }
@@ -175,30 +180,53 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
 
 /**
  * 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
- * 模糊和渐变区域跟着 设置 → 布局 → 个人资料背景 下面的两个滑块走。
+ * 模糊、渐变区域、缩放和位置跟着 设置 → 布局 → 个人资料背景 那一页走。
+ * 位置按相对比例对齐（-1 … 1），图片按裁切再乘缩放铺开，总比横幅大，换哪张图都不会露出空边。
  */
 @Composable internal fun ProfileBanner(b: Any, modifier: Modifier) {
     val page = c.page
-    val blur = UiPref.libProfileBlur
-    val blurred = ProfileBg.blurredOf(b, blur)
-    Box(modifier) {
+    val blurred = ProfileBg.blurredOf(b, UiPref.libProfileBlur)
+    val scale = remember(UiPref.libProfileZoom) { ZoomCrop(UiPref.libProfileZoom / 100f) }
+    val align = BiasAlignment(UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
+    Box(modifier.clipToBounds()) {
         when {
-            blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-            b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-            else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
+            b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
+            else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
         }
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(*profileFadeStops(page, UiPref.libProfileFade))))
     }
 }
 
-/** 渐变区域：横幅下面 [pct]% 从透明过渡到页面底色；默认 45% 就是最早的样子 */
-internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> {
-    val s = 1f - pct.coerceIn(10, 100) / 100f
-    return if (s <= 0f) arrayOf(0f to page.copy(alpha = .15f), 1f to page)
-    else arrayOf(0f to page.copy(alpha = 0f), s to page.copy(alpha = .15f), 1f to page)
+/** 裁切铺满后再放大 [z] 倍 */
+private class ZoomCrop(val z: Float) : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+        val s = maxOf(dstSize.width / srcSize.width, dstSize.height / srcSize.height) * z
+        return ScaleFactor(s, s)
+    }
 }
 
-private val BANNER_H = 150.dp
+/**
+ * 渐变区域：横幅下面 [pct]% 从透明过渡到页面底色。透明度按 smootherstep 缓动分 12 段，
+ * 两头都是平的，中间看不出一条线或色带。
+ */
+internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> {
+    val f = pct.coerceIn(10, 100) / 100f
+    val s = 1f - f
+    val n = 12
+    val stops = ArrayList<Pair<Float, Color>>(n + 2)
+    if (s > 0f) stops += 0f to page.copy(alpha = 0f)
+    for (i in 0..n) {
+        val t = i / n.toFloat()
+        val a = t * t * t * (t * (t * 6f - 15f) + 10f)
+        stops += (s + f * t) to page.copy(alpha = a)
+    }
+    return stops.toTypedArray()
+}
+
+/** 横幅高度（设置里能调，下面的资料跟着下移） */
+internal val bannerH: Dp get() = UiPref.libProfileH.dp
+
 
 /** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（缓存在 PageMemo，来回切不再转圈） */
 @Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?, onBg: (String?) -> Unit) {

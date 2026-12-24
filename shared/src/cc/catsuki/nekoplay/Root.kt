@@ -96,6 +96,8 @@ sealed interface Page {
     data object PluginMgr : Page
     data class PluginLogin(val pid: String, val slot: String? = null, val mode: String? = null) : Page
     data object BtnLayout : Page
+    /** 个人资料背景：来源、模糊、渐变、大小和位置 */
+    data object ProfileBg : Page
     data class LyricCard(val t: Track) : Page
     data class SongWiki(val t: Track) : Page
     data object Meters : Page

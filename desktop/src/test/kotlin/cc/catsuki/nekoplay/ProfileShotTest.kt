@@ -112,15 +112,21 @@ class ProfileShotTest {
             UiPref.libProfileFade = 100
             render("fade-wide", false, false) { LibraryPage() }
             render("fade-wide", false, true) { LibraryPage() }
-            UiPref.libProfileFade = 70; UiPref.libProfileBlur = 12
+            UiPref.libProfileFade = PROFILE_FADE_DEFAULT
             render("settings", false, false, settings)
-            render("settings", false, true, settings)
+            for (d in listOf(false, true)) render("page", false, d) { ProfileBgPage() }
+            // 调过的样子：高一点、放大、往右下挪、轻微模糊
+            UiPref.libProfileH = 210; UiPref.libProfileZoom = 160; UiPref.libProfileX = 60; UiPref.libProfileY = 40; UiPref.libProfileBlur = 8
+            render("page-tuned", false, false) { ProfileBgPage() }
+            render("tuned", false, true) { LibraryPage() }
+            render("me-tuned", false, false) { UserPage(Page.User(uid, "橘子汽水")) }
+            UiPref.libProfileH = PROFILE_H_DEFAULT; UiPref.libProfileZoom = 100; UiPref.libProfileX = 0; UiPref.libProfileY = 0; UiPref.libProfileBlur = 0
             render("wide", true, true) { LibraryPage() }
             render("wide", true, false) { LibraryPage() }
         } finally {
             srv.stop(0); Plat.impl = real; I18n.set(keepLang); AppTheme.set(0); ThemePref.set(0); UiPref.libProfile = true
             Store.profile.value = keepProf; PluginStore.accounts.value = keepAcc; Plugins.delete(s.id); s2?.let { Plugins.delete(it.id) }
-            Screen.wide = false; Stats.days.value = emptyMap(); libProfileStartPage = 0; UiPref.libProfileBg = 0; ProfileBg.image = null; UiPref.libProfileBlur = 0; UiPref.libProfileFade = PROFILE_FADE_DEFAULT
+            Screen.wide = false; Stats.days.value = emptyMap(); libProfileStartPage = 0; UiPref.libProfileBg = 0; ProfileBg.image = null; UiPref.libProfileBlur = 0; UiPref.libProfileFade = PROFILE_FADE_DEFAULT; UiPref.libProfileH = PROFILE_H_DEFAULT; UiPref.libProfileZoom = 100; UiPref.libProfileX = 0; UiPref.libProfileY = 0
         }
     }
 }

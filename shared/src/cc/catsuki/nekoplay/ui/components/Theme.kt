@@ -282,6 +282,10 @@ object UiPref {
     var libProfileBg by mutableIntStateOf(0)   // 自己资料顶上的背景：0 主页图 / 1 自定义 / 2 关闭
     var libProfileBlur by mutableIntStateOf(0)   // 横幅模糊：0 不模糊 … 30 很模糊
     var libProfileFade by mutableIntStateOf(PROFILE_FADE_DEFAULT)   // 横幅下缘渐变占横幅高度的百分比（10 … 100）
+    var libProfileH by mutableIntStateOf(PROFILE_H_DEFAULT)   // 横幅高度（dp，110 … 260）
+    var libProfileZoom by mutableIntStateOf(100)   // 图片缩放（%，100 … 300）
+    var libProfileX by mutableIntStateOf(0)   // 图片露出哪一块：-100 最左 … 100 最右（相对比例，换图也不露空边）
+    var libProfileY by mutableIntStateOf(0)   // -100 最上 … 100 最下
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
     /** 歌曲行 VIP 小标放哪：0 歌名后、1 歌手前、2 行尾、3 不显示（所有歌曲列表统一生效） */
     var vipPos by mutableIntStateOf(VIP_AFTER_TITLE)
@@ -302,13 +306,17 @@ object UiPref {
         libProfileBg = k.getInt("libProfileBg", 0).coerceIn(0, 2)
         libProfileBlur = k.getInt("libProfileBlur", 0).coerceIn(0, 30)
         libProfileFade = k.getInt("libProfileFade", PROFILE_FADE_DEFAULT).coerceIn(10, 100)
+        libProfileH = k.getInt("libProfileH", PROFILE_H_DEFAULT).coerceIn(110, 260)
+        libProfileZoom = k.getInt("libProfileZoom", 100).coerceIn(100, 300)
+        libProfileX = k.getInt("libProfileX", 0).coerceIn(-100, 100)
+        libProfileY = k.getInt("libProfileY", 0).coerceIn(-100, 100)
         vipPos = k.getInt("vipPos", VIP_AFTER_TITLE).coerceIn(VIP_AFTER_TITLE, VIP_HIDDEN)
         trackNum = k.getBoolean("trackNum", false)
         CommentBg.load()
     }
     fun save() {
         k.edit().putBoolean("buf", showBuffer).putBoolean("lblur", lyricBlur).putBoolean("kara", karaoke).putFloat("barA", barAlpha).putBoolean("lowMem", lowMem).putBoolean("tray", tray).putInt("coverPct", coverPct).putBoolean("sideAuto", autoHideSide).putBoolean("sideAutoTouch", autoHideSideTouch).putInt("scale", scale).putBoolean("autoScale", autoScale).putBoolean("round", round).putBoolean("macTrafficLights", macTrafficLights).putString("homePlugin", homePlugin)
-            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("libProfile", libProfile).putInt("libProfileBg", libProfileBg).putInt("libProfileBlur", libProfileBlur).putInt("libProfileFade", libProfileFade).putBoolean("lyricAutoHide", lyricAutoHide)
+            .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("libProfile", libProfile).putInt("libProfileBg", libProfileBg).putInt("libProfileBlur", libProfileBlur).putInt("libProfileFade", libProfileFade).putInt("libProfileH", libProfileH).putInt("libProfileZoom", libProfileZoom).putInt("libProfileX", libProfileX).putInt("libProfileY", libProfileY).putBoolean("lyricAutoHide", lyricAutoHide)
             .putInt("vipPos", vipPos).putBoolean("trackNum", trackNum)
             .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }
@@ -408,5 +416,6 @@ object LyricPref {
 
 /** 带角标的封面：封面图 + 右下角蓝底白色图标；没有封面时退回图标块 */
 
-/** 横幅下缘渐变默认占 45%（和最早的样子一样） */
-const val PROFILE_FADE_DEFAULT = 45
+/** 横幅下缘渐变默认占 60%，用缓动曲线过渡，看不出分界线 */
+const val PROFILE_FADE_DEFAULT = 60
+const val PROFILE_H_DEFAULT = 150
