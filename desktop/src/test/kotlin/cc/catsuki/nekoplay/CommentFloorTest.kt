@@ -66,7 +66,8 @@ class CommentFloorTest {
     }
     private val avatarBase get() = if (System.getenv("SHOT_DIR") == null) "" else "http://127.0.0.1:${avatars.address.port}/"
 
-    private val script get() = """
+    /** [signedIn]：导入插件后应用会在后台重新拿一次账号，插件自己报了账号，测试里的登录状态才不会半路被清掉 */
+    private fun script(signedIn: Boolean) = """
         // @id $pid
         // @name 测试音源
         // @version 1.0.0
@@ -85,6 +86,7 @@ class CommentFloorTest {
         const words = ['同感，一听就回到暑假了。', '那片海现在还去吗？', '去年又去了一次，日落还是一样好看。', '求问是哪里的海边。', '我是冬天听到的，感觉完全不一样。', '循环一整天了，停不下来。'];
         const page = (from) => words.map((w, i) => c(200 + from + i, names[i], w, 88 - from - i * 7, 60 * (20 - i), 0, i === 2 ? '@南窗：那片海现在还去吗？' : at));
         nk.register({
+          account() { return $signedIn ? { uid: 'me', name: '我', avatar: '' } : null; },
           comments(id, hot, offset) { return { items: offset > 0 ? [] : top, total: 4 }; },
           commentFloor(id, parent, cursor) { floors.push([parent, cursor]); return cursor < 0 ? { items: page(0), next: 6 } : { items: page(6), next: -1 }; },
           commentPost(id, content, replyTo) { posts.push([content, replyTo]); return true; },
@@ -98,8 +100,9 @@ class CommentFloorTest {
         Boot.initFast()
         keepLang.value
         I18n.set(I18n.ZH_CN)
-        src = runBlocking { Plugins.importAll(script) }
     }
+
+    private fun load(signedIn: Boolean) { src = runBlocking { Plugins.importAll(script(signedIn)) } }
 
     @AfterTest fun tearDown() {
         if (avatarBase.isNotEmpty()) avatars.stop(0)
@@ -126,6 +129,7 @@ class CommentFloorTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun repliesFromPanelGoToTheRightComment() = runComposeUiTest {
+        load(signedIn = true)
         CommentBg.saveReply(0)
         Store.profile.value = Profile("me", "我", "")
         val nav = Nav().apply { comments = track }
@@ -175,6 +179,7 @@ class CommentFloorTest {
 
     /** 整个界面里真的点一遍：手机、宽屏、播放页里的右栏，两种方式都开得出来，按返回一层一层退 */
     @Test fun opensFromTheRealScreen() {
+        load(signedIn = false)
         val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
         val real = Plat.impl
         val phone = object : PlatImpl by real { override val name = "android" }
