@@ -72,7 +72,7 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     if (t.local) {
         add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
         add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
-        if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { LocalLib.remove(fromPl, t.id); nav.toast = "已从歌单删除" })
+        if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
         if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) })
         if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移", icon = NIcons.shift) { offsetSheet(nav, t) })
         if (SourceApi.available) add("lyricSource", SheetItem(lyricSourceLabel(t), icon = NIcons.lyric) { lyricSourceSheet(nav, t) })
@@ -84,11 +84,10 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     t.artists.forEach { (id, name) -> add("artist", SheetItem("歌手：$name", icon = NIcons.user) { nav.player = false; nav.push(Page.Artist(id, name)) }) }
     if (t.albumId.isNotEmpty() && t.albumId != "0") add("album", SheetItem("专辑：${t.album}", icon = NIcons.disc) { nav.player = false; nav.push(Page.Album(t.albumId, t.album, t.cover)) })
     add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
-    if (fromPl != null) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) {
-        if (fromPl.startsWith("lpl:")) { LocalLib.remove(fromPl, t.id); nav.toast = "已从歌单删除"; return@SheetItem }
-        Store.run { try { SourceApi.playlistTracks(fromPl, "del", listOf(t.id)); nav.toast = "已从歌单删除"; Store.refreshPlaylists(fromPl) } catch (e: Exception) { nav.toast = "删除失败：${e.message}" } }
+    if (fromPl != null) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
+    if (Downloads.has(t.id)) add("deleteDownload", SheetItem("删除下载", danger = true, icon = NIcons.trash) {
+        confirmDanger(nav, "删除下载的文件？", "删除", t.title) { Downloads.delete(t.id); nav.toast = "已删除下载" }
     })
-    if (Downloads.has(t.id)) add("deleteDownload", SheetItem("删除下载", danger = true, icon = NIcons.trash) { Downloads.delete(t.id); nav.toast = "已删除下载" })
     else if (Features.on("dl")) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
     add("comments", SheetItem("查看评论", icon = NIcons.comment) { nav.comments = t })
     if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科", icon = NIcons.doc) { nav.player = false; nav.push(Page.SongWiki(t)) })
@@ -157,7 +156,7 @@ fun playlistActions(nav: Nav, pl: Playlist) {
         if (pl.mine && PlaylistEdit.canEdit("pl", pl.id)) add(SheetItem("编辑歌单") { PlaylistEdit.openFromLibrary(nav, Page.Detail("pl", pl.id, pl.name, pl.cover)) })
         if (pl.mine) add(SheetItem("删除歌单", danger = true) { confirmDeletePlaylist(nav, "pl", pl.id, pl.name) })
         else add(SheetItem("取消收藏", danger = true) {
-            Store.run { try { SourceApi.subscribePlaylist(pl.id, false); nav.toast = "已取消收藏"; Store.refreshPlaylists() } catch (e: Exception) { nav.toast = "操作失败：${e.message}" } }
+            toggleWithUndo(nav, "收藏", pl.name, false, onFail = {}) { on -> SourceApi.subscribePlaylist(pl.id, on); Store.refreshPlaylists() }
         })
     })
 }
@@ -298,6 +297,20 @@ fun qualitySheet(nav: Nav) {
     return e
 }
 
+/** 收藏 / 关注切换：马上生效；取消的给 5 秒撤销，撤销就是再收藏 / 关注回来。[verb] 是「收藏」或「关注」 */
+internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, onFail: () -> Unit, onUndo: () -> Unit = {}, act: suspend (Boolean) -> Unit) {
+    Store.run {
+        try {
+            act(on)
+            if (on) { nav.toast = "已$verb"; return@run }
+            Undo.offer("已取消$verb", name) {
+                onUndo()
+                Store.run { try { act(true) } catch (e: Exception) { onFail(); nav.toast = "操作失败：${e.message}" } }
+            }
+        } catch (e: Exception) { onFail(); nav.toast = "操作失败：${e.message}" }
+    }
+}
+
 @Composable fun FollowBtn(initial: Boolean, off: String, on: String, ready: Boolean = true, act: suspend (Boolean) -> Unit) {
     val nav = LocalNav.current
     var v by remember(initial) { mutableStateOf(initial) }
@@ -307,7 +320,7 @@ fun qualitySheet(nav: Nav) {
     Box(Modifier.press(.96f, true) {
         if (!ready) return@press
         val n = !v; v = n
-        Store.run { try { act(n); nav.toast = if (n) "已$off" else "已取消$off" } catch (e: Exception) { v = !n; nav.toast = "操作失败：${e.message}" } }
+        toggleWithUndo(nav, off, "", n, onFail = { v = !v }, onUndo = { v = true }, act = act)
     }.height(48.dp).drawBehind { drawRect(bg.value) }.nbf(1.dp, p.k).padding(horizontal = 14.dp).animateContentSize(Motion.standard()), contentAlignment = Alignment.Center) {
         androidx.compose.animation.AnimatedContent(v, transitionSpec = { fadeIn(Motion.standard()) togetherWith fadeOut(Motion.quick()) }, label = "ft") { x ->
             T(if (x) on else "+ $off", 15, fg, 700)

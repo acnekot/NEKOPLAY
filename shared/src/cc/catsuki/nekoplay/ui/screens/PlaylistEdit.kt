@@ -158,10 +158,12 @@ internal fun PlaylistEditView(page: Page.Detail, onManage: () -> Unit, onClose: 
         }
     }
 
-    PageLayer(ownBar = true, onBack = onClose)
+    // 改到一半要走，先问要不要保存；保存中按返回等它存完
+    fun leave() { if (saving) return; if (dirty) askSave(nav, save = { save() }, discard = onClose) else onClose() }
+    PageLayer(ownBar = true) { leave() }
     Column(Modifier.fillMaxSize().background(p.page).imePadding()) {
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).press(.92f, true, onClick = onClose), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
+            Box(Modifier.size(44.dp).press(.92f, true) { leave() }, contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
             Spacer(Modifier.width(4.dp))
             T(tr("编辑歌单"), 17, w = 800, modifier = Modifier.weight(1f))
             Box(Modifier.alpha(if (saving) .4f else 1f)) { LinkBtn(if (saving) "保存中…" else "保存", 14) { if (!saving) save() } }

@@ -226,11 +226,12 @@ import kotlinx.coroutines.flow.map
     // 动画初始帧仍不可见，先排好面板和标题，下一帧再测量队列行。关动效或已经可见时直接排版。
     var rowsReady by remember { mutableStateOf(!entering || AnimStyle.off) }
     if (!rowsReady) LaunchedEffect(Unit) { withFrameNanos { rowsReady = true } }
+    val nav = LocalNav.current
     val p = c
     Column(Modifier.fillMaxSize()) {
         val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
         Row(Modifier.padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f)); LinkBtn("清空待播") { Ctl.clearUpcoming() }
+            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.weight(1f)); LinkBtn("清空待播") { clearUpcoming(nav) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!rowsReady) return@Box

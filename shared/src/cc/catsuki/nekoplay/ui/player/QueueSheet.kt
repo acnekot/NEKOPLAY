@@ -62,6 +62,15 @@ import androidx.compose.ui.unit.dp
 @Composable private fun BarIcon(icon: String, onClick: () -> Unit) =
     Box(Modifier.size(Sz.HIT).press(onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, 20.dp, c.s) }
 
+/** 清空待播：5 秒内能放回来；控制别的设备时那边的队列放不回来，只提示 */
+internal fun clearUpcoming(nav: Nav) {
+    val before = Engine.state.value
+    val remote = Remote.active.value != null
+    if (!remote && before.queue.size < 2) return
+    Ctl.clearUpcoming()
+    if (remote) nav.toast = "已清空待播" else Undo.offer("已清空待播") { Engine.undoClearUpcoming(before) }
+}
+
 /** 把整张列表存成本地歌单（不同音源的歌也能放在一起） */
 internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     if (tracks.isEmpty()) return
@@ -88,7 +97,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
                 NIcon(NIcons.chevronRight, 14.dp, p.s)
             }
         }
-    }) { if (st.queue.size > 1) BarIcon(NIcons.queueClear) { Ctl.clearUpcoming(); nav.toast = tr("已清空待播") } }
+    }) { if (st.queue.size > 1) BarIcon(NIcons.queueClear) { clearUpcoming(nav) } }
     val rec by Heartbeat.recommended.collectAsState()
     val info by Engine.info.collectAsState()
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
@@ -131,7 +140,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
         }
     }
     QueueTools(sel.tracks, sel.src.name, lead = { T(tr("全部歌曲") + " ${sel.tracks.size}", Fs.SUB, p.k, 700) }) {
-        BarIcon(NIcons.trash) { QueueHistory.remove(sel.src.key) }
+        BarIcon(NIcons.trash) { confirmDanger(nav, "删除这条播放历史？", "删除", sel.src.name) { QueueHistory.remove(sel.src.key) } }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = Sz.PAGE, end = Sz.PAGE, bottom = 12.dp)) {

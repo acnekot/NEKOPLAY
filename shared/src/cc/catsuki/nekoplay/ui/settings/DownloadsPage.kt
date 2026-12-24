@@ -37,6 +37,7 @@ import cc.catsuki.nekoplay.T
 import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.TrackRow
+import cc.catsuki.nekoplay.Undo
 import cc.catsuki.nekoplay.bottomLine
 import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.pagePadding
@@ -93,7 +94,10 @@ internal fun LazyListScope.downloadItems(
             val p = c
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Tag("DOWNLOADING · ${jobs.size}") }
-                LinkBtn("全部取消", 13, p.bad) { Downloads.cancelAll() }
+                LinkBtn("全部取消", 13, p.bad) {
+                    Downloads.cancelAll()
+                    Undo.offer("已取消全部下载") { jobs.forEach { (t, q) -> Downloads.download(t, q) } }
+                }
             }
         }
         items(jobs.size, key = { "j" + jobs[it].first.id }) { i ->
