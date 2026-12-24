@@ -39,8 +39,8 @@ class UnifySettingsTest {
 
     @AfterTest fun tearDown() { AppTheme.set(0) }
 
-    private class Rig(w: Int, h: Int, val nav: Nav, content: @Composable () -> Unit) {
-        val s = ImageComposeScene(w, h, Density(1f)) {
+    private class Rig(w: Int, h: Int, val nav: Nav, dp: Float, content: @Composable () -> Unit) {
+        val s = ImageComposeScene(w, h, Density(dp)) {
             NekoTheme { CompositionLocalProvider(LocalNav provides nav) { Box(Modifier.fillMaxSize().background(c.page)) { content() } } }
         }
         private var t = 0L
@@ -56,8 +56,8 @@ class UnifySettingsTest {
         }
     }
 
-    private fun rig(w: Int = 400, h: Int = 300, nav: Nav = Nav(), content: @Composable () -> Unit, body: Rig.() -> Unit) {
-        val r = Rig(w, h, nav, content)
+    private fun rig(w: Int = 400, h: Int = 300, nav: Nav = Nav(), dp: Float = 1f, content: @Composable () -> Unit, body: Rig.() -> Unit) {
+        val r = Rig((w * dp).toInt(), (h * dp).toInt(), nav, dp, content)
         try { r.run(120); r.body() } finally { r.s.close() }
     }
 
@@ -155,16 +155,18 @@ class UnifySettingsTest {
 
     @Test fun pagesRender() {
         val dev = Debug.dev
+        val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
         try {
             Debug.saveDev(true)
-            rig(412, 760, content = { SettingsPage("play") }) { run(200); shot("set-play") }
-            rig(412, 760, content = { SettingsPage("about") }) { run(200); shot("set-about") }
-            rig(412, 760, content = { DevPage() }) { run(200); shot("set-dev") }
-            rig(412, 760, content = { FxPage() }) { run(200); shot("fx") }
-            rig(412, 500, content = { StatsPage() }) { run(200); shot("stats-empty") }
-            rig(412, 420, content = { PlaylistsPage(Page.Playlists("none", "", "相关歌单")) }) { run(300); shot("fail-retry") }
+            rig(412, 760, dp = 2f, content = { SettingsPage("play") }) { run(200); shot("set-play") }
+            rig(412, 760, dp = 2f, content = { SettingsPage("about") }) { run(200); shot("set-about") }
+            rig(412, 760, dp = 2f, content = { DevPage() }) { run(200); shot("set-dev") }
+            rig(412, 760, dp = 2f, content = { FxPage() }) { run(200); shot("fx") }
+            rig(412, 500, dp = 2f, content = { StatsPage() }) { run(200); shot("stats-empty") }
+            rig(412, 420, dp = 2f, content = { PlaylistsPage(Page.Playlists("none", "", "相关歌单")) }) { run(300); shot("fail-retry") }
             AppTheme.set(2)
-            rig(412, 420, content = { NewAlbumsPage() }) { run(300); shot("chips-spotify") }
-        } finally { Debug.saveDev(dev) }
+            rig(412, 420, dp = 2f, content = { NewAlbumsPage() }) { run(300); shot("chips-spotify") }
+        } finally { Debug.saveDev(dev); I18n.set(keepLang) }
     }
 }
