@@ -193,14 +193,14 @@ internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () 
         }
     }
 
-    var draft by remember(editing) { mutableStateOf(info?.let { if (editing == PField.NAME) it.name else it.signature } ?: "") }
+    var draft by remember(editing, info == null) { mutableStateOf(info?.let { if (editing == PField.NAME) it.name else it.signature } ?: "") }
     val (y0, m0, d0) = info?.birthday?.takeIf { it != 0L }?.let { ymd(it) } ?: Triple(2000, 1, 1)
-    var yy by remember(editing) { mutableIntStateOf(y0) }
-    var mm by remember(editing) { mutableIntStateOf(m0) }
-    var dd by remember(editing) { mutableIntStateOf(d0) }
+    var yy by remember(editing, info == null) { mutableIntStateOf(y0) }
+    var mm by remember(editing, info == null) { mutableIntStateOf(m0) }
+    var dd by remember(editing, info == null) { mutableIntStateOf(d0) }
     var regions by remember(uid) { mutableStateOf<List<Region>?>(null) }
-    var rp by remember(editing) { mutableIntStateOf(info?.province ?: 0) }
-    var rc by remember(editing) { mutableIntStateOf(info?.city ?: 0) }
+    var rp by remember(editing, info == null) { mutableIntStateOf(info?.province ?: 0) }
+    var rc by remember(editing, info == null) { mutableIntStateOf(info?.city ?: 0) }
     LaunchedEffect(editing) {
         if (editing == PField.REGION && regions == null) {
             runCatching { SourceApi.regions(uid) }.onSuccess { regions = it }.onFailure { nav.toast = "地区列表读取失败：${it.message}"; editing = null }
