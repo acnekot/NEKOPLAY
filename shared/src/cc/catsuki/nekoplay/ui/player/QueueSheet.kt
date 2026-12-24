@@ -84,6 +84,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     val nav = LocalNav.current
     val p = c
     val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
+    val kit = rememberQueueKit(st, ls)
     val src by QueueHistory.current.collectAsState()
     // FM、心动模式、远程控制、识曲这类没记来源的队列不是从某个页面来的，不显示「来源」
     val showSrc = src?.page() != null && !st.fm && st.mode != Mode.HEARTBEAT && !Now.remote && QueueHistory.owns(st)
@@ -97,7 +98,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
                 NIcon(NIcons.chevronRight, 14.dp, p.s)
             }
         }
-    }) { if (st.queue.size > 1) BarIcon(NIcons.queueClear) { clearUpcoming(nav) } }
+    }) { if (kit.canClear) BarIcon(NIcons.queueClear) { clearUpcoming(nav) } }
     val rec by Heartbeat.recommended.collectAsState()
     val info by Engine.info.collectAsState()
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
@@ -107,18 +108,16 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         // 底部多留出定位按钮的高度，翻到最后一首时它不会压住时长和删除键
-        LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = PaddingValues(start = Sz.PAGE, end = 6.dp, bottom = LOCATE_CLEARANCE)) {
-            itemsIndexed(st.queue, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "queue" }) { i, t ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val cur = i == st.index
-                    val tag = (if (cur && st.format.isNotEmpty()) AudioQuality.shortLabel(st, info, Engine.quality) else null) ?: (if (hbOn && t.id in rec) tr("荐") else null)
-                    Box(Modifier.weight(1f)) { TrackRow(t, cur, tag) { Ctl.playAt(i) } }
-                    IconHit(NIcons.close, Sz.ICON_ROW, p.s) { Ctl.removeAt(i) }
-                }
+        LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(start = Sz.PAGE, end = 6.dp, bottom = LOCATE_CLEARANCE)) {
+            sortItems(kit.sort, kit.keys, contentType = "queue", bg = p.sheet) { _, i ->
+                val t = st.queue[i]
+                val cur = i == st.index
+                val tag = (if (cur && st.format.isNotEmpty()) AudioQuality.shortLabel(st, info, Engine.quality) else null) ?: (if (hbOn && t.id in rec) tr("荐") else null)
+                TrackRow(t, cur, tag, onLong = { queueTrackMenu(nav, i, t, cur, kit) }, tail = { QueueTail(kit, i, t, cur) }) { Ctl.playAt(i) }
             }
         }
-        // 定位按钮对齐行尾的删除键那一列，不盖住时长
-        LocateBtn(ls, st.index, end = 6.dp)
+        // 定位按钮对齐行尾的按钮，不盖住时长
+        LocateBtn(ls, kit.locate(st.index), end = 6.dp)
     }
 }
 
@@ -146,7 +145,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = Sz.PAGE, end = Sz.PAGE, bottom = 12.dp)) {
         itemsIndexed(sel.tracks, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "hist" }) { i, t ->
             // 点哪首就把整张历史队列恢复回来，从这首开始
-            TrackRow(t, i == sel.index, tapToggles = false) { Ctl.playList(sel.tracks, i, src = sel.src); onPlayed() }
+            TrackRow(t, i == sel.index, onLong = { trackActions(nav, t) }, tapToggles = false) { Ctl.playList(sel.tracks, i, src = sel.src); onPlayed() }
         }
     }
 }

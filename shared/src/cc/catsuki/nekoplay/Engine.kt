@@ -367,13 +367,16 @@ object Engine {
     /** 换掉队列但不打断正在放的歌（心动模式用）：[index] 必须指向当前这首 */
     internal fun replaceQueue(q: List<Track>, index: Int) { if (q.getOrNull(index)?.id == state.value.current?.id) { dropNext(); state.value = state.value.copy(queue = q, index = index) } }
 
-    internal fun moveUpcoming(queue: List<Track>, from: Int, to: Int) {
+    /** 把第 [from] 首挪到第 [to] 首的位置，正在放的歌不打断。[queue] 是界面上看到的那份，已经换过就不动，返回 false */
+    internal fun moveInQueue(queue: List<Track>, from: Int, to: Int): Boolean {
         val s = state.value
-        if (queue !== s.queue || from <= s.index || to <= s.index) return
+        if (queue !== s.queue) return false
         val next = PlaylistOrder.move(queue, from, to)
-        if (next === queue) return
+        if (next === queue) return false
+        dropNext()
         EngineHistory.onMove(from, to)
-        replaceQueue(next, s.index)
+        state.value = s.copy(queue = next, index = EngineQueueOps.indexAfterMove(s.index, from, to))
+        return true
     }
 
     fun removeAt(i: Int) {
@@ -381,6 +384,17 @@ object Engine {
         val next = EngineQueueOps.removeAt(state.value, i) ?: return
         EngineHistory.onRemove(i)
         state.value = next
+    }
+
+    /** 撤销移除第 [i] 首：[before] 是移除之前的样子。这期间换过整张列表就不动 */
+    internal fun undoRemove(before: PlayState, i: Int) {
+        val s = state.value
+        val t = before.queue.getOrNull(i) ?: return
+        if (s.queueGen != before.queueGen || s.queue.isEmpty()) return
+        val at = i.coerceAtMost(s.queue.size)
+        dropNext()
+        EngineHistory.onInsert(at)
+        state.value = s.copy(queue = s.queue.toMutableList().apply { add(at, t) }, index = if (at <= s.index) s.index + 1 else s.index)
     }
 
     fun enqueueNext(t: Track) {

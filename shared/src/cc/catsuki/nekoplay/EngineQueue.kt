@@ -39,6 +39,8 @@ internal object EngineHistory {
         }
     }
 
+    fun onInsert(at: Int) { for (k in stack.indices) if (stack[k] >= at) stack[k]++ }
+
     fun onRemove(removed: Int) {
         val next = stack.mapNotNull { i ->
             when {

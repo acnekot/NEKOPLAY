@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -237,7 +238,12 @@ private val CTRL_MAX = 680.dp
             val panel = Modifier.padding(top = 16.dp, bottom = 16.dp).clip(RoundedCornerShape(12.dp))
             WidePane(Modifier.weight(1f).fillMaxHeight().padding(end = 24.dp), spCard(sp), panel) { v ->
                 when (v) {
-                    WideView.QUEUE -> SpSidePanel(tr("队列"), panel.background(spCard(sp)), close = { nav.side = 0 }) { SpQueueBody(st) }
+                    WideView.QUEUE -> {
+                        val ls = rememberLazyListState()
+                        val kit = rememberQueueKit(st, ls, st.index + 1)
+                        SpSidePanel(tr("队列"), panel.background(spCard(sp)), close = { nav.side = 0 },
+                            tail = { QueueHeadTools(kit, st, playerSource(st)?.displayName() ?: tr("播放列表")) }) { SpQueueBody(st, ls, kit) }
+                    }
                     WideView.LYRICS -> SpSidePanel(tr("歌词"), panel.background(spLyricBg(sp)), close = { nav.lyrics = false }, tail = {
                         if (hasLyricTr(t.id)) LyricTrBtn(x.showTr, x.toggleTr)
                     }) { Box(Modifier.weight(1f).fillMaxWidth()) { Lyrics(t, x.showTr) } }

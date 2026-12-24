@@ -293,6 +293,13 @@ object Ctl {
     fun setMode(m: Mode) = route({ Engine.setMode(m) }) { op("mode").put("mode", PlayerSnapshot.modeName(m)) }
     fun cycleMode() = setMode(nextMode(Now.state.value.mode, cur() == null && Heartbeat.available(Now.state.value.current)))
     fun removeAt(i: Int) = route({ Engine.removeAt(i) }) { a -> a.items.getOrNull(i)?.let { op("remove").put("item", it) } }
+    /** 把队列里第 [from] 首挪到第 [to] 首的位置；[queue] 是界面上看到的那份。没挪成返回 false */
+    fun moveAt(queue: List<Track>, from: Int, to: Int): Boolean {
+        val a = cur() ?: return Engine.moveInQueue(queue, from, to)
+        val item = a.items.getOrNull(from) ?: return false
+        Remote.send(a, op("move").put("item", item).put("to", to))
+        return true
+    }
     fun enqueue(t: Track) = route({ Engine.enqueue(t) }) { op("add").put("tracks", JSONArray().put(enc(t))).put("after", "end") }
     /** 整张歌单 / 专辑加到队列末尾 */
     fun enqueueAll(l: List<Track>) = route({ Engine.enqueueAll(l) }) { op("add").put("tracks", JSONArray(l.map { enc(it) })).put("after", "end") }
