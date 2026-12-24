@@ -3,8 +3,6 @@ package cc.catsuki.nekoplay
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -98,7 +98,7 @@ internal var libProfileStartPage = 0
                 T(tr("本地用户"), 20, w = 800, lines = 1)
                 T(tr("未登录"), 12, p.s, mono = true, ls = .04f)
             }
-            if (canLogin) { val m = src!!; OutlineBtn("${tr("登录")} ${m.name}", Btn.M) { nav.push(Page.PluginLogin(m.id)) } }
+            if (canLogin && src != null) { val m = src; OutlineBtn("${tr("登录")} ${m.name}", Btn.M) { nav.push(Page.PluginLogin(m.id)) } }
         }
         if (local != null) CellGrid(listOf(local))
     }
