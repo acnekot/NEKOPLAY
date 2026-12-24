@@ -54,8 +54,8 @@ internal fun spCredits(t: Track, lines: List<LyricLine>?): List<SpCredit> {
     return m.map { (n, v) -> SpCredit(n, v.first, v.second) }
 }
 
-/** 封面色的歌词卡：跟随播放滚动，只突出当前句；点卡片或右上角展开成全屏歌词 */
-@Composable internal fun SpLyricsCard(id: String, l: List<LyricLine>, index: State<Int>) {
+/** 封面色的歌词卡：跟随播放滚动，只突出当前句；点卡片或右上角展开成全屏歌词。[height] 是歌词那一块的高度 */
+@Composable internal fun SpLyricsCard(id: String, l: List<LyricLine>, index: State<Int>, height: Dp = 272.dp) {
     val nav = LocalNav.current
     val sp = LocalSp.current
     val p = c
@@ -79,11 +79,11 @@ internal fun spCredits(t: Track, lines: List<LyricLine>?): List<SpCredit> {
                 contentAlignment = Alignment.Center) { NIcon(SP_EXPAND, 16.dp, p.k) }
         }
         val bg = spLyricBg(sp)
-        LazyColumn(Modifier.fillMaxWidth().height(272.dp).drawWithContent {
+        LazyColumn(Modifier.fillMaxWidth().height(height).drawWithContent {
             drawContent()
             drawRect(Brush.verticalGradient(0f to bg, .07f to bg.copy(0f), .82f to bg.copy(0f), 1f to bg))
         }, state = list, userScrollEnabled = false,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 132.dp)) {
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = height - 140.dp)) { // 最后一句也停得到当前句的位置
             items(l.size) { k ->
                 val active = k == i
                 val color by animateColorAsState(if (active) p.k else p.k.copy(alpha = .68f), label = "lyricColor")

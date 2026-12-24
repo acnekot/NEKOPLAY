@@ -185,14 +185,15 @@ object Backup {
         last = System.currentTimeMillis(); save()
     }
 
-    suspend fun restore(password: String = cryptPass): Long = withContext(Dispatchers.IO) {
+    /** 从网盘取回备份并解密。只下载，本机什么都不改：界面先让用户看清是哪天的备份、点了确认再 [apply] */
+    suspend fun download(password: String = cryptPass): JSONObject = withContext(Dispatchers.IO) {
         val text = SourceApi.http.newCall(req(target()).get().build()).execute().use { r -> if (!r.isSuccessful) throw Exception(if (r.code == 404) "还没有备份" else "HTTP ${r.code}"); r.body!!.string() }
-        val root = unseal(JSONObject(text), password)
-        apply(root)
+        unseal(JSONObject(text), password).also { requireConfig(it) }
     }
+    private fun requireConfig(root: JSONObject) { if (!root.has("v") || !root.has("ui")) throw Exception("这不是 NEKOPLAY 的配置文件") }
 
     suspend fun apply(root: JSONObject): Long = withContext(Dispatchers.IO) {
-        if (!root.has("v") || !root.has("ui")) throw Exception("这不是 NEKOPLAY 的配置文件")
+        requireConfig(root)
         root.optJSONObject("scripts")?.let { sc ->
             sc.keys().forEach { id ->
                 runCatching { sc.getString(id).let { t -> Plugins.import(t, PluginPerms.declaredIn(t), "restore") } }.logFailure("Backup.script $id")

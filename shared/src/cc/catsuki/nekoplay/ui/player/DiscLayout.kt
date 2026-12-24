@@ -131,14 +131,17 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
     }
 }
 
-/** 手机播放页控制区（唱片布局）：操作按钮一排，时间-进度-时长一排，五个播放键一排 */
-@Composable internal fun DiscControls(t: Track, st: PlayState, x: BtnCtx) {
+/** 唱片样式里固定在播放键两边的两个按钮，别处不再放一遍 */
+internal fun List<String>.discOps() = filter { it != "mode" && it != "queue" }
+
+/** 播放页控制区（唱片样式）：操作按钮一排，时间-进度-时长一排，五个播放键一排 */
+@Composable internal fun DiscControls(t: Track, st: PlayState, x: BtnCtx, slots: List<String> = PlayerLayout.keys(false, "left") + PlayerLayout.keys(false, "right")) {
     val p = c
     var scrub by remember { mutableStateOf<Float?>(null) }
-    // 模式和播放列表固定在播放键两边，其余按「播放页布局」里左右槽位的顺序排在上面一排
-    val ops = (PlayerLayout.keys(false, "left") + PlayerLayout.keys(false, "right")).filter { it != "mode" && it != "queue" }
+    // 模式和播放列表固定在播放键两边，其余按「播放页布局」里槽位的顺序排在上面一排
+    val ops = slots.discOps()
     Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        if (ops.isNotEmpty() || !Screen.wide) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             ops.forEach { PBtn(it, x) }
         }
         Spacer(Modifier.height(4.dp))

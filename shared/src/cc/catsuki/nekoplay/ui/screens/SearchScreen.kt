@@ -153,7 +153,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { go() }))
             }
             Spacer(Modifier.width(12.dp))
-            Box(Modifier.defaultMinSize(44.dp, 44.dp).press { fm.clearFocus(); nav.back() }, contentAlignment = Alignment.Center) { T(tr("取消"), 15) }
+            Box(Modifier.defaultMinSize(44.dp, 44.dp).press { fm.clearFocus(); nav.pageBack() }, contentAlignment = Alignment.Center) { T(tr("取消"), 15) }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(if (Look.flat) Color.Transparent else p.l2))
         val r = res

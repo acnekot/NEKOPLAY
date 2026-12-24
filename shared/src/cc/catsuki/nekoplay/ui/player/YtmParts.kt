@@ -13,8 +13,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,6 +31,12 @@ import kotlinx.coroutines.flow.map
 // ======================= YT Music 样式播放页的零件（布局见 YtmPlayer.kt） =======================
 
 private val YtmDim = Color.White.copy(alpha = .6f)
+
+/** YT Music 的强调色是白色：进度条、选中态都用白 */
+internal fun ytmPal(p: Pal): Pal = p.copy(p = Color.White, l3 = Color.White.copy(alpha = .2f))
+
+/** 整页背景：从封面主色往下压暗 */
+internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page, 1f to lerp(page, Color.Black, .45f))
 
 /** 顶栏中间的胶囊：左边「歌曲」（耳机），右边「歌词」；YT Music 这里是音乐 / 视频，没有视频就换成歌词 */
 @Composable internal fun YtmSwitch(lyrics: Boolean, onPick: (Boolean) -> Unit) {
@@ -53,29 +64,55 @@ private val YtmDim = Color.White.copy(alpha = .6f)
  * 胶囊按钮行（横向可滑）：喜欢、歌词、评论、收藏、下载、心动模式、定时关闭。
  * YT Music 的点赞数 / 点踩 / 分享这里没有对应功能，不显示；不编数字。
  */
-@Composable internal fun YtmChips(t: Track, st: PlayState) {
-    val nav = LocalNav.current
+@Composable internal fun YtmChips(t: Track, st: PlayState) =
     Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        val liked by Store.likedIds.collectAsState(); val on = t.id in liked
-        YChip(if (on) NIcons.heart else NIcons.heartLine, tr(if (on) "已喜欢" else "喜欢"), on) { Store.toggleLike(t) { nav.toast = it } }
-        YChip(NIcons.lyric, tr("歌词")) { nav.lyrics = true }
-        YChip(NIcons.comment, tr("评论")) { nav.comments = t }
-        YChip(NIcons.plus, tr("收藏")) { addToPlaylist(nav, t) }
-        if (!t.local && Features.on("dl")) {
-            val dlIds by Downloads.downloadedIds.collectAsState()
-            val prog by remember(t.id) { Downloads.active.map { it[t.id] }.distinctUntilChanged() }.collectAsState(Downloads.active.value[t.id])
-            val has = t.id in dlIds
-            val pr = prog
-            val label = when { has -> tr("已下载"); pr != null -> if (pr < 0) "…" else "${(pr * 100f).toInt()}%"; else -> tr("下载") }
-            YChip(NIcons.download, label) { if (has) nav.toast = tr("已经下载过了") else if (pr == null) downloadSheet(nav, listOf(t)) }
-        }
-        val hbOn = st.mode == Mode.HEARTBEAT
-        if (hbOn || (!Now.remote && Heartbeat.available(t))) YChip(NIcons.radio, tr("心动模式"), hbOn) {
-            Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式")
-        }
-        if (Features.on("sleep")) YChip(NIcons.moon, if (Sleep.active) Sleep.left() else tr("定时关闭"), Sleep.active) { sleepSheet(nav) }
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { ChipItems(t, st) }
+
+/** 宽屏的胶囊按钮：鼠标不好横着滑，放不下就换行 */
+@Composable internal fun YtmChipsWrap(t: Track, st: PlayState, modifier: Modifier = Modifier) =
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { ChipItems(t, st) }
+
+@Composable private fun ChipItems(t: Track, st: PlayState) {
+    val nav = LocalNav.current
+    val liked by Store.likedIds.collectAsState(); val on = t.id in liked
+    YChip(if (on) NIcons.heart else NIcons.heartLine, tr(if (on) "已喜欢" else "喜欢"), on) { Store.toggleLike(t) { nav.toast = it } }
+    if (!Screen.wide) YChip(NIcons.lyric, tr("歌词")) { nav.lyrics = true } // 宽屏右边就有「歌词」标签
+    val reading = Screen.wide && nav.comments != null // 手机的评论盖住整页，看不到这个按钮
+    YChip(NIcons.comment, tr("评论"), reading) { nav.comments = if (reading) null else t }
+    YChip(NIcons.plus, tr("收藏")) { addToPlaylist(nav, t) }
+    if (!t.local && Features.on("dl")) {
+        val dlIds by Downloads.downloadedIds.collectAsState()
+        val prog by remember(t.id) { Downloads.active.map { it[t.id] }.distinctUntilChanged() }.collectAsState(Downloads.active.value[t.id])
+        val has = t.id in dlIds
+        val pr = prog
+        val label = when { has -> tr("已下载"); pr != null -> if (pr < 0) "…" else "${(pr * 100f).toInt()}%"; else -> tr("下载") }
+        YChip(NIcons.download, label) { if (has) nav.toast = tr("已经下载过了") else if (pr == null) downloadSheet(nav, listOf(t)) }
     }
+    val hbOn = st.mode == Mode.HEARTBEAT
+    if (hbOn || (!Now.remote && Heartbeat.available(t))) YChip(NIcons.radio, tr("心动模式"), hbOn) {
+        Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式")
+    }
+    if (Features.on("sleep")) YChip(NIcons.moon, if (Sleep.active) Sleep.left() else tr("定时关闭"), Sleep.active) { sleepSheet(nav) }
+}
+
+/** 歌名 ›（点了打开「更多」，长按复制）+ 歌手 */
+@Composable internal fun YtmInfo(t: Track, st: PlayState) {
+    val nav = LocalNav.current
+    val copy = rememberCopy()
+    val p = c
+    Row(Modifier.press(onLong = { copy(t.title, "歌名") }) { playerMore(nav, t) }, verticalAlignment = Alignment.CenterVertically) {
+        T(t.title, 24, p.k, 700, modifier = Modifier.weight(1f, fill = false))
+        Spacer(Modifier.width(4.dp)); NIcon(NIcons.chevronRight, 20.dp, p.s)
+    }
+    T(playbackArtist(t.artist, st.playbackBadge), 16, p.s, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+        .press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) })
+}
+
+/** 进度条和下面一行时间 */
+@Composable internal fun YtmProgress(t: Track) {
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    ScrubBar(t.durationMs) { scrub = it }
+    YtmTime(t.durationMs, scrub)
 }
 
 /** 进度条下面：左边当前时间，右边总时长，都是灰字 */
@@ -95,9 +132,9 @@ private val YtmDim = Color.White.copy(alpha = .6f)
  * 控制键：随机 / 上一首 / 白色圆形播放键 / 下一首 / 循环。
  * 随机键在随机和列表循环之间切；循环键在单曲循环和列表循环之间切（应用里没有「不循环」）；心动模式时随机键位显示心动图标。
  */
-@Composable internal fun YtmControls(st: PlayState) {
+@Composable internal fun YtmControls(st: PlayState, pad: Dp = 14.dp) {
     val nav = LocalNav.current
-    Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxSize().padding(horizontal = pad), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         val shuf = st.mode == Mode.SHUFFLE || st.mode == Mode.HEARTBEAT
         YIcon(if (st.mode == Mode.HEARTBEAT) NIcons.modeHeart else NIcons.modeShuffle, 24, if (shuf) Color.White else YtmDim) {
             val m = if (shuf) Mode.LOOP_ALL else Mode.SHUFFLE; Ctl.setMode(m); nav.toast = tr(m.label())
@@ -126,9 +163,10 @@ private val YtmDim = Color.White.copy(alpha = .6f)
     val nav = LocalNav.current
     val p = c
     val name = queueName(st)
+    val named = !Screen.wide || playerSource(st) != null // 宽屏的标签上已经写着「接下来播放」，没有来源名时不再写一遍
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(name, 20, p.k, 800, modifier = Modifier.weight(1f))
+            T(if (named) name else "", 20, p.k, 800, modifier = Modifier.weight(1f))
             T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.padding(end = 4.dp))
             if (st.queue.isNotEmpty()) IconHit(NIcons.plus, 22.dp) { saveAsPlaylist(nav, st.queue, name) }
         }
@@ -180,18 +218,35 @@ private val YtmDim = Color.White.copy(alpha = .6f)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Box(Modifier.fillMaxSize().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
-            val lines by rememberLyricLines(t.id)
-            // 翻译按钮：外层只管摆在底部，胶囊本身和上面的胶囊按钮一样用 Row 定高、上下居中
-            // 歌词页自动隐藏控件：翻译按钮跟着淡出
-            val chrome = LocalLyricChrome.current
-            if (lines?.any { it.tr != null } == true) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
-                .graphicsLayer { alpha = 1f - (chrome?.hide() ?: 0f) }.lyricChromeGuard(chrome)) {
-                Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
-                    .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    NIcon(NIcons.globe, 18.dp, if (showTr) Color.White else YtmDim); Spacer(Modifier.width(8.dp))
-                    T(tr("翻译"), 15, if (showTr) Color.White else YtmDim, 600)
-                }
-            }
+            YtmTrPill(t, showTr, toggleTr)
+        }
+    }
+}
+
+/** 歌词底部的「翻译」悬浮按钮，有译文才显示 */
+@Composable internal fun BoxScope.YtmTrPill(t: Track, showTr: Boolean, toggleTr: () -> Unit) {
+    val lines by rememberLyricLines(t.id)
+    // 外层只管摆在底部，胶囊本身和上面的胶囊按钮一样用 Row 定高、上下居中
+    // 歌词页自动隐藏控件：翻译按钮跟着淡出
+    val chrome = LocalLyricChrome.current
+    if (lines?.any { it.tr != null } == true) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
+        .graphicsLayer { alpha = 1f - (chrome?.hide() ?: 0f) }.lyricChromeGuard(chrome)) {
+        Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
+            .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            NIcon(NIcons.globe, 18.dp, if (showTr) Color.White else YtmDim); Spacer(Modifier.width(8.dp))
+            T(tr("翻译"), 15, if (showTr) Color.White else YtmDim, 600)
+        }
+    }
+}
+
+/** 宽屏右边那一块顶上的标签：选中的白字加一道下划线 */
+@Composable internal fun YtmTabs(labels: List<String>, sel: Int, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(48.dp).drawBehind { drawRect(Color.White.copy(alpha = .12f), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }) {
+        labels.forEachIndexed { i, l ->
+            val on = i == sel
+            Box(Modifier.weight(1f).fillMaxHeight().press(1f) { onPick(i) }
+                .drawBehind { if (on) drawRect(Color.White, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx())) },
+                contentAlignment = Alignment.Center) { T(l, 15, if (on) Color.White else YtmDim, 700) }
         }
     }
 }

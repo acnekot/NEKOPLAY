@@ -122,6 +122,8 @@ object FolderPick { var req by mutableStateOf<Pair<String?, (String?) -> Unit>?>
     fun copy() { val t = sel?.absolutePath ?: dir.absolutePath; copyText(t); toast = "已复制路径" }
     var pathText by remember(dir) { mutableStateOf(dir.absolutePath) }
     val curDismiss by rememberUpdatedState(onDismiss)
+    // 窗口先收到 Esc 再轮到弹层，不登记的话退的是后面的页面，选图框还开着
+    Plat.impl.BackHandler(true) { curDismiss() }
     Popup(alignment = Alignment.Center, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Box(Modifier.fillMaxSize().background(Color(0x66000000)).pointerInput(Unit) { detectTapGestures { curDismiss() } }, contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxSize(.86f).widthIn(max = 1100.dp)) {

@@ -35,7 +35,7 @@ object PlayerLayout {
     private val PHONE_DEF = mapOf("top" to listOf("device", "tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
     private val PC_DEF = mapOf("info" to emptyList(), "side" to listOf("device", "tr", "like", "dl", "mode", "sleep", "comment", "queue", "more"), "bottom" to emptyList())
 
-    /** 手机竖屏的播放页样式：0 经典 / 1 封面沉浸 / 2 唱片（转动的黑胶 + 五键控制栏，见 DiscLayout.kt）/ 3 YT Music（见 YtmPlayer.kt）/ 4 Spotify（见 SpotifyPlayer.kt） */
+    /** 播放页样式，手机和宽屏共用：0 经典 / 1 封面沉浸 / 2 唱片（转动的黑胶 + 五键控制栏，见 DiscLayout.kt）/ 3 YT Music（见 YtmPlayer.kt）/ 4 Spotify（见 SpotifyPlayer.kt）；宽屏版面见 WidePlayer.kt */
     val STYLES = listOf("经典", "封面沉浸", "唱片", "YT Music", "Spotify")
     private var styleIdx by mutableIntStateOf(0)
     val style get() = styleIdx
@@ -43,7 +43,7 @@ object PlayerLayout {
     val disc get() = style == 2
     val ytm get() = style == 3
     val spotify get() = style == 4
-    /** 播放页用封面主色当背景（封面沉浸、YT Music、Spotify），主界面顶栏跟着染色 */
+    /** 播放页用封面主色当背景（封面沉浸、YT Music、Spotify），主界面顶栏和电脑标题栏跟着染色 */
     val tinted get() = style == 1 || style == 3 || style == 4
     /** 旧版只存了 player_cover 开关，一起写上，降级回旧版本时仍是对的样式 */
     fun setStyle(v: Int) { styleIdx = v.coerceIn(0, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_style", styleIdx).putBoolean("player_cover", style == 1).apply() }
@@ -54,7 +54,7 @@ object PlayerLayout {
     private var ctrlIdx by mutableIntStateOf(-1)
     val ctrl get() = ctrlIdx
     fun setCtrl(v: Int) { ctrlIdx = v.coerceIn(-1, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_ctrl", ctrlIdx).apply() }
-    /** 播放页 host（0 经典 / 宽屏也是 0）实际用哪套播放键：跟随时就是它自己那套 */
+    /** 播放页 host（STYLES 的下标）实际用哪套播放键：跟随时就是它自己那套 */
     fun ctrlFor(host: Int) = ctrlIdx.takeIf { it >= 0 } ?: host
     var phone by mutableStateOf(PHONE_DEF)
     var pc by mutableStateOf(PC_DEF)
@@ -176,11 +176,9 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
     val ks = PlayerLayout.keys(isPc, slot)
     ks.forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.width(gap)); PBtn(k, x) }
 }
-/** 一个槽位竖排 */
-@Composable fun SlotCol(isPc: Boolean, slot: String, x: BtnCtx, gap: Dp = 6.dp) {
-    val ks = PlayerLayout.keys(isPc, slot)
+/** 几个按钮竖排 */
+@Composable internal fun BtnCol(ks: List<String>, x: BtnCtx, gap: Dp) =
     ks.forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.height(gap)); PBtn(k, x) }
-}
 
 // ======================= 设置 → 播放页布局 =======================
 @Composable fun PlayerLayoutPage() {

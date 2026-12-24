@@ -46,7 +46,7 @@ class PlayTrioTest {
         val saved = Engine.state.value
         try {
             Engine.state.value = PlayState(q, 0)
-            for (wide in listOf(false, true)) for (host in if (wide) listOf(0) else PlayerLayout.STYLES.indices.toList()) for (ctl in PlayerLayout.STYLES.indices) {
+            for (wide in listOf(false, true)) for (host in PlayerLayout.STYLES.indices) for (ctl in PlayerLayout.STYLES.indices) {
                 Plat.impl = if (wide) real else phone
                 Screen.wide = wide // 先对上这一帧的布局，不然第一帧在宽屏和手机之间切，Compose 会在摆放时出错
                 PlayerLayout.setStyle(host); PlayerLayout.setCtrl(ctl)

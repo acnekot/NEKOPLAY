@@ -213,7 +213,7 @@ import kotlinx.coroutines.launch
                     }
                 }
                 LinkBtn("删除插件", 13, p.bad) {
-                    val del = SheetItem("删除", danger = true) { Plugins.delete(id); nav.toast = "已删除"; nav.back() }
+                    val del = SheetItem("删除", danger = true) { Plugins.delete(id); nav.toast = "已删除"; nav.pop() }
                     nav.sheet = SheetSpec("删除插件「$name」？", "删除后它提供的功能都会消失；以后可以重新安装", listOf(del))
                 }
             }

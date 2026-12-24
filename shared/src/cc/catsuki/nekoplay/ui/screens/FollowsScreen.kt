@@ -30,7 +30,7 @@ internal fun artistGone(e: Throwable): Boolean = e is GoneError ||
         Spacer(Modifier.height(10.dp))
         T(tr("歌手不存在"), Fs.HERO, w = 800, lh = 1.3f)
         Spacer(Modifier.height(20.dp)); Rule(); Spacer(Modifier.height(20.dp))
-        ActionRow { OutlineBtn("返回", modifier = Modifier.weight(1f)) { nav.back() } }
+        ActionRow { OutlineBtn("返回", modifier = Modifier.weight(1f)) { nav.pop() } }
     }
 }
 

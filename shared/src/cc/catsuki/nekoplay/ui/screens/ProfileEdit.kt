@@ -246,7 +246,7 @@ internal fun ProfileEditView(uid: String, initial: Profile? = null, onClose: () 
         }
     }
 
-    Plat.impl.BackHandler(nav.sheet == null && nav.input == null) { if (editing != null) editing = null else onClose() }
+    PageLayer(ownBar = true) { if (editing != null) editing = null else onClose() }
     Column(Modifier.fillMaxSize().background(p.page).imePadding()) {
         val ed = editing
         Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {

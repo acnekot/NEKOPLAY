@@ -3,14 +3,19 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -123,6 +128,61 @@ class CoverPlayerTest {
             tap(206f, 260f, 100)
             assertTrue(nav.lyrics, "点封面应当切到歌词")
         } finally { scene.close() }
+    }
+
+    /** 电脑的标题栏一直露在播放页上面：用封面主色当背景的三种样式跟着染，字按底色深浅取白或深；经典和唱片不染 */
+    @Test fun titleBarTakesCoverTint() {
+        TestEnv.init()
+        val keepPhone = UiPref.desktopPhoneLayout
+        /** 染完之后标题栏的底色和里面的字色 */
+        fun look(style: Int, tint: Color, width: Int = 1200, open: Boolean = true): Pair<Color, Color> {
+            PlayerLayout.setStyle(style); CoverTint.bg = tint
+            var ink = Color.Unspecified
+            val scene = ImageComposeScene(width, 60, Density(1f)) {
+                CompositionLocalProvider(LocalPal provides Dark, LocalNav provides Nav().apply { player = open }) {
+                    Box(Modifier.fillMaxSize().background(Dark.page)) { ChromeTint { ink = c.k; Box(Modifier.fillMaxWidth().height(60.dp)) } }
+                }
+            }
+            try {
+                scene.render(0); repeat(12) { scene.render((it + 1) * 50_000_000L) }
+                return scene.render(700_000_000L).use { img -> Bitmap.makeFromImage(img).use { b -> Color(b.getColor(width / 2, 30)) } } to ink
+            } finally { scene.close() }
+        }
+        val dark = Color(0xFF2F4A1E); val light = Color(0xFFDDE8F0)
+        try {
+            for (style in listOf(1, 3, 4)) {
+                assertEquals(dark to Color.White, look(style, dark), PlayerLayout.STYLES[style])
+                assertEquals(light to Color(0xFF121212), look(style, light), "${PlayerLayout.STYLES[style]}：浅色背景上字要变深")
+                assertEquals(Dark.page to Dark.k, look(style, dark, open = false), "没开播放页时保持原样")
+            }
+            for (style in listOf(0, 2)) assertEquals(Dark.page to Dark.k, look(style, dark), PlayerLayout.STYLES[style])
+            // 「始终使用手机布局」：窗口比中间那一条宽就不染，免得标题栏单独横着一条颜色
+            UiPref.desktopPhoneLayout = true
+            assertEquals(Dark.page to Dark.k, look(1, dark))
+            assertEquals(dark to Color.White, look(1, dark, width = 480))
+        } finally { UiPref.desktopPhoneLayout = keepPhone; PlayerLayout.setStyle(0); CoverTint.bg = null }
+    }
+
+    /** 开合播放页前后是同一条标题栏：重新建一条的话，搜索按钮的收起动画会断掉，头像会闪一下 */
+    @Test fun titleBarIsNotRebuiltByTheTint() {
+        TestEnv.init()
+        PlayerLayout.setStyle(1); CoverTint.bg = Color(0xFF2F4A1E)
+        val nav = Nav()
+        var made = 0
+        var ink = Color.Unspecified
+        val scene = ImageComposeScene(1200, 60, Density(1f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                ChromeTint { remember { made++ }; ink = c.k; Box(Modifier.fillMaxWidth().height(60.dp)) }
+            }
+        }
+        var ms = 0L
+        fun play() = repeat(12) { scene.render(ms * 1_000_000).close(); ms += 50 }
+        try {
+            play(); assertEquals(Dark.k, ink)
+            nav.player = true; play(); assertEquals(Color.White, ink)
+            nav.player = false; play(); assertEquals(Dark.k, ink)
+            assertEquals(1, made)
+        } finally { scene.close(); PlayerLayout.setStyle(0); CoverTint.bg = null }
     }
 
     /** 播放页是封面沉浸时，主界面顶栏跟着变成封面主色；关掉播放页又回到原色 */
