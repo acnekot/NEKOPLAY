@@ -5,37 +5,6 @@ on:
 permissions: { contents: write }
 concurrency: { group: queue-shots, cancel-in-progress: true }
 jobs:
-  shots:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
-      - name: 编译和相关测试
-        working-directory: desktop
-        env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
-        run: |
-          chmod +x gradlew
-          ./gradlew archCheck test --tests '*QueueKitTest' --tests '*QueueUiTest' --tests '*QueueHistoryTest' --tests '*UndoUiTest' --tests '*NotifyButtonsTest' --tests '*MixSetTest' --no-daemon 2>&1 | tail -150
-          exit ${PIPESTATUS[0]}
-      - name: 失败详情
-        if: failure()
-        run: |
-          python3 - <<'PY'
-          import glob, re
-          for f in glob.glob('desktop/build/test-results/test/*.xml'):
-              t = open(f).read()
-              if '<failure' in t:
-                  print(f)
-                  for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,1500})', t, re.S): print(m[0], '=>', m[1], '\n')
-          PY
-      - name: 图推回分支
-        if: always()
-        run: |
-          ls .shots || exit 0
-          git config user.name shots; git config user.email shots@users.noreply.github.com
-          git add -f .shots/queue-* .shots/drag-* .shots/menu-* .shots/page-* && git commit -m "临时：截图 [skip ci]" && git push || true
   with-batch5:
     runs-on: ubuntu-latest
     steps:
@@ -47,6 +16,16 @@ jobs:
         run: |
           git config user.name t; git config user.email t@users.noreply.github.com
           git merge -X ours --no-edit origin/claude/interaction-5-menus-xk1oxc
+          python3 - <<'PY'
+          p = 'shared/src/cc/catsuki/nekoplay/ui/components/TrackWidgets.kt'
+          s = open(p).read()
+          bad = '        }\n        tail?.invoke(this)\n    }\n}\n'
+          assert s.count(bad) == 1
+          s = s.replace(bad, '        }\n    }\n}\n')
+          good = '                TrackDownloadLabel(t.id, label)\n            }\n        }\n'
+          assert s.count(good) == 1
+          open(p, 'w').write(s.replace(good, good + '        tail?.invoke(this)\n'))
+          PY
           cd desktop && chmod +x gradlew
           ./gradlew test --tests '*QueueKitTest' --tests '*QueueUiTest' --tests '*MenuUnifyTest' --tests '*PlayerMoreTest' --no-daemon 2>&1 | tail -80
           exit ${PIPESTATUS[0]}
