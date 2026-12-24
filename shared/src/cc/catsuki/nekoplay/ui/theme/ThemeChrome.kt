@@ -7,8 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -23,7 +21,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -136,31 +133,17 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
     return remember(dur) { Now.position.map { (it.toFloat() / dur).coerceIn(0f, 1f) }.distinctUntilChanged() }.collectAsState((Now.position.value.toFloat() / dur).coerceIn(0f, 1f))
 }
 
-/** 横滑切歌：左滑下一首、右滑上一首（Spotify 迷你条的手势） */
-private fun Modifier.swipeSkip(fm: Boolean, onDx: (Float) -> Unit): Modifier = pointerInput(fm) {
-    var acc = 0f
-    detectHorizontalDragGestures(
-        onDragStart = { acc = 0f },
-        onDragEnd = {
-            val th = 64.dp.toPx()
-            if (acc < -th) Ctl.next() else if (acc > th && !fm) Ctl.prev()
-            acc = 0f; onDx(0f)
-        },
-        onDragCancel = { acc = 0f; onDx(0f) },
-    ) { ch, dx -> ch.consume(); acc += dx; onDx(acc) }
-}
-
-/** Spotify 迷你条：悬浮的圆角卡片，进度线贴在卡片底边；左右滑切歌，点开播放页 */
+/** Spotify 迷你条：悬浮的圆角卡片，进度线贴在卡片底边；左右滑切歌，上滑或点开播放页 */
 @Composable fun SpotifyMiniBar(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val p = c
     val frac = progressState(t.durationMs)
-    var dx by remember { mutableFloatStateOf(0f) }
+    val swipe = rememberMiniSwipe()
+    val open = { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }
     val card = androidx.compose.ui.graphics.lerp(p.sheet, p.p, if (p.dark) .10f else .06f)
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).height(56.dp).clip(RoundedCornerShape(8.dp)).background(card)
-        .swipeSkip(st.fm) { dx = it }
-        .press { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp).graphicsLayer { translationX = dx * .35f; alpha = 1f - (kotlin.math.abs(dx) / 600f).coerceAtMost(.5f) },
+        .miniSwipe(swipe, st.fm, open).press(onClick = open)) {
+        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp).miniSwipeShift(swipe),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(4.dp))) {
                 Cover(t.cover, 40.dp, t.title, border = false, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true))
@@ -177,20 +160,18 @@ private fun Modifier.swipeSkip(fm: Boolean, onDx: (Float) -> Unit): Modifier = p
     }
 }
 
-/** YT Music 迷你条：铺满宽度，进度线在顶边；上滑打开播放页 */
+/** YT Music 迷你条：铺满宽度，进度线在顶边；左右滑切歌，上滑或点开播放页 */
 @Composable fun YtmMiniBar(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val p = c
     val frac = progressState(t.durationMs)
-    fun open() { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }
+    val swipe = rememberMiniSwipe()
+    val open = { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }
     Box(Modifier.fillMaxWidth().height(64.dp).background(p.sheet).drawBehind {
         drawRect(p.k.copy(alpha = .18f), size = Size(size.width, 2.dp.toPx()))
         drawRect(p.k, size = Size(size.width * frac.value, 2.dp.toPx()))
-    }.pointerInput(Unit) {
-        var acc = 0f
-        detectVerticalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if (acc < -36.dp.toPx()) open() }) { ch, dy -> ch.consume(); acc += dy }
-    }.press { open() }) {
-        Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    }.miniSwipe(swipe, st.fm, open).press(onClick = open)) {
+        Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 4.dp, top = 2.dp).miniSwipeShift(swipe), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(3.dp))) {
                 Cover(t.cover, 44.dp, t.title, border = false, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true))
             }

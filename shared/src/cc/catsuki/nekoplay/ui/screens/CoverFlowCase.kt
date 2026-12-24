@@ -179,7 +179,7 @@ internal fun Modifier.cdThicknessEdge(dist: () -> Float, tiltX: () -> Float, til
                 itemsIndexed(tracks, key = { idx, t -> "${t.id}_$idx" }) { idx, t ->
                     val on = playingId == t.id
                     val selA = androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "cdSel")
-                    Row(Modifier.fillMaxWidth().press { Ctl.playList(tracks, idx) }.drawBehind {
+                    Row(Modifier.fillMaxWidth().press { Ctl.tapList(tracks, idx) }.drawBehind {
                         if (selA.value > 0.01f) drawRect(p.p.copy(alpha = 0.15f * selA.value))
                     }.padding(horizontal = 3.dp, vertical = if (showArtist) 3.dp else 3.5.dp), verticalAlignment = Alignment.CenterVertically) {
                         T(two(idx + 1), 8, if (on) p.p else p.s, 600, mono = true, modifier = Modifier.width(18.dp))

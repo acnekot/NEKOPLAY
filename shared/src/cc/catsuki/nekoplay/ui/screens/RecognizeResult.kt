@@ -75,7 +75,7 @@ internal fun liveLine(lines: List<LyricLine>, pos: Long, durationMs: Long): Int 
     val on = t.id in liked
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SquareBtn(if (on) NIcons.heart else NIcons.heartLine, size = 40.dp, iconSize = 16.dp) {
-            if (!playable) onNeedPlugin() else { Store.toggleLike(t) { nav.toast = it }; nav.toast = tr(if (on) "已取消喜欢" else "已加入「我喜欢」") }
+            if (!playable) onNeedPlugin() else Store.toggleLike(t) { nav.toast = it }
         }
         SquareBtn(NIcons.plus, size = 40.dp, iconSize = 16.dp) { if (!playable) onNeedPlugin() else addToPlaylist(nav, t) }
         SquareBtn(NIcons.more, size = 40.dp, iconSize = 16.dp) { if (!playable) onNeedPlugin() else trackActions(nav, t) }

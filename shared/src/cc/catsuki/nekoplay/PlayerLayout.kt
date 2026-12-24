@@ -126,7 +126,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                 }
             }
         }
-        "tr" -> TextBtn("译", x.showTr) { x.toggleTr() }
+        "tr" -> if (hasLyricTr(t.id)) LyricTrBtn(x.showTr, x.toggleTr)
         "desk" -> { val toggle = rememberDeskToggle(nav); TextBtn("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
         "mode" -> Box(Modifier.size(44.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }, contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedContent(x.st.mode, transitionSpec = {
@@ -171,14 +171,20 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
     }
 }
 
+/** 一个槽位里现在要画的按钮：没译文时不画译文开关，也不留它那份间距 */
+@Composable private fun slotKeys(isPc: Boolean, slot: String, x: BtnCtx): List<String> {
+    val ks = PlayerLayout.keys(isPc, slot)
+    return if ("tr" in ks && !hasLyricTr(x.t.id)) ks - "tr" else ks
+}
+
 /** 一个槽位横排 */
 @Composable fun SlotRow(isPc: Boolean, slot: String, x: BtnCtx, gap: Dp = 6.dp) {
-    val ks = PlayerLayout.keys(isPc, slot)
+    val ks = slotKeys(isPc, slot, x)
     ks.forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.width(gap)); PBtn(k, x) }
 }
 /** 一个槽位竖排 */
 @Composable fun SlotCol(isPc: Boolean, slot: String, x: BtnCtx, gap: Dp = 6.dp) {
-    val ks = PlayerLayout.keys(isPc, slot)
+    val ks = slotKeys(isPc, slot, x)
     ks.forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.height(gap)); PBtn(k, x) }
 }
 

@@ -137,7 +137,7 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = Sz.PAGE, end = Sz.PAGE, bottom = 12.dp)) {
         itemsIndexed(sel.tracks, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "hist" }) { i, t ->
             // 点哪首就把整张历史队列恢复回来，从这首开始
-            TrackRow(t, i == sel.index) { Ctl.playList(sel.tracks, i, src = sel.src); onPlayed() }
+            TrackRow(t, i == sel.index, tapToggles = false) { Ctl.playList(sel.tracks, i, src = sel.src); onPlayed() }
         }
     }
 }

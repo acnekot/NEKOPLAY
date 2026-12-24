@@ -31,19 +31,20 @@ private fun onFill(fill: Color) = if (fill.luminance() > .5f) Color.Black else C
  * 经典那套中间是撑满的长条，sides 为 true（两边还有按钮）时在两头各留 10dp。
  */
 @Composable internal fun RowScope.PlayTrio(style: Int, st: PlayState, sides: Boolean = true) {
-    val nav = LocalNav.current
     val p = c
     val wait = st.loading && st.want && !st.playing
-    val trash = { Ctl.fmTrash(); nav.toast = tr("不再推荐这首") }
+    val trash = { FmTrash.trashCurrent() }
     when (style) {
         1 -> { // 封面沉浸：没有底的大图标
-            Box(Modifier.size(56.dp).press(.88f, true) { if (st.fm) trash() else Ctl.prev() }, contentAlignment = Alignment.Center) {
-                NIcon(if (st.fm) NIcons.trash else NIcons.prevFill, if (st.fm) 26.dp else 30.dp, p.k)
+            Box(Modifier.size(56.dp).holdScrub(-1, enabled = !st.fm, haptic = true, scale = .88f) { if (st.fm) trash() else Ctl.prev() }, contentAlignment = Alignment.Center) {
+                NIcon(if (st.fm) NIcons.trash else NIcons.prevFill, if (st.fm) 26.dp else 30.dp, if (ScrubController.dir < 0) p.s else p.k)
             }
             Box(Modifier.size(72.dp).press(.92f, true) { Ctl.toggle() }, contentAlignment = Alignment.Center) {
                 if (wait) LoadingDots(p.k) else NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 44.dp, p.k)
             }
-            Box(Modifier.size(56.dp).press(.88f, true) { Ctl.next() }, contentAlignment = Alignment.Center) { NIcon(NIcons.nextFill, 30.dp, p.k) }
+            Box(Modifier.size(56.dp).holdScrub(1, haptic = true, scale = .88f) { Ctl.next() }, contentAlignment = Alignment.Center) {
+                NIcon(NIcons.nextFill, 30.dp, if (ScrubController.dir > 0) p.s else p.k)
+            }
         }
         2 -> { // 唱片：线条图标，播放键是描边圆
             Box(Modifier.size(48.dp).holdScrub(-1, enabled = !st.fm, haptic = true) { if (st.fm) trash() else Ctl.prev() },

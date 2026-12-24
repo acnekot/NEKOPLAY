@@ -56,7 +56,7 @@ private fun plEntry(nav: Nav, pl: Playlist, meta: String) =
     HomeEntry("p" + pl.id, pl.name, meta, { s -> Cover(pl.cover, s, pl.name, border = false, modifier = Modifier.heroAnchor("pl:${pl.id}", pl.cover, pl.name)) }) { openPl(nav, pl) }
 
 private fun trackEntries(list: List<Track>, src: QueueSrc? = null) = list.take(20).mapIndexed { i, t ->
-    HomeEntry("t" + t.id + i, t.title, t.artist, { s -> Cover(t.cover, s, t.title, border = false) }) { Ctl.playList(list, i, src = src) }
+    HomeEntry("t" + t.id + i, t.title, t.artist, { s -> Cover(t.cover, s, t.title, border = false) }) { Ctl.tapList(list, i, src) }
 }
 
 // ======================= Spotify 主页 =======================
@@ -168,7 +168,7 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
                 Column(Modifier.fillParentMaxWidth(if (Screen.wide) .45f else .88f).padding(end = 12.dp)) {
                     col.forEachIndexed { j, t ->
                         val idx = page * 4 + j
-                        Row(Modifier.fillMaxWidth().height(60.dp).press(onLong = { trackActions(nav, t) }) { Ctl.playList(list, idx) }, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(60.dp).press(onLong = { trackActions(nav, t) }) { Ctl.tapList(list, idx) }, verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.clip(RoundedCornerShape(3.dp))) { Cover(t.cover, 48.dp, t.title, border = false) }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) { T(t.title, 15, w = 600); T(t.artist, 12, p.s) }
