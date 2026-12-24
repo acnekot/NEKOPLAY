@@ -1,0 +1,25 @@
+# 临时：远处歌词模糊的帧耗时对比，拿到后删掉
+name: 歌词模糊帧耗时（临时）
+on:
+  push:
+    branches: [claude/project-thread-cwmtxx]
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { c: [phone-classic, phone-amll, wide-classic-gpuPath, wide-amll-gpuPath, wide-classic-soft, wide-amll-soft, norm-classic-soft, norm-amll-soft] }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 同一台机器先后跑改后、改前
+        working-directory: desktop
+        env: { CASE: "${{ matrix.c }}" }
+        run: |
+          chmod +x gradlew; rm -f src/test/kotlin/cc/catsuki/nekoplay/LyricFarBlurTest.kt
+          one() { BENCH_OUT=/tmp/$1.txt timeout 240 ./gradlew test --rerun --tests '*LyricBlurProbe.bench' && sed "s/^/$1 /" /tmp/$1.txt; }
+          one AFTER; git checkout origin/main -- ../shared/src; one BEFORE
