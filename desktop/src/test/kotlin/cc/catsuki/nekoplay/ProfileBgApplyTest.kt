@@ -28,28 +28,38 @@ import kotlin.test.Test
  * 主页图画成红色，自定义图画成蓝色，看横幅那一块是什么颜色。
  */
 class ProfileBgApplyTest {
+    private var lastGreen = 0
     private fun solid(color: Int, w: Int = 900, h: Int = 480): ByteArray = Surface.makeRasterN32Premul(w, h).run {
         canvas.drawRect(org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()), Paint().apply { this.color = color })
+        makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
+    }
+
+    /** 左半红、右半绿的主页图：看位置和缩放有没有生效 */
+    private fun halves(w: Int = 900, h: Int = 480): ByteArray = Surface.makeRasterN32Premul(w, h).run {
+        canvas.drawRect(org.jetbrains.skia.Rect.makeWH(w / 2f, h.toFloat()), Paint().apply { color = 0xFFE0402A.toInt() })
+        canvas.drawRect(org.jetbrains.skia.Rect.makeXYWH(w / 2f, 0f, w / 2f, h.toFloat()), Paint().apply { color = 0xFF20C040.toInt() })
         makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
     }
 
     /** 整张图里偏红 / 偏蓝的像素各占多少（千分比） */
     private fun tint(img: Image): Pair<Int, Int> {
         val b = Bitmap.makeFromImage(img)
-        var red = 0; var blue = 0; var n = 0
+        var red = 0; var blue = 0; var n = 0; var green = 0
         for (y in 0 until b.height step 4) for (x in 0 until b.width step 4) {
             val c = b.getColor(x, y); val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
             n++
             if (r > 150 && r > bl + 80 && r > g + 60) red++
             if (bl > 150 && bl > r + 80 && bl > g + 40) blue++
+            if (g > 140 && g > r + 60 && g > bl + 60) green++
         }
+        lastGreen = green * 1000 / n
         return red * 1000 / n to blue * 1000 / n
     }
 
     @Test fun appliesOutsideAndAfterRestart() {
         TestEnv.init()
         val shots = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
-        val imgs = mapOf("/av.png" to solid(0xFF808080.toInt(), 200, 200), "/bg.png" to solid(0xFFE0402A.toInt()))
+        val imgs = mapOf("/av.png" to solid(0xFF808080.toInt(), 200, 200), "/bg.png" to solid(0xFFE0402A.toInt()), "/bg2.png" to halves())
         val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex -> val b = imgs[ex.requestURI.path] ?: imgs["/bg.png"]!!; ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) } }
             start()
@@ -97,7 +107,7 @@ class ProfileBgApplyTest {
             repeat(90) { render(t * 1_000_000); Thread.sleep(20); t += 20 }
             val img = render(t * 1_000_000)
             shots?.let { File(it, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
-            return tint(img).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰") }
+            return tint(img).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰ green=$lastGreen‰") }
         }
         try {
             Store.profile.value = Profile(uid, "测试用户", "$base/av.png")
@@ -134,6 +144,96 @@ class ProfileBgApplyTest {
             srv.stop(0)
             Store.profile.value = keepProf; PluginStore.accounts.value = keepAcc; Plugins.delete(s.id)
             ProfileBg.clear(); UiPref.libProfileBg = 0; UiPref.save()
+        }
+    }
+
+    /** 主页图模式下在设置页调缩放、位置、高度、模糊，回到曲库要跟着变；调完马上离开页面、再重启也不丢 */
+    @Test fun tuningAppliesOutside() {
+        TestEnv.init()
+        val shots = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } }
+        val split = halves()
+        val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex -> val b = if (ex.requestURI.path == "/bg.png") split else solid(0xFF808080.toInt(), 200, 200); ex.responseHeaders.add("Content-Type", "image/png"); ex.sendResponseHeaders(200, b.size.toLong()); ex.responseBody.use { it.write(b) } }
+            start()
+        }
+        SingletonImageLoader.setUnsafe { ctx -> ImageLoader.Builder(ctx).components { add(OkHttpNetworkFetcherFactory()) }.build() }
+        val base = "http://127.0.0.1:${srv.address.port}"
+        val s = kotlinx.coroutines.runBlocking {
+            Plugins.importAll(
+                """
+                // @id _pbgtune
+                // @name 测试音源
+                // @type source
+                // @version 1.0.0
+                // @api 4
+                const B = '$base';
+                nk.register({
+                  search() { return []; }, stream() { return null; },
+                  loginQr() { return null; }, loginCheck() { return null; },
+                  account() { return { uid: '1', name: '测试用户', avatar: B + '/av.png' }; },
+                  user(id) { return { uid: id, name: '测试用户', avatar: B + '/av.png', bg: B + '/bg.png', signature: '', level: 1, follows: 1, fans: 1 }; },
+                });
+                """.trimIndent(),
+            ).also { it.start() }
+        }
+        val keepProf = Store.profile.value
+        val keepAcc = PluginStore.accounts.value
+        val uid = Plugins.wrap(s.id, "1")
+        var which by mutableIntStateOf(0)
+        val nav = Nav()
+        fun scene() = ImageComposeScene(824, 1784, Density(2f)) {
+            NekoTheme {
+                CompositionLocalProvider(LocalNav provides nav) {
+                    Box(Modifier.fillMaxSize().background(c.page)) {
+                        when (which) {
+                            0 -> LibraryPage()
+                            1 -> ProfileBgPage()
+                            else -> UserPage(Page.User(uid, "测试用户"))
+                        }
+                    }
+                }
+            }
+        }
+        var t = 0L
+        fun ImageComposeScene.settle(name: String, frames: Int = 90): Pair<Int, Int> {
+            repeat(frames) { render(t * 1_000_000); Thread.sleep(20); t += 20 }
+            val img = render(t * 1_000_000)
+            shots?.let { File(it, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+            return tint(img).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰ green=$lastGreen‰") }
+        }
+        try {
+            Store.profile.value = Profile(uid, "测试用户", "$base/av.png")
+            PluginStore.accounts.value = mapOf(s.id to "测试用户")
+            UiPref.libProfileBg = 0; UiPref.libProfileZoom = 100; UiPref.libProfileX = 0; UiPref.libProfileY = 0; UiPref.save()
+            val sc = scene()
+            val g0: Int; val g1: Int; val gMe: Int
+            try {
+                sc.settle("t1-library-default"); g0 = lastGreen
+                which = 1
+                sc.settle("t2-page")
+                // 像在预览里拖到最右、放大：拖完马上返回，不等停手存盘
+                UiPref.libProfileZoom = 250; UiPref.libProfileX = 100
+                sc.settle("t3-page-tuned", 2)
+                which = 0
+                sc.settle("t4-library-tuned"); g1 = lastGreen
+                which = 2
+                sc.settle("t5-me-tuned"); gMe = lastGreen
+            } finally { sc.close() }
+            UiPref.libProfileZoom = 100; UiPref.libProfileX = 0
+            UiPref.load()
+            println("PBG restart zoom=${UiPref.libProfileZoom} x=${UiPref.libProfileX}")
+            which = 0
+            val sc2 = scene()
+            val g2 = try { sc2.settle("t6-library-restart"); lastGreen } finally { sc2.close() }
+            kotlin.test.assertTrue(g1 > g0 + 20, "曲库应跟着往右挪、放大，绿色变多：$g0 → $g1")
+            kotlin.test.assertTrue(gMe > 20, "我的主页应跟着往右挪：$gMe")
+            kotlin.test.assertEquals(250, UiPref.libProfileZoom, "调完马上离开，重启后缩放也该在")
+            kotlin.test.assertEquals(100, UiPref.libProfileX, "调完马上离开，重启后位置也该在")
+            kotlin.test.assertTrue(g2 > g0 + 20, "重启后曲库还是挪过的样子：$g0 → $g2")
+        } finally {
+            srv.stop(0)
+            Store.profile.value = keepProf; PluginStore.accounts.value = keepAcc; Plugins.delete(s.id)
+            UiPref.libProfileZoom = 100; UiPref.libProfileX = 0; UiPref.libProfileBg = 0; UiPref.save()
         }
     }
 }

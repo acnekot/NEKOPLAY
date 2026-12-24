@@ -16,7 +16,7 @@ jobs:
       - name: 跑测试
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
-        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.ProfileBgApplyTest' --no-daemon -i | grep -E "PBG|FAIL|assert|Exception|ProfileBgApplyTest" || true
+        run: chmod +x gradlew && ./gradlew test --tests 'cc.catsuki.nekoplay.ProfileBgApplyTest' --no-daemon -i | grep -E "PBG|FAIL|ProfileBgApplyTest" || true
       - name: 测试输出
         if: always()
         run: find desktop/build -name 'TEST-*ProfileBgApply*.xml' -exec cat {} \; | head -200
