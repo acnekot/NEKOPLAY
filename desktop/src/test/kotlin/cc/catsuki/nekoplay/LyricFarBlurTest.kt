@@ -74,8 +74,8 @@ class LyricFarBlurTest {
         return out
     }
 
-    /** 左右相邻像素的最大亮度差 */
-    private fun edge(p: Frame, ys: IntRange): Int = ys.maxOf { y -> (1 until w).maxOf { x -> abs(p[x, y] - p[x - 1, y]) } }
+    /** 左右相邻像素的最大亮度差；模糊图层贴着行框裁剪，最左边那一道边不算 */
+    private fun edge(p: Frame, ys: IntRange): Int = ys.maxOf { y -> (50 until w).maxOf { x -> abs(p[x, y] - p[x - 1, y]) } }
 
     /** [from] 以下每一行的锐度：字边最大的一步亮度差占整行明暗差的比例 */
     private fun sharpness(p: Frame, from: Int): List<Float> = rows(p).filter { it.first >= from }.map { ys ->

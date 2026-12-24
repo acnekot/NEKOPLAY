@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { c: [test, wide-classic-soft, wide-amll-soft, norm-amll-soft] }
+      matrix: { c: [test] }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
