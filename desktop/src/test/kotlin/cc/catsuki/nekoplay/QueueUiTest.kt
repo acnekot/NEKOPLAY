@@ -264,6 +264,7 @@ class QueueUiTest {
             } finally { s.close(); nav.sheet = null }
         }
         open(Kind.SIDE, songs(), 1)
+        HomeLayout.reset()
         for ((name, body) in listOf<Pair<String, @Composable () -> Unit>>(
             "home" to { HomeLayoutPage() }, "mix" to { cc.catsuki.nekoplay.ui.screens.MixSetPage() },
             "notify" to { Box(Modifier.padding(18.dp)) { NotifyButtonsSetting() } },

@@ -25,6 +25,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -273,7 +274,8 @@ internal fun LazyListScope.sortItems(
     items((range.last - range.first + 1).coerceAtLeast(0), key = { keys[o.orig(range.first + it)] }, contentType = { contentType }) { k ->
         val at = range.first + k
         val i = o.orig(at)
-        Box(sortSlot(s, keys[i], bg)) { row(at, i) }
+        // 拿着的那行比列表底色亮一点，看得出是哪行被拿起来了
+        Box(sortSlot(s, keys[i], c.k.copy(alpha = .08f).compositeOver(bg))) { row(at, i) }
     }
 }
 

@@ -262,10 +262,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
                 sortItems(kit.sort, kit.keys, contentType = "track", bg = p.page) { _, i ->
                     val x = st.queue[i]
                     val cur = i == st.index
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { TrackRow(x, cur, onLong = { queueTrackMenu(nav, i, x, cur, kit) }, scrollState = ls) { Ctl.playAt(i) } }
-                        QueueTail(kit, i, x, cur)
-                    }
+                    TrackRow(x, cur, onLong = { queueTrackMenu(nav, i, x, cur, kit) }, scrollState = ls, tail = { QueueTail(kit, i, x, cur) }) { Ctl.playAt(i) }
                 }
             }
             LocateBtn(ls, st.index, end = 6.dp)

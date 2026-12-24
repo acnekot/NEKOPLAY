@@ -39,7 +39,9 @@ import kotlinx.coroutines.launch
     /** 序号（从 1 数）；只有歌单 / 专辑这类有顺序的列表传，并且 设置 → 布局 → 歌单显示序号 开着才显示 */
     num: Int? = null, numDigits: Int = 2,
     /** 点的是正在放的这首时暂停 / 继续，不从头放；点了另有用处的列表传 false */
-    tapToggles: Boolean = true, onClick: () -> Unit,
+    tapToggles: Boolean = true,
+    /** 行尾的按钮（队列的移除和拖动），和整行共用选中底色 */
+    tail: (@Composable RowScope.() -> Unit)? = null, onClick: () -> Unit,
 ) {
     val p = c
     val fg = if (current) p.p else p.k
@@ -130,6 +132,7 @@ import kotlinx.coroutines.launch
             T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
             TrackDownloadLabel(t.id, label)
         }
+        tail?.invoke(this)
     }
 }
 

@@ -173,7 +173,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(bottom = LOCATE_CLEARANCE)) {
-                sortItems(kit.sort, kit.keys, contentType = "ytmq", bg = lerp(p.page, Color.White, .1f)) { _, i ->
+                sortItems(kit.sort, kit.keys, contentType = "ytmq", bg = p.page) { _, i ->
                     val x = st.queue[i]
                     val cur = i == st.index
                     Row(Modifier.fillMaxWidth().height(72.dp).press(onLong = { queueTrackMenu(nav, i, x, cur, kit) }) { Ctl.tapAt(i) }

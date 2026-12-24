@@ -111,12 +111,9 @@ internal fun saveAsPlaylist(nav: Nav, tracks: List<Track>, name: String) {
         LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(start = Sz.PAGE, end = 6.dp, bottom = LOCATE_CLEARANCE)) {
             sortItems(kit.sort, kit.keys, contentType = "queue", bg = p.sheet) { _, i ->
                 val t = st.queue[i]
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val cur = i == st.index
-                    val tag = (if (cur && st.format.isNotEmpty()) AudioQuality.shortLabel(st, info, Engine.quality) else null) ?: (if (hbOn && t.id in rec) tr("荐") else null)
-                    Box(Modifier.weight(1f)) { TrackRow(t, cur, tag, onLong = { queueTrackMenu(nav, i, t, cur, kit) }) { Ctl.playAt(i) } }
-                    QueueTail(kit, i, t, cur)
-                }
+                val cur = i == st.index
+                val tag = (if (cur && st.format.isNotEmpty()) AudioQuality.shortLabel(st, info, Engine.quality) else null) ?: (if (hbOn && t.id in rec) tr("荐") else null)
+                TrackRow(t, cur, tag, onLong = { queueTrackMenu(nav, i, t, cur, kit) }, tail = { QueueTail(kit, i, t, cur) }) { Ctl.playAt(i) }
             }
         }
         // 定位按钮对齐行尾的按钮，不盖住时长

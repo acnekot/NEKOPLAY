@@ -11,6 +11,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
       - name: 编译和相关测试
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
