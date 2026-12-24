@@ -44,7 +44,18 @@ data class Playlist(
     val creator: String = "", val creatorAvatar: String? = null,
 )
 data class Profile(val uid: String, val name: String, val avatar: String)
-data class ProfileInfo(val name: String, val avatar: String?, val signature: String, val gender: Int)
+/**
+ * 编辑页用的自己资料。birthday 是毫秒（0 没填），province / city 是行政区划代码，region 是插件给的地区名，
+ * createTime 注册时间（毫秒），fields 是能改的那几项（name / signature / gender / birthday / region）
+ */
+data class ProfileInfo(
+    val name: String, val avatar: String?, val signature: String, val gender: Int,
+    val uid: String = "", val birthday: Long = 0, val province: Int = 0, val city: Int = 0, val region: String = "",
+    val createTime: Long = 0, val level: Int = 0, val ipLocation: String = "",
+    val fields: Set<String> = setOf("name", "signature", "gender"),
+)
+/** 地区选择器的一项：省和它下面的市（直辖市下面是区） */
+data class Region(val code: Int, val name: String, val cities: List<Region> = emptyList())
 data class Comment(val id: Long, val user: String, val uid: String, val avatar: String?, val content: String, val liked: Int, val time: Long, val reply: String?, val replies: Int = 0, val likedByMe: Boolean = false)
 data class Mv(val id: String, val name: String, val cover: String?, val artist: String, val durationMs: Long, val plays: Long)
 data class Radio(val id: String, val name: String, val pic: String?, val desc: String, val count: Int)
@@ -135,10 +146,24 @@ object SourceApi {
     }
     suspend fun user(uid: String): User = (Plugins.callFor(uid, "user", Plugins.raw(uid)) as? JSONObject)?.let { Plugins.userOf(Plugins.pidOf(uid), it) }
         ?: throw SourceError("这个音源没有用户主页", ErrCode.UNSUPPORTED)
-    /** 自己的资料（编辑页用）：昵称、头像、签名、性别（0 保密 / 1 男 / 2 女） */
+    /** 自己的资料（编辑页用）：昵称、头像、签名、性别（0 保密 / 1 男 / 2 女），插件给了的话还有生日、地区等 */
     suspend fun profileInfo(uid: String): ProfileInfo? {
         val o = Plugins.callFor(uid, "profileInfo") as? JSONObject ?: return null
-        return ProfileInfo(o.optString("name"), o.optString("avatar").takeIf { it.isNotEmpty() && it != "null" }, o.optString("signature"), o.optInt("gender"))
+        fun str(k: String) = o.optString(k).takeIf { it.isNotEmpty() && it != "null" } ?: ""
+        val fields = o.optJSONArray("fields")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
+        return ProfileInfo(
+            str("name"), str("avatar").ifEmpty { null }, str("signature"), o.optInt("gender"),
+            uid = str("uid"), birthday = o.optLong("birthday"), province = o.optInt("province"), city = o.optInt("city"),
+            region = str("region"), createTime = o.optLong("createTime"), level = o.optInt("level"), ipLocation = str("ipLocation"),
+            fields = fields ?: setOf("name", "signature", "gender"),
+        )
+    }
+    /** 地区选择器的省市表；插件没有就是空的 */
+    suspend fun regions(uid: String): List<Region> {
+        fun of(o: JSONObject?): Region? = o?.let { r ->
+            Region(r.optString("code").toIntOrNull() ?: return null, r.optString("name"), arr(r.opt("cities")).mapNotNull { of(it) })
+        }
+        return arr(Plugins.callFor(uid, "regions")).mapNotNull { of(it) }
     }
     /** 某个音源当前登录的账号（曲库个人资料切到非主音源时用）；没登录是 null */
     suspend fun accountOf(pid: String): Profile? {
@@ -152,10 +177,10 @@ object SourceApi {
         val name = o.optString("name").takeIf { it.isNotBlank() && it != "null" } ?: return null
         return VipInfo(name, o.optInt("level"), o.optLong("expireAt"))
     }
-    /** 改昵称、签名、性别 */
-    suspend fun updateProfile(uid: String, name: String, signature: String, gender: Int) {
-        Plugins.callFor(uid, "updateProfile", JSONObject().put("name", name).put("signature", signature).put("gender", gender))
-            ?: throw SourceError("这个音源不支持改资料", ErrCode.UNSUPPORTED)
+    /** 改资料：只传这次改的那几项（name / signature / gender / birthday / province + city），没传的插件照原样保留 */
+    suspend fun updateProfile(uid: String, change: Map<String, Any>) {
+        val o = JSONObject(); change.forEach { (k, v) -> o.put(k, v) }
+        Plugins.callFor(uid, "updateProfile", o) ?: throw SourceError("这个音源不支持改资料", ErrCode.UNSUPPORTED)
     }
     /** 换头像：jpg 图片的 base64 */
     suspend fun avatarUpload(uid: String, jpegBase64: String) {
