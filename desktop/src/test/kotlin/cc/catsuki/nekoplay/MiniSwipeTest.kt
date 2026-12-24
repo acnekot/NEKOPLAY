@@ -74,7 +74,7 @@ class MiniSwipeTest {
             bar(theme) { drag(at, Offset(120f, 0f)); assertEquals(0, Engine.state.value.index, "主题 $theme 右滑应回上一首"); assertFalse(nav.player) }
             bar(theme) { drag(at, Offset(8f, -70f)); assertTrue(nav.player, "主题 $theme 上滑应打开播放页"); assertEquals(1, Engine.state.value.index) }
             bar(theme) { drag(at, Offset(-40f, 0f)); assertEquals(1, Engine.state.value.index, "主题 $theme 没滑够不切歌"); assertFalse(nav.player, "滑过一段不算点击") }
-            bar(theme) { drag(at, Offset(0f, 20f)); assertFalse(nav.player); assertEquals(1, Engine.state.value.index) }
+            bar(theme) { drag(at, Offset(0f, 20f)); assertFalse(nav.player, "往下划不打开"); assertEquals(1, Engine.state.value.index) }
             bar(theme) { drag(at, Offset.Zero); assertTrue(nav.player, "主题 $theme 轻点照旧打开播放页") }
             bar(theme, fm = true) { drag(at, Offset(120f, 0f)); assertEquals(1, Engine.state.value.index, "私人 FM 没有上一首") }
         }
@@ -136,8 +136,13 @@ class MiniSwipeTest {
                 b.frame(30)
                 // 歌名在封面下面、控制区上面：从下往上找，点到歌名为止
                 var y = 700f
-                while (nav.sheet == null && y > 420f) { b.drag(Offset(60f, y), Offset.Zero); if (nav.lyrics) break; y -= 12f }
-                assertEquals(q[1].title, assertNotNull(nav.sheet, "样式 $style 轻点歌名应打开「更多」").let { it.head?.title ?: it.title })
+                while (nav.sheet?.head == null && y > 420f) {
+                    nav.sheet = null // 先碰到的是音质那一行
+                    b.drag(Offset(60f, y), Offset.Zero)
+                    if (nav.lyrics) break
+                    y -= 12f
+                }
+                assertEquals(q[1].title, assertNotNull(nav.sheet?.head, "样式 $style 轻点歌名应打开「更多」").title)
             } finally { s.close() }
         }
     }

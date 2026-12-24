@@ -62,7 +62,7 @@ internal enum class MiniAct { NONE, PREV, NEXT, OPEN }
                 val d = ch.position - down.position
                 if (d.getDistance() <= viewConfiguration.touchSlop) continue
                 side = abs(d.x) > abs(d.y)
-                if (ch.isConsumed || ScrubController.dir != 0 || (!side && d.y > 0f)) return@awaitEachGesture
+                if (ch.isConsumed || ScrubController.dir != 0) return@awaitEachGesture
                 ch.consume()
                 break
             }
