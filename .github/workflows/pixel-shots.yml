@@ -30,7 +30,7 @@ jobs:
           cd desktop && chmod +x gradlew
           ./gradlew test --tests '*PixelShotsTmpTest' --no-daemon 2>&1 | grep -E 'FAILED|Error|e: |BUILD|at cc.catsuki' | cut -c1-400 | tail -40
           cd "$SHOT_DIR"
-          for d in clip-*/; do [ -d "$d" ] && ffmpeg -loglevel error -y -framerate 62.5 -i "$d/%04d.jpg" -c:v libx264 -crf 20 -pix_fmt yuv420p -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" "${d%/}.mp4"; rm -r "$d"; done
+          for d in clip-*/; do [ -d "$d" ] || continue; ffmpeg -loglevel error -y -framerate 62.5 -i "$d/%04d.jpg" -c:v libx264 -crf 20 -pix_fmt yuv420p -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" "${d%/}.mp4"; rm -r "$d"; done
       - uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.only }}", path: "${{ runner.temp }}/shots" }
   save:
