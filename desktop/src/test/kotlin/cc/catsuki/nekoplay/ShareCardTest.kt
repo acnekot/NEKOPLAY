@@ -173,17 +173,27 @@ class ShareCardTest {
     @Test fun settingsKeepsWhatTheMenuHad() {
         val keepProfile = Store.profile.value
         try {
-            runBlocking { for ((id, name) in listOf("cornerin" to "甲音源", "cornerout" to "乙音源")) Plugins.importAll("// @id $id\n// @name $name\n// @version 1.0.0\n// @api 4\nnk.register({ setCookie(c) { return { ok: true }; }, search() { return { items: [], total: 0 }; } });") }
-            Store.profile.value = Profile("@cornerin:9", "好奇猫", "")
             runComposeUiTest {
-                setContent { CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) { Box(Modifier.size(412.dp, 1400.dp)) { SettingsPage() } } }
-                waitForIdle()
-                onAllNodesWithText("好奇猫")[0].performClick(); waitForIdle()
-                assertEquals(listOf<Page>(Page.User("@cornerin:9", "好奇猫")), nav.stack.toList()); nav.stack.clear()
-                onNodeWithText("乙音源", substring = true).assertExists()
+                fun shows(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+                setContent { CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) { Box(Modifier.size(412.dp, 760.dp)) { SettingsPage() } } }
+                runOnIdle { Store.profile.value = Profile("9", "好奇猫", "") }
+                waitUntil(timeoutMillis = 8_000) { shows("好奇猫") }
+                onNodeWithText("好奇猫").performClick(); waitForIdle()
+                assertEquals(listOf<Page>(Page.User("9", "好奇猫")), nav.stack.toList()); nav.stack.clear()
+                // 导入音源会重新查一遍账号，放在后面
+                runBlocking {
+                    Plugins.importAll("""
+                        // @id cornerout
+                        // @name 乙音源
+                        // @version 1.0.0
+                        // @api 4
+                        nk.register({ setCookie(c) { return { ok: true }; }, search() { return { items: [], total: 0 }; } });
+                    """.trimIndent())
+                }
+                waitUntil(timeoutMillis = 8_000) { shows("乙音源") && shows("登录") }
                 onAllNodesWithText("登录")[0].performClick(); waitForIdle()
                 assertTrue(nav.stack.single() is Page.PluginLogin)
             }
-        } finally { Store.profile.value = keepProfile; Plugins.delete("cornerin"); Plugins.delete("cornerout") }
+        } finally { Store.profile.value = keepProfile; Plugins.delete("cornerout") }
     }
 }
