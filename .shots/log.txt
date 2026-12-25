@@ -1,14 +1,3 @@
-Engine.kt: 473 lines (> 400)
-DeskLyric.kt: 453 lines (> 400)
-Bg.kt: 431 lines (> 400)
-ui/components/Theme.kt: 435 lines (> 400)
-ui/components/Components.kt: 517 lines (> 400)
-ui/SharedMotion.kt: 434 lines (> 400)
-ui/player/PlayerLyrics.kt: 407 lines (> 400)
-ui/screens/LibraryDetailScreen.kt: 438 lines (> 400)
-ui/screens/ProfileEdit.kt: 448 lines (> 400)
-ui/screens/LibraryProfile.kt: 402 lines (> 400)
-Root.kt: 429 lines (> 400)
 > Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/main/kotlin/cc/catsuki/nekoplay/MacMenuBarLyric.kt:324:37 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Double'.
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/shared/src/cc/catsuki/nekoplay/PipLyricState.kt:66:58 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<Word>'.
@@ -74,4 +63,4 @@ w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/YtmPillTest.kt:22:41 'fun runComposeUiTest(effectContext: CoroutineContext = ..., runTestContext: CoroutineContext = ..., testTimeout: Duration = ..., block: suspend ComposeUiTest.() -> Unit): Unit' is deprecated. Use `androidx.compose.ui.test.v2.runComposeUiTest` instead. The v2 APIs use `StandardTestDispatcher` by default to better simulate production behavior where coroutines are queued rather than execu
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/YtmPillTest.kt:42:49 'fun runComposeUiTest(effectContext: CoroutineContext = ..., runTestContext: CoroutineContext = ..., testTimeout: Duration = ..., block: suspend ComposeUiTest.() -> Unit): Unit' is deprecated. Use `androidx.compose.ui.test.v2.runComposeUiTest` instead. The v2 APIs use `StandardTestDispatcher` by default to better simulate production behavior where coroutines are queued rather than execu
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/YtmPlayerTest.kt:143:30 This declaration needs opt-in. Its usage should be marked with '@coil3.annotation.DelicateCoilApi' or '@OptIn(coil3.annotation.DelicateCoilApi::class)'
-BUILD SUCCESSFUL in 2m 48s
+BUILD SUCCESSFUL in 2m 29s
