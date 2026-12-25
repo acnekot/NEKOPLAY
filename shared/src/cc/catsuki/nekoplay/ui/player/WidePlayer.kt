@@ -83,10 +83,13 @@ internal fun Nav.wideLyrics(): Boolean = when {
     val infoKeys = PlayerLayout.keys(true, "info").let { if (disc) it.discOps() else it }
     val sideW0 = if (sideKeys.isEmpty()) 0.dp else 52.dp
     val chrome = 44.dp + 56.dp + sideW0 + 16.dp
-    // 封面以外要 290dp 高。封面最小 200dp，大屏手机横屏连这也放不下时再往小缩，不把播放键挤出屏幕
-    val coverRoom = bodyH - 290.dp
+    // 电脑上的音量：控制条下面有按钮就和它们一排，没有就在播放键下面单独占一行
+    val bottom = PlayerLayout.keys(true, "bottom")
+    val volRow = Plat.isDesktop && (if (disc) bottom.discOps() else bottom).isEmpty()
+    // 封面以外要 290dp 高（带音量那一行再加 36dp）。封面最小 200dp，大屏手机横屏连这也放不下时再往小缩，不把播放键挤出屏幕
+    val coverRoom = bodyH - 290.dp - if (volRow) 36.dp else 0.dp
     val coverMin = coverRoom.coerceIn(96.dp, 200.dp)
-    val hLimit = minOf(coverRoom, 560.dp) * (UiPref.coverPct / 100f)
+    val hLimit = minOf(minOf(bodyH - 290.dp, 560.dp) * (UiPref.coverPct / 100f), coverRoom)
     val coverClosed = minOf(hLimit, bodyW * .5f - chrome).coerceAtLeast(coverMin)
     val coverOpened = minOf(hLimit, (bodyW - 363.dp) * .5f - chrome).coerceAtLeast(coverMin)
     val q = queueAnim.value
@@ -120,11 +123,15 @@ internal fun Nav.wideLyrics(): Boolean = when {
                     Column(Modifier.offset(x = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) { BtnCol(infoKeys, bx, 0.dp) }
                 }
                 Spacer(Modifier.height(10.dp))
-                val bottom = PlayerLayout.keys(true, "bottom")
                 // 歌词页自动隐藏控件：宽屏整页都是歌词，没碰就淡出进度条和播放键
-                Box(Modifier.fillMaxWidth().skinNode("player.controls").lyricChromeFade(LocalLyricChrome.current)) {
+                Column(Modifier.fillMaxWidth().skinNode("player.controls").lyricChromeFade(LocalLyricChrome.current), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (disc) DiscControls(t, st, bx, bottom)
-                    else Controls(t, st, row = if (bottom.isEmpty()) null else ({ Spacer(Modifier.weight(1f)); SlotRow(true, "bottom", bx); Spacer(Modifier.weight(1f)) })) }
+                    else Controls(t, st, row = if (bottom.isEmpty()) null else ({
+                        Spacer(Modifier.weight(1f)); SlotRow(true, "bottom", bx); Spacer(Modifier.weight(1f))
+                        VolumeLine(Modifier.weight(3f))
+                    }))
+                    if (volRow) VolumeLine(Modifier.padding(horizontal = Sz.PAGE).padding(top = 8.dp).widthIn(max = 200.dp))
+                }
             }
             // 按钮竖栏：贴在封面区右边、和控制条底部对齐，往上排
             // 自动隐藏（电脑默认开、平板默认关）：鼠标靠近才淡入；触屏隐藏时点一下 / 划过先呼出，这一下不触发按钮（SideReveal.kt）

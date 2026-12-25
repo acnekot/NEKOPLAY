@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -104,6 +105,30 @@ class DevicePanelTest {
         assertEquals(.8, JSONObject(s.storeRaw("last")!!).getDouble("volume"), .001)
         assertEquals(.8f, Remote.sessions.value.first { it.key == vol.key }.volume, .001f, "先在本机记下新音量")
         assertTrue(DeviceVolume.supported(null), "本机总能调")
+    }
+
+    /** 控制别的设备时，Ctrl + ↑ / ↓ 调的是那台，本机音量不动；那台不支持时提示，也不去动本机的 */
+    @Test fun volumeKeysFollowTheControlledDevice() = runBlocking<Unit> {
+        val s = Plugins.importAll(remotePlugin)
+        s.call("reg", JSONObject().put("name", "不能调"))
+        s.call("reg", JSONObject().put("name", "能调音量").put("ops", JSONArray().put("play").put("volume"))
+            .put("snapshot", JSONObject().put("volume", .3)))
+        val (plain, vol) = Remote.sessions.value
+        val keepNav = Keys.nav; val keepVol = Vol.v
+        try {
+            Keys.nav = Nav(); Vol.set(.5f)
+            Remote.select(vol.key)
+            assertTrue(Keys.handleCtrl(Key.DirectionUp, true)); assertTrue(Keys.handleCtrl(Key.DirectionUp, true))
+            assertEquals(.4f, DeviceVolume.value(Remote.active.value), .001f, "连按两下加两格")
+            until { s.storeRaw("last")?.let { JSONObject(it).optDouble("volume") }?.let { it > .39 } == true }
+            assertEquals(.5f, Vol.v, .001f)
+            Remote.select(plain.key); Remote.notice.value = null
+            Keys.handleCtrl(Key.DirectionDown, true)
+            assertTrue(Remote.notice.value.orEmpty().contains("不能调"), "${Remote.notice.value}")
+            assertEquals(.5f, Vol.v, .001f)
+            Remote.select(null)
+            Keys.handleCtrl(Key.DirectionDown, true); assertEquals(.45f, Vol.v, .001f, "切回本机又调本机的")
+        } finally { Keys.nav = keepNav; Vol.set(keepVol) }
     }
 
     /** 有设备 / 没设备 / 远端已断开，各渲染一张；设了 SHOT_DIR 时存图 */

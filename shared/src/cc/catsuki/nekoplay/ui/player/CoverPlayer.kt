@@ -321,8 +321,11 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
             PlayTrio(ctl, st)
             if (sl.queue) PBtn("queue", x) else Spacer(Modifier.width(44.dp))
         }
-        if (sl.extra.isNotEmpty()) Row(Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            CompositionLocalProvider(LocalPal provides p.copy(k = Color.White.copy(alpha = .7f))) { sl.extra.forEach { PBtn(it, x) } }
+        if (sl.extra.isNotEmpty() || Plat.isDesktop) Row(Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            CompositionLocalProvider(LocalPal provides p.copy(k = Color.White.copy(alpha = .7f))) {
+                VolumeLine(Modifier.weight(1f, fill = false).widthIn(max = 150.dp))
+                sl.extra.forEach { PBtn(it, x) }
+            }
         }
         Spacer(Modifier.height(8.dp))
     }
