@@ -44,7 +44,8 @@ object PlayerLayout {
     val ytm get() = style == 3
     val spotify get() = style == 4
     /** 播放页用封面主色当背景（封面沉浸、YT Music、Spotify），主界面顶栏和电脑标题栏跟着染色 */
-    val tinted get() = style == 1 || style == 3 || style == 4
+    val tinted get() = tints(style)
+    fun tints(s: Int) = s == 1 || s == 3 || s == 4
     /** 旧版只存了 player_cover 开关，一起写上，降级回旧版本时仍是对的样式 */
     fun setStyle(v: Int) { styleIdx = v.coerceIn(0, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_style", styleIdx).putBoolean("player_cover", style == 1).apply() }
     fun useCover(v: Boolean) = setStyle(if (v) 1 else 0)

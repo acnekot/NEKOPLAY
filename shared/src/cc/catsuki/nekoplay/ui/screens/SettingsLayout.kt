@@ -50,17 +50,9 @@ internal fun LazyListScope.settingsHomeSection(nav: Nav) {
 /** 设置 → 播放页（连评论区）。分类 id 沿用以前「布局」的 layout：插件挂在 layout 的设置项和 settings:layout 跳转都落到这里 */
 internal fun LazyListScope.settingsPlayerSection(nav: Nav, p: Pal) {
     item { Group(tr("样式")) }
-    item {
-        SetLine("播放页样式", null) {
-            ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
-        }
-    }
+    item { NavRow("播放页样式", null, PlayerLayout.STYLES[PlayerLayout.style]) { nav.push(Page.StylePick("player")) } }
     // 只换上一首 / 播放 / 下一首这三个键的样子，手机和宽屏共用；跟随时各播放页用自己那套
-    item {
-        SetLine("播放控件样式", null) {
-            ChipRow(PlayerLayout.CTRL_STYLES.map { tr(it) }, PlayerLayout.ctrl + 1) { PlayerLayout.setCtrl(it - 1) }
-        }
-    }
+    item { NavRow("播放控件样式", null, PlayerLayout.CTRL_STYLES[PlayerLayout.ctrl + 1]) { nav.push(Page.StylePick("ctrl")) } }
     if (Features.on("motion")) item {
         val hint = if (AnimStyle.off) "已关闭界面动效，播放页将直接切换" else "点播放条展开、点箭头或下拉收起时生效"
         SetLine("封面过渡", hint) {

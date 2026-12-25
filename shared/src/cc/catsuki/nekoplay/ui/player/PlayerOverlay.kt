@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -233,15 +234,11 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f); val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
                     val w = boxW
                     val bottomPad = with(d) { WindowInsets.navigationBars.getBottom(d).toFloat() }
-                    // 经典控制区里播放键一排默认 48dp，换成别的样式的播放键（更高的圆键）时控制区跟着长高
-                    val trioExtra = if (PlayerLayout.disc) 0.dp else (playTrioHeight(PlayerLayout.ctrlFor(0)) - 48.dp).coerceAtLeast(0.dp)
-                    val ctrlH = with(d) { (156.dp + trioExtra).toPx() } + bottomPad; val stripH = with(d) { playerMeterStripH().toPx() } // 仪表带开着时封面让出它的高度
+                    val ctrlH = with(d) { classicCtrlH(PlayerLayout.disc).toPx() } + bottomPad; val stripH = with(d) { playerMeterStripH().toPx() } // 仪表带开着时封面让出它的高度
                     val free = boxH - ctrlH - stripH
                     val dp = with(d) { 1.dp.toPx() }
-                    // 下面要留给歌名、歌手、音质三行；矮屏这三行各只占一行，封面左右只留 12dp
-                    val sh = Screen.short
-                    val coverNow = (free - (if (sh) 106 else 150) * dp).coerceIn(120 * dp, (w - (if (sh) 24 else 56) * dp).coerceAtLeast(120 * dp))
-                    val nowTop = ((free - coverNow - 84 * dp) / 2).coerceIn(8 * dp, 40 * dp)
+                    val coverNow = classicCover(w, free, dp)
+                    val nowTop = classicTop(free, coverNow, dp)
                     val coverDp = with(d) { coverNow.toDp() }
                     val discAngle = if (PlayerLayout.disc) rememberDiscAngle(st.playing) else null
                     // 歌词列
@@ -298,18 +295,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     if (showBigTitle) Column(Modifier.width(coverDp).skinNode("player.title").graphicsLayer {
                         val lt = ltState.value
                         translationX = (w - coverNow) / 2; translationY = nowTop + coverNow + 18 * dp - 12 * dp * lt; alpha = (1 - lt / .45f).coerceIn(0f, 1f)
-                    }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            T(t.title, if (sh) 21 else 24, w = 800, lh = 1.25f, lines = if (sh) 1 else 2, modifier = Modifier.weight(1f).press(onLong = { copy(t.title, "歌名") }) { playerMore(nav, t) })
-                            Row(Modifier.offset(x = 10.dp)) { SlotRow(false, "title", BtnCtx(t, st, showTr) { showTr = !showTr }, 0.dp) }
-                        }
-                        T(playbackArtist(t.artist, st.playbackBadge), if (sh) 14 else 15, p.s, lh = 1.3f, lines = if (sh) 1 else 2,
-                            modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) })
-                        // 点音质这一行可以换音质
-                        val ainfo by Engine.info.collectAsState()
-                        T(AudioQuality.playerLine(st, ainfo, Engine.quality) + " ▾",
-                            11, p.s, mono = true, ls = .06f, modifier = Modifier.padding(top = 6.dp).press { qualitySheet(nav) })
-                    }
+                    }) { ClassicInfo(t, st, BtnCtx(t, st, showTr) { showTr = !showTr }) }
                     if (showSmallTitle) Column(Modifier.width(with(d) { (w - 96 * dp).coerceAtLeast(40 * dp).toDp() }).graphicsLayer {
                         val lt = ltState.value
                         val cs = lerp(coverNow, 48 * dp, lt)
@@ -320,14 +306,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     PlayerMeterStrip(Modifier.align(Alignment.BottomCenter), ctrlH, free - nowTop - coverNow) { ltState.value } // 仪表带：在歌名和控制组之间居中
                     val bx = BtnCtx(t, st, showTr) { showTr = !showTr }
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(d) { ctrlH.toDp() }).skinNode("player.controls")
-                        .graphicsLayer { val h = chrome.hide(); alpha = 1f - h; translationY = h * 24.dp.toPx() }.lyricChromeGuard(chrome)) {
-                        if (PlayerLayout.disc) DiscControls(t, st, bx)
-                        else Controls(t, st) {
-                            SlotRow(false, "left", bx)
-                            Box(Modifier.weight(1f), Alignment.Center) { VolumeLine(Modifier.padding(horizontal = 10.dp).widthIn(max = 160.dp)) }
-                            SlotRow(false, "right", bx)
-                        }
-                    }
+                        .graphicsLayer { val h = chrome.hide(); alpha = 1f - h; translationY = h * 24.dp.toPx() }.lyricChromeGuard(chrome)) { ClassicControls(t, st, bx, PlayerLayout.disc) }
                 }
             }
             }
@@ -335,6 +314,42 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }
         }
     } }
+}
+
+/** 经典 / 唱片控制区的高度：播放键一排默认 48dp，换成别的样式的播放键（更高的圆键）时控制区跟着长高 */
+internal fun classicCtrlH(disc: Boolean): Dp = 156.dp + if (disc) 0.dp else (playTrioHeight(PlayerLayout.ctrlFor(0)) - 48.dp).coerceAtLeast(0.dp)
+
+/** 封面边长：[w] 是宽，[free] 是控制区以上的高度。下面要留给歌名、歌手、音质三行；矮屏这三行各只占一行，封面左右只留 12dp */
+internal fun classicCover(w: Float, free: Float, dp: Float): Float {
+    val short = Screen.short
+    return (free - (if (short) 106 else 150) * dp).coerceIn(120 * dp, (w - (if (short) 24 else 56) * dp).coerceAtLeast(120 * dp))
+}
+internal fun classicTop(free: Float, cover: Float, dp: Float): Float = ((free - cover - 84 * dp) / 2).coerceIn(8 * dp, 40 * dp)
+
+/** 经典 / 唱片封面下面的歌名、歌手和音质；爱心在歌名同一行最右，对齐封面右边缘 */
+@Composable internal fun ClassicInfo(t: Track, st: PlayState, bx: BtnCtx) {
+    val nav = LocalNav.current
+    val copy = rememberCopy()
+    val p = c
+    val sh = Screen.short
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        T(t.title, if (sh) 21 else 24, w = 800, lh = 1.25f, lines = if (sh) 1 else 2, modifier = Modifier.weight(1f).press(onLong = { copy(t.title, "歌名") }) { playerMore(nav, t) })
+        Row(Modifier.offset(x = 10.dp)) { SlotRow(false, "title", bx, 0.dp) }
+    }
+    T(playbackArtist(t.artist, st.playbackBadge), if (sh) 14 else 15, p.s, lh = 1.3f, lines = if (sh) 1 else 2,
+        modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) })
+    // 点音质这一行可以换音质
+    val ainfo by Engine.info.collectAsState()
+    T(AudioQuality.playerLine(st, ainfo, Engine.quality) + " ▾", 11, p.s, mono = true, ls = .06f, modifier = Modifier.padding(top = 6.dp).press { qualitySheet(nav) })
+}
+
+@Composable internal fun ClassicControls(t: Track, st: PlayState, bx: BtnCtx, disc: Boolean) {
+    if (disc) DiscControls(t, st, bx)
+    else Controls(t, st) {
+        SlotRow(false, "left", bx)
+        Box(Modifier.weight(1f), Alignment.Center) { VolumeLine(Modifier.padding(horizontal = 10.dp).widthIn(max = 160.dp)) }
+        SlotRow(false, "right", bx)
+    }
 }
 
 /** 顶栏标题：跟着封面 / 歌词切换的进度在「NOW PLAYING」和「LYRICS」之间交叉淡入，旧的往上、新的从下面上来（只在绘制层读进度） */

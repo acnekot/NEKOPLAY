@@ -183,6 +183,7 @@ object ScrubController {
     scale: Float = 1f,
     onClick: () -> Unit,
 ): Modifier {
+    if (LocalStill.current != null) return this
     val pluginOn = Plugins.hasScrubPlugin
     if (!pluginOn || Now.remote) {
         if (ScrubController.dir != 0) SideEffect { ScrubController.stop() }
