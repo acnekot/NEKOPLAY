@@ -9,8 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -51,7 +51,7 @@ internal object CommentDim {
     }
 
     /** 纯色底（默认底色、封面主色）压暗后的颜色，楼层回复面板直接用它当底色 */
-    fun flat(sheet: Color, dark: Boolean): Color = if (dark) lerp(sheet, Color.Black, black(tone(sheet))).copy(alpha = sheet.alpha) else sheet
+    fun flat(sheet: Color, dark: Boolean): Color = if (dark) Color.Black.copy(alpha = black(tone(sheet))).compositeOver(sheet) else sheet
 
     /** 缩得很小的背景图，每格一个明度 */
     class Tones(val w: Int, val h: Int, val v: FloatArray)

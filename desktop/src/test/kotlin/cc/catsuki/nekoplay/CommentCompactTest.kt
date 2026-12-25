@@ -9,7 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -55,7 +55,7 @@ class CommentCompactTest {
         }
     }
 
-    private fun ComposeUiTest.at(text: String) = onNodeWithText(text).getBoundsInRoot()
+    private fun ComposeUiTest.at(text: String) = onNodeWithText(text).getUnclippedBoundsInRoot()
     private fun DpRect.over(o: DpRect) = left < o.right - .5.dp && o.left < right - .5.dp && top < o.bottom - .5.dp && o.top < bottom - .5.dp
 
     @Test fun nameAndDateStackNextToTheAvatar() = runComposeUiTest {
@@ -69,8 +69,8 @@ class CommentCompactTest {
 
     @Test fun compactIsShorterThanStandard() {
         var std = 0.dp; var tight = 0.dp
-        runComposeUiTest { CommentBg.saveLayout(0); row(comment("晚风不等人", "正文")); std = onNodeWithTag("row").getBoundsInRoot().height }
-        runComposeUiTest { CommentBg.saveLayout(1); row(comment("晚风不等人", "正文")); tight = onNodeWithTag("row").getBoundsInRoot().height }
+        runComposeUiTest { CommentBg.saveLayout(0); row(comment("晚风不等人", "正文")); std = onNodeWithTag("row").getUnclippedBoundsInRoot().height }
+        runComposeUiTest { CommentBg.saveLayout(1); row(comment("晚风不等人", "正文")); tight = onNodeWithTag("row").getUnclippedBoundsInRoot().height }
         assertTrue(tight < std * .8f, "紧凑 $tight，标准 $std")
     }
 

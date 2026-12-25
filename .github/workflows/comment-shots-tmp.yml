@@ -29,7 +29,7 @@ jobs:
         run: |
           set -f; set -o pipefail; chmod +x gradlew; mkdir -p ../.shots; rm -f ../.shots/*.log
           [ "${{ matrix.n }}" = shots ] && export SHOT_DIR="$GITHUB_WORKSPACE/.shots"
-          ./gradlew test ${{ matrix.args }} --no-daemon 2>&1 | tail -120 | tee ../.shots/${{ matrix.n }}.log
+          ./gradlew test ${{ matrix.args }} --no-daemon 2>&1 | grep -v "^        at app//\(androidx\|kotlin\|org\|java\)" | tail -120 | tee ../.shots/${{ matrix.n }}.log
       - name: 存回分支
         if: always()
         run: |
