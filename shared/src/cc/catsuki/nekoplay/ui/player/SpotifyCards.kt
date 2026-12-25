@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 
 // ======================= Spotify 样式播放页往下滚的卡片和全屏歌词（布局见 SpotifyPlayer.kt） =======================
 
-private const val SP_EXPAND = "s|M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6"
+internal const val SP_EXPAND = "s|M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6"
 
 private val CREDIT_RE = Regex("""^\s*(作词|作曲|编曲|制作人|监制|混音|母带|录音|和声|吉他|贝斯|鼓|键盘|弦乐|出品|词|曲)\s*[:：]\s*(.+?)\s*$""")
 
@@ -100,6 +100,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
 
 /** 歌手卡：大图、名字、关注按钮（登录了音源才显示）、简介；插件没给头像也没给简介时整张不显示。点了进歌手页 */
 @Composable internal fun SpArtistCard(t: Track) {
+    if (LocalStill.current != null) return // 要联网查歌手，样式预览里不画
     val nav = LocalNav.current
     val sp = LocalSp.current
     val p = c

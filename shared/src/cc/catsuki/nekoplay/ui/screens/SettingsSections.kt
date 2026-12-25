@@ -92,7 +92,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     item {
         val copy = rememberCopy()
         SetLine("歌词滚动样式", "选择内置滚动风格（含 580ms 平滑跟进与逐字浮光效果），或通过 JSON 导入 / 导出自定义样式") {
-            ChipRow(LyricPref.STYLES.map { tr(it) }, LyricPref.style) { LyricPref.applyPreset(it) }
+            LyricStyleLane()
             if (LyricPref.customName.isNotBlank()) T("当前导入样式：${LyricPref.customName}", 12, p.p, mono = true, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallBtn("导出样式 JSON", hit = false) { copy(LyricPref.exportJson(), "歌词样式 JSON") }

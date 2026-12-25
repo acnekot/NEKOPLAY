@@ -173,12 +173,13 @@ const val SCRUB_TRAIL_MS = 150
     val dur = durMs.coerceAtLeast(1L)
     val scope = rememberCoroutineScope()
     val dragState = remember(dur) { mutableStateOf<Float?>(null) }
-    val fill = remember(dur) { Animatable((Now.position.value.toFloat() / dur).coerceIn(0f, 1f)) }
-    val bufFrac = remember(dur) { mutableFloatStateOf((Engine.buffered.value.toFloat() / dur).coerceIn(0f, 1f)) }
+    val still = LocalStill.current != null
+    val fill = remember(dur) { Animatable(if (still) STILL_AT else (Now.position.value.toFloat() / dur).coerceIn(0f, 1f)) }
+    val bufFrac = remember(dur) { mutableFloatStateOf(if (still) 0f else (Engine.buffered.value.toFloat() / dur).coerceIn(0f, 1f)) }
     val dragAnim = remember { Animatable(0f) }
     val curScrub by rememberUpdatedState(onScrub)
     val lineW = remember { intArrayOf(0) }
-    LaunchedEffect(dur) {
+    if (!still) LaunchedEffect(dur) {
         Now.position.collectLatest { pos ->
             if (dragState.value != null) return@collectLatest
             val w = lineW[0]
@@ -188,7 +189,7 @@ const val SCRUB_TRAIL_MS = 150
             else fill.walkLine(to, w, if (Engine.fastPos > 0) 70 else 240) { dragState.value != null }
         }
     }
-    if (interactive && UiPref.showBuffer) {
+    if (interactive && !still && UiPref.showBuffer) {
         LaunchedEffect(dur) {
             Engine.buffered.collect { b -> bufFrac.floatValue = nextLine(bufFrac.floatValue, (b.toFloat() / dur).coerceIn(0f, 1f), lineW[0]) }
         }
@@ -230,8 +231,14 @@ const val SCRUB_TRAIL_MS = 150
     })
 }
 
+/** 现在播到第几秒，一秒变一次；样式预览里停在固定的地方，不跟播放走 */
+@Composable internal fun playSec(durMs: Long): Long {
+    if (LocalStill.current != null) return (durMs * STILL_AT / 1000f).toLong()
+    return remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L).value
+}
+
 @Composable fun TimeRow(durMs: Long, scrub: Float? = null, size: Int = 12) {
-    val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+    val sec = playSec(durMs)
     val known by Now.posKnown.collectAsState()
     Row(Modifier.fillMaxWidth()) {
         T(posText(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L, known || scrub != null), size, c.p, mono = true, modifier = Modifier.weight(1f))

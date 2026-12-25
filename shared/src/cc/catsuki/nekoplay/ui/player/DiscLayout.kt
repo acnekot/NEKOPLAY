@@ -16,8 +16,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlin.math.PI
 import kotlin.math.roundToInt
 
@@ -35,8 +33,9 @@ private const val DISC_DEG_PER_SEC = 18f
 @Composable internal fun rememberDiscAngle(playing: Boolean, mini: Dp? = null): State<Float> {
     val ang = remember { mutableFloatStateOf(0f) }
     val gapMs = if (mini == null) 0L else discStepMs(with(LocalDensity.current) { mini.toPx() } * MINI_LABEL / 2)
+    val still = LocalStill.current != null
     LaunchedEffect(playing, AnimStyle.off, gapMs) {
-        if (!playing || AnimStyle.off) return@LaunchedEffect
+        if (!playing || AnimStyle.off || still) return@LaunchedEffect
         var last = 0L
         while (true) {
             withFrameNanos { now ->
@@ -156,7 +155,7 @@ internal fun List<String>.discOps() = filter { it != "mode" && it != "queue" }
             VolumeLine(Modifier.weight(1f, fill = false).widthIn(max = 130.dp))
         }
         Spacer(Modifier.height(4.dp))
-        val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+        val sec = playSec(t.durationMs)
         val known by Now.posKnown.collectAsState()
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
             T(posText(scrub?.let { (it * t.durationMs).toLong() } ?: (sec * 1000L), known || scrub != null), 11, p.s, mono = true, modifier = Modifier.width(44.dp))

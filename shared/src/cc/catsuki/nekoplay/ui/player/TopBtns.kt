@@ -78,6 +78,7 @@ internal fun topBtnSheet(nav: Nav, cur: String) {
 
 /** 盖在按钮外面的长按：里面的按钮照常点，按住到时间才接管，松手时里面就不算点了；电脑右键等于长按 */
 @Composable private fun Modifier.holdOver(act: () -> Unit): Modifier {
+    if (LocalStill.current != null) return this // 样式预览里不接长按
     val cur by rememberUpdatedState(act)
     val haptic = LocalHapticFeedback.current
     return pointerInput(Unit) {

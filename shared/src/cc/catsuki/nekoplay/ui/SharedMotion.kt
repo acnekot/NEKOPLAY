@@ -307,6 +307,7 @@ fun Modifier.heroAnchor(
     unclipped: Boolean = false,
 ): Modifier {
     if (key.isNullOrEmpty() || (key.startsWith("now:") && MotionEffects.effectiveCoverTransition != CoverTransition.ZOOM)) return this
+    if (LocalStill.current != null) return this // 样式预览里的封面不是飞行的起点或终点
     val token = remember { SharedHero.allocToken() }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var firstPlaced by remember(key) { mutableStateOf(false) }

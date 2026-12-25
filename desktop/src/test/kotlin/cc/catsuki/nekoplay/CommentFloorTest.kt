@@ -248,7 +248,7 @@ class CommentFloorTest {
                 } finally { s.close() }
             }
         } finally {
-            Plat.impl = real; ThemePref.set(0); Engine.state.value = keep; PlayerBus.openSeq.value = 0
+            Plat.impl = real; Screen.wide = false; ThemePref.set(0); Engine.state.value = keep; PlayerBus.openSeq.value = 0
         }
     }
 }

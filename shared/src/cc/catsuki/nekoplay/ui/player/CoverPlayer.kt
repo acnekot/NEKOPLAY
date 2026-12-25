@@ -50,21 +50,32 @@ internal fun coverPal(bg: Color) = Dark.copy(
 
 /** 播放页套一层封面主色配色（封面沉浸 / YT Music / Spotify 样式） */
 @Composable fun CoverTheme(content: @Composable () -> Unit) {
-    if (!PlayerLayout.tinted) { content(); return }
+    val style = PlayerLayout.style
+    if (!PlayerLayout.tints(style)) { content(); return }
     val url by remember { Now.state.map { it.current?.cover }.distinctUntilChanged() }.collectAsState(Now.state.value.current?.cover)
     var seed by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(url, Monet.algo) { seed = url?.let { Monet.fromCover(it) } }
-    val ytm = PlayerLayout.ytm
-    // Spotify 样式：深浅跟全局主题，深色版用近黑底色，歌词卡从封面取色
-    val outer = c; val sp = PlayerLayout.spotify
-    val fallback = Color(if (sp) (if (outer.dark) 0xFF3A3A3A else 0xFFE4E4E4) else if (ytm) 0xFF242424 else 0xFF1C2030)
-    val dark = outer.dark
-    val target = remember(seed, Monet.algo, sp, ytm, dark) {
+    val bg by animateColorAsState(playerTint(style, seed), Motion.timed(700), label = "coverBg")
+    SideEffect { CoverTint.bg = bg }
+    TintedTheme(style, seed, bg, content)
+}
+
+/** 播放页样式 [style] 用封面主色 [seed] 调出来的底色；还没取到色时各有一个备用色 */
+@Composable internal fun playerTint(style: Int, seed: Int?): Color {
+    val dark = c.dark
+    val sp = style == 4; val ytm = style == 3
+    val fallback = Color(if (sp) (if (dark) 0xFF3A3A3A else 0xFFE4E4E4) else if (ytm) 0xFF242424 else 0xFF1C2030)
+    return remember(seed, Monet.algo, sp, ytm, dark) {
         seed?.let { if (sp) spTop(it, dark) else if (ytm) ytmBg(it) else coverBg(it) } ?: fallback
     }
-    val bg by animateColorAsState(target, Motion.timed(700), label = "coverBg")
-    SideEffect { CoverTint.bg = bg }
-    if (sp) {
+}
+
+/** 底色定下来以后，这种样式的文字、按钮用什么颜色；播放页和样式预览共用 */
+@Composable internal fun TintedTheme(style: Int, seed: Int?, bg: Color, content: @Composable () -> Unit) {
+    // Spotify 样式：深浅跟全局主题，深色版用近黑底色，歌词卡从封面取色
+    val outer = c
+    val dark = outer.dark
+    if (style == 4) {
         val base = if (outer.dark) Color(0xFF101010) else outer.page
         val accent = if (outer.dark) Color(0xFF1ED760) else Color(0xFF087638)
         val lyric = remember(seed, dark) {
@@ -176,7 +187,7 @@ internal val COVER_LIFT = 24.dp
  * 以前 press 挂在 basicMarquee 里面，按下（长按复制）时整个进程栈溢出闪退（桌面测试里复现过：Linux SIGSEGV、Windows 0xC00000FD）。
  */
 @Composable internal fun CoverMarqueeTitle(title: String, onMore: () -> Unit, onCopy: () -> Unit) =
-    Box(Modifier.press(onLong = onCopy, onClick = onMore)) { T(title, 21, c.k, 800, modifier = Modifier.basicMarquee()) }
+    Box(Modifier.press(onLong = onCopy, onClick = onMore)) { T(title, 21, c.k, 800, modifier = if (LocalStill.current != null) Modifier else Modifier.basicMarquee()) }
 
 /**
  * 封面渐隐进背景色的蒙层，播放页和开合直飞的浮层共用，落地时才不会变样。
@@ -337,7 +348,7 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
 @Composable private fun CoverTimeRow(durMs: Long, scrub: Float?, st: PlayState) {
     val nav = LocalNav.current
     val p = c
-    val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+    val sec = playSec(durMs)
     val known by Now.posKnown.collectAsState()
     val info by Engine.info.collectAsState()
     val q = AudioQuality.shortLabel(st, info, Engine.quality)

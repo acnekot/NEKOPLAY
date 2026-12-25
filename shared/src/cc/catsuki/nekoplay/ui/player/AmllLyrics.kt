@@ -210,6 +210,10 @@ import kotlinx.coroutines.launch
     }
 }
 
+/** 离当前句 [band] 行的歌词有多亮、多大（逐字浮光） */
+internal fun amllAlpha(band: Int): Float = when (band) { 0 -> 1f; 1 -> .56f; 2 -> .36f; 3 -> .24f; else -> .16f }
+internal fun amllScale(band: Int, active: Float): Float = when (band) { 0 -> active.coerceIn(1f, 1.12f); 1 -> .96f; 2 -> .93f; else -> .91f }
+
 /** 独立可跳过行作用域：按距离分桶跳过远端行重组，透明度和缩放仅在 graphicsLayer 绘制阶段读取 */
 @Composable private fun AmllLineItem(
     line: LyricLine,
@@ -231,21 +235,8 @@ import kotlinx.coroutines.launch
 ) {
     val p = c
     val active = distBand == 0 && !browsing
-    val targetAlpha = when {
-        browsing -> if (distBand == 0) 1f else .76f
-        distBand == 0 -> 1f
-        distBand == 1 -> .56f
-        distBand == 2 -> .36f
-        distBand == 3 -> .24f
-        else -> .16f
-    }
-    val targetScale = when {
-        browsing -> 1f
-        distBand == 0 -> LyricPref.activeScale.coerceIn(1f, 1.12f)
-        distBand == 1 -> .96f
-        distBand == 2 -> .93f
-        else -> .91f
-    }
+    val targetAlpha = if (browsing) (if (distBand == 0) 1f else .76f) else amllAlpha(distBand)
+    val targetScale = if (browsing) 1f else amllScale(distBand, LyricPref.activeScale)
     // 越远越模糊，第 4 行起保持最大强度直到视口边上；离视口远的行不建模糊图层
     val blurDp = when {
         !UiPref.lyricBlur || !Plat.impl.liveBlur || browsing || distBand == 0 || !near -> 0.dp

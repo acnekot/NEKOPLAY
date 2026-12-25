@@ -216,19 +216,7 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
 @Composable private fun PlayerStep() {
     StepTitle("播放页和歌词", "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 播放页 / 歌词 里再改。")
     SetLine("播放页样式", null) {
-        ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
+        PlayerStyleLane()
     }
-    SetLine("歌词样式", "歌词怎么滚动、当前句怎么突出") {
-        ChipRow(LyricPref.STYLES.map { tr(it) }, LyricPref.style) { LyricPref.applyPreset(it) }
-        val p = c
-        // 示例歌词：原文、译文和下一句，不跟界面语言翻译
-        val (cur, trans, next) = SAMPLE_LYRIC
-        Column(Modifier.fillMaxWidth().padding(top = 14.dp).background(p.l3).padding(14.dp)) {
-            T(cur, 20, p.k, 800)
-            T(trans, 13, p.s, modifier = Modifier.padding(top = 2.dp))
-            T(next, 15, p.s, modifier = Modifier.padding(top = 10.dp))
-        }
-    }
+    SetLine("歌词样式", "歌词怎么滚动、当前句怎么突出") { LyricStyleLane() }
 }
-
-private val SAMPLE_LYRIC = Triple("今も頭上を回って輝く", "至今仍在头顶旋转闪耀", "Still spinning, shining overhead")
