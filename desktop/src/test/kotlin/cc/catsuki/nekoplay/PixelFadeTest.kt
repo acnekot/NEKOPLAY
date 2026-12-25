@@ -57,15 +57,28 @@ class PixelFadeTest {
         for (y in 0 until c) for (x in 0 until c) { val d = p.dots[y * c + x]; if (d ushr 24 == 0 || x in 26..33) continue; assertEquals(x < 30, (d shr 16 and 255) > (d shr 8 and 255), "$x,$y") }
     }
 
-    /** 首页大图、曲库横幅、个人主页横幅各选各的，默认都是原来的样子，重启后还在 */
-    @Test fun eachPlaceHasItsOwnChoice() {
+    /** 首页大图单独选；曲库横幅（主页图、自定义图都算）和个人主页横幅是同一个选项，默认都是原来的样子，重启后还在 */
+    @Test fun bannersShareOneChoice() {
         HomeLayout.init(); UiPref.load()
-        assertEquals(listOf(0, 0, 0), listOf(HomeLayout.cont, UiPref.libProfileEdge, UiPref.userEdge)); assertTrue(!BannerLook.cover.pixel)
+        assertEquals(0 to 0, HomeLayout.cont to UiPref.bannerEdge); assertTrue(!BannerLook.cover.pixel)
         try {
-            UiPref.userEdge = 1; UiPref.save(); assertTrue(!BannerLook.cover.pixel, "个人主页的选项不带到曲库")
-            UiPref.userEdge = 0; UiPref.libProfileEdge = 1; UiPref.save()
-            UiPref.libProfileEdge = 0; UiPref.load(); assertTrue(BannerLook.cover.pixel); assertEquals(0, UiPref.userEdge + HomeLayout.cont)
-        } finally { UiPref.libProfileEdge = 0; UiPref.userEdge = 0; UiPref.save() }
+            UiPref.bannerEdge = 1; UiPref.save(); assertTrue(BannerLook.cover.pixel, "曲库横幅跟着变")
+            UiPref.bannerEdge = 0; UiPref.load(); assertEquals(1 to 0, UiPref.bannerEdge to HomeLayout.cont)
+        } finally { UiPref.bannerEdge = 0; UiPref.save() }
+    }
+
+    /** 以前曲库横幅另存一份：哪边选过像素就沿用像素，只搬一次，之后改回渐变不会又变回来 */
+    @Test fun oldCoverEdgeMovesOver() {
+        val k = Plat.prefs("ui")
+        try {
+            for ((user, cover, want) in listOf(Triple(1, 0, 1), Triple(0, 1, 1), Triple(0, 0, 0))) {
+                k.edit().putInt("userEdge", user).putInt("libProfileEdge", cover).apply()
+                UiPref.load(); assertEquals(want, UiPref.bannerEdge, "个人主页 $user、曲库 $cover")
+                assertTrue("libProfileEdge" !in k.all())
+            }
+            k.edit().putInt("userEdge", 0).putInt("libProfileEdge", 1).apply(); UiPref.load()
+            UiPref.bannerEdge = 0; UiPref.save(); UiPref.load(); assertEquals(0, UiPref.bannerEdge)
+        } finally { k.edit().remove("libProfileEdge").apply(); UiPref.bannerEdge = 0; UiPref.save() }
     }
 
     /** 两张画面差得明显的像素占多少（小标上的呼吸点一直在动，不能要求逐个相同） */

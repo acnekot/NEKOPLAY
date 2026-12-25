@@ -33,8 +33,8 @@ internal fun LazyListScope.settingsHomeSection(nav: Nav) {
     }
     item { NavRow("个人封面", null, PROFILE_BG_MODES[UiPref.libProfileBg.coerceIn(0, 2)]) { nav.push(Page.ProfileBg) } }
     item {
-        SetLine("个人主页横幅边缘", null) {
-            ChipRow(BANNER_EDGES.map { tr(it) }, UiPref.userEdge) { UiPref.userEdge = it; UiPref.save() }
+        SetLine("横幅边缘", null) {
+            ChipRow(BANNER_EDGES.map { tr(it) }, UiPref.bannerEdge) { UiPref.bannerEdge = it; UiPref.save() }
         }
     }
 
