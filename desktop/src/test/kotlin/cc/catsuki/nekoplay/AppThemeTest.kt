@@ -29,6 +29,19 @@ class AppThemeTest {
         assertFalse(AppTheme.playerFollows)
     }
 
+    /** 像素主题是 NEKOPLAY 的底子：不换底栏顶栏和配色，来回切也不动选好的播放页 */
+    @Test fun pixelKeepsNekoplayBase() {
+        TestEnv.init()
+        PlayerLayout.setStyle(1)
+        AppTheme.set(4)
+        assertTrue(AppTheme.pixel); assertFalse(AppTheme.custom || AppTheme.thirdTab || AppTheme.disc)
+        assertNull(AppTheme.palOf(4, true)); assertTrue(PlayerLayout.cover && AppTheme.playerFollows)
+        AppTheme.set(0)
+        assertTrue(PlayerLayout.cover)
+        AppTheme.set(2); AppTheme.set(4)
+        assertEquals(0, PlayerLayout.style)
+    }
+
     @Test fun savedThemeLoads() {
         TestEnv.init()
         AppTheme.set(3)

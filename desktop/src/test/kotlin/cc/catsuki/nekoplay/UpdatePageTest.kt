@@ -42,6 +42,16 @@ class UpdatePageTest {
         assertEquals(UpdPhase.DOWNLOADING, updPhase(true, null, f, UpdateDownload.State.Running(f.title, 1, 2)), "下载中再点检查，卡片仍显示下载")
     }
 
+    /** 正式版和测试版各一套样子：有新版本按新版本算，没有就按选着的更新源 */
+    @Test fun looksFollowTheChannel() {
+        TestEnv.init()
+        Updater.preview(null, beta = false); val stable = updLook(null)
+        Updater.preview(null, beta = true); val beta = updLook(null)
+        assertEquals(setOf(UpdLook.ART, UpdLook.PAIR), setOf(stable, beta))
+        assertEquals(stable, updLook(found("v0.9.0")), "选着测试版、升到正式版时用正式版那套")
+        assertEquals(beta, updLook(found("v0.8.6-nightly.20261225.4")))
+    }
+
     @Test fun agoText() {
         TestEnv.init()
         val keep = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO

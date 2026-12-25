@@ -25,7 +25,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -109,18 +108,12 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     LaunchedEffect(Unit) { if (updAutoCheckOnOpen && Edition.selfUpdate && Updater.latest == null && Updater.error == null) runCheck(scope) }
     val open: (String) -> Unit = { u -> runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }
     val next = info?.takeIf { it.found && phase >= UpdPhase.FOUND && phase != UpdPhase.CHECK_FAILED }
+    val look = updLook(next)
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = PRINT_CARD)).animateContentSize(Motion.standard())) {
-    UpdateArt(if (next != null) next.commit else BuildMeta.COMMIT, printCard(), UPD_ART)
+    if (look == UpdLook.ART) UpdateArt(if (next != null) next.commit else BuildMeta.COMMIT, printCard(), UPD_ART)
     Column(Modifier.fillMaxWidth().padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PhaseBadge(phase)
-            if (Edition.selfUpdate) { Spacer(Modifier.width(8.dp)); ChannelBadge() }
-        }
-        Spacer(Modifier.height(if (Screen.wide) 40.dp else UPD_ART - 66.dp))
-        T(tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase)), Fs.HERO, p.k, 800, lines = 2, modifier = updTextWidth())
-        Spacer(Modifier.height(10.dp))
-        VersionLines(next, updTextWidth())
-        if (Screen.wide) Spacer(Modifier.height(if (next == null) 44.dp else 12.dp))
+        val title = tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase))
+        if (look == UpdLook.ART) ArtHead(phase, title, next) else PairHead(phase, title, next)
         when (phase) {
             UpdPhase.IDLE -> {
                 MetaLine(tr("上次检查") + " · " + updAgo(Updater.lastAt, System.currentTimeMillis()))
@@ -195,40 +188,6 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
         Box(Modifier.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(if (ph == UpdPhase.LATEST) p.p else fg, CircleShape))
         Spacer(Modifier.width(6.dp))
         T(label, 11, fg, 800, mono = true, ls = .06f)
-    }
-}
-
-/** 头图高度：手机铺满卡片宽度向下消失，宽屏是右上角的一块正方形向左消失 */
-private val UPD_ART = 264.dp
-
-/** 文字别压到宽屏右边那块图上 */
-private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.56f) else Modifier.fillMaxWidth()
-
-/** 状态卡、弹窗的头图：这一版的热力图放大，边缘用像素点消失进 [paper] */
-@Composable internal fun BoxScope.UpdateArt(commit: String?, paper: Color, h: Dp, side: Boolean = Screen.wide) =
-    if (side) VersionPrintArt(commit, PixelFade.Edges(down = .34f, left = .72f), paper, Modifier.align(Alignment.TopEnd).size(h))
-    else VersionPrintArt(commit, PixelFade.Edges(down = .7f), paper, Modifier.fillMaxWidth().height(h))
-
-/** 更新源小标；压在头图上，自带底色才看得清 */
-@Composable internal fun ChannelBadge() = Box(Modifier.background(c.page).padding(horizontal = 9.dp, vertical = 5.dp)) {
-    T(if (Updater.nightly) "BETA" else "STABLE", 11, c.k, 700, mono = true, ls = .12f)
-}
-
-/** 头图下面的版本文字：有新版时是新版本号，本机这一版带一张小热力图放在下面；没有就只写本机这一版 */
-@Composable internal fun VersionLines(next: Updater.Info?, modifier: Modifier = Modifier) {
-    val p = c
-    val mine = "v$APP_VERSION"
-    Column(modifier) {
-        T(next?.title ?: mine, 16, if (next != null) p.p else p.k, 800, mono = true, lines = 2, lh = 1.35f)
-        VersionPrint.key(if (next != null) next.commit else BuildMeta.COMMIT)?.let { T(it, 12, p.s, mono = true, modifier = Modifier.padding(top = 2.dp)) }
-        if (next != null) Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            VersionPrintView(BuildMeta.COMMIT, 40.dp)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                T(tr("当前版本"), 12, p.s, 700)
-                T(mine + (VersionPrint.key(BuildMeta.COMMIT)?.let { " · $it" } ?: ""), 13, p.k, 700, mono = true, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
     }
 }
 

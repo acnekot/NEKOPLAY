@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,20 +35,31 @@ private fun Modifier.bleedOut(side: Dp, top: Dp) = layout { m, cons ->
     layout(cons.maxWidth, (pl.height - t).coerceAtLeast(0)) { pl.place(-s, -t) }
 }
 
+/** 封面裁切铺满时整张封面实际占的那块正方形：和图一样大、居中，会伸到图外面一点。飞进播放页从这里起飞才对得上 */
+private fun Modifier.coverSquare() = layout { m, cons ->
+    val w = cons.maxWidth; val h = cons.maxHeight; val side = maxOf(w, h)
+    val pl = m.measure(Constraints.fixed(side, side))
+    layout(w, h) { pl.place((w - side) / 2, (h - side) / 2) }
+}
+
 /**
- * 主页「继续听」的头图：封面铺开，手机向下、宽屏向左消失进页面底色，歌名和进度落在已经变稀的那一段或底色上。
+ * 像素主题主页「继续听」的头图：封面铺开，手机向下、宽屏向左消失进页面底色，歌名和进度落在已经变稀的那一段或底色上。
  * [first] 是排在最前的那一块，图直接贴到页面顶上。
  */
-@Composable internal fun HomeHero(cur: Track, now: Boolean, first: Boolean, onOpen: () -> Unit, buttons: @Composable () -> Unit) {
+@Composable internal fun HomeHero(cur: Track, st: PlayState, daily: List<Track>, first: Boolean) {
+    val nav = LocalNav.current
     val wide = Screen.wide
-    val anchor = Modifier.heroAnchor(if (now) "now:${cur.id}" else null, cur.cover, cur.title, tag = "home", priority = 1)
     val url = cur.cover ?: return
+    val now = st.current != null
+    val playDaily: () -> Unit = { if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }
+    val open: () -> Unit = {
+        if (now) { SharedHero.capture("now:${cur.id}", url, cur.title, tag = "home"); nav.lyrics = false; nav.player = true } else playDaily()
+    }
     Box(Modifier.padding(top = if (first) 0.dp else 32.dp).bleedOut(Sz.PAGE, if (first) Sz.PAGE_TOP else 0.dp).then(if (wide) Modifier.height(HERO_WIDE) else Modifier)) {
         val art = if (wide) Modifier.align(Alignment.TopEnd).fillMaxWidth(.6f).fillMaxHeight() else Modifier.fillMaxWidth().height(HERO_PHONE)
-        Box(art.press(onClick = onOpen)) {
+        Box(art.press(onClick = open)) {
             FadeCover(url, if (wide) PixelFade.Edges(left = .66f, down = .3f) else PixelFade.Edges(down = .68f), Modifier.matchParentSize())
-            // 飞进播放页的起点：占一块正方形，自己不画东西
-            Box(Modifier.align(Alignment.Center).size(if (wide) HERO_WIDE else HERO_PHONE).then(anchor))
+            Box(Modifier.matchParentSize().coverSquare().heroAnchor(if (now) "now:${cur.id}" else null, url, cur.title, tag = "home", priority = 1, unclipped = true))
         }
         Column(
             if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(.38f).padding(start = Sz.PAGE)
@@ -66,7 +76,12 @@ private fun Modifier.bleedOut(side: Dp, top: Dp) = layout { m, cons ->
                 Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).background(c.l3))
             }
             Spacer(Modifier.height(16.dp))
-            buttons()
+            Row(Modifier.fillMaxWidth()) {
+                val label = if (st.playing) "暂停" else if (now) "继续播放" else "播放"
+                PrimaryBar(label, if (st.playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) { if (now) Ctl.toggle() else playDaily() }
+                Spacer(Modifier.width(8.dp))
+                OutlineBtn("打开队列") { if (!now) playDaily(); nav.queue = true }
+            }
         }
     }
 }

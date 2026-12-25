@@ -86,25 +86,11 @@ import kotlin.math.roundToInt
                 "continue" -> {
                 // ---- CONTINUE LISTENING
                 item {
-                    val open: () -> Unit = {
-                        val t = st.current
-                        if (t != null) { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "home"); nav.lyrics = false; nav.player = true }
-                        else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY)
-                    }
-                    val buttons: @Composable () -> Unit = {
-                        Row(Modifier.fillMaxWidth()) { // 首页这条播放按钮在宽屏也保持整条
-                            PrimaryBar(if (st.playing) "暂停" else if (st.current != null) "继续播放" else "播放", if (st.playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) {
-                                if (st.current != null) Ctl.toggle() else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            OutlineBtn("打开队列") { if (st.current == null && daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY); nav.queue = true }
-                        }
-                    }
-                    if (cur?.cover != null) { HomeHero(cur, st.current != null, mi == 0, open, buttons); return@item }
+                    if (AppTheme.pixel && cur?.cover != null) { HomeHero(cur, st, daily, mi == 0); return@item } // 像素主题：封面铺成头图
                     Column(Modifier.padding(top = if (mi > 0) 32.dp else 0.dp)) {
                         Tag("CONTINUE LISTENING"); Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.press(onClick = open)) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
+                            Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
                             Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
                                 T(cur?.title ?: tr("还没有曲目"), Fs.PAGE, w = 800, lines = 3, lh = 1.1f)
@@ -115,7 +101,13 @@ import kotlin.math.roundToInt
                             }
                         }
                         Spacer(Modifier.height(16.dp))
-                        buttons()
+                        Row(Modifier.fillMaxWidth()) { // 首页这条播放按钮在宽屏也保持整条
+                            PrimaryBar(if (st.playing) "暂停" else if (st.current != null) "继续播放" else "播放", if (st.playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) {
+                                if (st.current != null) Ctl.toggle() else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            OutlineBtn("打开队列") { if (st.current == null && daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY); nav.queue = true }
+                        }
                     }
                 }
                 }

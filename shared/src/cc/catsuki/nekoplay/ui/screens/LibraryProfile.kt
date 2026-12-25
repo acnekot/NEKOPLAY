@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -155,7 +156,7 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
 }
 
 /**
- * 资料块的背景：顶上一条横幅（主页图或自定义图），下缘用像素点消失进页面底色，没有硬边；资料整体往下挪，头像压在横幅下缘。
+ * 资料块的背景：顶上一条横幅（主页图或自定义图），下缘渐变到页面底色，没有硬边；资料整体往下挪，头像压在横幅下缘。
  * 没图（音源不给、没登录、加载失败、设置里关了）就是原来的纯色样子。换图时淡入淡出。
  */
 @Composable private fun ProfileBgBox(url: String?, content: @Composable () -> Unit) {
@@ -173,22 +174,28 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
 }
 
 /**
- * 横幅本身：图片裁切铺满，下缘用像素点消失进页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
+ * 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
  * 模糊、渐变区域、缩放和位置跟着 设置 → 布局 → 个人资料背景 那一页走。
  * 位置按相对比例对齐（-1 … 1），图片按裁切再乘缩放铺开，总比横幅大，换哪张图都不会露出空边。
  */
 @Composable internal fun ProfileBanner(b: Any, modifier: Modifier) {
+    val page = c.page
     val blurred = ProfileBg.blurredOf(b, UiPref.libProfileBlur)
-    val zoom = UiPref.libProfileZoom / 100f; val x = UiPref.libProfileX / 100f; val y = UiPref.libProfileY / 100f
-    val scale = remember(zoom) { ZoomCrop(zoom) }
-    val align = BiasAlignment(x, y)
-    val edges = PixelFade.Edges(down = UiPref.libProfileFade.coerceIn(10, 100) / 100f)
-    Box(modifier.clipToBounds().pixelFade(blurred ?: b, edges, zoom, x, y)) {
+    val scale = remember(UiPref.libProfileZoom) { ZoomCrop(UiPref.libProfileZoom / 100f) }
+    val align = BiasAlignment(UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
+    // 像素主题：下缘用像素点消失，渐变区域、缩放、位置照旧跟着设置
+    val pixel = AppTheme.pixel
+    val fade = if (!pixel) Modifier else {
+        val edges = PixelFade.Edges(down = UiPref.libProfileFade.coerceIn(10, 100) / 100f)
+        Modifier.pixelFade(blurred ?: b, edges, UiPref.libProfileZoom / 100f, UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
+    }
+    Box(modifier.clipToBounds().then(fade)) {
         when {
             blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
         }
+        if (!pixel) Box(Modifier.matchParentSize().background(Brush.verticalGradient(*profileFadeStops(page, UiPref.libProfileFade))))
     }
 }
 
@@ -198,6 +205,24 @@ private class ZoomCrop(val z: Float) : ContentScale {
         val s = maxOf(dstSize.width / srcSize.width, dstSize.height / srcSize.height) * z
         return ScaleFactor(s, s)
     }
+}
+
+/**
+ * 渐变区域：横幅下面 [pct]% 从透明过渡到页面底色。透明度按 smootherstep 缓动分 12 段，
+ * 两头都是平的，中间看不出一条线或色带。
+ */
+internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> {
+    val f = pct.coerceIn(10, 100) / 100f
+    val s = 1f - f
+    val n = 12
+    val stops = ArrayList<Pair<Float, Color>>(n + 2)
+    if (s > 0f) stops += 0f to page.copy(alpha = 0f)
+    for (i in 0..n) {
+        val t = i / n.toFloat()
+        val a = t * t * t * (t * (t * 6f - 15f) + 10f)
+        stops += (s + f * t) to page.copy(alpha = a)
+    }
+    return stops.toTypedArray()
 }
 
 /** 横幅高度（设置里能调，下面的资料跟着下移） */

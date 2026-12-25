@@ -15,13 +15,15 @@ jobs:
       - name: 测试和出图
         env: { SHOT_DIR: "${{ runner.temp }}/shots", SHOT_COVERS: "${{ github.workspace }}/.shots/in" }
         run: |
-          sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg > /dev/null
           cd desktop && chmod +x gradlew
-          ./gradlew test --tests '*PixelFadeTest' --tests '*PixelShotsTmpTest' --no-daemon 2>&1 | grep -E 'FAILED|Error|e: |BUILD|violat|  - |at cc.catsuki' | tail -80
+          ./gradlew test --tests '*PixelFadeTest' --tests '*PixelShotsTmpTest' --tests '*AppThemeTest' --tests '*UpdatePageTest' --tests '*I18nCoverageTest' --tests '*ProfileBgApplyTest' --no-daemon 2>&1 | grep -E 'FAILED|Error|e: |BUILD|violat|  - |at cc.catsuki' | tail -80
           exit ${PIPESTATUS[0]}
       - name: 存图
         if: always()
         run: |
+          rm -f .shots/*.png .shots/*.mp4
+          for d in "$RUNNER_TEMP"/shots/clip-*/; do n=$(basename $d); ffmpeg -loglevel error -y -framerate 62.5 -i "$d/%04d.png" -c:v libx264 -crf 20 -pix_fmt yuv420p -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" .shots/$n.mp4; done
           cp "$RUNNER_TEMP"/shots/*.png .shots/ || exit 0
           git config user.name shots; git config user.email shots@users.noreply.github.com
           git add -f .shots; git commit -qm "临时：截图" || exit 0; git push -q

@@ -1,6 +1,8 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -53,6 +55,7 @@ class PixelShotsTmpTest {
         val pls = listOf("我喜欢的音乐" to true, "通勤路上" to false, "雨天专属" to false, "写代码听" to false).mapIndexed { i, (n, l) -> Playlist(Plugins.wrap(s.id, "pl$i"), n, 20 + i * 7, "$base/c${(i + 2) % 4}.png", liked = l) }
         val found = Updater.Info(true, "v0.8.6-nightly.20261225.4", NOTES, "https://example.invalid/a.msi", "https://github.com/acnekot/NEKOPLAY/releases", null, "4d344bba0ebfd2d25b36d27057d017440c82d65f")
         val latest = Updater.Info(false, "v$APP_VERSION", "", null, "")
+        val stable = Updater.Info(true, "v0.9.0", NOTES, "https://example.invalid/a.msi", "https://github.com/acnekot/NEKOPLAY/releases", null, "8141bb2ace7a151e4dbc9aae8780d6f3749c26d0")
         val noSha = Updater.Info(true, found.title, NOTES, null, "", null, null)
         try {
             Updater.useNightly(true)
@@ -62,22 +65,32 @@ class PixelShotsTmpTest {
                 val tag = (if (wide) "wide" else "phone") + if (dark) "-dark" else "-light"
                 app(if (wide) 1280 else 412, if (wide) 800 else 892, if (wide) 1.5f else 2f) {
                     fun still(n: String) = File(dir, "$n-$tag.png").writeBytes(scene.render(now * 1_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
-                    for (k in 0..1) {
-                        Store.daily.value = tracks; Store.recents.value = tracks.reversed(); Store.playlists.value = pls
-                        val at = if (dark) k else k + 1
-                        Engine.state.value = PlayState(tracks, at); Engine.position.value = 71_000L
-                        run(1200, 12); still("home$k")
-                    }
-                    nav.tab = 1; run(1600, 14); still("library")
-                    nav.push(Page.User(uid, "好奇猫")); run(1600, 14); still("me"); nav.back(); run(500)
+                    Store.daily.value = tracks; Store.recents.value = tracks.reversed(); Store.playlists.value = pls
+                    Engine.state.value = PlayState(tracks, if (dark) 0 else 2); Engine.position.value = 71_000L
                     val now0 = System.currentTimeMillis()
-                    Updater.preview(found, beta = true, at = now0); nav.push(Page.SetSub("update")); run(2600); still("update-found")
-                    Updater.preview(latest, beta = true, at = now0); run(1600); still("update-latest")
-                    Updater.preview(noSha, beta = true, at = now0); run(1600); still("update-nocommit")
-                    nav.back(); nav.tab = 0; run(700); Updater.dialog = found; run(2600); still("dialog"); Updater.dialog = null; run(500)
+                    for (th in listOf(0, 4)) {
+                        AppTheme.set(th); val n = if (th == 4) "pixel" else "neko"
+                        run(1600, 14); still("$n-home")
+                        nav.tab = 1; run(1600, 14); still("$n-library")
+                        nav.push(Page.User(uid, "好奇猫")); run(1600, 14); still("$n-me"); nav.back(); run(500)
+                        nav.tab = 0; run(700)
+                    }
+                    // 从头图飞进播放页、收起飞回
+                    clip = File(dir, "clip-$tag").apply { mkdirs() }; run(300)
+                    val at = if (wide) Offset(1000f, 150f) else Offset(200f, 180f); val dn = if (wide) 1.5f else 2f
+                    scene.sendPointerEvent(PointerEventType.Press, at * dn, timeMillis = now); run(STEP); scene.sendPointerEvent(PointerEventType.Release, at * dn, timeMillis = now)
+                    run(1100); nav.back(); run(1100); clip = null
+                    nav.push(Page.SetSub("look")); run(1600, 10); still("look"); nav.back(); run(500)
+                    Updater.preview(stable, beta = false, at = now0); nav.push(Page.SetSub("update")); run(2600); still("stable-found")
+                    Updater.preview(latest, beta = false, at = now0); run(1600); still("stable-latest")
+                    Updater.preview(found, beta = true, at = now0); run(2600); still("beta-found")
+                    Updater.preview(latest, beta = true, at = now0); run(1600); still("beta-latest")
+                    nav.back(); run(700)
+                    Updater.preview(stable, beta = false, at = now0); Updater.dialog = stable; run(2600); still("stable-dialog"); Updater.dialog = null; run(500)
+                    Updater.preview(found, beta = true, at = now0); Updater.dialog = found; run(2600); still("beta-dialog"); Updater.dialog = null; run(500)
                 }
             }
-        } finally { srv.stop(0) }
+        } finally { srv.stop(0); AppTheme.set(0) }
     }
 
     private class UiThread : CoroutineDispatcher() {
@@ -88,9 +101,14 @@ class PixelShotsTmpTest {
 
     private class Ui(val scene: ImageComposeScene, val nav: Nav, val thread: UiThread) {
         var now = 0L
+        var clip: File? = null
+        var frame = 0
         fun run(ms: Long, nap: Long = 0) {
             val end = now + ms
-            while (now < end) { thread.drain(); scene.render(now * 1_000_000).close(); now += STEP; if (nap > 0) Thread.sleep(nap) }
+            while (now < end) { thread.drain()
+                val im = scene.render(now * 1_000_000)
+                clip?.let { File(it, "%04d.png".format(frame++)).writeBytes(im.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                im.close(); now += STEP; if (nap > 0) Thread.sleep(nap) }
         }
         fun pixels(): IntArray = scene.render(now * 1_000_000).use { img -> Bitmap.makeFromImage(img).use { b -> IntArray(b.width * b.height) { b.getColor(it % b.width, it / b.width) } } }
     }
