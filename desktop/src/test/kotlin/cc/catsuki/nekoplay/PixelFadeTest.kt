@@ -1,11 +1,7 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Bitmap
-import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -106,32 +102,25 @@ class PixelFadeTest {
     @Test fun phoneDialogStaysOffUpdatePage() = app(412, 892) { dialogStaysOffUpdatePage() }
     @Test fun wideDialogStaysOffUpdatePage() = app(1280, 800) { dialogStaysOffUpdatePage() }
 
-    private class UiThread : CoroutineDispatcher() {
-        private val tasks = ConcurrentLinkedQueue<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
-        fun drain() { while (true) (tasks.poll() ?: return).run() }
-    }
-
-    private class Ui(val scene: ImageComposeScene, val nav: Nav, val thread: UiThread) {
+    private class Ui(val scene: UiScene, val nav: Nav) {
         var now = 0L
         fun run(ms: Long, nap: Long = 0) {
             val end = now + ms
-            while (now < end) { thread.drain(); scene.render(now * 1_000_000).close(); now += STEP; if (nap > 0) Thread.sleep(nap) }
+            while (now < end) { scene.render(now).close(); now += STEP; if (nap > 0) Thread.sleep(nap) }
         }
-        fun pixels(): IntArray = scene.render(now * 1_000_000).use { img -> Bitmap.makeFromImage(img).use { b -> IntArray(b.width * b.height) { b.getColor(it % b.width, it / b.width) } } }
+        fun pixels(): IntArray = scene.render(now).use { img -> Bitmap.makeFromImage(img).use { b -> IntArray(b.width * b.height) { b.getColor(it % b.width, it / b.width) } } }
     }
 
     private fun app(w: Int, h: Int, dens: Float = 1f, body: Ui.() -> Unit) {
         val lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
-        val thread = UiThread()
-        val scene = ImageComposeScene((w * dens).toInt(), (h * dens).toInt(), Density(dens), thread) { NekoTheme { Root() } }
+        val scene = UiScene((w * dens).toInt(), (h * dens).toInt(), Density(dens)) { NekoTheme { Root() } }
         try {
-            thread.drain(); scene.render(0); thread.drain()
+            scene.render(0).close(); scene.drain()
             if (Onboard.showing) Onboard.finish()
             val nav = assertNotNull(Keys.nav)
             nav.stack.clear(); nav.tab = 0
-            Ui(scene, nav, thread).apply { now = STEP; run(800); body() }
+            Ui(scene, nav).apply { now = STEP; run(800); body() }
         } finally { scene.close(); I18n.set(lang) }
     }
 
