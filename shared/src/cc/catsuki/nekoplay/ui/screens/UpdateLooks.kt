@@ -53,7 +53,7 @@ private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.5
     T(title, Fs.HERO, c.k, 800, lines = 2, modifier = updTextWidth())
     Spacer(Modifier.height(10.dp))
     VersionLines(next, updTextWidth())
-    if (Screen.wide) Spacer(Modifier.height(if (next == null) 44.dp else 12.dp))
+    if (Screen.wide) Spacer(Modifier.height(if (next == null) 70.dp else 12.dp))
 }
 
 /** 头图下面的版本文字：有新版时是新版本号，本机这一版带一张小热力图放在下面；没有就只写本机这一版 */
