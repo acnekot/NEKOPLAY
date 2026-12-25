@@ -158,9 +158,9 @@ object ProfileBg {
 }
 
 /** 曲库列表四周留了 18dp，背景要贴满左右和顶上：往外扩出去画 */
-private fun Modifier.bleed(px: Int) = layout { m, c ->
-    val pl = m.measure(Constraints.fixed(c.maxWidth + px * 2, c.maxHeight + px))
-    layout(c.maxWidth, c.maxHeight) { pl.place(-px, -px) }
+private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
+    val pl = m.measure(Constraints.fixed(c.maxWidth + px * 2, c.maxHeight + top))
+    layout(c.maxWidth, c.maxHeight) { pl.place(-px, -top) }
 }
 
 /**
@@ -168,11 +168,13 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
  * 没图（音源不给、没登录、加载失败、设置里关了）就是原来的纯色样子。换图时淡入淡出。
  */
 @Composable private fun ProfileBgBox(url: String?, content: @Composable () -> Unit) {
-    val bleed = with(LocalDensity.current) { 18.dp.roundToPx() }
+    val topPad = room.top - 2.dp
+    val bleed = with(LocalDensity.current) { room.page.roundToPx() }
+    val bleedTop = with(LocalDensity.current) { topPad.roundToPx() }
     val bg = ProfileBg.pick(url)
     Box(Modifier.fillMaxWidth()) {
-        Crossfade(bg, Modifier.matchParentSize().bleed(bleed), animationSpec = Motion.standard(), label = "profileBg") { b ->
-            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + 18.dp))
+        Crossfade(bg, Modifier.matchParentSize().bleed(bleed, bleedTop), animationSpec = Motion.standard(), label = "profileBg") { b ->
+            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + topPad))
         }
         Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(if (bg == null) 0.dp else bannerH - 40.dp))
@@ -260,7 +262,7 @@ internal val bannerH: Dp get() = UiPref.libProfileH.dp
     val local = localCell()
     val canLogin = src?.canLogin == true
     if (!canLogin && local == null) return
-    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = room.s(18.dp))) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ProfileFace(null)
             Spacer(Modifier.width(14.dp))
@@ -290,7 +292,7 @@ internal val bannerH: Dp get() = UiPref.libProfileH.dp
     }
     LaunchedEffect(u?.bg) { onBg(u?.bg) }
     val openMe = { nav.push(Page.User(prof.uid, prof.name)) }
-    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = room.s(18.dp))) {
         // 整行点进「我的主页」，改资料在主页里
         Row(Modifier.fillMaxWidth().press(onClick = openMe), verticalAlignment = Alignment.CenterVertically) {
             ProfileFace(prof.avatar.ifEmpty { null } ?: u?.avatar)
