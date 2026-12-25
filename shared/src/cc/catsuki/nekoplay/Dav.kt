@@ -27,8 +27,8 @@ object DavMusic {
 
     /** https://host:port（不含路径） */
     private val origin get() = Regex("^(https?://[^/]+)").find(url)?.groupValues?.get(1) ?: ""
-    /** 配置里的起始路径（已编码） */
-    val root get() = url.removePrefix(origin).ifEmpty { "/" }.let { if (it.endsWith("/")) it else "$it/" }
+    /** 配置里的起始路径（已编码）：填的是中文或带空格时换成百分号写法，和服务器给的路径一个样子 */
+    val root get() = encPath(url.removePrefix(origin)).ifEmpty { "/" }.let { if (it.endsWith("/")) it else "$it/" }
 
     class Entry(val name: String, val path: String, val dir: Boolean, val size: Long)
 
@@ -49,13 +49,14 @@ object DavMusic {
             if (!r.isSuccessful) throw SourceError("WebDAV 出错：HTTP ${r.code}", ErrCode.NETWORK)
             r.body?.string() ?: ""
         }
-        val self = path.trimEnd('/')
+        // 这个文件夹自己也在返回里，不列出来。各家服务器的编码写法、大小写不一样，解码后再比
+        val self = dec(path.trimEnd('/'))
         Regex("<(?:[A-Za-z0-9]+:)?response[\\s>].*?</(?:[A-Za-z0-9]+:)?response>", RegexOption.DOT_MATCHES_ALL).findAll(text).mapNotNull { m ->
             val r = m.value
             var href = Regex("<(?:[A-Za-z0-9]+:)?href>(.*?)</", RegexOption.DOT_MATCHES_ALL).find(r)?.groupValues?.get(1)?.trim() ?: return@mapNotNull null
             href = href.replace("&amp;", "&")
             if (href.startsWith("http")) href = href.removePrefix(Regex("^https?://[^/]+").find(href)?.value ?: "")
-            if (href.trimEnd('/') == self) return@mapNotNull null
+            if (dec(href.trimEnd('/')).equals(self, ignoreCase = true)) return@mapNotNull null
             val dir = Regex("<(?:[A-Za-z0-9]+:)?collection\\s*/?>").containsMatchIn(r)
             val name = dec(href.trimEnd('/').substringAfterLast('/'))
             val size = Regex("<(?:[A-Za-z0-9]+:)?getcontentlength>(\\d+)<").find(r)?.groupValues?.get(1)?.toLongOrNull() ?: 0
@@ -93,5 +94,19 @@ object DavMusic {
         }
         return out.toByteArray().decodeToString()
     }
-    private fun enc(s: String) = buildString { s.encodeToByteArray().forEach { b -> val ch = b.toInt() and 0xff; if ((ch.toChar().isLetterOrDigit() && ch < 128) || ch.toChar() in "-._~") append(ch.toChar()) else append('%').append("0123456789ABCDEF"[ch shr 4]).append("0123456789ABCDEF"[ch and 15]) } }
+    private fun enc(s: String) = buildString { s.encodeToByteArray().forEach { b -> val ch = (b.toInt() and 0xff).toChar(); if ((ch.isLetterOrDigit() && ch.code < 128) || ch in "-._~") append(ch) else append(pct(ch.code)) } }
+    private fun pct(v: Int) = "%" + "0123456789ABCDEF"[v shr 4] + "0123456789ABCDEF"[v and 15]
+
+    /** 路径里的中文、空格等换成百分号写法；已经是 %XX 的原样留着，不会编两遍 */
+    internal fun encPath(s: String): String {
+        val b = s.encodeToByteArray()
+        fun hex(i: Int) = i < b.size && b[i].toInt().toChar().let { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        return buildString {
+            b.forEachIndexed { i, v ->
+                val ch = (v.toInt() and 0xff).toChar()
+                val ok = if (ch == '%') hex(i + 1) && hex(i + 2) else ch in '!'..'~' && ch !in "\"<>^`{|}"
+                if (ok) append(ch) else append(pct(ch.code))
+            }
+        }
+    }
 }

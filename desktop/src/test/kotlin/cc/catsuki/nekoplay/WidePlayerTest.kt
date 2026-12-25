@@ -24,6 +24,7 @@ import kotlin.test.assertTrue
 /** 宽屏播放页的五种样式：各种窗口大小都放得下；歌名、队列、评论、歌词点得动，盖在一起时一层一层退 */
 class WidePlayerTest {
     private val keepState = Engine.state.value
+    private val keepLiked = Store.likedIds.value
     private var keepLang = I18n.AUTO
     private val songs = listOf("雨天专属" to "猫月乐队", "晚风经过天台" to "林间", "Lament Rain" to "Ashrount").mapIndexed { i, (n, a) -> Track("wide$i", n, a, "雨后", 180_000, null) }
 
@@ -39,6 +40,7 @@ class WidePlayerTest {
     @AfterTest fun tearDown() {
         Screen.wide = false; PlayerLayout.setStyle(0); SpPanel.dismiss(); YtmPanel.open = false
         Engine.state.value = keepState; I18n.set(keepLang)
+        Store.likedIds.value = keepLiked; Downloads.active.value = emptyMap(); Downloads.downloadedIds.value = emptySet(); Sleep.cancel()
     }
 
     /** 和真窗口一样，界面协程都回到同一条线程上跑 */
@@ -103,13 +105,49 @@ class WidePlayerTest {
             player(style, w, h) {
                 val name = PlayerLayout.STYLES[style]; shot("$style-${w}x$h")
                 // 控制键在哪一块：沉浸在封面右边，其余在左边
-                val area = if (style == 1) wideCoverSide(w.dp, (h - 60).dp, UiPref.coverPct).value.toInt() + 8 until w - 8 else 8 until minOf(w / 2 - 8, 460)
-                val flat = 6 // 这几条像素里不能有东西；底色是渐变，所以只比同一行里的颜色
-                pixels { b ->
-                    for (y in h - flat until h) assertTrue(uniform(b, y, area), "$name $w×$h：第 $y 行有东西贴着窗口底边，控制键被切掉了")
-                    // 大窗口里封面有上限、整块居中，离底边远；矮窗口才拿这一条确认真的画到了
-                    if (h < 800) assertTrue((h - 110 until h - flat).any { !uniform(b, it, area) }, "$name $w×$h：底下没画出控制键")
+                controlsWhole("$name $w×$h", w, h, if (style == 1) wideCoverSide(w.dp, (h - 60).dp, UiPref.coverPct).value.toInt() + 8 until w - 8 else 8 until minOf(w / 2 - 8, 460))
+            }
+        }
+    }
+
+    private fun Ui.controlsWhole(tag: String, w: Int, h: Int, area: IntRange = 8 until minOf(w / 2 - 8, 460)) = pixels { b ->
+        val flat = 6 // 这几条像素里不能有东西；底色是渐变，所以只比同一行里的颜色
+        for (y in h - flat until h) assertTrue(uniform(b, y, area), "$tag：第 $y 行有东西贴着窗口底边，控制键被切掉了")
+        // 大窗口里封面有上限、整块居中，离底边远；矮窗口才拿这一条确认真的画到了
+        if (h < 800) assertTrue((h - 110 until h - flat).any { !uniform(b, it, area) }, "$tag：底下没画出控制键")
+    }
+
+    /** YT Music 的胶囊按钮排几行要看语言和有几个：点过喜欢、开着心动模式，播放键也完整露着 */
+    @Test fun ytmChipsLeaveRoomForTheControls() {
+        Store.likedIds.value = setOf(songs[0].id); Downloads.downloadedIds.value = setOf(songs[0].id)
+        Engine.state.value = PlayState(queue = songs, index = 0, mode = Mode.HEARTBEAT)
+        for (lang in listOf(I18n.ZH_CN, I18n.EN, I18n.JA)) for ((w, h) in listOf(1280 to 740, 1000 to 640, 932 to 490)) {
+            I18n.set(lang)
+            player(3, w, h) { shot("chips-$lang-${w}x$h"); controlsWhole("YT Music $lang $w×$h", w, h) }
+        }
+    }
+
+    /** YT Music：点喜欢、下载、开定时，按钮上的字会变长变短，版面一点不动，只有那一个按钮变样 */
+    @Test fun ytmChipsNeverShiftTheLayout() {
+        val id = songs[0].id
+        for (lang in listOf(I18n.ZH_CN, I18n.EN, I18n.JA)) {
+            I18n.set(lang)
+            Store.likedIds.value = emptySet(); Downloads.active.value = emptyMap(); Downloads.downloadedIds.value = emptySet(); Sleep.cancel()
+            player(3, 1000, 640) {
+                var last = pixels { it.readPixels()!! }
+                fun onlyOneChip(what: String, change: () -> Unit) {
+                    change(); run(400)
+                    val now = pixels { it.readPixels()!! }
+                    val moved = now.indices.filter { now[it] != last[it] }.map { it / 4 }
+                    assertTrue(moved.isNotEmpty(), "$lang $what：按钮没变样")
+                    val w = moved.maxOf { it % 1000 } - moved.minOf { it % 1000 } + 1; val h = moved.max() / 1000 - moved.min() / 1000 + 1
+                    assertTrue(w <= 180 && h <= 36, "$lang $what：动了 $w×$h 这么大一块，不止一个按钮")
+                    last = now
                 }
+                onlyOneChip("喜欢") { Store.likedIds.value = setOf(id) }
+                onlyOneChip("下载中") { Downloads.active.value = mapOf(id to .37f) }
+                onlyOneChip("下载完") { Downloads.downloadedIds.value = setOf(id); Downloads.active.value = emptyMap() }
+                onlyOneChip("定时") { Sleep.startAfterSong() }
             }
         }
     }

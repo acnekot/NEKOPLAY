@@ -203,4 +203,25 @@ class CoverPlayerTest {
             assertTrue(seen != Color(0xFF2F4A1E), "关掉播放页回到原色")
         } finally { scene.close(); PlayerLayout.useCover(keep); CoverTint.bg = null }
     }
+
+    /** 顶栏里有搜索按钮和头像：开合播放页只换颜色，不能整条重建 */
+    @Test fun topBarIsNotRebuiltByTheTint() {
+        TestEnv.init(); Screen.wide = false
+        val keep = PlayerLayout.style
+        PlayerLayout.setStyle(1); CoverTint.bg = Color(0xFF2F4A1E)
+        val nav = Nav()
+        var made = 0
+        var ink = Color.Unspecified; var bg = Color.Unspecified
+        val scene = ImageComposeScene(400, 80, Density(1f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) { CoverBarTint { remember { made++ }; ink = c.k; bg = it } }
+        }
+        var ms = 0L
+        fun play() = repeat(12) { scene.render(ms * 1_000_000).close(); ms += 50 }
+        try {
+            play(); assertEquals(Dark.k, ink); val plain = bg
+            nav.player = true; play(); assertEquals(Color.White, ink); assertEquals(Color(0xFF2F4A1E), bg)
+            nav.player = false; play(); assertEquals(Dark.k, ink); assertEquals(plain, bg)
+            assertEquals(1, made)
+        } finally { scene.close(); PlayerLayout.setStyle(keep); CoverTint.bg = null }
+    }
 }

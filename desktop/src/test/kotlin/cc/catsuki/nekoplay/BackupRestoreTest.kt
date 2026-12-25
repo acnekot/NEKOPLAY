@@ -14,10 +14,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import cc.catsuki.nekoplay.ui.settings.BackupPage
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.QueueDispatcher
+import okhttp3.mockwebserver.RecordedRequest
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -28,7 +32,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** 从网盘恢复：先下载、再确认、点了才动本机（恢复没有撤销） */
+/** 从网盘恢复：先下载、再确认、点了才动本机（恢复没有撤销）；上传和写入不跟着页面走，离开也做完 */
 @OptIn(ExperimentalTestApi::class)
 class BackupRestoreTest {
     private val server = MockWebServer()
@@ -120,5 +124,36 @@ class BackupRestoreTest {
         Thread.sleep(900); waitForIdle()
         assertNull(nav.sheet); assertNull(nav.toast)
         assertEquals("本机", ui.getString("_restore", null))
+    }
+
+    /** 上传到一半离开：照样传完、提示结果，不误报失败；没传完就回来，看得到还在处理，也不会又传一次 */
+    @Test fun leavingWhileUploadingStillFinishes() = runDesktopComposeUiTest(412, 892) {
+        val nav = Nav()
+        var open by mutableStateOf(true)
+        setContent { CompositionLocalProvider(LocalPal provides Light, LocalNav provides nav) { Box(Modifier.fillMaxSize().background(Light.page)) { if (open) BackupPage() } } }
+        val reply = CountDownLatch(1)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse { reply.await(10, TimeUnit.SECONDS); return MockResponse().setResponseCode(201) }
+        }
+        Backup.last = 0
+        onNodeWithText("备份到网盘").performClick()
+        assertEquals("PUT", assertNotNull(server.takeRequest(5, TimeUnit.SECONDS)).method)
+        open = false; waitForIdle()
+        assertNull(nav.toast, "还没传完，先别说成败")
+        open = true; waitForIdle()
+        onNodeWithText("处理中…").performClick()
+        reply.countDown()
+        waitUntil(timeoutMillis = 5_000) { nav.toast != null }
+        assertEquals("已备份", nav.toast)
+        assertTrue(Backup.last > 0, "记下了备份时间")
+        onNodeWithText("备份到网盘").assertExists()
+        assertEquals(1, server.requestCount)
+
+        // 真的失败了也要说，哪怕人已经离开
+        server.dispatcher = QueueDispatcher().apply { enqueueResponse(MockResponse().setResponseCode(507)) }
+        nav.toast = null
+        onNodeWithText("备份到网盘").performClick(); open = false; waitForIdle()
+        waitUntil(timeoutMillis = 5_000) { nav.toast != null }
+        assertEquals("备份失败：HTTP 507", nav.toast)
     }
 }

@@ -46,26 +46,32 @@ import org.json.JSONObject
 /** 恢复和导入都是整份盖掉本机设置，没有撤销，确认框里先说清楚 */
 private fun overwriteNote(root: JSONObject) = if (Backup.hasLogin(root)) "会覆盖本机现在的设置，包括里面带的账号登录凭证" else "会覆盖本机现在的设置"
 
-/** 把整份配置写进本机。不跟着页面走：点了确认就离开这一页也要写完，停在一半会留下新旧混着的设置 */
-private fun applyConfig(root: JSONObject, done: (Throwable?) -> Unit) {
-    Store.run { done(runCatching { Backup.apply(root); Boot.reloadPrefs() }.exceptionOrNull()) }
+/** 不跟着页面走的活：离开这一页也做完，最后照样提示结果。跟着页面走的话，一离开就算失败，其实网盘可能已经收到了 */
+private fun keepGoing(job: suspend () -> Unit, done: (Throwable?) -> Unit) {
+    Backup.busy = true
+    Store.run {
+        val e = runCatching { job() }.exceptionOrNull()
+        Backup.busy = false
+        done(e)
+    }
 }
+
+/** 把整份配置写进本机。点了确认就离开这一页也要写完，停在一半会留下新旧混着的设置 */
+private fun applyConfig(root: JSONObject, done: (Throwable?) -> Unit) = keepGoing({ Backup.apply(root); Boot.reloadPrefs() }, done)
 
 @Composable fun BackupPage() {
     val nav = LocalNav.current
     val p = c
     val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
+    // 下载只跟这一页走：还没下完就离开，当作不恢复了
+    var fetching by remember { mutableStateOf(false) }
+    fun busy() = Backup.busy || fetching
     // 备份已经下载好，写上是哪天的，点了才动本机
     fun confirmRestore(root: JSONObject) {
         val at = java.text.SimpleDateFormat("MM-dd HH:mm").format(java.util.Date(root.optLong("at")))
         nav.sheet = SheetSpec(tr("恢复 %s 的备份？").replace("%s", at), overwriteNote(root), listOf(SheetItem("恢复并覆盖", danger = true) {
-            if (busy) return@SheetItem
-            busy = true
-            applyConfig(root) { e ->
-                nav.toast = if (e == null) "已恢复（备份于 $at），部分设置重启后生效" else "恢复失败：${e.message}"
-                busy = false
-            }
+            if (Backup.busy) { nav.toast = "处理中…"; return@SheetItem }
+            applyConfig(root) { e -> nav.toast = if (e == null) "已恢复（备份于 $at），部分设置重启后生效" else "恢复失败：${e.message}" }
         }))
     }
     @Composable fun Field(label: String, v: String, hint: String, secret: Boolean = false, set: (String) -> Unit) {
@@ -103,18 +109,19 @@ private fun applyConfig(root: JSONObject, done: (Throwable?) -> Unit) {
                 SwitchRow("包含账号登录", "恢复后免重新登录；若未设置加密口令，凭证将以明文存放在网盘", Backup.withLogin) { Backup.withLogin = it; Backup.save() }
                 Spacer(Modifier.height(14.dp))
                 ActionRow {
-                    PrimaryBar(if (busy) "处理中…" else "备份到网盘", NIcons.cloud, Modifier.weight(1f)) {
-                        if (busy) return@PrimaryBar; busy = true
-                        scope.launch { runCatching { Backup.upload() }.onSuccess { nav.toast = if (Backup.cryptPass.isNotBlank()) "已加密备份" else "已备份" }.onFailure { nav.toast = "备份失败：${it.message}" }; busy = false }
+                    PrimaryBar(if (busy()) "处理中…" else "备份到网盘", NIcons.cloud, Modifier.weight(1f)) {
+                        if (busy()) return@PrimaryBar
+                        val sealed = Backup.cryptPass.isNotBlank()
+                        keepGoing({ Backup.upload() }) { e -> nav.toast = if (e != null) "备份失败：${e.message}" else if (sealed) "已加密备份" else "已备份" }
                     }
                     Spacer(Modifier.width(10.dp))
                     OutlineBtn("从网盘恢复") {
-                        if (busy) return@OutlineBtn; busy = true
+                        if (busy()) return@OutlineBtn; fetching = true
                         scope.launch {
                             // 还在下载就离开了这一页：当作不恢复了，不报失败
                             runCatching { Backup.download() }.onSuccess { confirmRestore(it) }
                                 .onFailure { if (it !is CancellationException) nav.toast = "恢复失败：${it.message}" }
-                            busy = false
+                            fetching = false
                         }
                     }
                 }
@@ -137,6 +144,7 @@ private fun applyConfig(root: JSONObject, done: (Throwable?) -> Unit) {
     fun confirmApply(root: JSONObject) {
         val items = listOf(
             SheetItem("导入并覆盖", danger = true) {
+                if (Backup.busy) { nav.toast = "处理中…"; return@SheetItem }
                 applyConfig(root) { e -> nav.toast = if (e == null) "已导入，部分设置和登录重启后生效" else "导入失败：${e.message}" }
             },
         )
