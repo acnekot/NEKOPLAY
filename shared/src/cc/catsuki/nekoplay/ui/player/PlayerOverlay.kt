@@ -163,9 +163,9 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         val spScroll = if (spOn && t != null) rememberScrollState() else null
         // 封面页往上划打开评论区（设置里可关）；歌词页不响应，歌词要上下滚动；YT Music 样式上划是拉开播放队列
         val swipeCm = UiPref.swipeComments && !wideP && !nav.lyrics && !ytmOn && !spOn
-        val openCm: () -> Unit = { Now.state.value.current?.let { nav.comments = it } }
+        val openCm: () -> Unit = { if (nav.player) Now.state.value.current?.let { nav.comments = it } }
         // 播放页整块吃掉点击：启用源点插件时直接从点击的播放条/封面位置撑开并原路缩回；下拉联动微缩与速度甩关
-        Box(Modifier.fillMaxSize().lyricChromePoke(chrome).onSizeChanged { motion.height = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
+        Box(Modifier.fillMaxSize().playerExitGhost(nav, motion).lyricChromePoke(chrome).onSizeChanged { motion.height = it.height.toFloat().coerceAtLeast(1f) }.drawBehind {
             val dv = if (zoom && !sheet) motion.dragPx else 0f
             if (dv > 0.5f) {
                 val remain = (1f - dv / (size.height * 0.7f)).coerceIn(0f, 1f)
@@ -188,7 +188,10 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
             if (!PlayerLayout.tinted) BgLayer()
             val artwork = if (zoom) t?.cover?.let { remember(it) { PlayerArtwork(it) } } else null
-            CompositionLocalProvider(LocalPlayerArtwork provides artwork, LocalPlayerLyrics provides lyrics, LocalLyricChrome provides chrome) {
+            val aside = remember(motion) { { motion.aside.toFloat() } }
+            CompositionLocalProvider(
+                LocalPlayerArtwork provides artwork, LocalPlayerLyrics provides lyrics, LocalLyricChrome provides chrome, LocalPlayerAside provides aside,
+            ) {
             // 矮屏时顶栏收起了、宽屏时播放页盖住整屏，播放页自己躲开状态栏
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
