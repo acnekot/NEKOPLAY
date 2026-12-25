@@ -34,13 +34,13 @@ import androidx.compose.ui.unit.dp
 // 左边是封面、歌名和控制键，右边是手机上要切过去才看得到的歌词、评论、队列。
 // 五种样式和手机是同一个设置、同一套零件：经典和唱片在这个文件，封面沉浸 / YT Music / Spotify 在 WideStyles.kt。
 
-@Composable internal fun WidePlayerBody(t: Track, st: PlayState, showTr: Boolean, toggleTr: () -> Unit) {
+@Composable internal fun WidePlayerBody(t: Track, st: PlayState, showTr: Boolean, style: Int = PlayerLayout.style, toggleTr: () -> Unit) {
     val x = BtnCtx(t, st, showTr, toggleTr)
-    when {
-        PlayerLayout.cover -> WideCoverBody(t, st, x)
-        PlayerLayout.ytm -> WideYtmBody(t, st, x)
-        PlayerLayout.spotify -> WideSpBody(t, st, x)
-        else -> WideClassicBody(t, st, x)
+    when (style) {
+        1 -> WideCoverBody(t, st, x)
+        3 -> WideYtmBody(t, st, x)
+        4 -> WideSpBody(t, st, x)
+        else -> WideClassicBody(t, st, x, disc = style == 2)
     }
 }
 
@@ -64,11 +64,10 @@ internal fun Nav.wideLyrics(): Boolean = when {
 }
 
 /** 经典和唱片：版面一样，唱片把封面换成转动的黑胶，模式和队列固定在播放键两边 */
-@Composable private fun WideClassicBody(t: Track, st: PlayState, bx: BtnCtx) {
+@Composable private fun WideClassicBody(t: Track, st: PlayState, bx: BtnCtx, disc: Boolean) {
     val copy = rememberCopy()
     val nav = LocalNav.current
     val p = c
-    val disc = PlayerLayout.disc
     val discAngle = if (disc) rememberDiscAngle(st.playing) else null
     // 封面仍作为歌词定位基准，裁剪边界可独立向上扩展。
     var coverY by remember { mutableFloatStateOf(-1f) }

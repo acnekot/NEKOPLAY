@@ -132,6 +132,7 @@ enum class Hov { DIM, ROW, FILL, OFF }
     hover: Hov = Hov.DIM,
     onClick: () -> Unit,
 ): Modifier {
+    if (LocalStill.current != null) return this // 样式预览里的按钮只是画出来看的
     val src = interactionSource ?: remember { MutableInteractionSource() }
     val h = LocalHapticFeedback.current
     val trackOrigin = MotionEffects.originActive
@@ -395,7 +396,9 @@ internal val LocalPlayerArtwork = compositionLocalOf<PlayerArtwork?> { null }
     val coverMod = if (sk != null) Modifier.skinSurface(null, if (border) sk.coverBorder ?: sk.defaultBorder else null, shape, c, fallbackBg = c.ph)
         else Modifier.background(c.ph).then(if (border) Modifier.nb(1.dp, c.k) else Modifier)
     Box(modifier.size(size).then(coverMod), contentAlignment = Alignment.Center) {
-        if (url == null) T(title.take(1).uppercase().ifEmpty { "♪" }, size.value * .42f, c.s, 800)
+        val blank = if (url == null) LocalStill.current?.art else null
+        if (blank != null) Image(blank, null, Modifier.matchParentSize())
+        else if (url == null) T(title.take(1).uppercase().ifEmpty { "♪" }, size.value * .42f, c.s, 800)
         else if (painter != null) Image(painter, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         else {
             val req = rememberCoverRequest(url, decodeSize, useThumbnail)

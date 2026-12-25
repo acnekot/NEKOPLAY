@@ -361,15 +361,17 @@ object LyricPref {
     /** 译文实际用的字号：没单独设时用各歌词样式原来的 [auto] */
     fun trSp(auto: Float): Float = if (trSize > 0) trSize.toFloat() else auto
 
+    /** 选一种样式时一起换掉的几项 */
+    class Preset(val align: Int, val gap: Int, val scrollMs: Int, val staggerMs: Int, val scale: Float, val idleMs: Int)
+    val PRESETS = listOf(
+        Preset(0, 26, 520, 35, 1.08f, 3000), Preset(0, 28, 580, 0, 1.06f, 1000),
+        Preset(1, 22, 460, 0, 1.08f, 2000), Preset(0, 30, 540, 50, 1.04f, 2600),
+    )
+
     private val k get() = Plat.prefs("ui")
     fun applyPreset(idx: Int) {
         style = idx.coerceIn(0, STYLES.lastIndex); customName = ""
-        when (style) {
-            1 -> { align = 0; gap = 28; scrollMs = 580; staggerMs = 0; activeScale = 1.06f; idleBackMs = 1000 }
-            2 -> { align = 1; gap = 22; scrollMs = 460; staggerMs = 0; activeScale = 1.08f; idleBackMs = 2000 }
-            3 -> { align = 0; gap = 30; scrollMs = 540; staggerMs = 50; activeScale = 1.04f; idleBackMs = 2600 }
-            else -> { align = 0; gap = 26; scrollMs = 520; staggerMs = 35; activeScale = 1.08f; idleBackMs = 3000 }
-        }
+        PRESETS[style].let { align = it.align; gap = it.gap; scrollMs = it.scrollMs; staggerMs = it.staggerMs; activeScale = it.scale; idleBackMs = it.idleMs }
         save()
     }
     fun changeAnchor(v: Int) { anchor = v.coerceIn(0, 3); save() }

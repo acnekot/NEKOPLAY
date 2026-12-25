@@ -22,6 +22,7 @@ internal object I18nPlayerDict {
         "始终使用手机布局" to "Always use phone layout",
         "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局" to "Center the phone interface. Turn off to switch layouts automatically based on window width.",
         "唱片" to "Vinyl", "播放控件样式" to "Playback controls", "跟随播放页" to "Match player", "播放页按钮" to "Player buttons",
+        "看大图" to "View larger", "使用" to "Use",
         "迷你播放条和底栏" to "Mini player and tab bar",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to
             "NEKOPLAY: three-button mini player, filled tab bar. Vinyl: one-line title, spinning record, ring progress button, tinted tab",
@@ -93,6 +94,7 @@ internal object I18nPlayerDict {
         "始终使用手机布局" to "常にスマホレイアウトを使用",
         "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局" to "スマホ画面を中央に表示します。オフにするとウィンドウ幅に応じて自動で切り替わります。",
         "唱片" to "レコード", "播放控件样式" to "再生ボタンのスタイル", "跟随播放页" to "再生画面に合わせる", "播放页按钮" to "再生画面のボタン",
+        "看大图" to "大きく表示", "使用" to "使う",
         "迷你播放条和底栏" to "ミニプレーヤーとタブバー",
         "NEKOPLAY：三键播放条、色块底栏；唱片：一行歌名、转动的小唱片、圆环进度播放键，底栏只给选中项上色" to
             "NEKOPLAY：3 ボタンのミニプレーヤーと塗りつぶしタブ。レコード：1 行の曲名、回転するレコード、リング状の再生ボタン、選択中だけ色付け",

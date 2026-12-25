@@ -133,7 +133,7 @@ internal val CHIP_GAP = 8.dp
 
 /** 进度条下面：左边当前时间，右边总时长，都是灰字 */
 @Composable internal fun YtmTime(durMs: Long, scrub: Float?) {
-    val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)
+    val sec = playSec(durMs)
     val known by Now.posKnown.collectAsState()
     Row(Modifier.fillMaxWidth()) {
         T(posText(if (scrub != null) (scrub * durMs).toLong() else sec * 1000L, known || scrub != null), 12, c.s, mono = true, modifier = Modifier.weight(1f))

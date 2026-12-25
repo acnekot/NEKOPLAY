@@ -224,7 +224,7 @@ private val CTRL_MAX = 680.dp
     val lines by rememberLyricLines(t.id)
     val sung = remember(lines) { spSungLines(lines) }
     val index = rememberLyricIndex(sung, LyricOffset.of(t.id))
-    DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
+    if (LocalStill.current == null) DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
     BoxWithConstraints(Modifier.fillMaxSize().background(sp.base).drawBehind { drawRect(spGradient(p.page, sp.base)) }) {
         val halfW = maxWidth / 2
         val at = spLeft(halfW, maxHeight, UiPref.coverPct)
