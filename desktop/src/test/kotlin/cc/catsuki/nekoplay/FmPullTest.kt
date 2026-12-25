@@ -1,17 +1,13 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
-import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Bitmap
 import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -34,20 +30,13 @@ class FmPullTest {
 
     @AfterTest fun tearDown() { Screen.wide = false; Look.style = keepLook; Engine.state.value = keep }
 
-    /** 和真窗口一样，界面协程都回到画面这条线程上跑 */
-    private class UiThread : CoroutineDispatcher() {
-        private val tasks = ConcurrentLinkedQueue<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
-        fun drain() { while (true) (tasks.poll() ?: return).run() }
-    }
-
-    private class Ui(val scene: ImageComposeScene, val nav: Nav, val thread: UiThread, val mouse: Boolean) {
+    private class Ui(val scene: UiScene, val nav: Nav, val mouse: Boolean) {
         var now = 0L
         /** 往后走 [ms] 毫秒画面时间，两帧并一帧画 */
-        fun run(ms: Long) { val end = now + ms; while (now < end) { thread.drain(); scene.render(now * 1_000_000); now += 32 } }
+        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now); now += 32 } }
         fun send(type: PointerEventType, at: Offset) {
-            if (mouse) scene.sendPointerEvent(type, at, timeMillis = now, type = PointerType.Mouse, buttons = PointerButtons(isPrimaryPressed = type != PointerEventType.Release), button = if (type == PointerEventType.Move) null else PointerButton.Primary)
-            else scene.sendPointerEvent(type, at, timeMillis = now, type = PointerType.Touch)
+            if (mouse) scene.send(type, at, now, PointerType.Mouse, buttons = PointerButtons(isPrimaryPressed = type != PointerEventType.Release), button = if (type == PointerEventType.Move) null else PointerButton.Primary)
+            else scene.send(type, at, now, PointerType.Touch)
             run(32)
         }
         /** 按下、分几步拖到 [to]，停一下（松手按距离算，不算甩）；不松手 */
@@ -57,21 +46,20 @@ class FmPullTest {
             run(160)
         }
         fun drop(at: Offset) { send(PointerEventType.Release, at); run(600) }
-        fun row(y: Int): List<Int> = scene.render(now * 1_000_000).use { img -> Bitmap.makeFromImage(img).use { b -> (0 until b.width).map { b.getColor(it, y) } } }
-        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> File(d).mkdirs(); File(d, "fm-pull-$name.png").writeBytes(scene.render(now * 1_000_000).encodeToData()!!.bytes) } }
+        fun row(y: Int): List<Int> = scene.render(now).use { img -> Bitmap.makeFromImage(img).use { b -> (0 until b.width).map { b.getColor(it, y) } } }
+        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> File(d).mkdirs(); File(d, "fm-pull-$name.png").writeBytes(scene.render(now).encodeToData()!!.bytes) } }
     }
 
     private fun app(w: Int, h: Int, mouse: Boolean, body: Ui.() -> Unit) {
         val lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
-        val thread = UiThread()
-        val scene = ImageComposeScene(w, h, Density(1f), thread) { NekoTheme { Root() } }
+        val scene = UiScene(w, h, Density(1f)) { NekoTheme { Root() } }
         try {
-            thread.drain(); scene.render(0); thread.drain()
+            scene.render(0); scene.drain()
             if (Onboard.showing) Onboard.finish()
             val nav = assertNotNull(Keys.nav)
             nav.stack.clear(); nav.tab = 0
-            Ui(scene, nav, thread, mouse).apply { now = 16; run(600); body() }
+            Ui(scene, nav, mouse).apply { now = 16; run(600); body() }
         } finally { scene.close(); I18n.set(lang) }
     }
 

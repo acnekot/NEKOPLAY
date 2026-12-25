@@ -1,11 +1,9 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -15,7 +13,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.jetbrains.skia.Bitmap
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -165,19 +162,12 @@ class NavBackTest {
 
     // ---------- 整个界面 ----------
 
-    /** 和真窗口一样，界面协程都回到同一条线程上跑。默认的 Unconfined 会让网络线程直接改界面状态，和绘制抢 */
-    private class UiThread : CoroutineDispatcher() {
-        private val tasks = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
-        fun drain() { while (true) (tasks.poll() ?: return).run() }
-    }
-
-    private inner class Ui(val scene: ImageComposeScene, val nav: Nav, val thread: UiThread) {
+    private inner class Ui(val scene: UiScene, val nav: Nav) {
         var now = 0L
         /** 往后走 [ms] 毫秒画面时间，两帧并一帧画 */
-        fun run(ms: Long) { val end = now + ms; while (now < end) { thread.drain(); scene.render(now * 1_000_000); now += 32 } }
+        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now); now += 32 } }
         fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 8_000; while (!ok()) { check(System.currentTimeMillis() < end) { "等不到：$what" }; run(48); Thread.sleep(8) } }
-        fun send(type: PointerEventType, at: Offset) { scene.sendPointerEvent(type, at, timeMillis = now, type = PointerType.Touch); run(16) }
+        fun send(type: PointerEventType, at: Offset) { scene.send(type, at, now, PointerType.Touch); run(16) }
         fun tap(x: Float, y: Float) { send(PointerEventType.Press, Offset(x, y)); run(48); send(PointerEventType.Release, Offset(x, y)); run(500) }
         /** 长按按真实时间计时，不看画面时间 */
         fun hold(x: Float, y: Float) { val t = System.currentTimeMillis(); send(PointerEventType.Press, Offset(x, y)); until("长按") { System.currentTimeMillis() - t > 700 }; send(PointerEventType.Release, Offset(x, y)); run(300) }
@@ -187,18 +177,18 @@ class NavBackTest {
             run(120) // 停一下再松手，按距离判定，不算甩
             send(PointerEventType.Release, to); run(700)
         }
-        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "back-$name.png").writeBytes(scene.render(now * 1_000_000).encodeToData()!!.bytes) } }
+        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "back-$name.png").writeBytes(scene.render(now).encodeToData()!!.bytes) } }
         /** 按一次 Esc（桌面和 iOS 用同一套返回栈，安卓的系统返回键走同一个 Nav.back） */
         fun esc(): Boolean = DesktopPlat.back().also { run(700) }
     }
 
     /** 这一块里有没有画出东西（底色之外的像素） */
-    private fun Ui.inked(x: IntRange, y: IntRange): Boolean = scene.render(now * 1_000_000).use { img ->
+    private fun Ui.inked(x: IntRange, y: IntRange): Boolean = scene.render(now).use { img ->
         Bitmap.makeFromImage(img).use { b -> val bg = b.getColor(x.first, y.first); y.any { yy -> x.any { b.getColor(it, yy) != bg } } }
     }
 
     /** 应用顶栏（56dp）下面那条 48dp 返回栏还在不在：看它下沿的细线，一整行同色并且和上面不同 */
-    private fun Ui.pageBarShown(): Boolean = scene.render(now * 1_000_000).use { img ->
+    private fun Ui.pageBarShown(): Boolean = scene.render(now).use { img ->
         Bitmap.makeFromImage(img).use { b -> (96..106).any { y -> val c = b.getColor(8, y); c != b.getColor(8, y - 2) && (8 until 404).all { b.getColor(it, y) == c } } }
     }
 
@@ -206,14 +196,13 @@ class NavBackTest {
         val w = if (wide) 1280 else 412; val h = if (wide) 800 else 892
         val lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
-        val thread = UiThread()
-        val scene = ImageComposeScene(w, h, Density(1f), thread) { NekoTheme { Root(); FolderPickHost() } }
+        val scene = UiScene(w, h, Density(1f)) { NekoTheme { Root(); FolderPickHost() } }
         try {
-            thread.drain(); scene.render(0); thread.drain()
+            scene.render(0); scene.drain()
             if (Onboard.showing) Onboard.finish()
             val nav = assertNotNull(Keys.nav)
             nav.stack.clear(); nav.tab = 0
-            Ui(scene, nav, thread).apply { now = 16; run(600); body() }
+            Ui(scene, nav).apply { now = 16; run(600); body() }
         } finally { scene.close(); I18n.set(lang) }
     }
 
