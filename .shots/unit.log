@@ -1,0 +1,13 @@
+ShareCardTest > settingsKeepsWhatTheMenuHad() FAILED
+    java.lang.AssertionError: Failed to inject mouse input.
+        at cc.catsuki.nekoplay.ShareCardTest$settingsKeepsWhatTheMenuHad$2.invokeSuspend(ShareCardTest.kt:181)
+        at cc.catsuki.nekoplay.ShareCardTest$settingsKeepsWhatTheMenuHad$2.invoke(ShareCardTest.kt)
+        at cc.catsuki.nekoplay.ShareCardTest$settingsKeepsWhatTheMenuHad$2.invoke(ShareCardTest.kt)
+        java.lang.AssertionError: Failed to inject mouse input.
+            at cc.catsuki.nekoplay.ShareCardTest$settingsKeepsWhatTheMenuHad$2.invokeSuspend(ShareCardTest.kt:181)
+            at cc.catsuki.nekoplay.ShareCardTest$settingsKeepsWhatTheMenuHad$2.invoke(ShareCardTest.kt)
+            at cc.catsuki.nekoplay.ShareCardTest$settingsKeepsWhatTheMenuHad$2.invoke(ShareCardTest.kt)
+            at cc.catsuki.nekoplay.ShareCardTest.settingsKeepsWhatTheMenuHad(ShareCardTest.kt:178)
+51 tests completed, 1 failed
+> Task :test FAILED
+BUILD FAILED in 3m 46s
