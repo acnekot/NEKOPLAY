@@ -22,7 +22,7 @@ class CoverShotsTmpTest {
 
     @Test fun shots() {
         if (dir == null) return
-        TestEnv.init(); CrashLog.markSeen(); PlayerBus.openSeq.value = 0; updAutoCheckOnOpen = false; Boot.initFast()
+        TestEnv.init(); CrashLog.markSeen(); PlayerBus.openSeq.value = 0; updAutoCheckOnOpen = false; Boot.initFast(); Updater.setAuto(false)
         val covers = (0..3).map { File(System.getenv("SHOT_COVERS"), "c$it.png").readBytes() }
         val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex ->
