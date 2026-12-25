@@ -133,7 +133,7 @@ private val ZERO: () -> Float = { 0f }
 @Composable private fun StillTopBar(x: BtnCtx, cover: Boolean) = Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (cover) CoverTopTitle(coverTitle(x.st), ZERO) else TopTitle("NOW PLAYING", true, ZERO) }
-    PlayerLayout.keys(false, "top").forEach { if (it == "tr") Spacer(Modifier.width(44.dp)) else PBtn(it, x) }
+    TopBtns(x, lt = ZERO)
 }
 
 /** 经典 / 唱片的封面、歌名和控制区，摆法和 PlayerOverlay 用同一套算式 */

@@ -68,6 +68,12 @@ class StylePreviewTest {
         assertEquals(Page.StyleZoom(0), nav.stack.last())
     }
 
+    @Test fun longPressOnTheTopKeyZoomsToo() = page(Page.StylePick("player")) {
+        tap(165f, 31f, holdMs = 900) // 「经典」预览右上角的按钮，真播放页上长按是换按钮
+        assertEquals(Page.StyleZoom(0), nav.stack.last(), "长按预览里的顶栏按钮也是看大图")
+        assertEquals(null, nav.sheet)
+    }
+
     @Test fun ctrlAndLyricCardsPick() {
         page(Page.StylePick("ctrl")) {
             tap(265f, 110f)
