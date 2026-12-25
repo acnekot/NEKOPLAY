@@ -28,7 +28,7 @@ docs/       插件接口、架构说明
 
 | 分支 | 用途 |
 |---|---|
-| `main` | 主线，随时可以打包；测试版（nightly）从这里出 |
+| `main` | 主线，随时可以打包；尝鲜版（canary）和测试版（nightly）从这里出 |
 | 功能分支 | 从 `main` 拉出来，名字写清楚做什么，比如 `feat/visualizer`、`fix/qq-login`；做完提 PR 合回 `main` |
 | `PLUGIN` | 历史分支，目前和 `main` 保持一致 |
 | `DEV` | 历史分支，不再更新 |
@@ -96,7 +96,12 @@ for f in plugins/*.js; do node --check "$f"; done
 3. 提交后打标签并推送：`git tag v0.6.0 && git push origin v0.6.0`
 4. 「打包全部版本」工作流会自动打包并发布 GitHub Release，软件里「正式版」通道就能检测到
 
-不打标签时，在 Actions 里手动运行「打包全部版本」并选 `main`，就是测试版（nightly）。
+另外两个更新源是自动的：
+
+- **尝鲜版（canary，先发后测）**：每个 PR 合并进 `main` 就打一份，不等测试；`check.yml` 跑完后 `canary-check.yml` 把结果写回去。只改文档、测试的合并不打，**合并提交里带 `[skip ci]` 的也不会打**。连着合几个 PR 时各打各的，互不取消
+- **测试版（nightly）**：`nightly.yml` 每晚 23:00（北京时间）先跑全量测试，通过了才打包发布；没通过这次运行显示失败，不发。上一个 nightly 之后应用没有改动就跳过。随时可以在 Actions 里手动运行它；想跳过测试直接打，就手动运行「打包全部版本」，勾选发布并填 `v版本号-nightly.日期.序号`
+
+尝鲜版的包都放在同一个 Release（标签 `canary`）里，只留最近 8 版，应用读里面的 `canary.json`。**不要给它单独建 `v…-canary.…` 标签，也不要把这个 Release 改成 Pre-release 或 Latest**：老版本的应用把所有预发布都当测试版，把 Latest 当正式版，会收到没测过的包。细节见 `.github/scripts/canary.py` 开头。
 
 nightly 不等 Apple 芯片 Mac 的包（GitHub 的机器常常排不到）：
 
