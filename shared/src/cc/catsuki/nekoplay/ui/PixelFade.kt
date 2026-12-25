@@ -117,8 +117,8 @@ internal class FadeSrc(val px: IntArray, val w: Int, val h: Int) {
     }
 }
 
-/** 按图床的缩图参数取一张小图并解码（取色、模糊用） */
-internal fun fetchBitmap(url: String, side: Int): ImageBitmap? = runCatching {
+/** 按图床的缩图参数取一张小图并解码，取色用 */
+private fun fetchBitmap(url: String, side: Int): ImageBitmap? = runCatching {
     val u = MediaHeaders.resize(url, side)
     val req = okhttp3.Request.Builder().url(u).apply { MediaHeaders.forUrl(u).forEach { (k, v) -> header(k, v) } }.build()
     SourceApi.http.newCall(req).execute().use { if (it.isSuccessful) it.body?.bytes() else null }?.let { Plat.impl.decodeImage(it, side) }

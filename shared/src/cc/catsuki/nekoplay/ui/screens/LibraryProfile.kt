@@ -97,7 +97,7 @@ object ProfileBg {
         LaunchedEffect(key) {
             synchronized(blurCache) { blurCache[key] }?.let { out = it; return@LaunchedEffect }
             kotlinx.coroutines.delay(80)   // 拖滑块时停手再算
-            val src = withContext(Dispatchers.IO) { if (b is ImageBitmap) b else fetchBitmap(b as String, 720) } ?: return@LaunchedEffect
+            val src = withContext(Dispatchers.IO) { if (b is ImageBitmap) b else fetch(b as String) } ?: return@LaunchedEffect
             val r = withContext(Dispatchers.Default) { Bg.blurred(src, blur.toFloat()) }
             synchronized(blurCache) { blurCache[key] = r; while (blurCache.size > 8) blurCache.remove(blurCache.keys.first()) }
             out = r
@@ -106,6 +106,14 @@ object ProfileBg {
     }
 
     private val blurCache = LinkedHashMap<String, ImageBitmap>()
+
+    /** 主页图原图（模糊用，720 宽就够了） */
+    private fun fetch(url: String): ImageBitmap? = runCatching {
+        val u = MediaHeaders.resize(url, 720)
+        val req = okhttp3.Request.Builder().url(u).apply { MediaHeaders.forUrl(u).forEach { (k, v) -> header(k, v) } }.build()
+        SourceApi.http.newCall(req).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
+            ?.let { Plat.impl.decodeImage(it, 720) }
+    }.getOrNull()
 
     /** 按设置决定显示什么：主页图地址、自定义图，或什么都不显示 */
     @Composable fun pick(homeUrl: String?): Any? {
