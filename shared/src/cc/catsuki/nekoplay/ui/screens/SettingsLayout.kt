@@ -28,7 +28,7 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
     item {
         SwitchRow("曲库显示个人资料", null, UiPref.libProfile) { UiPref.libProfile = it; UiPref.save() }
     }
-    item { NavRow("个人资料背景", null, PROFILE_BG_MODES[UiPref.libProfileBg.coerceIn(0, 2)]) { nav.push(Page.ProfileBg) } }
+    item { NavRow("个人封面", null, PROFILE_BG_MODES[UiPref.libProfileBg.coerceIn(0, 2)]) { nav.push(Page.ProfileBg) } }
 
     item { Group(tr("播放页布局")) }
     item {
