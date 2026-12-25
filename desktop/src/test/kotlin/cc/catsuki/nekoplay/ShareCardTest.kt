@@ -6,8 +6,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.Image
@@ -79,14 +82,19 @@ class ShareCardTest {
         body()
     }
 
-    private fun ComposeUiTest.row(i: Int) = onNode(hasText(texts[i]) and isSelectable())
+    /** 第 [i] 句那一行；先滚过去，字体高一点的系统上后面几行不在屏幕里 */
+    private fun ComposeUiTest.row(i: Int): SemanticsNodeInteraction {
+        onNode(hasScrollToIndexAction()).performScrollToIndex(i); waitForIdle()
+        return onNode(hasText(texts[i]) and isSelectable())
+    }
 
     @Test fun ticksUpToEightLines() = panel {
         row(2).assertIsSelected(); row(3).assertIsSelected(); row(4).assertIsSelected(); row(1).assertIsNotSelected()
         row(3).performClick(); waitForIdle(); row(3).assertIsNotSelected()
-        for (i in listOf(1, 3, 5, 6)) { row(i).performClick(); waitForIdle() }
-        row(6).assertIsSelected()
+        for (i in listOf(1, 3, 5, 6, 7, 8)) { row(i).performClick(); waitForIdle(); row(i).assertIsSelected() }
         assertNull(nav.toast)
+        row(9).performClick(); waitForIdle()
+        row(9).assertIsNotSelected(); assertEquals("最多 $SHARE_MAX 句", nav.toast, "第九句勾不上")
     }
 
     /** 两种样子各自能换颜色，歌词 / 歌曲、翻译都能切；存下来的图固定 1080 宽，海报是 9:16 */
