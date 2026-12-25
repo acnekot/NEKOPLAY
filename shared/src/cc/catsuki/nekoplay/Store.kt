@@ -164,7 +164,11 @@ object Store {
         reloadLiked()
         val history = recentEntries.value.map { it.copy(track = ids.track(it.track)) }
         if (history != recentEntries.value) { setRecentEntries(history, save = true); flushRecentsSync() }
-        if (Engine.state.value.queue.isEmpty()) restoreQueue()?.let { (q, i, pos) ->
+    }
+
+    internal fun migrateSavedQueue(ids: LocalIds) {
+        if (!::prefs.isInitialized) return
+        restoreQueue()?.let { (q, i, pos) ->
             val migrated = q.map(ids::track)
             if (migrated != q) saveQueue(migrated, i, pos)
         }

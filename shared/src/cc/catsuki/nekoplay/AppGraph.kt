@@ -26,9 +26,20 @@ class AppGraph(
     val updater: Updater = Updater,
     var playerConfig: PlayerConfig = PlayerConfig(),
 ) {
+    /** 接好核心单例之间的反向回调，正式启动与单测共用同一份接线，避免各写一份 */
+    fun wireCore() {
+        plugins.onRefreshLibrary = { store.refreshAll().join() }
+        plugins.trackLookup = { id ->
+            engine.state.value.let { st ->
+                st.current?.takeIf { it.id == id } ?: st.queue.firstOrNull { it.id == id }
+            }
+        }
+    }
+
     /** 快速首屏初始化：只加载界面渲染必需的轻量偏好、插件元数据、音源配置与本地队列 */
     fun initFast(onReloadPrefs: () -> Unit) {
         plugins.preferredHomeId = playerConfig.preferredHomePlugin
+        wireCore()
         plugins.load()
         ncm.init()
         store.init()

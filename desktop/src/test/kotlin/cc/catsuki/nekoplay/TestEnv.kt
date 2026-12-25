@@ -12,6 +12,7 @@ object TestEnv {
     @Synchronized fun init() {
         if (ready) return
         Plat.impl = DesktopPlat()
+        AppGraph.current.wireCore()
         ready = true
     }
 }

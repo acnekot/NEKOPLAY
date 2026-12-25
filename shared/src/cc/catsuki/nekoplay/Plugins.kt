@@ -43,12 +43,14 @@ object Plugins {
     private var idleJob: kotlinx.coroutines.Job? = null
     private var refreshJob: kotlinx.coroutines.Job? = null
     @Volatile private var loaded = false
+    /** 音源插件变动后刷新曲库的回调（由 AppGraph 注入，避免 Plugins 反向依赖 Store） */
+    var onRefreshLibrary: suspend () -> Unit = {}
     private fun scheduleRefresh(before: suspend () -> Unit = {}) {
         refreshJob?.cancel()
         refreshJob = scope.launch {
             before()
             PluginStore.refresh().join()
-            Store.refreshAll().join()
+            onRefreshLibrary()
             bump()
         }
     }
@@ -240,7 +242,10 @@ object Plugins {
     }
     /** 下载脚本文本（导入前先给用户看权限） */
     suspend fun download(url: String): String = withContext(Dispatchers.IO) {
-        SourceApi.http.newCall(Request.Builder().url(url.trim()).build()).execute().use { r -> if (!r.isSuccessful) throw SourceError("下载失败：HTTP ${r.code}", ErrCode.NETWORK); r.body?.string() ?: "" }
+        Http.client.newCall(Request.Builder().url(url.trim()).build()).execute().use { r ->
+            if (!r.isSuccessful) throw SourceError("下载失败：HTTP ${r.code}", ErrCode.NETWORK)
+            r.body?.string() ?: ""
+        }
     }
     /** 插件从哪来：sub:订阅脚本地址 / url:网址 / file / restore（老版本装的没有记录） */
     fun originOf(id: String): String = prefs.getString("origin_$id", null) ?: ""
@@ -347,9 +352,10 @@ object Plugins {
         return l
     }
     suspend fun lyric(id: String): LyricData = transformLyric(trackFor(id), lyricRaw(id))
+    /** 按 id 查找已知曲目信息的回调（由 AppGraph 注入，避免 Plugins 反向依赖 Engine） */
+    var trackLookup: (String) -> Track? = { null }
     /** 歌词后处理用的曲目信息：优先取队列里的（有歌名歌手，翻译插件可以拿来做上下文） */
-    fun trackFor(id: String): Track = Engine.state.value.let { st -> st.current?.takeIf { it.id == id } ?: st.queue.firstOrNull { it.id == id } }
-        ?: Track(id, "", "", "", 0, null)
+    fun trackFor(id: String): Track = trackLookup(id) ?: Track(id, "", "", "", 0, null)
     fun hasLyricTransform(): Boolean = enabledFeatures.any { (it.caps.isEmpty() || it.has("transformLyric")) && PluginBridge.hookAllowed(it, "transformLyric") }
     suspend fun playlistTracks(id: String): List<Track> = tracksOf(pidOf(id), of(id).call("playlist", raw(id)))
     suspend fun album(id: String): Pair<Album, List<Track>> {

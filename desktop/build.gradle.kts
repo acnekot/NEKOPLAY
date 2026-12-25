@@ -177,13 +177,19 @@ tasks.register("archCheck") {
                     }
                     ch == '/' && nx == '*' -> {
                         i += 2
-                        while (i + 1 < src.length && !(src[i] == '*' && src[i + 1] == '/')) i++
+                        while (i + 1 < src.length && !(src[i] == '*' && src[i + 1] == '/')) {
+                            if (src[i] == '\n') sb.append('\n')
+                            i++
+                        }
                         i = (i + 2).coerceAtMost(src.length)
                         sb.append(' ')
                     }
                     ch == '"' && i + 2 < src.length && src[i + 1] == '"' && src[i + 2] == '"' -> {
                         i += 3
-                        while (i + 2 < src.length && !(src[i] == '"' && src[i + 1] == '"' && src[i + 2] == '"')) i++
+                        while (i + 2 < src.length && !(src[i] == '"' && src[i + 1] == '"' && src[i + 2] == '"')) {
+                            if (src[i] == '\n') sb.append('\n')
+                            i++
+                        }
                         i = (i + 3).coerceAtMost(src.length)
                         sb.append(' ')
                     }
@@ -213,6 +219,26 @@ tasks.register("archCheck") {
             if ("@Composable" in codeOnly) errors += "$name contains @Composable"
             uiSymRegex.findAll(codeOnly).map { it.value }.distinct().forEach { sym ->
                 errors += "$name references UI symbol '$sym'"
+            }
+        }
+        // 核心单例单向依赖守门：Engine -> Store -> SourceApi -> Plugins
+        val coreOrder = "Engine -> Store -> SourceApi -> Plugins"
+        val coreForbidden = mapOf(
+            "Plugins.kt" to listOf("SourceApi", "Store", "Engine"),
+            "SourceApi.kt" to listOf("Store", "Engine"),
+            "Store.kt" to listOf("Engine"),
+        )
+        for ((file, forbidden) in coreForbidden) {
+            val f = sharedRoot.resolve(file)
+            if (!f.exists()) {
+                errors += "archCheck: missing core file $file"
+                continue
+            }
+            val symRegex = Regex("""\b(${forbidden.joinToString("|")})\b""")
+            stripCommentsAndStrings(f.readText()).lines().forEachIndexed { idx, line ->
+                symRegex.findAll(line).map { it.value }.distinct().forEach { sym ->
+                    errors += "$file:${idx + 1} forbidden core reference '$sym' (expected direction: $coreOrder)"
+                }
             }
         }
         // 代码规范棘轮：超长行（> 200 字符）与 T("中文") 未走 tr() 的数量，每个文件不得超过基线；存量只减不增
