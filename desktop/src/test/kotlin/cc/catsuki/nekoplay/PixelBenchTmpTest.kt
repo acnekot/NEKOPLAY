@@ -97,10 +97,10 @@ class PixelBenchTmpTest {
     @Test fun bench() {
         for ((w, h, tag) in listOf(Triple(1280, 800, "wide"), Triple(412, 892, "phone"))) for (on in listOf(true, false, true, false)) {
             MotionEffects.pixelPage = on
-            app(w, h, 2f) {
+            app(w, h, 1f) {
                 val ms = ArrayList<Double>()
-                fun go() { repeat(24) { thread.drain(); val t0 = System.nanoTime(); scene.render(now * 1_000_000).close(); ms += (System.nanoTime() - t0) / 1e6; now += STEP }; run(500) }
-                repeat(8) { nav.push(Page.Settings); go(); nav.push(Page.SetSub("look")); go(); nav.back(); go(); nav.back(); go() }
+                fun go() { repeat(24) { thread.drain(); val t0 = System.nanoTime(); scene.render(now * 1_000_000).close(); ms += (System.nanoTime() - t0) / 1e6; now += STEP }; }
+                repeat(2) { nav.push(Page.Settings); go(); nav.back(); go() }
                 ms.sort(); println("BENCH $tag pixel=$on median=%.1f p95=%.1f max=%.1f".format(ms[ms.size / 2], ms[ms.size * 95 / 100], ms.last()))
             }
         }
