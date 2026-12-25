@@ -45,14 +45,14 @@ class CoverTransitionSettingTest {
         }
     }
 
-    @Test fun appearanceChipsSelectAndSaveTheTransition() = withPrefs {
+    @Test fun playerChipsSelectAndSaveTheTransition() = withPrefs {
         val nav = Nav()
         for (pal in listOf(Dark, Light)) runComposeUiTest {
             setContent {
                 CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
-                    LazyColumn(Modifier.size(412.dp, 556.dp).testTag("look").background(pal.page), state = rememberLazyListState(100),
+                    LazyColumn(Modifier.size(412.dp, 556.dp).testTag("player").background(pal.page), state = rememberLazyListState(),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp)) {
-                        settingsLookSection(nav, pal, pal.dark)
+                        settingsPlayerSection(nav, pal)
                     }
                 }
             }
@@ -60,8 +60,8 @@ class CoverTransitionSettingTest {
             System.getenv("NEKO_RETURN_SHOTS")?.let { path ->
                 val out = File(path).apply { mkdirs() }
                 val tag = if (pal.dark) "dark" else "light"
-                Image.makeFromBitmap(onNodeWithTag("look").captureToImage().asSkiaBitmap()).use { image ->
-                    image.encodeToData(EncodedImageFormat.PNG)!!.use { File(out, "appearance-$tag.png").writeBytes(it.bytes) }
+                Image.makeFromBitmap(onNodeWithTag("player").captureToImage().asSkiaBitmap()).use { image ->
+                    image.encodeToData(EncodedImageFormat.PNG)!!.use { File(out, "cover-transition-$tag.png").writeBytes(it.bytes) }
                 }
             }
             // 不同系统的字体宽度不同，按标签定位按钮后点击其中心。

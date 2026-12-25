@@ -86,7 +86,7 @@ class SettingsTopicTest {
         assertEquals(homeRows, rows(home).filter { it in homeRows })
         assertEquals(
             listOf(
-                "样式", "播放页样式", "播放控件样式", "封面过渡", "宽屏封面大小", "按钮与进度条", "播放页按钮", "按钮竖栏自动隐藏", "按钮竖栏自动隐藏", "进度条显示缓存",
+                "样式", "播放页样式", "播放控件样式", "封面过渡", "宽屏封面大小", "按钮与进度条", "播放页按钮", "按钮竖栏自动隐藏", "进度条显示缓存",
                 "评论区", "上滑打开评论区", "CommentBgSettings", "CommentReplySettings", "CommentEnterSettings",
             ),
             rows(player),

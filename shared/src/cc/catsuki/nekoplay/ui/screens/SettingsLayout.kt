@@ -77,9 +77,10 @@ internal fun LazyListScope.settingsPlayerSection(nav: Nav, p: Pal) {
     item { Group(tr("按钮与进度条")) }
     item { NavRow("播放页按钮", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
     item {
-        if (Plat.isDesktop) SwitchRow("按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }
-        else SwitchRow("按钮竖栏自动隐藏", "平板宽屏播放页歌词旁的按钮平时隐藏，点一下或划过那块才显示", UiPref.autoHideSideTouch) {
-            UiPref.autoHideSideTouch = it; UiPref.save()
+        val hint = if (Plat.isDesktop) "歌词旁的按钮平时隐藏，鼠标靠近才显示" else "平板宽屏播放页歌词旁的按钮平时隐藏，点一下或划过那块才显示"
+        SwitchRow("按钮竖栏自动隐藏", hint, if (Plat.isDesktop) UiPref.autoHideSide else UiPref.autoHideSideTouch) {
+            if (Plat.isDesktop) UiPref.autoHideSide = it else UiPref.autoHideSideTouch = it
+            UiPref.save()
         }
     }
     item { SwitchRow("进度条显示缓存", "进度条上用深一点的颜色标出已经下载好的部分", UiPref.showBuffer) { UiPref.showBuffer = it; UiPref.save() } }
