@@ -29,8 +29,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
@@ -187,53 +185,6 @@ object Vol {
     }
     /** NaN（比如拖动时宽度还是 0）不改音量，也不存进配置 */
     fun set(x: Float, save: Boolean = true) { if (x.isNaN()) return; v = x.coerceIn(0f, 1f); Plat.impl.audio.volume = effective(); if (save) Plat.prefs("ui").edit().putFloat("vol", v).apply() }
-}
-
-/** 音量：本机点或拖动直接设置并持久化；远端设备支持调音量时拖动松手下发，不支持时置灰不可拖 */
-@Composable internal fun VolumeBar() {
-    val p = c
-    val remote by Remote.active.collectAsState()
-    val supported = DeviceVolume.supported(remote)
-    var remoteVol by remember(remote?.key) { mutableFloatStateOf(DeviceVolume.value(remote)) }
-    LaunchedEffect(remote?.key, remote?.volume) { if (remote != null) remoteVol = DeviceVolume.value(remote) }
-    val v = if (remote == null) Vol.v else remoteVol
-    val dragMod = if (supported) Modifier.pointerInput(remote?.key) {
-        awaitPointerEventScope {
-            while (true) {
-                val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: continue
-                if (ch.pressed) {
-                    val x = (ch.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    if (remote == null) Vol.set(x, save = false) else remoteVol = x
-                    ch.consume()
-                } else if (ch.previousPressed) {
-                    if (remote == null) Vol.set(Vol.v) else DeviceVolume.set(remote, remoteVol, true)
-                }
-            }
-        }
-    } else Modifier
-    // 滚轮一格 5%，和 Ctrl + ↑ / ↓ 一样；wheelSteps 让平滑滚动别把一格拆碎。触控板一次只给零点几格，按比例走
-    val wheelMod = if (supported) Modifier.wheelSteps().pointerInput(remote?.key) {
-        awaitPointerEventScope {
-            while (true) {
-                val e = awaitPointerEvent()
-                if (e.type != PointerEventType.Scroll) continue
-                val d = e.changes.fold(0f) { a, ch -> a + ch.scrollDelta.y + ch.scrollDelta.x }.coerceIn(-2f, 2f)
-                e.changes.forEach { it.consume() }
-                if (d == 0f) continue
-                val to = ((if (remote == null) Vol.v else remoteVol) - d * .05f).coerceIn(0f, 1f)
-                if (remote != null) remoteVol = to
-                DeviceVolume.set(remote, to, true)
-            }
-        }
-    } else Modifier
-    Box(Modifier.width(90.dp).height(24.dp).then(dragMod).then(wheelMod).drawBehind {
-        val y = size.height / 2; val h = 4.dp.toPx()
-        drawRect(if (supported) p.l3 else p.l3.copy(alpha = 0.45f), Offset(0f, y - h / 2), Size(size.width, h))
-        if (supported) {
-            drawRect(p.k, Offset(0f, y - h / 2), Size(size.width * v, h))
-            val s = 10.dp.toPx(); drawRect(p.k, Offset((size.width * v - s / 2).coerceIn(0f, (size.width - s).coerceAtLeast(0f)), y - s / 2), Size(s, s))
-        }
-    })
 }
 
 /**

@@ -41,7 +41,7 @@ private const val HEADPHONE_ICON = "s|M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v6H4zM17 1
 private const val SPEAKER_ICON = "s|M7 2h10v20H7zM11 18h2"
 /** 车载 */
 private const val CAR_ICON = "s|M5 16V11l2-5h10l2 5v5zM3 16h18v3H3zM7.5 13.5h.01M16.5 13.5h.01"
-private const val VOL_ICON = "s|M4 9h4l5-4v14l-5-4H4zM16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.7 3 2.7 8 0 11"
+internal const val VOL_ICON = "s|M4 9h4l5-4v14l-5-4H4zM16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.7 3 2.7 8 0 11"
 
 /**
  * 打开「播放设备」面板（#107）：当前设备 + 音量 + 选择设备（本机、远端会话、插件报的投放设备、安卓蓝牙）。
@@ -61,6 +61,8 @@ object DeviceVolume {
         if (a == null) Vol.set(x, save = done)
         else if (done) Remote.send(a, JSONObject().put("op", "volume").put("volume", x.toDouble()))
     }
+    /** 快捷键加减音量：正在控制哪台就调哪台，那台不支持时 [Remote.send] 会提示 */
+    fun step(d: Float) { val a = Remote.active.value; set(a, value(a) + d, true) }
 }
 
 /** 手机从底部滑上来，宽屏在中间弹出 */

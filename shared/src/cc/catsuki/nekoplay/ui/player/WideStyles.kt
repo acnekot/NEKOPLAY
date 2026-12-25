@@ -173,6 +173,7 @@ private val CTRL_MAX = 680.dp
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).fillMaxHeight().navigationBarsPadding(), Arrangement.Center, Alignment.CenterHorizontally) {
                 val more: @Composable () -> Unit = {
+                    VolumeBtn()
                     DeviceBtn(44.dp)
                     Box(Modifier.size(44.dp).press(haptic = true) { playerMore(nav, t) }, contentAlignment = Alignment.Center) { NIcon(NIcons.more, 22.dp) }
                 }

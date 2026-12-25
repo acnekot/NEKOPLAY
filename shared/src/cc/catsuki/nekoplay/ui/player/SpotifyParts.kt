@@ -138,7 +138,7 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
     }
 }
 
-/** 最下面一行：左边播放设备，右边评论、分享、播放队列 */
+/** 最下面一行：左边播放设备（电脑上还有音量），右边评论、分享、播放队列 */
 @Composable internal fun SpActions(t: Track) {
     val nav = LocalNav.current
     val p = c
@@ -147,7 +147,7 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
         Box(Modifier.size(44.dp).press(.9f, true) { deviceSheet(nav) }, contentAlignment = Alignment.Center) {
             NIcon(DEVICE_ICON, 22.dp, if (active != null || AudioOut.route.airplay) LocalSp.current.accent else p.k)
         }
-        Spacer(Modifier.weight(1f))
+        Box(Modifier.weight(1f)) { VolumeLine(Modifier.padding(start = 4.dp, end = 10.dp).widthIn(max = 160.dp)) }
         Box(Modifier.size(44.dp).press(.9f, true) { nav.comments = if (Screen.wide && nav.comments != null) null else t }, contentAlignment = Alignment.Center) { NIcon(NIcons.comment, 22.dp, p.k) }
         Box(Modifier.size(44.dp).press(.9f, true) { SpPanel.share = true }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
         Box(Modifier.size(44.dp).press(.9f, true) { if (Screen.wide) nav.queue = true else SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }

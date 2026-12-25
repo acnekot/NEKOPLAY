@@ -143,6 +143,7 @@ internal fun List<String>.discOps() = filter { it != "mode" && it != "queue" }
     Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {
         if (ops.isNotEmpty() || !Screen.wide) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             ops.forEach { PBtn(it, x) }
+            VolumeLine(Modifier.weight(1f, fill = false).widthIn(max = 130.dp))
         }
         Spacer(Modifier.height(4.dp))
         val sec by remember { Now.position.map { it / 1000L }.distinctUntilChanged() }.collectAsState(Now.position.value / 1000L)

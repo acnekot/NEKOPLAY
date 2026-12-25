@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -14,6 +15,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -26,7 +28,7 @@ class DevicePanelTest {
     @BeforeTest fun setUp() { TestEnv.init(); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList() }
     @AfterTest fun tearDown() {
         AudioOut.reportOutputs(emptyList()); AudioOut.update(AudioOut.Route()); AudioOut.chooser = null
-        Plugins.delete("_cast107"); Plugins.delete("_r107"); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList()
+        Plugins.delete("_cast107"); Plugins.delete("_r107"); Plugins.delete("_r107k"); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList()
     }
 
     private val castPlugin = """
@@ -104,6 +106,38 @@ class DevicePanelTest {
         assertEquals(.8, JSONObject(s.storeRaw("last")!!).getDouble("volume"), .001)
         assertEquals(.8f, Remote.sessions.value.first { it.key == vol.key }.volume, .001f, "先在本机记下新音量")
         assertTrue(DeviceVolume.supported(null), "本机总能调")
+    }
+
+    /** 控制别的设备时，Ctrl + ↑ / ↓ 调的是那台，本机音量不动；那台不支持时提示，也不去动本机的 */
+    @Test fun volumeKeysFollowTheControlledDevice() = runBlocking<Unit> {
+        val s = Plugins.importAll(remotePlugin.replace("_r107", "_r107k")) // 换个 id：插件的存储删了还在，别和上一条测试抢 last
+        s.call("reg", JSONObject().put("name", "不能调"))
+        s.call("reg", JSONObject().put("name", "能调音量").put("ops", JSONArray().put("play").put("volume"))
+            .put("snapshot", JSONObject().put("volume", .3)))
+        val (plain, vol) = Remote.sessions.value
+        val keepNav = Keys.nav; val keepVol = Vol.v
+        try {
+            Keys.nav = Nav(); Vol.set(.5f)
+            Remote.select(vol.key)
+            assertTrue(Keys.handleCtrl(Key.DirectionUp, true)); assertTrue(Keys.handleCtrl(Key.DirectionUp, true))
+            assertEquals(.4f, DeviceVolume.value(Remote.active.value), .001f, "连按两下加两格")
+            until { s.storeRaw("last")?.let { JSONObject(it).optDouble("volume") }?.let { it > .39 } == true }
+            assertEquals(.5f, Vol.v, .001f)
+            // 连着调很多下：命令不乱序，那台设备最后停在最新的音量上
+            repeat(30) { i ->
+                for (k in 1..8) DeviceVolume.set(Remote.active.value, (i % 2) * .5f + k * .05f, true)
+                val want = (i % 2) * .5 + .4
+                until { abs(JSONObject(s.storeRaw("last")!!).optDouble("volume") - want) < .001 }
+                delay(20)
+                assertEquals(want, JSONObject(s.storeRaw("last")!!).optDouble("volume"), .001, "第 $i 轮")
+            }
+            Remote.select(plain.key); Remote.notice.value = null
+            Keys.handleCtrl(Key.DirectionDown, true)
+            assertTrue(Remote.notice.value.orEmpty().contains("不能调"), "${Remote.notice.value}")
+            assertEquals(.5f, Vol.v, .001f)
+            Remote.select(null)
+            Keys.handleCtrl(Key.DirectionDown, true); assertEquals(.45f, Vol.v, .001f, "切回本机又调本机的")
+        } finally { Keys.nav = keepNav; Vol.set(keepVol) }
     }
 
     /** 有设备 / 没设备 / 远端已断开，各渲染一张；设了 SHOT_DIR 时存图 */
