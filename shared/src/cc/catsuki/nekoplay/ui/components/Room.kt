@@ -33,9 +33,8 @@ import androidx.compose.ui.unit.lerp
 ) {
     fun s(base: Dp): Dp = base * sec
 
-    /** 小窗口用：走到一半 */
-    fun half(o: Room = NOW) = Room(lerp(o.page, page, .5f), lerp(o.top, top, .5f), (o.sec + sec) / 2, lerp(o.card, card, .5f), lerp(o.track, track, .5f), lerp(o.list, list, .5f),
-        lerp(o.side, side, .5f), lerp(o.sidePad, sidePad, .5f), lerp(o.sideGap, sideGap, .5f), lerp(o.bar, bar, .5f), lerp(o.barPad, barPad, .5f), center)
+    /** 小窗口用：左右和分区间距走到一半，行高、底栏不加，免得一屏装不下几行 */
+    fun small(o: Room = NOW) = o.copy(page = lerp(o.page, page, .5f), sec = (o.sec + sec) / 2, card = lerp(o.card, card, .5f), sidePad = lerp(o.sidePad, sidePad, .5f), barPad = lerp(o.barPad, barPad, .5f), center = center)
 
     companion object {
         val NOW = Room()

@@ -236,7 +236,7 @@ object Boot {
             val w = Screen.useWide(wDp, Screen.wide, phoneOnly)
             val sh = hDp < 720f; val nr = wDp < 360f; val ls = !Plat.isDesktop && wDp > hDp && hDp < 560f
             if (Screen.wide != w) Screen.wide = w
-            if (Screen.roomy != wDp >= 1100f) Screen.roomy = wDp >= 1100f
+            val rm = wDp >= 1100f && hDp >= 700f; if (Screen.roomy != rm) Screen.roomy = rm
             if (Screen.short != sh) Screen.short = sh
             if (Screen.narrow != nr) Screen.narrow = nr
             if (Screen.landscape != ls) Screen.landscape = ls

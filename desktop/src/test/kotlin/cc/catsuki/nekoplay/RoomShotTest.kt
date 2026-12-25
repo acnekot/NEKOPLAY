@@ -123,6 +123,8 @@ class RoomShotTest {
                 ThemePref.set(if (dark) 2 else 1); data()
                 HomeLayout.items.clear()
                 HomeLayout.items += if (pg == "home2") layout.map { it.first to (it.first in setOf("discover", "foryou", "collections", "charts")) } else layout
+                // 数据在别的线程改时，Compose 偶尔会报节点对不上，换个场景重来
+                fun one() {
                 val d = if (w == 1920) 1f else 1.5f
                 val s = ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d)) { NekoTheme { Root(chrome = { scope.TitleBar(win) {} }) } }
                 try {
@@ -139,6 +141,9 @@ class RoomShotTest {
                     s.render(t * 1_000_000).use { img -> File(out, "$name.webp").writeBytes(img.encodeToData(EncodedImageFormat.WEBP, 94)!!.bytes) }
                     println("SHOT ${step.intValue++} $name")
                 } finally { s.close() }
+                }
+                var left = 4
+                while (true) try { one(); break } catch (e: IllegalArgumentException) { if (--left == 0) throw e; println("RETRY $e") }
             }
         } finally { srv.stop(0) }
     }

@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.map
  */
 @Composable fun WideLayout() {
     val lv = Room.LEVELS[Room.level]
-    CompositionLocalProvider(LocalRoom provides if (!Plat.isDesktop) Room.NOW else if (Screen.roomy) lv else lv.half()) { WideFrame() }
+    CompositionLocalProvider(LocalRoom provides if (!Plat.isDesktop) Room.NOW else if (Screen.roomy) lv else lv.small()) { WideFrame() }
 }
 
 @Composable private fun WideFrame() {
