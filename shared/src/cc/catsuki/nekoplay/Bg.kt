@@ -135,9 +135,9 @@ object Bg {
     fun clear() { job?.cancel(); image = null; src = null; runCatching { file.delete() } }
 }
 
-/** 背景图层：放在页面最底下。base 是图片下面的底色（图片半透明时透出来）；draft 不为空时画草稿（编辑页预览用） */
+/** 背景图层：放在页面最底下。base 是图片下面的底色（图片半透明时透出来）；draft 不为空时画草稿（编辑页预览用，不看「自定义背景」开关） */
 @Composable fun BgLayer(base: Color? = null, draft: BgDraft? = null) {
-    val img = (if (draft != null) draft.shown ?: draft.src else if (Features.on("bg")) Bg.image else null) ?: return
+    val img = (if (draft != null) draft.shown ?: draft.src else if (Bg.on) Bg.image else null) ?: return
     val sc = draft?.scale ?: Bg.scale; val x = draft?.ox ?: Bg.ox; val y = draft?.oy ?: Bg.oy; val a = draft?.alpha ?: Bg.alpha
     if (Plat.isDesktop && Screen.wide && !UiPref.lowMem && draft == null && a > 0f) {
         DesktopBackdrop(img, base, sc, x, y, a)
