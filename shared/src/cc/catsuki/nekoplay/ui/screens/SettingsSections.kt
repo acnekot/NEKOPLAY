@@ -1,11 +1,13 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -245,6 +247,11 @@ private fun devTap(nav: Nav) {
     }
 }
 
+internal const val ALPHA_NOTE = "1.0 之前都是 Alpha 版，功能和界面还会变，也可能出问题"
+
+@Composable private fun AlphaTag(modifier: Modifier = Modifier) =
+    Box(modifier.border(1.dp, c.p).padding(horizontal = 5.dp, vertical = 1.dp)) { T("ALPHA", 10, c.p, 800, mono = true, ls = .06f) }
+
 private fun buildText() = "${Updater.current} / ${if (Edition.store) "Store" else if (Updater.nightly) "Beta" else "Direct"}"
 
 private fun shortUrl(u: String) = when (u) {
@@ -262,8 +269,13 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
             NekoAboutIcon(96.dp)
             Spacer(Modifier.height(12.dp))
             T("NEKOPLAY", 22, p.k, 900)
-            // 连点版本号解锁开发者选项（和安卓系统「关于手机」一样）；最后几下提示还差几下
-            T(Updater.current, 12, p.s, mono = true, ls = .1f, modifier = Modifier.press(scale = 1f) { devTap(nav) }.padding(horizontal = 12.dp, vertical = 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 连点版本号解锁开发者选项（和安卓系统「关于手机」一样）；最后几下提示还差几下
+                T(Updater.current, 12, p.s, mono = true, ls = .1f, modifier = Modifier.press(scale = 1f) { devTap(nav) }.padding(horizontal = 12.dp, vertical = 4.dp))
+                // 右边留的和版本号左边一样宽，整行看着才居中
+                if (isAlpha()) AlphaTag(Modifier.padding(end = 12.dp))
+            }
+            if (isAlpha()) T(tr(ALPHA_NOTE), 12, p.s, lines = 4, lh = 1.5f, align = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 420.dp))
         }
     }
 
