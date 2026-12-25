@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 设置 → 软件更新（直角，和设置页其他控件一致）：顶部一张状态卡（没检查 / 检查中 / 已是最新 / 有新版 / 下载中 / 校验 / 可安装 / 失败），
- * 下面是更新源（正式版 / 测试版 / 尝鲜版三张卡片）和选项（启动时检查、下载线路）。
+ * 下面是更新源（Beta / Nightly / Canary 三张卡片）和选项（启动时检查、下载线路）。
  * 以前这些挤在关于页底部几行里，检查结果只是一行小字。
  */
 internal enum class UpdPhase { IDLE, CHECKING, LATEST, FOUND, CHECK_FAILED, DOWNLOADING, VERIFYING, READY, DL_FAILED }
@@ -86,7 +86,6 @@ internal fun LazyListScope.settingsUpdateSection(nav: Nav, scope: CoroutineScope
     item { ChannelPicker(scope) }
     item { Group("OPTIONS") }
     item { SwitchRow("启动时检查更新", null, Updater.autoOn) { Updater.setAuto(it) } }
-    item { SetLine("更新界面样式", null) { ChipRow(UPD_LOOKS.map { tr(it) }, UiPref.updLook) { UiPref.updLook = it; UiPref.save() } } }
     if (UpdateDownload.supported) item {
         SetLine("下载线路", null) {
             val keys = listOf(UpdateMirror.AUTO, UpdateMirror.DIRECT) + UpdateMirror.all.map { it.host }
@@ -111,10 +110,15 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     val next = info?.takeIf { it.found && phase >= UpdPhase.FOUND && phase != UpdPhase.CHECK_FAILED }
     val look = updLook(next)
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = PRINT_CARD)).animateContentSize(Motion.standard())) {
-    if (look != UpdLook.PAIR) UpdateArt(look, if (next != null) next.commit else BuildMeta.COMMIT, printCard(), UPD_ART)
+    val commit = if (next != null) next.commit else BuildMeta.COMMIT
+    if (look == UpdLook.ART) UpdateArt(commit, printCard(), UPD_ART)
     Column(Modifier.fillMaxWidth().padding(18.dp)) {
         val title = tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase))
-        if (look != UpdLook.PAIR) ArtHead(look, phase, title, next) else PairHead(phase, title, next)
+        when (look) {
+            UpdLook.ART -> ArtHead(phase, title, next)
+            UpdLook.PAIR -> PairHead(phase, title, next)
+            UpdLook.BIRD -> BirdHead(phase, title, next, commit)
+        }
         if (phase == UpdPhase.LATEST || next != null) CheckLine(info, Modifier.padding(top = 12.dp))
         when (phase) {
             UpdPhase.IDLE -> {
@@ -260,7 +264,6 @@ private fun pickChannel(on: UpdChannel, scope: CoroutineScope) {
             Box(Modifier.size(18.dp).border(if (on) 5.dp else 1.5.dp, if (on) p.p else p.l3, CircleShape))
         }
         Spacer(Modifier.weight(1f))
-        T(tr(ch.label), 17, if (on) p.p else p.k, 800)
-        T(ch.badge, 11, p.s, 700, mono = true, ls = .12f)
+        T(ch.label, 17, if (on) p.p else p.k, 800, fitMin = 12)
     }
 }

@@ -7,13 +7,13 @@ v=$1
 sha=$2
 mac_late=${3:-false}
 
-# 正式版取对应版本的说明；nightly 取「未发布」一节，并附上这次构建的提交
+# 带版本号的发布取对应版本的说明；nightly 取「未发布」一节，并附上这次构建的提交
 if [[ "$v" == *-nightly.* ]]; then sec="未发布"; else sec="$v"; fi
 notes=$(awk -v v="$sec" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md)
 printf '%s\n' "${notes:-见 CHANGELOG.md}"
 # 「提交于」给应用比新旧用：发布时间可能比提交晚很多
 if [[ "$v" == *-nightly.* ]]; then
-  printf '\n测试版，构建自 %s（提交于 %s）。\n' "$(git log -1 --format='%h %s' "$sha")" "$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$sha")"
+  printf '\nNightly，构建自 %s（提交于 %s）。\n' "$(git log -1 --format='%h %s' "$sha")" "$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$sha")"
 fi
 printf '\n---\n\n'
 if [ "$mac_late" = true ]; then printf '没看到 Apple 芯片 Mac 的包（arm64）时：它单独打包，排到机器后自动补进这一版。\n\n'; fi

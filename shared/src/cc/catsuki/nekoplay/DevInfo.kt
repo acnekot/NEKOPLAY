@@ -17,7 +17,7 @@ object DevInfo {
         Row("提交时间", commitTime(BuildMeta.COMMIT_TIME)),
         Row("构建编号", BuildMeta.RUN.ifEmpty { tr("本地构建") }),
         Row("发行渠道", Edition.channel),
-        Row("更新通道", tr(Updater.channel.label)),
+        Row("更新通道", Updater.channel.label),
     )
 
     fun device(): List<Row> {

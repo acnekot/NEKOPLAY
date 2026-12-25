@@ -231,7 +231,7 @@ class UpdateSourceTest {
         assertEquals(2, hits.size)
     }
 
-    // ---------- 尝鲜版 ----------
+    // ---------- Canary ----------
 
     private fun build(n: Int, time: Long, sha: String = NEW, check: String = "pass", version: String = "0.8.6", vararg files: String = arrayOf("x.msi", "a.deb")) = JSONObject()
         .put("id", "20261226.$n").put("tag", "v$version-canary.20261226.$n").put("version", version).put("commit", sha).put("time", time)
@@ -239,7 +239,7 @@ class UpdateSourceTest {
         .put("files", JSONArray(files.map { JSONObject().put("name", "canary-20261226.${n}_$it").put("size", 9).put("sha256", SUM) }))
     private fun list(vararg b: JSONObject) = JSONObject().put("format", 1).put("builds", JSONArray(b.toList()))
 
-    /** 打包流程建的那个 Release：不是预发布、不是最新正式版，里面塞满了各平台的安装包 */
+    /** 打包流程建的那个 Release：不是预发布、不是 Latest，里面塞满了各平台的安装包 */
     private fun canaryRelease() = JSONObject().put("tag_name", "canary").put("prerelease", false).put("draft", false).put("target_commitish", "main")
         .put("created_at", "2026-12-26T09:00:00Z").put("published_at", "2026-12-26T09:00:00Z").put("html_url", "https://github.com/acnekot/NEKOPLAY/releases/tag/canary")
         .put("body", "说明\n<!-- canary.json ${list(build(1, 5_000L)).toString().replace("<", "\\u003c").replace(">", "\\u003e")} -->")
@@ -285,7 +285,7 @@ class UpdateSourceTest {
         serve { p, _ -> if (p.startsWith("/mirror/")) ok(list(build(1, 5_000L))) else cut() }
         val m = canary(source(listOf("$root/mirror/")))
         assertTrue(m.found); assertNull(m.asset); assertNull(m.url); assertNull(m.check); assertEquals("$root/web/releases/tag/canary", m.page)
-        for (s in listOf(UpdateSource.MSG_NO_CANARY, UpdateSource.MSG_NO_CANARY_HERE) + UpdChannel.entries.map { it.label } + UpdCheck.entries.map { it.label }) {
+        for (s in listOf(UpdateSource.MSG_NO_RELEASE, UpdateSource.MSG_NO_NIGHTLY, UpdateSource.MSG_NO_CANARY, UpdateSource.MSG_NO_CANARY_HERE) + UpdCheck.entries.map { it.label }) {
             assertTrue(I18nDict.en.containsKey(s) && I18nDict.ja.containsKey(s), s)
         }
     }
@@ -317,7 +317,7 @@ class UpdateSourceTest {
         serve { p, _ -> if (p.startsWith("/web/")) MockResponse().setResponseCode(403) else site(p) }; assertEquals(want, titles(), "github.com 被拦")
     }
 
-    /** 已经装出去的老版本挑测试版的两种写法，都不能挑中尝鲜版，哪怕它排在最前、时间最新 */
+    /** 已经装出去的老版本挑 Nightly 的两种写法，都不能挑中 Canary，哪怕它排在最前、时间最新 */
     @Test fun oldAppsNeverSeeCanary() {
         val list = listOf(canaryRelease(), release("v0.8.6-nightly.20261225.1"), release("v0.8.6"))
         // 0.6.8 到 0.8.0：列表里第一个预发布
@@ -329,7 +329,7 @@ class UpdateSourceTest {
         assertEquals(emptyList(), UpdateSource.parseFeed(feed(entry("canary", NEW))))
     }
 
-    /** 从尝鲜版切回测试版：nightly 发布得晚，但代码比本机旧，不能「更新」回去 */
+    /** 从 Canary 切回 Nightly：发布得晚，但代码比本机旧，不能「更新」回去 */
     @Test fun switchingBackToBetaNeverGoesBackwards() {
         fun nightly(created: String) = release("v0.8.6-nightly.20261226.1", at = "2026-12-26T09:00:00Z").put("created_at", created)
         serve { p, _ -> if (p.startsWith("/api/releases?")) ok(JSONArray().put(nightly("1970-01-01T00:10:00Z"))) else null }
@@ -352,7 +352,7 @@ class UpdateSourceTest {
             for (on in UpdChannel.entries) { Updater.use(on); Updater.load(); assertEquals(on, Updater.channel) }
             assertTrue(prefs.getBoolean("nightly", false), "老版本只认这个开关")
             prefs.edit().putBoolean("nightly", false).apply(); Updater.load()
-            assertEquals(UpdChannel.STABLE, Updater.channel, "在老版本里关掉了测试版")
+            assertEquals(UpdChannel.STABLE, Updater.channel, "在老版本里关掉了 Nightly")
         } finally { Updater.use(keep) }
     }
 

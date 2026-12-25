@@ -58,7 +58,7 @@ jobs:
           echo "完整检查：$url"
           until [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .status || true)" = completed ]; do sleep 30; done
           result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .conclusion)
-          # 尝鲜版的测试结果也更新一下：由工作流触发的检查跑完，不会再触发 canary-check.yml
+          # Canary 的测试结果也更新一下：由工作流触发的检查跑完，不会再触发 canary-check.yml
           gh workflow run canary-check.yml -R "$GITHUB_REPOSITORY" --ref main || true
           if [ "$result" != success ]; then
             echo "没有发 nightly：完整检查的结果是 $result，见 $url" >> "$GITHUB_STEP_SUMMARY"
