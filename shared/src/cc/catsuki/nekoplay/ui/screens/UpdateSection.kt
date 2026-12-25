@@ -2,9 +2,7 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -182,11 +180,18 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
     val fg = if (strong) Color.White else p.k
     // 下面可能是头图，先垫一层底色
     Row(Modifier.background(p.page).background(bg).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        val live = ph == UpdPhase.CHECKING || ph == UpdPhase.FOUND || ph == UpdPhase.DOWNLOADING || ph == UpdPhase.VERIFYING
-        val pulse = if (live && !AnimStyle.off) {
-            rememberInfiniteTransition(label = "updDot").animateFloat(.35f, 1f, infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
-        } else null
-        Box(Modifier.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(if (ph == UpdPhase.LATEST) p.p else fg, CircleShape))
+        // FOUND 等用户点，呼吸 3 次提示后停在全亮，不再拉起整窗重画；正在做事的状态降到约 20fps
+        val cycles = when (ph) {
+            UpdPhase.FOUND -> 3
+            UpdPhase.CHECKING, UpdPhase.DOWNLOADING, UpdPhase.VERIFYING -> 0
+            else -> -1
+        }
+        val dotAlpha = remember { mutableFloatStateOf(1f) }
+        LaunchedEffect(ph, AnimStyle.off) {
+            dotAlpha.floatValue = 1f
+            if (cycles >= 0 && !AnimStyle.off) breathe(dotAlpha, cycles = cycles, dim = .35f)
+        }
+        Box(Modifier.size(6.dp).graphicsLayer { alpha = dotAlpha.floatValue }.background(if (ph == UpdPhase.LATEST) p.p else fg, CircleShape))
         Spacer(Modifier.width(6.dp))
         T(label, 11, fg, 800, mono = true, ls = .06f)
     }
