@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 
 /**
- * 播放时的 CPU 和重画次数（设了 PERF_OUT 才跑，要有显示器或 xvfb）：开真窗口、软件渲染、模拟播放进度，
+ * 播放时的 CPU 和重画次数（设了 PERF_OUT 才跑，要有显示器或 xvfb；PERF_ONLY 按正则挑场景）：开真窗口、软件渲染、模拟播放进度，
  * 每个场景先跑 4 秒热身再量 8 秒。CPU 是占单个核的百分比，帧数是窗口真正画了几次
  */
 class PlaybackPerfBench {
@@ -62,7 +62,7 @@ class PlaybackPerfBench {
             add(Case("手机布局 播放页 Spotify", 412, 892, player = true, style = 4))
             add(Case("桌面歌词 没歌词", desk = true)); add(Case("桌面歌词 逐行", desk = true, lyrics = 1)); add(Case("桌面歌词 逐字", desk = true, lyrics = 2))
             add(Case("桌面歌词 逐行 关逐字高亮", desk = true, lyrics = 1, karaoke = false))
-        }
+        }.filter { Regex(System.getenv("PERF_ONLY") ?: "") in it.name }
         val frames = AtomicInteger()
         var case by mutableStateOf(cases[0])
         var done by mutableStateOf(false)

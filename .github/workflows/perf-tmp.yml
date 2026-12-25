@@ -17,6 +17,8 @@ jobs:
     if: contains(github.event.head_commit.message, '[量]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { only: ["主页|FM", "播放页", "桌面歌词"] } }
+    env: { PERF_ONLY: "${{ matrix.only }}" }
     steps:
       - uses: actions/checkout@v5
         with: { path: head }
