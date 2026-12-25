@@ -150,8 +150,13 @@ class Nav {
     fun pageBack(): Boolean = perform(pageStep())
     /** 播放页左上角的 ∨：先退歌词或队列，再收起播放页 */
     fun playerBack(): Boolean = perform(playerStep())
-    /** 直接离开当前页：页面自己办完事要走（登录成功、删掉了这个歌单），不管页里还开着什么 */
+    /** 直接离开当前页：页面自己办完事要走（登录成功、关掉开发者选项），不管页里还开着什么 */
     fun pop() { clearPageFilter(); if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    /**
+     * 关掉某些页面，比如删掉了的歌单：在最上面就退出去，压在别的页下面就抽走，已经离开了就什么都不动。
+     * 联网办的事等到结果时，用户可能早就按了返回或打开了别的页，这时用 [pop] 会关错页。
+     */
+    fun close(which: (Page) -> Boolean) { if (stack.lastOrNull()?.let(which) == true) clearPageFilter(); stack.removeAll(which) }
     private fun perform(step: (() -> Unit)?): Boolean { step?.invoke(); return step != null }
 }
 val LocalNav = staticCompositionLocalOf { Nav() }

@@ -15,7 +15,10 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.jetbrains.skia.EncodedImageFormat
@@ -135,6 +138,46 @@ class PlaylistEditTest {
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {
         var t = fromMs
         while (t <= toMs) { render(t * 1_000_000); Thread.sleep(16); t += 16 }
+    }
+
+    /** 删账号歌单要等服务器：这时按了返回、开了别的页，删完只关掉这个歌单自己的页面 */
+    @Test fun deletingClosesOnlyItsOwnPage() = runBlocking(Dispatchers.Main) {
+        TestEnv.init(); Store.init()
+        val s = Plugins.importAll("""
+            // @id _pldel
+            // @name 测试音源
+            // @version 1.0.0
+            nk.register({
+              async account() { return { uid: '9', name: 'me' }; },
+              async myPlaylists() { return [{ id: 'M', name: '自己建的', count: 3, mine: true }]; },
+              async deletePlaylist(id) { if (id === 'bad') throw new Error('不让删'); },
+              async playlist(id) { return []; },
+            });
+        """.trimIndent()); Plugins.awaitRefresh(); PluginStore.refresh().join()
+        val before = LocalLib.dump()
+        val a = Page.Settings; val b = Page.Stats; val pl = Page.Detail("pl", "@${s.id}:M", "自己建的")
+        /** 从 [from] 开始删 [page]，点了删除马上做 [then]，返回删完以后剩下哪些页 */
+        suspend fun delete(page: Page.Detail, vararg from: Page, then: Nav.() -> Unit = {}): Nav {
+            val nav = Nav().apply { stack.addAll(from) }
+            confirmDeletePlaylist(nav, page.kind, page.id, page.title)
+            val go = nav.sheet!!.items.single(); nav.sheet = null
+            go.run(); nav.then()
+            withTimeout(10_000) { while (nav.toast == null) delay(20) }
+            return nav
+        }
+        try {
+            assertEquals(listOf<Page>(a, b), delete(pl, a, b, pl).stack.toList(), "没动过：退回上一页")
+            assertEquals(listOf<Page>(a, b), delete(pl, a, b, pl) { back() }.stack.toList(), "已经按了返回：不再多退一层")
+            val over = delete(pl, a, pl) { push(b); togglePageFilter() }
+            assertEquals(listOf<Page>(a, b), over.stack.toList(), "上面开了别的页：留着它，从中间抽走歌单")
+            assertTrue(over.pageFilterOn, "别的页里正在搜的不清掉")
+            assertEquals(listOf<Page>(a, b), delete(pl, a, b).stack.toList(), "从侧栏、曲库的菜单里删")
+            val bad = Page.Detail("pl", "@${s.id}:bad", "删不掉的")
+            val kept = delete(bad, a, bad)
+            assertEquals(listOf<Page>(a, bad), kept.stack.toList(), "没删成，页面留着"); assertTrue(kept.toast!!.startsWith("删除失败"), kept.toast)
+            val local = LocalLib.create("本机歌单").let { Page.Detail("lpl", it.id, "本机歌单") }
+            assertEquals(listOf<Page>(a), delete(local, a, local).stack.toList()); assertNull(LocalLib.get(local.id))
+        } finally { LocalLib.restore(before); Plugins.delete(s.id) }
     }
 
     @Test fun screensRender() {
