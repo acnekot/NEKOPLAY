@@ -29,12 +29,11 @@ class WidePlayerTest {
     private val songs = listOf("雨天专属" to "猫月乐队", "晚风经过天台" to "林间", "Lament Rain" to "Ashrount").mapIndexed { i, (n, a) -> Track("wide$i", n, a, "雨后", 180_000, null) }
 
     @BeforeTest fun setUp() {
-        TestEnv.init(); Boot.initFast()
+        TestEnv.boot(PlayState(queue = songs, index = 0))
         keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN); SpPanel.dismiss(); YtmPanel.open = false
         val lines = listOf("街灯一盏一盏亮起来", "雨停在你走过的转角", "海风吹过旧码头").mapIndexed { i, s -> LyricLine(i * 5_000L, s, null) }
         LyricCache::class.java.getDeclaredMethod("put", String::class.java, List::class.java).apply { isAccessible = true }.invoke(LyricCache, songs[0].id, lines)
-        Engine.state.value = PlayState(queue = songs, index = 0)
     }
 
     @AfterTest fun tearDown() {
@@ -134,6 +133,7 @@ class WidePlayerTest {
             I18n.set(lang)
             Store.likedIds.value = emptySet(); Downloads.active.value = emptyMap(); Downloads.downloadedIds.value = emptySet(); Sleep.cancel()
             player(3, 1000, 640) {
+                assertNull(nav.toast, "播放页上盖着提示条，没法比画面")
                 var last = pixels { it.readPixels()!! }
                 fun onlyOneChip(what: String, change: () -> Unit) {
                     change(); run(400)

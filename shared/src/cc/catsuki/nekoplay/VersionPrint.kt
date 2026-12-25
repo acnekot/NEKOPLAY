@@ -47,21 +47,21 @@ object VersionPrint {
     }
 
     /** 一块平滑的随机场：相邻的格子数值接近，颜色才会连成片 */
-    private fun field(r: Rand): IntArray {
-        val raw = IntArray(CELLS) { r.noise() }
-        return IntArray(CELLS) { i ->
-            val x = i % SIZE; val y = i / SIZE
+    private fun field(r: Rand, n: Int): IntArray {
+        val raw = IntArray(n * n) { r.noise() }
+        return IntArray(n * n) { i ->
+            val x = i % n; val y = i / n
             var s = 0
             for (dy in -1..1) for (dx in -1..1) {
-                val v = raw[(y + dy).coerceIn(0, SIZE - 1) * SIZE + (x + dx).coerceIn(0, SIZE - 1)]
+                val v = raw[(y + dy).coerceIn(0, n - 1) * n + (x + dx).coerceIn(0, n - 1)]
                 s += v * (2 - abs(dy)) * (2 - abs(dx))
             }
             s shr 4
         }
     }
 
-    /** 144 格的颜色（ARGB，行优先）；[commit] 认不出时返回 null */
-    fun cells(commit: String?): IntArray? {
+    /** 每格的颜色（ARGB，行优先，外形之外是 0）；[commit] 认不出时返回 null */
+    fun cells(commit: String?, shape: PrintShape = PrintShape.SQUARE): IntArray? {
         val seed = key(commit) ?: return null
         val r = Rand(seed.toInt(16) * 0x9E3779B1.toInt())
         r.unit()
@@ -73,13 +73,26 @@ object VersionPrint {
             chroma[k] = .10 + .11 * (r.unit() % 1000) / 1000.0
             weight[k] = r.unit() % 4001 - 2000 + 1500 - 600 * k
         }
-        val fields = Array(INKS) { field(r) }
-        val shade = field(r)
-        val level = IntArray(CELLS)
-        (0 until CELLS).sortedWith(compareBy({ shade[it] }, { it })).forEachIndexed { rank, i ->
-            level[i] = if (rank < DEEP) 0 else if (rank < CELLS - LIGHT) 1 else 2
+        val n = shape.size
+        val fields = Array(INKS) { field(r, n) }
+        val shade = field(r, n)
+        val level = IntArray(n * n)
+        val filled = (0 until n * n).filter { shape.filled(it) }
+        val deep = filled.size * DEEP / CELLS; val light = filled.size * LIGHT / CELLS
+        filled.sortedWith(compareBy({ shade[it] }, { it })).forEachIndexed { rank, i ->
+            level[i] = if (rank < deep) 0 else if (rank < filled.size - light) 1 else 2
         }
-        return IntArray(CELLS) { i ->
+        return IntArray(n * n) { i ->
+            when (shape.at(i)) {
+                '.' -> return@IntArray 0
+                'K' -> return@IntArray argb(.74, .17, 60.0)
+                'L' -> return@IntArray argb(.62, .13, 55.0)
+                'E' -> return@IntArray 0xFF18181C.toInt()
+                'W' -> level[i] = 0
+                'H' -> level[i] = 1
+                // 翅膀已经是暗的，身体上不再放暗格，轮廓才清楚
+                else -> if (n != SIZE) level[i] = level[i].coerceAtLeast(1)
+            }
             var best = 0
             for (k in 1 until INKS) if (weight[k] + 2 * fields[k][i] > weight[best] + 2 * fields[best][i]) best = k
             tone(hue[best].toDouble(), chroma[best], level[i])
@@ -140,7 +153,8 @@ object VersionPrint {
     // ---------- 显现（移植自 Dubias 的 web/src/components/fingerprint-palette.tsx） ----------
 
     /** 每格再分成 4×4 个小点，刚好放下一块 Bayer 矩阵 */
-    const val DOTS = SIZE * 4
+    const val DOTS_PER_CELL = 4
+    const val DOTS = SIZE * DOTS_PER_CELL
     private val bayer = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
     /** 各段占的时长和灰阶数：黑白两色扫进来 → 4 阶 → 8 阶 → 上色（0 = 连续） */
     private val stageLength = floatArrayOf(.32f, .14f, .14f, .4f)
@@ -161,15 +175,17 @@ object VersionPrint {
         return (.2104542553 * l + .7936177850 * m - .0040720468 * s).toFloat()
     }
 
-    /** 每格的深浅，拉满到 0..1 */
+    /** 每格的深浅，拉满到 0..1；空格子不算 */
     fun tones(cells: IntArray): FloatArray {
         val v = FloatArray(cells.size) { lightness(cells[it]) }
-        val low = v.min(); val range = (v.max() - low).coerceAtLeast(1e-6f)
-        return FloatArray(v.size) { (v[it] - low) / range }
+        val on = v.indices.filter { cells[it] != 0 }
+        val low = on.minOf { v[it] }; val range = (on.maxOf { v[it] } - low).coerceAtLeast(1e-6f)
+        return FloatArray(v.size) { if (cells[it] == 0) 0f else (v[it] - low) / range }
     }
 
-    /** 进度 [t]（0..1）时的画面，[DOTS]×[DOTS] 个点；[ink] / [paper] 是黑白阶段的两种颜色（不透明） */
-    fun frame(cells: IntArray, tones: FloatArray, ink: Int, paper: Int, t: Float): IntArray {
+    /** 进度 [t]（0..1）时的画面，每边 [size]×4 个点；[ink] / [paper] 是黑白阶段的两种颜色（不透明）；空格子透明 */
+    fun frame(cells: IntArray, tones: FloatArray, ink: Int, paper: Int, t: Float, size: Int = SIZE): IntArray {
+        val dots = size * DOTS_PER_CELL
         val paperLight = lightness(paper) > lightness(ink)
         val light = if (paperLight) paper else ink; val dark = if (paperLight) ink else paper
         var stage = 0; var local = t.coerceIn(0f, 1f)
@@ -179,9 +195,10 @@ object VersionPrint {
         // 一开始所有点都停在底色那一侧，扫完正好是真实的深浅
         val bias = if (stage == 0) (if (paperLight) 1f else -1f) * (1f - easeOut(local)) else 0f
         val color = if (levels == 0) easeOut(local) else 0f
-        return IntArray(DOTS * DOTS) { i ->
-            val x = i % DOTS; val y = i / DOTS
-            val cell = y / 4 * SIZE + x / 4
+        return IntArray(dots * dots) { i ->
+            val x = i % dots; val y = i / dots
+            val cell = y / 4 * size + x / 4
+            if (cells[cell] == 0) return@IntArray 0
             val tone = tones[cell]
             val q = if (levels == 0) tone else {
                 val n = kotlin.math.floor(tone * (levels - 1) + (bayer[y % 4 * 4 + x % 4] + .5f) / 16f + bias) / (levels - 1)
