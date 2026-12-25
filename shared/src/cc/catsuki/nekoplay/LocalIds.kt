@@ -42,6 +42,7 @@ internal class LocalIds {
         QueueHistory.migrateLocalIds(this)
         Engine.migrateLocalIds(this)
         Store.migrateLocalIds(this)
+        if (Engine.state.value.queue.isEmpty()) Store.migrateSavedQueue(this)
         RecognizeHistory.migrateLocalIds(this)
         PlaylistOrder.migrateLocalIds(this)
         MixPlanner.migrateLocalIds(this)

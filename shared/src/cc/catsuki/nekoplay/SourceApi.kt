@@ -3,7 +3,6 @@ package cc.catsuki.nekoplay
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 data class Track(
     val id: String,
@@ -89,7 +88,7 @@ data class StyleGroup(val id: String, val name: String, val tags: List<Pair<Stri
 data class StylePick(val group: String, val tags: List<String>)
 
 object SourceApi {
-    val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
+    val http: OkHttpClient = Http.client
     fun init() {}
 
     /** 音质档位（从低到高），选中的拿不到时依次往下降 */
