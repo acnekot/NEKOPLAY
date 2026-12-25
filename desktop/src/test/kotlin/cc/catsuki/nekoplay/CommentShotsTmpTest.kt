@@ -16,9 +16,7 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.GradientStyle
 import org.jetbrains.skia.Paint
-import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import java.io.File
 import java.net.InetSocketAddress
@@ -31,18 +29,25 @@ class CommentShotsTmpTest {
     private fun ImageComposeScene.save(n: String) = render(clock * 1_000_000).use { File(dir, "$n.png").writeBytes(it.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
     private fun make(w: Int, h: Int, draw: (Canvas) -> Unit) = Surface.makeRasterN32Premul(w, h).run { draw(canvas); makeImageSnapshot() }
     private fun fill(c: Int) = Paint().apply { color = c; isAntiAlias = true }
-    private fun grad(y0: Float, y1: Float, vararg c: Int) = Paint().apply { shader = Shader.makeLinearGradient(0f, y0, 0f, y1, c, null, GradientStyle.DEFAULT) }
+    /** 一行一行画出来的竖向渐变 */
+    private fun Canvas.grad(y0: Int, y1: Int, from: Int, to: Int) {
+        for (y in y0 until y1) {
+            val f = (y - y0) / (y1 - y0).toFloat()
+            fun ch(sh: Int) = (((from shr sh) and 255) * (1 - f) + ((to shr sh) and 255) * f).toInt() shl sh
+            drawRect(org.jetbrains.skia.Rect.makeXYWH(0f, y.toFloat(), 900f, 1f), Paint().apply { color = (0xFF shl 24) or ch(16) or ch(8) or ch(0) })
+        }
+    }
 
     /** 偏亮的海边 */
     private fun beach() = make(900, 1600) { k ->
-        k.drawRect(org.jetbrains.skia.Rect.makeWH(900f, 900f), grad(0f, 900f, 0xFF9FD8F5.toInt(), 0xFFFFF4DC.toInt()))
+        k.grad(0, 900, 0x9FD8F5, 0xFFF4DC)
         k.drawCircle(660f, 330f, 110f, fill(0xFFFFFFFF.toInt()))
         for ((x, y, r) in listOf(Triple(150f, 300f, 70f), Triple(230f, 270f, 90f), Triple(320f, 310f, 66f), Triple(520f, 560f, 60f), Triple(600f, 540f, 76f))) k.drawCircle(x, y, r, fill(0xE6FFFFFF.toInt()))
-        k.drawRect(org.jetbrains.skia.Rect.makeXYWH(0f, 900f, 900f, 330f), grad(900f, 1230f, 0xFF4FC3D9.toInt(), 0xFFBDEFEA.toInt()))
-        k.drawRect(org.jetbrains.skia.Rect.makeXYWH(0f, 1230f, 900f, 370f), grad(1230f, 1600f, 0xFFFFF1CF.toInt(), 0xFFF3D9A4.toInt()))
+        k.grad(900, 1230, 0x4FC3D9, 0xBDEFEA)
+        k.grad(1230, 1600, 0xFFF1CF, 0xF3D9A4)
     }.toComposeImageBitmap()
     private fun night() = make(900, 1600) { k ->
-        k.drawRect(org.jetbrains.skia.Rect.makeWH(900f, 1600f), grad(0f, 1600f, 0xFF05070F.toInt(), 0xFF1B2140.toInt()))
+        k.grad(0, 1600, 0x05070F, 0x1B2140)
         for (i in 0 until 160) k.drawCircle((i * 137 % 900).toFloat(), (i * 223 % 1100).toFloat(), 2f + i % 3, fill(0xFFFFFFFF.toInt()))
     }.toComposeImageBitmap()
 
