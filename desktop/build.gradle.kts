@@ -263,10 +263,23 @@ tasks.test {
             throw GradleException("Invalid -PtestShard='$shardSpec': expected '<index>/<total>' with 1 <= index <= total (e.g. 1/3)")
         }
         val target = shardIndex - 1
+        // 实测 Linux 第 3 片集中了 FmPageTest / WidePlayerTest / LyricFarBlurTest / PlayerExitTest 等重测试，
+        // 3 分片时把几条重测试均衡挪到较轻的片，压低最慢片耗时并保持跨平台确定性
+        val shardOverrides = if (shardTotal == 3) {
+            mapOf(
+                "WidePlayerTest" to 1,
+                "LyricFarBlurTest" to 1,
+                "MeterSpectrumTest" to 1,
+                "PlayerExitTest" to 0,
+            )
+        } else {
+            emptyMap()
+        }
         exclude { details ->
             if (details.isDirectory || !details.name.endsWith(".class")) return@exclude false
             val cls = details.name.removeSuffix(".class").substringBefore('$')
-            Math.floorMod(cls.hashCode(), shardTotal) != target
+            val bucket = shardOverrides[cls] ?: Math.floorMod(cls.hashCode(), shardTotal)
+            bucket != target
         }
     }
     val classDurations = ConcurrentHashMap<String, Long>()
