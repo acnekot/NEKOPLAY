@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,6 +33,18 @@ import kotlin.test.assertTrue
 /** 播放页抽屉式开合：往下划直接跟手、横着划不接管、松手按距离和速度决定收起还是弹回；设置滑条没长按就横划会提示 */
 @OptIn(ExperimentalComposeUiApi::class)
 class PlayerSheetTest {
+    private var keepWide = false
+    private var keepSlide = true
+
+    @BeforeTest fun setUp() {
+        keepWide = Screen.wide; keepSlide = MotionEffects.playerSlide
+        Screen.wide = false; MotionEffects.playerSlide = true
+    }
+
+    @AfterTest fun tearDown() {
+        Screen.wide = keepWide; MotionEffects.playerSlide = keepSlide
+    }
+
     private class Rec { var dy = 0f; var ended: Float? = null }
 
     private fun scene(r: Rec): ImageComposeScene = ImageComposeScene(400, 800, Density(1f)) {
