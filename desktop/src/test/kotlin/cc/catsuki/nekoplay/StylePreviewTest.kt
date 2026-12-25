@@ -15,6 +15,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** 看图挑样式：点卡片只换样式、碰不到预览里的按钮，长按看大图；预览停着不动，不跟播放进度走，也不去动真播放页的状态 */
@@ -37,11 +38,11 @@ class StylePreviewTest {
 
     private class Stage(val scene: ImageComposeScene, val nav: Nav) {
         var t = 0L
-        fun pump(ms: Long) { val end = t + ms; while (t < end) { scene.render(t * 1_000_000).close(); Thread.sleep(4); t += 16 } }
+        fun pump(ms: Long, sleep: Long = 4) { val end = t + ms; while (t < end) { scene.render(t * 1_000_000).close(); Thread.sleep(sleep); t += 16 } }
         fun pixels(): ByteArray = scene.render(t * 1_000_000).use { it.encodeToData()!!.bytes }
         fun tap(x: Float, y: Float, holdMs: Long = 48) {
             scene.sendPointerEvent(PointerEventType.Press, Offset(x, y), timeMillis = t, type = PointerType.Touch)
-            pump(holdMs)
+            pump(holdMs, 16) // 长按按真实时间算
             scene.sendPointerEvent(PointerEventType.Release, Offset(x, y), timeMillis = t, type = PointerType.Touch)
             pump(400)
         }
@@ -87,6 +88,7 @@ class StylePreviewTest {
             Screen.wide = wide
             page(Page.StylePick("player"), if (wide) 1100 else 360, 1200) {
                 val before = pixels()
+                assertFalse(scene.hasInvalidations(), "停稳以后不该一直重画（宽屏=$wide）")
                 Engine.position.value = 150_000; Engine.state.value = Engine.state.value.copy(playing = false)
                 pump(400)
                 assertContentEquals(before, pixels(), "播放进度和暂停不该让预览重画（宽屏=$wide）")

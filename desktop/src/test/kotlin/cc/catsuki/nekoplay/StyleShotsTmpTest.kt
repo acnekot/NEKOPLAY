@@ -69,7 +69,10 @@ class StyleShotsTmpTest {
                     if (sh.step >= 0) { Onboard.open(); repeat(sh.step) { Onboard.next() } } else if (Onboard.showing) Onboard.finish()
                     Keys.nav?.let { nav -> nav.stack.clear(); nav.tab = 0; if (sh.page != null) { nav.push(Page.Settings); nav.push(sh.page) } }
                     if (sh.player) PlayerBus.openSeq.value = 1
-                    pump(2_400)
+                    val cost = ArrayList<Long>()
+                    repeat(60) { val a = System.nanoTime(); s.render(ms * 1_000_000).close(); cost += (System.nanoTime() - a) / 1_000_000; Thread.sleep(4); ms += 16 }
+                    println("FRAMEMS ${sh.name} $dark $cost")
+                    pump(1_600)
                     s.render(ms * 1_000_000).use { File(out, "${sh.name}-${if (dark) "dark" else "light"}.png").writeBytes(it.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
                 } catch (e: Throwable) { println("SHOTFAIL ${sh.name} $dark"); e.printStackTrace(System.out) } finally { runCatching { s.close() }; if (sh.step >= 0) Onboard.finish() }
             }

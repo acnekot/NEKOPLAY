@@ -48,8 +48,13 @@ import kotlinx.coroutines.launch
 @Composable private fun PlayerCardBody(i: Int, still: Still, ready: Boolean) =
     Box(Modifier.fillMaxWidth().aspectRatio(stillRatio())) { Later(ready) { StillPlayer(i, still) } }
 
-/** 一张样式卡片：预览、在用的标记和名字。点一下就换上；[onZoom] 不为空时长按（电脑右键）或点右下角看大图 */
-@Composable private fun StyleCard(name: String, on: Boolean, modifier: Modifier, onZoom: (() -> Unit)? = null, onPick: () -> Unit, preview: @Composable () -> Unit) {
+/**
+ * 一张样式卡片：预览、在用的标记和名字。点一下就换上；[onZoom] 不为空时长按（电脑右键）或点右下角看大图。
+ * 标记压在预览左上角；[flat] 是播放控件和歌词那种矮卡片，压上去会盖住内容，挪到名字右边
+ */
+@Composable private fun StyleCard(
+    name: String, on: Boolean, modifier: Modifier, onZoom: (() -> Unit)? = null, flat: Boolean = false, onPick: () -> Unit, preview: @Composable () -> Unit,
+) {
     val p = c
     val label = tr(name)
     val big = tr("看大图")
@@ -57,10 +62,11 @@ import kotlinx.coroutines.launch
         Box(Modifier.fillMaxWidth().semantics { contentDescription = label; selected = on }.press(.98f, true, onLong = onZoom) { if (!on) onPick() }) {
             preview()
             Box(Modifier.matchParentSize().border(if (on) 2.dp else 1.dp, if (on) p.p else p.l2))
-            if (on) Box(Modifier.padding(8.dp)) { Tag(tr("使用中")) }
+            if (on && !flat) Box(Modifier.padding(6.dp)) { Tag(tr("使用中")) }
         }
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             T(label, 13, if (on) p.p else p.k, 700, modifier = Modifier.weight(1f))
+            if (on && flat) Tag(tr("使用中"))
             if (onZoom != null) Box(Modifier.size(36.dp, 40.dp).semantics { contentDescription = big }.press(onClick = onZoom), contentAlignment = Alignment.CenterEnd) {
                 NIcon(SP_EXPAND, 16.dp, p.s)
             }
@@ -88,7 +94,7 @@ import kotlinx.coroutines.launch
     val still = rememberStill()
     val shown = rememberStagger(PlayerLayout.STYLES.size)
     StyleGrid(PlayerLayout.STYLES.size, if (Screen.wide) 320.dp else 140.dp) { i, m ->
-        StyleCard(PlayerLayout.STYLES[i], PlayerLayout.style == i, m, { nav.push(Page.StyleZoom(i)) }, { PlayerLayout.setStyle(i) }) { PlayerCardBody(i, still, i < shown) }
+        StyleCard(PlayerLayout.STYLES[i], PlayerLayout.style == i, m, { nav.push(Page.StyleZoom(i)) }, onPick = { PlayerLayout.setStyle(i) }) { PlayerCardBody(i, still, i < shown) }
     }
 }
 
@@ -96,28 +102,28 @@ import kotlinx.coroutines.launch
 @Composable fun CtrlStylePage() {
     val still = rememberStill()
     StyleGrid(PlayerLayout.CTRL_STYLES.size, if (Screen.wide) 240.dp else 140.dp) { i, m ->
-        StyleCard(PlayerLayout.CTRL_STYLES[i], PlayerLayout.ctrl == i - 1, m, null, { PlayerLayout.setCtrl(i - 1) }) { StillTrio(i - 1, still) }
+        StyleCard(PlayerLayout.CTRL_STYLES[i], PlayerLayout.ctrl == i - 1, m, flat = true, onPick = { PlayerLayout.setCtrl(i - 1) }) { StillTrio(i - 1, still) }
     }
 }
 
 /** 能横着滑的一排卡片，打开时在用的那张看得到 */
-@Composable private fun StyleLane(names: List<String>, sel: Int, width: Dp, onPick: (Int) -> Unit, preview: @Composable (Int) -> Unit) =
+@Composable private fun StyleLane(names: List<String>, sel: Int, width: Dp, flat: Boolean, onPick: (Int) -> Unit, preview: @Composable (Int) -> Unit) =
     LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), rememberLazyListState((sel - 1).coerceAtLeast(0)), PaddingValues(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(Sz.GAP)) {
-        items(names.size) { i -> StyleCard(names[i], sel == i, Modifier.width(width), null, { onPick(i) }) { preview(i) } }
+        items(names.size) { i -> StyleCard(names[i], sel == i, Modifier.width(width), flat = flat, onPick = { onPick(i) }) { preview(i) } }
     }
 
 /** 新手引导里的播放页样式 */
 @Composable internal fun PlayerStyleLane() {
     val still = rememberStill()
     val shown = rememberStagger(PlayerLayout.STYLES.size)
-    StyleLane(PlayerLayout.STYLES, PlayerLayout.style, if (Screen.wide) 220.dp else 128.dp, PlayerLayout::setStyle) { PlayerCardBody(it, still, it < shown) }
+    StyleLane(PlayerLayout.STYLES, PlayerLayout.style, if (Screen.wide) 220.dp else 128.dp, false, PlayerLayout::setStyle) { PlayerCardBody(it, still, it < shown) }
 }
 
 /** 歌词滚动样式：设置 → 歌词 和新手引导共用 */
 @Composable internal fun LyricStyleLane() {
     val still = rememberStill()
-    StyleLane(LyricPref.STYLES, LyricPref.style, if (Screen.wide) 200.dp else 158.dp, LyricPref::applyPreset) { StillLyricLook(it, still) }
+    StyleLane(LyricPref.STYLES, LyricPref.style, if (Screen.wide) 200.dp else 158.dp, true, LyricPref::applyPreset) { StillLyricLook(it, still) }
 }
 
 /** 播放页样式的大图：左右滑着看，也能点两边露出来的那张或箭头；合适再点下面的按钮换上 */

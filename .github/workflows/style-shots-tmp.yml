@@ -16,8 +16,8 @@ jobs:
         run: |
           sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
           cd desktop && chmod +x gradlew
-          ./gradlew archCheck ktlintCheck test --continue --tests '*StyleShotsTmpTest' --tests '*StylePreviewTest' --tests '*SettingsTopicTest' --tests '*SettingsDedupeTest' --tests '*I18nCoverageTest' --no-daemon > /tmp/log.txt 2>&1 || true
+          ./gradlew archCheck ktlintCheck test --continue --tests '*StyleShotsTmpTest' --tests '*StylePreviewTest' --tests '*SettingsTopicTest' --tests '*SettingsDedupeTest' --tests '*I18nCoverageTest' --info --no-daemon > /tmp/log.txt 2>&1 || true
           cd .. && mkdir -p .shots && rm -f .shots/*.png && cp "$SHOT_DIR"/*.png .shots/ || true
-          grep -E 'FAILED|Error|^e: |BUILD|violat|  - |at cc.catsuki|\.kt:|SHOTFAIL|expected' /tmp/log.txt | cut -c1-500 | head -120 > .shots/log.txt
+          grep -E 'FAILED|Error|^e: |BUILD|violat|  - |at cc.catsuki|\.kt:|SHOTFAIL|FRAMEMS|expected' /tmp/log.txt | grep -v '^w: ' | cut -c1-500 | head -120 > .shots/log.txt
           git config user.name shots; git config user.email shots@users.noreply.github.com
           git add -A -f .shots; git commit -qm "临时：截图" || exit 0; git push -q
