@@ -107,6 +107,10 @@ import kotlinx.coroutines.withContext
        "layout" -> settingsPlayerSection(nav, p)
        "lyric" -> settingsLyricSection(nav, p)
        "desklyric" -> deskLyricSettings(p)
+       // 外观、播放里收进下一层的细调：背景色的色相和 Hex、取色算法和浓淡、通知栏按钮的增删和顺序
+       "bgcolor" -> item { BgColorSettings() }
+       "monet" -> item { MonetSettings() }
+       "notify" -> item { NotifyButtonsSetting() }
        "play" -> {
         item { Group(tr("音质")) }
         item { NavRow(if (Plat.isDesktop) "音质" else "Wi-Fi 音质", "在线播放的档位，拿不到时自动降一档", AudioQuality.name(Engine.quality), pick = true) { qualitySheet(nav) } }
@@ -133,7 +137,10 @@ import kotlinx.coroutines.withContext
         item { SwitchRow("上一首直接切歌", null, Engine.prevSkipsDirect) { Engine.changePrevSkipsDirect(it) } }
         item { Group(tr("控制")) }
         item { SwitchRow("耳机线控切歌", "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）", HeadsetControl.isEnabled) { HeadsetControl.updateEnabled(it) } }
-        if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
+        if (Plat.impl.notifyButtons) item {
+            val chosen by NotifyButtons.chosen.collectAsState()
+            NavRow("通知栏媒体按钮", null, if (chosen.isEmpty()) "默认" else "${chosen.size} 个") { nav.push(Page.SetSub("notify")) }
+        }
         if (MeterBar.available) {
             item { Group(tr("音频仪表")) }
             item { NavRow("音频仪表", "频谱、波形、相位、示波器、响度、瀑布频谱（由仪表插件提供）", MeterBar.current()?.title) { nav.push(Page.Meters) } }
@@ -306,7 +313,7 @@ private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
             TitleValue(tr(title), value?.let { trKnown(it) })
             if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3)
         }
-        SmallBtn(act, color = if (danger) c.bad else c.k, onClick = onClick)
+        SmallBtn(act, color = if (danger) c.bad else c.k, line = true, onClick = onClick)
     }
 
 /** 二维码画成 ImageBitmap（两端通用） */

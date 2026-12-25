@@ -68,6 +68,8 @@ object Monet {
     var strength by mutableFloatStateOf(.5f)
     /** 取色算法：0 莫奈（HSL 色相分桶）/ 1 均衡（OKLCH）。封面沉浸、YT Music 播放页和评论区封面主色也跟着用 */
     val ALGOS = listOf("莫奈", "均衡")
+    /** 自定义模式的现成色相 */
+    internal val HUES = listOf(0f, 25f, 45f, 140f, 175f, 200f, 230f, 265f, 300f, 335f)
     var algo by mutableIntStateOf(0)
 
     val on get() = Features.on("monet") && mode != 0 && seed != null
@@ -270,7 +272,7 @@ object Monet {
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(0f, 25f, 45f, 140f, 175f, 200f, 230f, 265f, 300f, 335f).forEach { hh ->
+                Monet.HUES.forEach { hh ->
                     Box(Modifier.weight(1f).aspectRatio(1f).background(Monet.hsl(hh, .6f, .55f)).then(if (abs(Monet.hue - hh) < 3) Modifier.border(2.dp, p.k) else Modifier).press { Monet.hue = hh; Monet.save() }) {}
                 }
             }

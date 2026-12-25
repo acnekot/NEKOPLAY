@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolean) {
     item { Group(tr("主题与颜色")) }
     // 外观主题放最上面：主页布局、底栏、迷你条、播放页和配色整套换
-    item { SetLine("外观主题", "") { AppThemePicker() } }
+    item { SetLine("外观主题", null) { AppThemeBlocks() } }
     // 原来是「跟随系统」「深色模式」两个开关管同一个设置，合成一行三选一
     item {
         val sub = when {
@@ -27,18 +27,14 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
         }
         SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
     }
-    item {
-        SetLine("配色与皮肤", "一键切换配色主题或完整皮肤；制作、导入导出在皮肤工坊（长按自定义项可删除）") {
-            SkinPickerRow()
-            Row(Modifier.padding(top = 10.dp)) { LinkBtn("皮肤工坊", 12) { nav.push(Page.SkinStudio) } }
-        }
-    }
-    if (Features.on("monet")) item { MonetSettings() }
+    // 这一页只放一排色块；带名字的卡片、制作和导入导出点标题进皮肤工坊
+    item { SkinRow(nav) }
+    if (Features.on("monet")) item { MonetRow(nav) }
 
     item { Group(tr("背景")) }
     // 自定义背景总开关：背景色和背景图片一起开关，关掉时设过的值留着
     item { SwitchRow("自定义背景", null, CustomBg.on) { CustomBg.set(it) } }
-    if (CustomBg.on) item { BgColorSettings() }
+    if (CustomBg.on) item { BgColorRow(nav) }
     if (Features.on("bg") && CustomBg.on) item { NavRow("背景图片", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
     if (Features.on("bg") && Bg.on) item {
         SetLine("栏位不透明度", "有自定义背景时，侧边栏、顶栏、播放条的不透明度") {

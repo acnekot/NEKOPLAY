@@ -65,12 +65,12 @@ class SettingsTopicTest {
         val look = block(sections, "fun LazyListScope.settingsLookSection", "\n}\n")
         val pages = mapOf(
             look to listOf(
-                "主题与颜色", "外观主题", "深色模式", "配色与皮肤", "MonetSettings", "背景", "自定义背景", "BgColorSettings", "背景图片", "栏位不透明度",
+                "主题与颜色", "外观主题", "深色模式", "SkinRow", "MonetRow", "背景", "自定义背景", "BgColorRow", "背景图片", "栏位不透明度",
                 "字体与大小", "FontSettings", "界面缩放", "自适应大小", "留白", "动效", "动效",
             ),
             block(screen, "\"play\" -> {", "\"storage\" -> {") to listOf(
                 "音质", "音质", "流量音质", "独占 USB 通道", "音效", "音量均衡", "效果器", "VST 插件 (Beta)",
-                "切歌", "淡入淡出", "无缝播放", "混音过渡", "上一首直接切歌", "控制", "耳机线控切歌", "NotifyButtonsSetting",
+                "切歌", "淡入淡出", "无缝播放", "混音过渡", "上一首直接切歌", "控制", "耳机线控切歌", "通知栏媒体按钮",
                 "音频仪表", "音频仪表", "桌面仪表条", "播放页仪表带", "迷你播放条波形",
             ),
             block(screen, "\"storage\" -> {", "\"desktop\" -> {") to
@@ -93,7 +93,7 @@ class SettingsTopicTest {
         )
     }
 
-    private val shared = "(?:Monet|BgColor|Font|CommentBg|CommentReply|CommentEnter)Settings|NotifyButtonsSetting|ImageCacheRow"
+    private val shared = "(?:Font|CommentBg|CommentReply|CommentEnter)Settings|(?:Skin|Monet|BgColor|ImageCache)Row"
     private val rowRe = Regex("(?:Group\\(tr\\(|(?:SetLine|SwitchRow|NavRow|ActRow)\\((?:if \\(Plat\\.isDesktop\\) )?)\"([^\"]+)\"|\\b($shared)\\(")
     private fun rows(text: String) = rowRe.findAll(text).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList()
 
@@ -101,6 +101,16 @@ class SettingsTopicTest {
         val titles = listOf(sections, layout, screen).flatMap { Regex("""Group\(tr\("([^"]+)"\)\)""").findAll(it).map { m -> m.groupValues[1] }.toList() }.toSet()
         assertTrue(titles.size >= 20, "扫到的分组小标题太少：$titles")
         assertEquals(emptyList(), titles.filter { it !in I18nDict.en || it !in I18nDict.ja }, "缺英文或日文译文")
+    }
+
+    /** 外观、播放页上收起来的细调都还在下一层：页面接得上，入口也在 */
+    @Test fun fineTuningMovedOneLevelDown() {
+        val swatches = read("SettingsSwatches.kt")
+        mapOf("bgcolor" to "BgColorSettings()", "monet" to "MonetSettings()", "notify" to "NotifyButtonsSetting()").forEach { (sec, page) ->
+            assertTrue("\"$sec\" -> item { $page }" in screen, "$sec 这一页不见了")
+            assertTrue("Page.SetSub(\"$sec\")" in screen + swatches, "没有入口能进 $sec")
+        }
+        assertTrue("Page.SkinStudio" in swatches, "配色与皮肤要能进皮肤工坊")
     }
 
     /** 插件写在 layout 的设置项和 settings:layout 跳转落到「播放页」，播放页「更多」里的入口也是这一页 */

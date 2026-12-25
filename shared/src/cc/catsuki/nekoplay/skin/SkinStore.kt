@@ -27,6 +27,10 @@ object SkinStore {
     private val k get() = Plat.prefs("ui")
 
     val all: List<SkinPack> get() = BUILTINS + customs
+    /** 能在设置里选的：YT Music 皮肤已经并进 外观主题 → YT Music，不再列出 */
+    val pickable: List<SkinPack> get() = all.filter { it.id != "skin_ytmusic" }
+    /** 现在选着的名字，没选皮肤时是「默认」 */
+    val pickedName: String get() = all.firstOrNull { it.id == activeId }?.name ?: "默认"
     /** 当前选中的主题 / 皮肤（含编辑器实时预览） */
     private val selectedState = derivedStateOf { livePreview ?: if (activeId.isEmpty()) null else BUILTINS.firstOrNull { it.id == activeId } ?: customs.firstOrNull { it.id == activeId } }
     fun selected(): SkinPack? = selectedState.value

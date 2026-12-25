@@ -1,6 +1,7 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -72,13 +73,14 @@ enum class Btn(val h: Dp, val font: Int, val pad: Dp) {
  * icon 在文字前，trailing 在文字后（比如「历史日推 >」）；on 时主色底白字。
  * 报错色的是删除、清空这类，按下震一下；其它的不震。
  * hit = false 时不加 44 的热区外框，用在要和别的元素底边对齐的地方。
+ * line = true 时画成细描边（设置行尾的「清空」「复制」），不用浅色底；有皮肤时照皮肤的画。
  */
-@Composable fun SmallBtn(text: String, icon: String? = null, trailing: String? = null, on: Boolean = false, color: Color = c.k, hit: Boolean = true, onClick: () -> Unit) {
+@Composable fun SmallBtn(text: String, icon: String? = null, trailing: String? = null, on: Boolean = false, color: Color = c.k, hit: Boolean = true, line: Boolean = false, onClick: () -> Unit) {
     val sb = rememberSkinButton("btn.link", "outline", defaultBg = Color.Transparent, defaultFg = color, defaultBorder = SkinStore.active()?.defaultBorder)
     val hasSkin = SkinStore.active() != null
     val fg = if (on) Color.White else sb.fg
     Box(Modifier.press(.96f, color == c.bad, onClick = onClick).then(if (hit) Modifier.defaultMinSize(Sz.HIT, Sz.HIT) else Modifier), contentAlignment = Alignment.Center) {
-        Row(Modifier.height(Sz.SMALL).then(when { on -> Modifier.background(c.p).nbf(1.dp, c.p); hasSkin -> sb.modifier; else -> Modifier.nbf(1.dp, color) })
+        Row(Modifier.height(Sz.SMALL).then(when { on -> Modifier.background(c.p).nbf(1.dp, c.p); hasSkin -> sb.modifier; line -> Modifier.border(1.dp, color); else -> Modifier.nbf(1.dp, color) })
             .padding(start = Sz.SMALL_PAD, end = if (trailing != null) 6.dp else Sz.SMALL_PAD), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { NIcon(icon, 14.dp, fg); Spacer(Modifier.width(5.dp)) }
             T(tr(text), Fs.META, fg, 700, ls = .04f, lines = 1)
