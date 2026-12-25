@@ -144,18 +144,19 @@ object AppTheme {
     }
 }
 
-/** 设置 → 外观 → 字体：Inter / 系统字体 / 导入的字体，下面是导入和恢复默认 */
+/** 设置 → 外观 → 字体：Inter / 系统字体 / 导入的字体；导入和恢复默认点标题行打开 */
 @Composable fun FontSettings() {
     val nav = LocalNav.current
     val pick = Plat.impl.filePicker { bytes -> nav.toast = tr(CustomFont.import(bytes) ?: "已换成导入的字体") }
     val custom = CustomFont.family != null
     val opts = listOfNotNull("Inter", tr("系统字体"), if (custom) CustomFont.name.ifEmpty { tr("导入的字体") } else null)
     val sel = when (Typo.sans) { 1 -> 0; 0 -> 1; else -> if (custom) 2 else 0 }
-    SetLine("字体", "") {
+    val more = listOfNotNull(
+        pick?.let { SheetItem("导入字体文件") { it() } },
+        if (custom) SheetItem("恢复默认字体") { CustomFont.clear(); nav.toast = tr("已恢复默认字体") } else null,
+    )
+    val open = if (more.isEmpty()) null else ({ nav.sheet = SheetSpec("字体", null, more) })
+    SetMore("字体", if (pick != null) "导入字体文件" else null, pick = true, onMore = open) {
         ChipRow(opts, sel) { Typo.set(when (it) { 0 -> 1; 1 -> 0; else -> 2 }) }
-        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (pick != null) SmallBtn("导入字体文件") { pick() }
-            if (custom) SmallBtn("恢复默认字体") { CustomFont.clear(); nav.toast = tr("已恢复默认字体") }
-        }
     }
 }

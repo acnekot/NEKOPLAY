@@ -117,11 +117,16 @@ object BgColor {
         (0xFF shl 24) or ((c.red * 255 + .5f).toInt() shl 16) or ((c.green * 255 + .5f).toInt() shl 8) or (c.blue * 255 + .5f).toInt()
 }
 
-/** 设置 → 外观：深色、浅色背景色。先选要改哪个模式，再点预设、拖滑条或输 Hex */
+/** 现在用的是深色还是浅色底（皮肤自带配色时按皮肤的） */
+@Composable internal fun nowDarkBase(): Boolean {
+    val sysDark = isSystemInDarkTheme()
+    return SkinStore.activePal()?.dark ?: when (ThemePref.mode) { 1 -> false; 2 -> true; else -> sysDark }
+}
+
+/** 设置 → 外观 → 背景色 里面：深色、浅色背景色。先选要改哪个模式，再点预设、拖滑条或输 Hex */
 @Composable fun BgColorSettings() {
     val p = c
-    val sysDark = isSystemInDarkTheme()
-    val nowDark = SkinStore.activePal()?.dark ?: when (ThemePref.mode) { 1 -> false; 2 -> true; else -> sysDark }
+    val nowDark = nowDarkBase()
     var editDark by remember { mutableStateOf(nowDark) }
     LaunchedEffect(nowDark) { editDark = nowDark }
     val cur = BgColor.of(editDark)

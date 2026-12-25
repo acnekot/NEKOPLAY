@@ -112,8 +112,7 @@ internal val DARK_BGS = listOf("#1F242B", "#11141C", "#171624", "#181C18", "#201
                 T(if (on) "✓ " + tr("默认") else tr("系统默认"), 12, if (on) p.p else p.k, 700, lines = 1)
             }
         }
-        // YT Music 皮肤已经并进 外观主题 → YT Music，这里不再列出
-        items(SkinStore.all.filter { it.id != "skin_ytmusic" }, key = { it.id }) { sk ->
+        items(SkinStore.pickable, key = { it.id }) { sk ->
             val on = SkinStore.activeId == sk.id
             val pal = remember(sk, p) { sk.palette?.toPal() ?: p }
             val cardShape = sk.defaultShape.toComposeShape()

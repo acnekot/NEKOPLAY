@@ -341,3 +341,17 @@ private val CURVE_PRESETS = listOf(
     Column(Modifier.fillMaxWidth().cascadeEnter().bottomLine().padding(vertical = 12.dp)) {
         T(tr(title), 16); if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lines = 2); Spacer(Modifier.height(10.dp)); content()
     }
+
+/** 细调收进下一层的 [SetLine]：标题这一行能点，右边是现在的值 [value] 和 ›（[pick] 时是 ▾，弹出选择）；[onMore] 为空时只有标题 */
+@Composable internal fun SetMore(title: String, value: String?, pick: Boolean = false, onMore: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().cascadeEnter().bottomLine().padding(bottom = 12.dp)) {
+        // 上下留白算进点按热区，标题和控件的位置跟 SetLine 一样
+        Row(
+            Modifier.fillMaxWidth().then(if (onMore != null) Modifier.press(hover = Hov.ROW, onClick = onMore) else Modifier).padding(top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TitleValue(tr(title), value?.let { trKnown(it) }, Modifier.weight(1f))
+            if (onMore != null) { Spacer(Modifier.width(6.dp)); NIcon(if (pick) NIcons.chevronDown else NIcons.chevronRight, 16.dp, c.s) }
+        }
+        content()
+    }
