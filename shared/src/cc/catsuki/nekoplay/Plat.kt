@@ -109,6 +109,8 @@ interface PlatImpl {
     val mono: FontFamily
     /** 系统是否支持实时模糊（歌词远处的轻微模糊用） */
     val liveBlur: Boolean
+    /** 系统里开了「减少动态效果」（或关掉了动画）：大面积的过渡要跳过 */
+    val reduceMotion: Boolean get() = false
     val audio: Audio
     /** 解码图片，长边不超过 maxSide。网络缩略图直接用内存中的字节，避免写临时文件。 */
     fun decodeImage(bytes: ByteArray, maxSide: Int): ImageBitmap?

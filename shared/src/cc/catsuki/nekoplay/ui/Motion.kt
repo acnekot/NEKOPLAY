@@ -55,6 +55,10 @@ object MotionEffects {
     var userPageScale by mutableStateOf(true)
     internal var coverTransition by mutableStateOf(CoverTransition.ZOOM)
     internal val effectiveCoverTransition get() = if (AnimStyle.off) CoverTransition.CUT else coverTransition
+    /** 切页、更新页用像素块过渡（见 PixelTurn.kt） */
+    var pixelPage by mutableStateOf(true)
+    /** 眼下能不能用：界面动效开着、没有动效插件接管、系统没要求减少动态效果 */
+    internal val pixelOn get() = pixelPage && !AnimStyle.off && AnimStyle.pluginProfile == null && !Plat.impl.reduceMotion
     /** 手机播放页跟手下拉。手势可独立于开合过渡使用。 */
     var playerSlide by mutableStateOf(true)
 
@@ -94,17 +98,18 @@ object MotionEffects {
         userPressScale = k.getFloat("me_pressScale", 0.985f).coerceIn(0.92f, 1.0f)
         userPageScale = k.getBoolean("me_pageScale", true)
         playerSlide = k.getBoolean("me_playerSlide", true)
+        pixelPage = k.getBoolean("me_pixelPage", true)
         val mode = k.getString("me_coverTransition", null)
         coverTransition = CoverTransition.entries.firstOrNull { it.name == mode } ?: CoverTransition.ZOOM
     }
     fun save() {
         k.edit().putFloat("me_hoverShift", userHoverShiftDp).putBoolean("me_hoverTint", userHoverTint)
             .putFloat("me_pressScale", userPressScale).putBoolean("me_pageScale", userPageScale)
-            .putBoolean("me_playerSlide", playerSlide).putString("me_coverTransition", coverTransition.name).apply()
+            .putBoolean("me_playerSlide", playerSlide).putBoolean("me_pixelPage", pixelPage).putString("me_coverTransition", coverTransition.name).apply()
     }
     fun reset() {
         userHoverShiftDp = 3f; userHoverTint = true; userPressScale = 0.985f
-        userPageScale = true; playerSlide = true; coverTransition = CoverTransition.ZOOM
+        userPageScale = true; playerSlide = true; pixelPage = true; coverTransition = CoverTransition.ZOOM
         save()
     }
 }
@@ -209,6 +214,7 @@ object AnimStyle {
         .put("quickMs", quickBaseMs).put("standardMs", standardBaseMs).put("pageMs", pageBaseMs).put("crossfadeMs", crossfadeBaseMs)
         .put("hoverShiftDp", MotionEffects.userHoverShiftDp.toDouble()).put("hoverTint", MotionEffects.userHoverTint)
         .put("pressScale", MotionEffects.userPressScale.toDouble()).put("pageScale", MotionEffects.userPageScale)
+        .put("pixelPage", MotionEffects.pixelPage)
         .toString(2)
     fun importJson(raw: String) {
         val o = JSONObject(raw.trim())
@@ -228,6 +234,7 @@ object AnimStyle {
         if (o.has("hoverTint")) MotionEffects.hoverTint = o.optBoolean("hoverTint", MotionEffects.userHoverTint)
         if (o.has("pressScale")) MotionEffects.pressScale = o.optDouble("pressScale", MotionEffects.userPressScale.toDouble()).toFloat()
         if (o.has("pageScale")) MotionEffects.pageScale = o.optBoolean("pageScale", MotionEffects.userPageScale)
+        if (o.has("pixelPage")) MotionEffects.pixelPage = o.optBoolean("pixelPage", MotionEffects.pixelPage)
         val mode = o.optString("coverTransition")
         CoverTransition.entries.firstOrNull { it.name == mode }?.let { MotionEffects.coverTransition = it }
         save(); MotionEffects.save()

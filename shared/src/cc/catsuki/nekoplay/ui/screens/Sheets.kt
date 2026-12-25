@@ -331,10 +331,11 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
     var last by remember { mutableStateOf<Updater.Info?>(null) }
     Updater.dialog?.let { last = it }
     val show = Updater.dialog != null
+    val pixel = pixelFxOn()
     val step = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(show) {
         if (show) {
-            if (AnimStyle.off) step.snapTo(1f)
+            if (AnimStyle.off || pixel) step.snapTo(1f)
             else { step.snapTo(0f); step.animateTo(1f, Motion.standard()) }
         }
     }
@@ -343,11 +344,12 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
             .pointerInput(Unit) { detectTapGestures { Updater.dialog = null } })
     }
     AnimatedVisibility(show, Modifier.fillMaxSize(),
-        enter = fadeIn(Motion.standard()) + scaleIn(Motion.hero(), initialScale = .88f) + slideInVertically(Motion.hero()) { it / 8 },
+        enter = if (pixel) EnterTransition.None
+        else fadeIn(Motion.standard()) + scaleIn(Motion.hero(), initialScale = .88f) + slideInVertically(Motion.hero()) { it / 8 },
         exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = .94f) + slideOutVertically(Motion.quick()) { it / 12 }) {
         val info = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
+            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().pixelIn(Unit).background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
                 Column(Modifier.padding(20.dp)) {
                     Row(Modifier.fillMaxWidth().graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
                         PhaseBadge(UpdPhase.FOUND)
@@ -356,8 +358,10 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
                         IconHit(NIcons.close, color = p.s) { Updater.dialog = null }
                     }
                     T(tr("发现新版本"), 22, p.k, 800, modifier = Modifier.padding(top = 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f })
-                    Row(Modifier.padding(top = 6.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
-                        T("v$APP_VERSION", 13, p.s, 600, mono = true); T("  →  ", 13, p.s, 700, mono = true); T(info.title, 14, p.p, 800, mono = true)
+                    Column(Modifier.padding(top = 14.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f },
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PrintBlock("新版本", info.title, info.commit, true, accent = true)
+                        PrintBlock("当前版本", "v$APP_VERSION", BuildMeta.COMMIT, false)
                     }
                     Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
                         UpdateNotes(info.notes, 210)

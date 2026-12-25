@@ -3,7 +3,7 @@ package cc.catsuki.nekoplay
 /** 播放页开合、滑条提示、歌词翻译字号、AirPlay（#145）的词条；I18nDict 的 en / ja 会合并进来 */
 internal object I18nPlayerDict {
     val en: Map<String, String> = mapOf(
-        "播放页跟手下滑" to "Swipe down to close player",
+        "播放页跟手下滑" to "Swipe down to close player", "像素块过渡" to "Pixel transition",
         "封面过渡" to "Cover transition", "放大过渡" to "Zoom", "推拉" to "Push", "硬切" to "Cut",
         "点播放条展开、点箭头或下拉收起时生效" to "Applies when you open the player from the mini bar or close it with the arrow or a swipe down",
         "已关闭界面动效，播放页将直接切换" to "Animations are off. The player opens and closes instantly.",
@@ -74,7 +74,7 @@ internal object I18nPlayerDict {
         "跟随音源采样率" to "音源のサンプルレートで出力", "系统没开放原样直通，声音仍会经过系统混音" to "ビットパーフェクトは使えないため、システムのミキサーを通ります",
         "声卡不支持这首歌的格式" to "DAC がこの曲の形式に対応していません", "这首交还系统播放" to "この曲はシステム経由で再生します",
         "独占时音量由声卡控制，其他应用暂时没有声音" to "排他中は DAC 側で音量を調整し、ほかのアプリの音は出ません",
-        "播放页跟手下滑" to "下にスワイプして再生画面を閉じる",
+        "播放页跟手下滑" to "下にスワイプして再生画面を閉じる", "像素块过渡" to "ピクセルトランジション",
         "封面过渡" to "カバーの切り替え", "放大过渡" to "ズーム", "推拉" to "プッシュ", "硬切" to "カット",
         "点播放条展开、点箭头或下拉收起时生效" to "ミニプレーヤーから開くときと、矢印や下スワイプで閉じるときに適用されます",
         "已关闭界面动效，播放页将直接切换" to "アニメーションがオフのため、再生画面はすぐに切り替わります",

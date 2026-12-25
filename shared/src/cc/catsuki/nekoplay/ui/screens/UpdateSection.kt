@@ -104,7 +104,8 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     val phase = if (Edition.store) UpdPhase.LATEST else updPhase(Updater.checking, Updater.error, info, dl)
     LaunchedEffect(Unit) { if (updAutoCheckOnOpen && Edition.selfUpdate && Updater.latest == null && Updater.error == null) runCheck(scope) }
     val open: (String) -> Unit = { u -> runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = .06f)).animateContentSize(Motion.standard()).padding(18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = PRINT_CARD)).animateContentSize(Motion.standard())
+        .pixelIn(phaseGroup(phase), first = false).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PhaseBadge(phase)
             Spacer(Modifier.weight(1f))
@@ -112,8 +113,8 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
         }
         Spacer(Modifier.height(16.dp))
         T(tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase)), 22, p.k, 800, lines = 2)
-        Spacer(Modifier.height(6.dp))
-        VersionLine(phase, info)
+        Spacer(Modifier.height(14.dp))
+        VersionPrints(phase, info)
         when (phase) {
             UpdPhase.IDLE -> {
                 MetaLine(tr("上次检查") + " · " + updAgo(Updater.lastAt, System.currentTimeMillis()))
@@ -189,13 +190,46 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
     }
 }
 
-/** 版本行：有新版时「本机 → 新版」，否则只写本机版本 */
-@Composable private fun VersionLine(ph: UpdPhase, info: Updater.Info?) {
+/** 卡片内容整个换掉时才重新逐块显出；下载、校验、可安装是同一张卡在走进度，不重来 */
+internal fun phaseGroup(ph: UpdPhase): Int = when (ph) {
+    UpdPhase.IDLE -> 0
+    UpdPhase.CHECKING -> 1
+    UpdPhase.LATEST -> 2
+    UpdPhase.CHECK_FAILED -> 3
+    else -> 4
+}
+
+/** 版本和各自的指纹热力图：有新版时新旧都画（手机上新的在上、大一号；宽屏「本机 → 新版」并排），否则只有本机这一版 */
+@Composable private fun VersionPrints(ph: UpdPhase, info: Updater.Info?) {
     val p = c
-    val jump = info != null && info.found && ph != UpdPhase.CHECKING && ph != UpdPhase.CHECK_FAILED && ph != UpdPhase.LATEST && ph != UpdPhase.IDLE
-    if (jump) Row(verticalAlignment = Alignment.CenterVertically) {
-        T("v$APP_VERSION", 13, p.s, 600, mono = true); T("  →  ", 13, p.s, 700, mono = true); T(info.title, 14, p.p, 800, mono = true, lines = 1)
-    } else T(tr("当前版本") + "  v" + Updater.current, 13, p.s, 600, mono = true, lines = 2)
+    val next = info?.takeIf { it.found && phaseGroup(ph) == 4 }
+    val mine: @Composable (Boolean, Modifier) -> Unit = { big, m -> PrintBlock("当前版本", "v$APP_VERSION", BuildMeta.COMMIT, big, m) }
+    when {
+        next == null -> mine(true, Modifier)
+        Screen.wide -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            mine(true, Modifier.weight(1f, fill = false))
+            T("→", 18, p.s, 700, mono = true)
+            PrintBlock("新版本", next.title, next.commit, true, Modifier.weight(1f, fill = false), accent = true)
+        }
+        else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PrintBlock("新版本", next.title, next.commit, true, accent = true)
+            mine(false, Modifier)
+        }
+    }
+}
+
+/** 一个版本：左边热力图，右边版本号和提交号 */
+@Composable internal fun PrintBlock(label: String, name: String, commit: String?, big: Boolean, modifier: Modifier = Modifier, accent: Boolean = false) {
+    val p = c
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        VersionPrintView(commit, if (big) 96.dp else 48.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f, fill = false)) {
+            T(tr(label), 12, p.s, 700)
+            T(name, 14, if (accent) p.p else p.k, 800, mono = true, lines = 2, lh = 1.35f, modifier = Modifier.padding(top = 2.dp))
+            VersionPrint.key(commit)?.let { T(it, 12, p.s, mono = true, modifier = Modifier.padding(top = 2.dp)) }
+        }
+    }
 }
 
 @Composable private fun MetaLine(text: String) = T(text, 12, c.s, lines = 2, modifier = Modifier.padding(top = 10.dp))

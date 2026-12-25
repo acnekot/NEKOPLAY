@@ -183,6 +183,9 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     )
     override val mono = FontFamily(Font(R.font.mono_400, FontWeight.W400), Font(R.font.mono_500, FontWeight.W500), Font(R.font.mono_600, FontWeight.W600), Font(R.font.mono_700, FontWeight.W700))
     override val liveBlur = Build.VERSION.SDK_INT >= 31
+    /** 无障碍里的「移除动画」和开发者选项里的「动画程序时长缩放」关掉时都是 0 */
+    override val reduceMotion: Boolean
+        get() = runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) == 0f
     override val audio: Audio get() = mixAudio
     override val tap: AudioTap get() = shared.tap
     override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = AndroidDecode.decode(ctx, shared.cached, url, cacheKey, sr, maxMs)
