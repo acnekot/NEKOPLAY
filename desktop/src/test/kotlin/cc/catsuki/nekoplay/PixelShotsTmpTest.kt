@@ -60,7 +60,9 @@ class PixelShotsTmpTest {
         try {
             Updater.useNightly(true)
             Store.profile.value = Profile(uid, "好奇猫", "$base/c3.png"); PluginStore.accounts.value = mapOf(s.id to "好奇猫"); PluginStore.playlists.value = mapOf(s.id to pls)
+            val only = System.getenv("SHOT_ONLY")
             for (dark in listOf(true, false)) for (wide in listOf(false, true)) {
+                if (only != null && only != (if (wide) "wide" else "phone") + if (dark) "-dark" else "-light") continue
                 ThemePref.set(if (dark) 2 else 1)
                 val tag = (if (wide) "wide" else "phone") + if (dark) "-dark" else "-light"
                 app(if (wide) 1280 else 412, if (wide) 800 else 892, if (wide) 1.5f else 2f) {
@@ -76,7 +78,8 @@ class PixelShotsTmpTest {
                         nav.tab = 0; run(700)
                     }
                     // 从头图飞进播放页、收起飞回
-                    clip = File(dir, "clip-$tag").apply { mkdirs() }; run(300)
+                    if (dark) clip = File(dir, "clip-$tag").apply { mkdirs() }
+                    run(300)
                     val at = if (wide) Offset(1000f, 150f) else Offset(200f, 180f); val dn = if (wide) 1.5f else 2f
                     scene.sendPointerEvent(PointerEventType.Press, at * dn, timeMillis = now); run(STEP); scene.sendPointerEvent(PointerEventType.Release, at * dn, timeMillis = now)
                     run(1100); nav.back(); run(1100); clip = null
@@ -107,7 +110,7 @@ class PixelShotsTmpTest {
             val end = now + ms
             while (now < end) { thread.drain()
                 val im = scene.render(now * 1_000_000)
-                clip?.let { File(it, "%04d.png".format(frame++)).writeBytes(im.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                clip?.let { f -> im.encodeToData(EncodedImageFormat.JPEG, 92)!!.use { File(f, "%04d.jpg".format(frame++)).writeBytes(it.bytes) } }
                 im.close(); now += STEP; if (nap > 0) Thread.sleep(nap) }
         }
         fun pixels(): IntArray = scene.render(now * 1_000_000).use { img -> Bitmap.makeFromImage(img).use { b -> IntArray(b.width * b.height) { b.getColor(it % b.width, it / b.width) } } }
