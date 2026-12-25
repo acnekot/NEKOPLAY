@@ -2,6 +2,7 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,10 +20,10 @@ private val BETA_LOOK = UpdLook.PAIR
 /** 设置 → 软件更新 →「更新界面样式」的选项，顺序就是 [UiPref.updLook] 的值 */
 internal val UPD_LOOKS = listOf("跟随频道", "大热力图", "新旧对照")
 
-/** 手动固定了就用固定的那套；跟随频道时，有新版本看新版本是正式版还是测试版，没有就看现在选的频道 */
+/** 手动固定了就用固定的那套；跟随频道时，有新版本看新版本是不是正式版，没有就看现在选的频道；尝鲜版和测试版用同一套 */
 internal fun updLook(next: Updater.Info?): UpdLook {
     when (UiPref.updLook) { 1 -> return UpdLook.ART; 2 -> return UpdLook.PAIR }
-    val beta = if (next != null) "nightly" in next.title.lowercase() else Updater.nightly && !Edition.store
+    val beta = if (next != null) next.title.lowercase().let { "nightly" in it || "canary" in it } else Updater.channel != UpdChannel.STABLE && !Edition.store
     return if (beta) BETA_LOOK else STABLE_LOOK
 }
 
@@ -41,7 +42,7 @@ private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.5
 
 /** 更新源小标；压在头图上，自带底色才看得清 */
 @Composable internal fun ChannelBadge() = Box(Modifier.background(c.page).padding(horizontal = 9.dp, vertical = 5.dp)) {
-    T(if (Updater.nightly) "BETA" else "STABLE", 11, c.k, 700, mono = true, ls = .12f)
+    T(Updater.channel.badge, 11, c.k, 700, mono = true, ls = .12f)
 }
 
 @Composable internal fun ArtHead(phase: UpdPhase, title: String, next: Updater.Info?) {
@@ -74,6 +75,19 @@ private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.5
     }
 }
 
+/** 尝鲜版的测试结果：一个色点加几个字；别的更新源没有这一行。没有新版时只在说的就是本机这一版时显示 */
+@Composable internal fun CheckLine(info: Updater.Info?, modifier: Modifier = Modifier) {
+    val k = info?.check ?: return
+    if (!info.found && VersionPrint.key(info.commit) != VersionPrint.key(BuildMeta.COMMIT)) return
+    val p = c
+    val color = when (k) { UpdCheck.PASS -> p.p; UpdCheck.FAIL -> p.bad; else -> p.s }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Spacer(Modifier.width(8.dp))
+        T(tr(k.label), 13, color, 700)
+    }
+}
+
 // ======================= 对照 =======================
 
 @Composable internal fun PairHead(phase: UpdPhase, title: String, next: Updater.Info?) {
@@ -81,7 +95,7 @@ private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.5
     Row(verticalAlignment = Alignment.CenterVertically) {
         PhaseBadge(phase)
         Spacer(Modifier.weight(1f))
-        if (Edition.selfUpdate) T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
+        if (Edition.selfUpdate) T(Updater.channel.badge, 11, p.s, 700, mono = true, ls = .12f)
     }
     Spacer(Modifier.height(16.dp))
     T(title, 22, p.k, 800, lines = 2)

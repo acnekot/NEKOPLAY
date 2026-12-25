@@ -11,6 +11,7 @@ import org.json.JSONObject
  * 检查更新：
  * - 正式版（默认）：GitHub Release 的最新正式版，版本号比本机新就提示，下载对应平台的安装包
  * - 测试版 nightly：GitHub Pre-release 预发布包，直接下载对应平台的安装包（不再经由 Actions / nightly.link）
+ * - 尝鲜版 canary：先发后测的包，见 [CanaryFeed]
  * 走哪条线路、断了怎么重试见 [UpdateSource]。
  * 安卓和桌面在应用里直接下载、核对大小和 SHA-256 后调起安装（见 [UpdateDownload]），iOS 仍然打开网页。
  */
@@ -18,13 +19,14 @@ object Updater {
     /** 本平台的安装包：size 是 GitHub 记录的字节数（0 = 未知），sha256 来自资产的 digest（老的发布没有就是 null） */
     class Asset(val name: String, val url: String, val size: Long, val sha256: String?)
 
-    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹 */
+    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹；check：测试结果，只有尝鲜版有 */
     class Info(
         val found: Boolean, val title: String, val notes: String, val url: String?, val page: String, val asset: Asset? = null, val commit: String? = null,
+        val check: UpdCheck? = null,
     )
 
     private val prefs by lazy { Plat.prefs("update") }
-    var nightly by mutableStateOf(false); private set
+    var channel by mutableStateOf(UpdChannel.STABLE); private set
     var autoOn by mutableStateOf(true); private set
     var skipped by mutableStateOf(""); private set
     var checking by mutableStateOf(false); private set
@@ -35,7 +37,12 @@ object Updater {
     var lastAt by mutableStateOf(0L); private set
 
     fun load() {
-        nightly = prefs.getBoolean("nightly", false)
+        // 只认 nightly 开关的老版本也读写这份设置：开关关了就是正式版，开着再看是不是尝鲜版
+        channel = when {
+            !prefs.getBoolean("nightly", false) -> UpdChannel.STABLE
+            prefs.getString("channel", "") == UpdChannel.CANARY.name -> UpdChannel.CANARY
+            else -> UpdChannel.BETA
+        }
         autoOn = prefs.getBoolean("auto", true)
         skipped = prefs.getString("skip", "") ?: ""
         lastAt = prefs.getLong("last", 0L)
@@ -43,11 +50,15 @@ object Updater {
     }
     fun setAuto(v: Boolean) { autoOn = v; prefs.edit().putBoolean("auto", v).apply() }
     fun skip(title: String) { skipped = title; dialog = null; prefs.edit().putString("skip", title).apply() }
-    fun useNightly(v: Boolean) { nightly = v; latest = null; error = null; prefs.edit().putBoolean("nightly", v).apply() }
+    fun use(v: UpdChannel) {
+        channel = v; latest = null; error = null
+        prefs.edit().putBoolean("nightly", v != UpdChannel.STABLE).putString("channel", v.name).apply()
+    }
 
     /** 测试 / 截图用：直接摆出某个检查结果，不联网 */
-    internal fun preview(info: Info?, err: String? = null, busy: Boolean = false, beta: Boolean = nightly, at: Long = lastAt) {
-        latest = info; error = err; checking = busy; nightly = beta; lastAt = at
+    internal fun preview(info: Info?, err: String? = null, busy: Boolean = false, beta: Boolean? = null, at: Long = lastAt, on: UpdChannel? = null) {
+        latest = info; error = err; checking = busy; lastAt = at
+        channel = on ?: beta?.let { if (it) UpdChannel.BETA else UpdChannel.STABLE } ?: channel
     }
 
     /** 本机这一版的说明：正式版只显示版本号，测试版带上提交号 */
@@ -123,11 +134,11 @@ object Updater {
         checking = true; error = null
         try {
             while (true) {
-                val beta = nightly
-                val res = runCatching { source(mirrors).check(beta) }
+                val on = channel
+                val res = runCatching { source(mirrors).check(on) }
                 (res.exceptionOrNull() as? CancellationException)?.let { throw it }
                 // 查的时候换了更新源：这次的结果作废，按新的源再查
-                if (beta != nightly) continue
+                if (on != channel) continue
                 val info = res.getOrThrow()
                 lastAt = System.currentTimeMillis()
                 latest = info; prefs.edit().putLong("last", lastAt).apply()

@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
  *    SHA-256 取自这一版自己发布的 SHA256SUMS，同样直连 GitHub。接口被限流（按 IP 计数，共用代理时常见）时也走得通
  * 3. 第三方镜像：只用来知道「有新版本」。说明、下载地址、校验值一概不用，页面地址自己拼，引导去 GitHub 看；
  *    镜像说没有新版本也不算数（可能是旧缓存）
+ * 尝鲜版另走一套：github.com 上的 canary.json → 接口（Release 说明里有同样一份）→ 镜像（同样只用来知道有新版本），见 [CanaryFeed]。
  * 断流、超时、5xx、返回内容不完整会隔一会儿重试；404、限流这类重试没用的直接换线路。
  */
 internal class UpdateSource(
@@ -33,8 +34,8 @@ internal class UpdateSource(
     /** 本机这一版 */
     class Local(val version: String, val commit: String, val commitTime: Long)
 
-    /** 发布订阅里的一条：sha 是说明最后「构建自」的提交（打包流程写的），认不出就是 null */
-    class Entry(val tag: String, val time: Long, val sha: String?, val notes: String)
+    /** 发布订阅里的一条：sha 是说明最后「构建自」的提交（打包流程写的），认不出就是 null；built 是说明里写的提交时间，0 = 没写 */
+    class Entry(val tag: String, val time: Long, val sha: String?, val notes: String, val built: Long = 0L)
 
     private class Miss(msg: String, code: String, val again: Boolean) : SourceError(msg, code)
 
@@ -43,7 +44,9 @@ internal class UpdateSource(
         .callTimeout(40, TimeUnit.SECONDS).build()
     private val noRedirect = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
-    suspend fun check(beta: Boolean): Updater.Info = withContext(Dispatchers.IO) {
+    suspend fun check(on: UpdChannel): Updater.Info = withContext(Dispatchers.IO) {
+        if (on == UpdChannel.CANARY) return@withContext canary()
+        val beta = on == UpdChannel.BETA
         try {
             viaApi(api, beta, TRIES)
         } catch (first: Miss) {
@@ -99,7 +102,8 @@ internal class UpdateSource(
         val tag = o.optString("tag_name")
         if (!TAG.matches(tag)) throw Miss(MSG_NET, ErrCode.NETWORK, false)
         val time = Updater.epoch(o.optString("published_at").ifEmpty { o.optString("created_at") })
-        val found = if (beta) newNightly(tag, time, o.optString("target_commitish")) else PluginSubs.newer(bare(tag), local.version)
+        // Release 的 created_at 是标签所指提交的时间
+        val found = if (beta) newNightly(tag, time, o.optString("target_commitish"), Updater.epoch(o.optString("created_at"))) else PluginSubs.newer(bare(tag), local.version)
         val asset = Updater.assetOf(o, pick)
         // 手动建的发布这里可能是分支名，认不出就不带
         val commit = o.optString("target_commitish").takeIf { VersionPrint.key(it) != null }
@@ -120,13 +124,16 @@ internal class UpdateSource(
 
     private fun text(r: Response) = r.body?.string().orEmpty()
 
-    /** 这个预发布版比本机新吗：同一个提交打的不算；版本号一样时看发布时间是否晚于本机的提交 */
-    private fun newNightly(tag: String, time: Long, sha: String): Boolean {
+    /**
+     * 这个预发布版比本机新吗：同一个提交打的不算；版本号一样时比提交时间（built），没有才拿发布时间凑合。
+     * nightly 等测试过了才发，发布时间会晚很多；只看发布时间的话，从尝鲜版切回来会被「更新」到更旧的代码。
+     */
+    private fun newNightly(tag: String, time: Long, sha: String, built: Long): Boolean {
         val base = bare(tag).substringBefore('-')
         return when {
             sha.length >= 7 && local.commit.length >= 7 && sha.startsWith(local.commit.take(7)) -> false
             PluginSubs.newer(base, local.version) -> true
-            base == local.version -> local.commitTime == 0L || (time > 0L && time > local.commitTime + 120)
+            base == local.version -> local.commitTime == 0L || if (built > 0L) built > local.commitTime else time > local.commitTime + 120
             else -> false
         }
     }
@@ -147,7 +154,7 @@ internal class UpdateSource(
         for (e in list) {
             // 版本号一样又认不出是哪个提交打的，没法判断新旧，不乱报
             if (e.sha == null && bare(e.tag).substringBefore('-') == local.version) break
-            if (!newNightly(e.tag, e.time, e.sha.orEmpty())) return webInfo(false, e.tag, e.notes, null, e.sha)
+            if (!newNightly(e.tag, e.time, e.sha.orEmpty(), e.built)) return webInfo(false, e.tag, e.notes, null, e.sha)
             val sums = sums(e.tag) ?: return webInfo(true, e.tag, e.notes, null, e.sha)
             // 这一版没有本平台的包（nightly 不打 iOS、某个平台打包失败）：看前一版
             val asset = assetIn(e.tag, sums) ?: continue
@@ -168,6 +175,50 @@ internal class UpdateSource(
     private fun assetIn(tag: String, sums: Map<String, String>): Updater.Asset? =
         pick(sums.keys.toList())?.let { Updater.Asset(it, web + "releases/download/$tag/$it", 0L, sums[it]) }
 
+    // ---------- 尝鲜版 ----------
+
+    private suspend fun canary(): Updater.Info {
+        val file = web + "releases/download/${CanaryFeed.TAG}/${CanaryFeed.FILE}"
+        val builds = try {
+            get(file) { CanaryFeed.parse(text(it)) }
+        } catch (first: Miss) {
+            // 清单正在替换时会有一瞬间 404，说明里的那份还在
+            try {
+                get(api + "releases/tags/${CanaryFeed.TAG}") { CanaryFeed.fromBody(JSONObject(text(it)).optString("body")) }
+            } catch (e: Miss) {
+                if (e.code == ErrCode.NOT_FOUND) throw Miss(MSG_NO_CANARY, ErrCode.NOT_FOUND, false)
+                return canaryMirror(file) ?: throw first
+            }
+        }
+        return canaryInfo(builds)
+    }
+
+    /** 带本平台安装包的最新一版；说明把比本机新的几版都列上 */
+    private fun canaryInfo(builds: List<CanaryFeed.Build>): Updater.Info {
+        val b = builds.firstOrNull { pick(it.files.map { f -> f.name }) != null } ?: throw Miss(MSG_NO_CANARY_HERE, ErrCode.NOT_FOUND, false)
+        val file = b.files.first { it.name == pick(b.files.map { f -> f.name }) }
+        val asset = Updater.Asset(file.name, web + "releases/download/${CanaryFeed.TAG}/${file.name}", file.size, file.sha256)
+        val notes = builds.filter { it.time <= b.time && newCanary(it) }.ifEmpty { listOf(b) }.joinToString("\n") { it.notes }
+        return Updater.Info(newCanary(b), b.tag, notes.take(NOTES_MAX), asset.url, canaryPage, asset, b.commit, b.check)
+    }
+
+    /** 每一版都写着提交时间，直接比；版本号更低的不算，安卓装不回去 */
+    private fun newCanary(b: CanaryFeed.Build): Boolean = when {
+        PluginSubs.newer(b.version, local.version) -> true
+        b.version != local.version || b.commit == local.commit -> false
+        else -> b.time > local.commitTime
+    }
+
+    private val canaryPage get() = web + "releases/tag/${CanaryFeed.TAG}"
+
+    private suspend fun canaryMirror(file: String): Updater.Info? {
+        for (m in mirrors) {
+            val i = orNull { canaryInfo(get(m + file, 1) { CanaryFeed.parse(text(it)) }) } ?: continue
+            return if (i.found) Updater.Info(true, i.title, "", null, canaryPage) else null
+        }
+        return null
+    }
+
     // ---------- 3. 镜像 ----------
 
     private suspend fun viaMirror(beta: Boolean): Updater.Info? {
@@ -184,6 +235,8 @@ internal class UpdateSource(
         const val MSG_LIMIT = "GitHub 接口请求太频繁，过一会儿再试"
         const val MSG_SERVER = "GitHub 暂时出错，过一会儿再试"
         const val MSG_NO_RELEASE = "还没有发布过正式版"
+        const val MSG_NO_CANARY = "还没有发布过尝鲜版"
+        const val MSG_NO_CANARY_HERE = "尝鲜版还没有这个平台的安装包"
         private const val TRIES = 3
         /** 一条线路已经耗了这么久就不再重试，换下一条 */
         private const val RETRY_WITHIN_MS = 15_000L
@@ -198,13 +251,17 @@ internal class UpdateSource(
         private val tagRe = Regex("""/releases/tag/([^"<\s]+)"""")
         private val timeRe = Regex("""<updated>([^<]+)</updated>""")
         private val contentRe = Regex("""<content[^>]*>([\s\S]*?)</content>""")
+        private val builtAtRe = Regex("""构建自[^\n]*（提交于 (\d{4}-\d\d-\d\dT[\d:]+Z)）""")
         private val builtRe = Regex("""构建自[^\n]*?/commit/([0-9a-f]{40})""")
 
         fun parseFeed(xml: String): List<Entry> = entryRe.findAll(xml).mapNotNull { m ->
             val s = m.groupValues[1]
             val tag = tagRe.find(s)?.groupValues?.get(1)?.takeIf { TAG.matches(it) } ?: return@mapNotNull null
             val html = unescape(contentRe.find(s)?.groupValues?.get(1).orEmpty())
-            Entry(tag, Updater.epoch(timeRe.find(s)?.groupValues?.get(1).orEmpty()), builtRe.find(html)?.groupValues?.get(1), notesOf(html))
+            Entry(
+                tag, Updater.epoch(timeRe.find(s)?.groupValues?.get(1).orEmpty()), builtRe.find(html)?.groupValues?.get(1), notesOf(html),
+                Updater.epoch(builtAtRe.find(html)?.groupValues?.get(1).orEmpty()),
+            )
         }.toList()
 
         /** 订阅里的说明是 HTML，换回更新页认得的「## 标题」「- 列表」 */

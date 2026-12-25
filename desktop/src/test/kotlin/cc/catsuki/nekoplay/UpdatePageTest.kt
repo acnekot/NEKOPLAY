@@ -25,6 +25,10 @@ class UpdatePageTest {
 
     private val asset = Updater.Asset("NEKOPLAY-windows-x64.msi", "https://github.com/acnekot/NEKOPLAY/releases/download/x/a.msi", 31_200_000, "0".repeat(64))
     private fun found(title: String = "v0.8.6") = Updater.Info(true, title, NOTES, asset.url, "https://github.com/acnekot/NEKOPLAY/releases", asset)
+    private fun canary(check: UpdCheck) = Updater.Info(
+        true, "v0.8.6-canary.20261226.1", "- 更新里加了尝鲜版 (#320)\n- 修两条时好时坏的测试 (#317)", asset.url, "https://github.com/acnekot/NEKOPLAY/releases/tag/canary",
+        asset, "b7987441c1f65dddc6fa55b7a143f215368ad2d2", check,
+    )
     private val upToDate = Updater.Info(false, "v$APP_VERSION", "", null, "https://github.com/acnekot/NEKOPLAY/releases")
 
     @Test fun phaseFollowsCheckThenDownload() {
@@ -50,6 +54,7 @@ class UpdatePageTest {
         assertEquals(setOf(UpdLook.ART, UpdLook.PAIR), setOf(stable, beta))
         assertEquals(stable, updLook(found("v0.9.0")), "选着测试版、升到正式版时用正式版那套")
         assertEquals(beta, updLook(found("v0.8.6-nightly.20261225.4")))
+        assertEquals(beta, updLook(found("v0.8.6-canary.20261226.1")))
         try {
             UiPref.updLook = 1; assertEquals(setOf(UpdLook.ART), setOf(updLook(null), updLook(found("v0.9.0")), updLook(found("v0.8.6-nightly.20261225.4"))), "固定成大热力图")
             UiPref.updLook = 2; assertEquals(setOf(UpdLook.PAIR), setOf(updLook(null), updLook(found("v0.9.0"))), "固定成新旧对照")
@@ -88,6 +93,9 @@ class UpdatePageTest {
             "found" to { Updater.preview(f, beta = true, at = now - 20_000L); UpdateDownload.preview(null) },
             "downloading" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Running(f.title, 12_900_000, asset.size, "gh-proxy.com")) },
             "ready" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Ready(f.title, File("a.msi"))) },
+            "canary-running" to { Updater.preview(canary(UpdCheck.RUNNING), on = UpdChannel.CANARY, at = now - 20_000L); UpdateDownload.preview(null) },
+            "canary-pass" to { Updater.preview(canary(UpdCheck.PASS), on = UpdChannel.CANARY) },
+            "canary-fail" to { Updater.preview(canary(UpdCheck.FAIL), on = UpdChannel.CANARY) },
             "dl-failed" to {
                 Updater.preview(f, beta = true)
                 UpdateDownload.preview(UpdateDownload.State.Failed(f.title, "下载失败（直连和 3 个镜像都试过了）：GitHub HTTP 502"))
@@ -108,6 +116,8 @@ class UpdatePageTest {
                 // 启动时弹出的更新提示
                 Updater.preview(f, beta = true); UpdateDownload.preview(null); Updater.dialog = f
                 shot(dir?.let { File(it, "dialog-$tag.png") }, pal, ms) { UpdateDialog(false) }
+                Updater.preview(canary(UpdCheck.RUNNING), on = UpdChannel.CANARY); Updater.dialog = canary(UpdCheck.RUNNING)
+                shot(dir?.let { File(it, "dialog-canary-$tag.png") }, pal, ms) { UpdateDialog(false) }
                 Updater.dialog = null
             }
         } finally { I18n.set(keepLang) }

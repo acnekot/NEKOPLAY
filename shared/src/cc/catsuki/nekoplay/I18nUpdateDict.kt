@@ -14,6 +14,8 @@ internal object I18nUpdateDict {
         "GitHub 接口请求太频繁，过一会儿再试" to "Too many requests to GitHub. Try again in a few minutes.",
         "GitHub 暂时出错，过一会儿再试" to "GitHub is having problems. Try again later.",
         "还没有发布过正式版" to "No stable release yet", "还没有发布过预发布版" to "No beta release yet",
+        "尝鲜版" to "Canary", "测试通过" to "Tests passed", "测试没通过" to "Tests failed", "正在测试" to "Tests running", "还没测试" to "Not tested yet",
+        "还没有发布过尝鲜版" to "No canary build yet", "尝鲜版还没有这个平台的安装包" to "No canary build for this platform yet",
         "检查更新出错，请再试一次" to "Something went wrong. Please try again.",
     )
 
@@ -29,6 +31,8 @@ internal object I18nUpdateDict {
         "GitHub 接口请求太频繁，过一会儿再试" to "GitHub へのリクエストが多すぎます。しばらくしてからお試しください",
         "GitHub 暂时出错，过一会儿再试" to "GitHub で一時的なエラーが発生しています。しばらくしてからお試しください",
         "还没有发布过正式版" to "正式版はまだありません", "还没有发布过预发布版" to "ベータ版はまだありません",
+        "尝鲜版" to "先行版", "测试通过" to "テスト合格", "测试没通过" to "テスト不合格", "正在测试" to "テスト中", "还没测试" to "未テスト",
+        "还没有发布过尝鲜版" to "先行版はまだありません", "尝鲜版还没有这个平台的安装包" to "このプラットフォームの先行版はまだありません",
         "检查更新出错，请再试一次" to "エラーが発生しました。もう一度お試しください",
     )
 }

@@ -1,0 +1,16 @@
+name: 临时：尝鲜版的测试和截图（开 PR 前删）
+on: { push: { branches: [claude/action-channel-0bf6dk] } }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: python3 .github/scripts/test_canary.py
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots" }
+        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck test --tests '*Update*' --tests '*VersionTest*' --tests '*VersionPrint*' --tests '*PixelFade*' --tests '*I18n*' --no-daemon
+      - if: always()
+        run: for f in shots/*.png; do echo "==SHOT $(basename $f)"; base64 -w 100 "$f"; echo "==END"; done

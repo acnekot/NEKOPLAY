@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 设置 → 软件更新（直角，和设置页其他控件一致）：顶部一张状态卡（没检查 / 检查中 / 已是最新 / 有新版 / 下载中 / 校验 / 可安装 / 失败），
- * 下面是更新源（正式版 / 测试版两张卡片）和选项（启动时检查、下载线路）。
+ * 下面是更新源（正式版 / 测试版 / 尝鲜版三张卡片）和选项（启动时检查、下载线路）。
  * 以前这些挤在关于页底部几行里，检查结果只是一行小字。
  */
 internal enum class UpdPhase { IDLE, CHECKING, LATEST, FOUND, CHECK_FAILED, DOWNLOADING, VERIFYING, READY, DL_FAILED }
@@ -115,6 +115,7 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     Column(Modifier.fillMaxWidth().padding(18.dp)) {
         val title = tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase))
         if (look == UpdLook.ART) ArtHead(phase, title, next) else PairHead(phase, title, next)
+        if (phase == UpdPhase.LATEST || next != null) CheckLine(info, Modifier.padding(top = 12.dp))
         when (phase) {
             UpdPhase.IDLE -> {
                 MetaLine(tr("上次检查") + " · " + updAgo(Updater.lastAt, System.currentTimeMillis()))
@@ -235,19 +236,21 @@ internal fun noteLines(md: String): List<Pair<Boolean, String>> = md.lines().map
 
 @Composable private fun ChannelPicker(scope: CoroutineScope) {
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ChannelCard("正式版", "STABLE", NIcons.shield, !Updater.nightly, Modifier.weight(1f)) { pickChannel(false, scope) }
-        ChannelCard("测试版", "BETA", NIcons.code, Updater.nightly, Modifier.weight(1f)) { pickChannel(true, scope) }
+        for (on in UpdChannel.entries) {
+            val icon = when (on) { UpdChannel.STABLE -> NIcons.shield; UpdChannel.BETA -> NIcons.code; UpdChannel.CANARY -> NIcons.bird }
+            ChannelCard(on, icon, Updater.channel == on, Modifier.weight(1f)) { pickChannel(on, scope) }
+        }
     }
 }
 
 /** 换了源就清掉旧结果并马上按新源查一次 */
-private fun pickChannel(beta: Boolean, scope: CoroutineScope) {
-    if (beta == Updater.nightly) return
-    Updater.useNightly(beta)
+private fun pickChannel(on: UpdChannel, scope: CoroutineScope) {
+    if (on == Updater.channel) return
+    Updater.use(on)
     if (updAutoCheckOnOpen) runCheck(scope)
 }
 
-@Composable private fun ChannelCard(title: String, tag: String, icon: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+@Composable private fun ChannelCard(ch: UpdChannel, icon: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = c
     val bg by animateColorAsState(if (on) p.p.copy(alpha = .1f) else p.k.copy(alpha = .04f), Motion.standard(), label = "chBg")
     Column(modifier.height(104.dp).press(.97f, onClick = onClick).background(bg).border(if (on) 2.dp else 1.dp, if (on) p.p else p.l2).padding(14.dp)) {
@@ -257,7 +260,7 @@ private fun pickChannel(beta: Boolean, scope: CoroutineScope) {
             Box(Modifier.size(18.dp).border(if (on) 5.dp else 1.5.dp, if (on) p.p else p.l3, CircleShape))
         }
         Spacer(Modifier.weight(1f))
-        T(tr(title), 17, if (on) p.p else p.k, 800)
-        T(tag, 11, p.s, 700, mono = true, ls = .12f)
+        T(tr(ch.label), 17, if (on) p.p else p.k, 800)
+        T(ch.badge, 11, p.s, 700, mono = true, ls = .12f)
     }
 }

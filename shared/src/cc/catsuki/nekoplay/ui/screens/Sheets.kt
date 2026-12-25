@@ -358,13 +358,14 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
                         PhaseBadge(UpdPhase.FOUND)
                         if (art) { Spacer(Modifier.width(8.dp)); ChannelBadge() }
                         Spacer(Modifier.weight(1f))
-                        if (!art) T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
+                        if (!art) T(Updater.channel.badge, 11, p.s, 700, mono = true, ls = .12f)
                         Box(Modifier.background(p.sheet)) { IconHit(NIcons.close, color = if (art) p.k else p.s) { Updater.dialog = null } }
                     }
                     Column(Modifier.padding(top = if (art) 92.dp else 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }) {
                         T(tr("发现新版本"), 24, p.k, 800)
                         if (art) VersionLines(info, Modifier.padding(top = 6.dp)) else Box(Modifier.padding(top = 14.dp)) { VersionPair(info, side = false) }
                     }
+                    CheckLine(info, Modifier.padding(top = 12.dp))
                     Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
                         UpdateNotes(info.notes, 170)
                     }
