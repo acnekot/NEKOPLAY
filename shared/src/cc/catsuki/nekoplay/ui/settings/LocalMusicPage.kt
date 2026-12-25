@@ -33,6 +33,7 @@ import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.TrackRow
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.logFailure
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.rememberFileQuality
 import cc.catsuki.nekoplay.tr
@@ -70,7 +71,8 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
     val st by Now.state.collectAsState()
     val scope = rememberCoroutineScope()
     val (granted, ask) = Plat.impl.audioPermission()
-    LaunchedEffect(granted) { if (scanOn && granted && scanned.isEmpty() && !LocalMusic.scanning) LocalMusic.scan() }
+    // 音乐目录不在（没建过、硬盘拔了）时扫描会抛异常：打开页面时的自动扫描不弹提示，页里照常显示没有歌，点「重新扫描」才说原因
+    LaunchedEffect(granted) { if (scanOn && granted && scanned.isEmpty() && !LocalMusic.scanning) runCatching { LocalMusic.scan() }.logFailure("LocalMusic.scan") }
     val all = remember(items, scanned) { localAll(if (dlOn) items else emptyList(), if (scanOn) scanned else emptyList()) }
     val dlCount = if (dlOn) items.size else 0
     val scanCount = if (scanOn) all.size - dlCount else 0
