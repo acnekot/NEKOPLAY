@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -107,17 +108,19 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     val phase = if (Edition.store) UpdPhase.LATEST else updPhase(Updater.checking, Updater.error, info, dl)
     LaunchedEffect(Unit) { if (updAutoCheckOnOpen && Edition.selfUpdate && Updater.latest == null && Updater.error == null) runCheck(scope) }
     val open: (String) -> Unit = { u -> runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = PRINT_CARD)).animateContentSize(Motion.standard())
-        .pixelIn(phaseGroup(phase), first = false).padding(18.dp)) {
+    val next = info?.takeIf { it.found && phase >= UpdPhase.FOUND && phase != UpdPhase.CHECK_FAILED }
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = PRINT_CARD)).animateContentSize(Motion.standard())) {
+    UpdateArt(if (next != null) next.commit else BuildMeta.COMMIT, printCard(), UPD_ART)
+    Column(Modifier.fillMaxWidth().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PhaseBadge(phase)
-            Spacer(Modifier.weight(1f))
-            if (Edition.selfUpdate) T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
+            if (Edition.selfUpdate) { Spacer(Modifier.width(8.dp)); ChannelBadge() }
         }
-        Spacer(Modifier.height(16.dp))
-        T(tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase)), 22, p.k, 800, lines = 2)
-        Spacer(Modifier.height(14.dp))
-        VersionPrints(phase, info)
+        Spacer(Modifier.height(if (Screen.wide) 40.dp else UPD_ART - 66.dp))
+        T(tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase)), Fs.HERO, p.k, 800, lines = 2, modifier = updTextWidth())
+        Spacer(Modifier.height(10.dp))
+        VersionLines(next, updTextWidth())
+        if (Screen.wide) Spacer(Modifier.height(if (next == null) 44.dp else 12.dp))
         when (phase) {
             UpdPhase.IDLE -> {
                 MetaLine(tr("上次检查") + " · " + updAgo(Updater.lastAt, System.currentTimeMillis()))
@@ -152,6 +155,7 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
             }
         }
     }
+    }
 }
 
 private fun phaseTitle(ph: UpdPhase) = when (ph) {
@@ -182,7 +186,8 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
     val failed = ph == UpdPhase.CHECK_FAILED || ph == UpdPhase.DL_FAILED
     val bg by animateColorAsState(if (failed) p.bad else if (strong) p.p else p.k.copy(alpha = .1f), Motion.standard(), label = "updBadge")
     val fg = if (strong) Color.White else p.k
-    Row(Modifier.background(bg).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 下面可能是头图，先垫一层底色
+    Row(Modifier.background(p.page).background(bg).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         val live = ph == UpdPhase.CHECKING || ph == UpdPhase.FOUND || ph == UpdPhase.DOWNLOADING || ph == UpdPhase.VERIFYING
         val pulse = if (live && !AnimStyle.off) {
             rememberInfiniteTransition(label = "updDot").animateFloat(.35f, 1f, infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
@@ -193,44 +198,36 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
     }
 }
 
-/** 卡片内容整个换掉时才重新逐块显出；下载、校验、可安装是同一张卡在走进度，不重来 */
-internal fun phaseGroup(ph: UpdPhase): Int = when (ph) {
-    UpdPhase.IDLE -> 0
-    UpdPhase.CHECKING -> 1
-    UpdPhase.LATEST -> 2
-    UpdPhase.CHECK_FAILED -> 3
-    else -> 4
+/** 头图高度：手机铺满卡片宽度向下消失，宽屏是右上角的一块正方形向左消失 */
+private val UPD_ART = 264.dp
+
+/** 文字别压到宽屏右边那块图上 */
+private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.56f) else Modifier.fillMaxWidth()
+
+/** 状态卡、弹窗的头图：这一版的热力图放大，边缘用像素点消失进 [paper] */
+@Composable internal fun BoxScope.UpdateArt(commit: String?, paper: Color, h: Dp, side: Boolean = Screen.wide) =
+    if (side) VersionPrintArt(commit, PixelFade.Edges(down = .34f, left = .72f), paper, Modifier.align(Alignment.TopEnd).size(h))
+    else VersionPrintArt(commit, PixelFade.Edges(down = .7f), paper, Modifier.fillMaxWidth().height(h))
+
+/** 更新源小标；压在头图上，自带底色才看得清 */
+@Composable internal fun ChannelBadge() = Box(Modifier.background(c.page).padding(horizontal = 9.dp, vertical = 5.dp)) {
+    T(if (Updater.nightly) "BETA" else "STABLE", 11, c.k, 700, mono = true, ls = .12f)
 }
 
-/** 版本和各自的指纹热力图：有新版时新旧都画（手机上新的在上、大一号；宽屏「本机 → 新版」并排），否则只有本机这一版 */
-@Composable private fun VersionPrints(ph: UpdPhase, info: Updater.Info?) {
+/** 头图下面的版本文字：有新版时是新版本号，本机这一版带一张小热力图放在下面；没有就只写本机这一版 */
+@Composable internal fun VersionLines(next: Updater.Info?, modifier: Modifier = Modifier) {
     val p = c
-    val next = info?.takeIf { it.found && phaseGroup(ph) == 4 }
-    val mine: @Composable (Boolean, Modifier) -> Unit = { big, m -> PrintBlock("当前版本", "v$APP_VERSION", BuildMeta.COMMIT, big, m) }
-    when {
-        next == null -> mine(true, Modifier)
-        Screen.wide -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            mine(true, Modifier.weight(1f, fill = false))
-            T("→", 18, p.s, 700, mono = true)
-            PrintBlock("新版本", next.title, next.commit, true, Modifier.weight(1f, fill = false), accent = true)
-        }
-        else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrintBlock("新版本", next.title, next.commit, true, accent = true)
-            mine(false, Modifier)
-        }
-    }
-}
-
-/** 一个版本：左边热力图，右边版本号和提交号 */
-@Composable internal fun PrintBlock(label: String, name: String, commit: String?, big: Boolean, modifier: Modifier = Modifier, accent: Boolean = false) {
-    val p = c
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        VersionPrintView(commit, if (big) 96.dp else 48.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f, fill = false)) {
-            T(tr(label), 12, p.s, 700)
-            T(name, 14, if (accent) p.p else p.k, 800, mono = true, lines = 2, lh = 1.35f, modifier = Modifier.padding(top = 2.dp))
-            VersionPrint.key(commit)?.let { T(it, 12, p.s, mono = true, modifier = Modifier.padding(top = 2.dp)) }
+    val mine = "v$APP_VERSION"
+    Column(modifier) {
+        T(next?.title ?: mine, 16, if (next != null) p.p else p.k, 800, mono = true, lines = 2, lh = 1.35f)
+        VersionPrint.key(if (next != null) next.commit else BuildMeta.COMMIT)?.let { T(it, 12, p.s, mono = true, modifier = Modifier.padding(top = 2.dp)) }
+        if (next != null) Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            VersionPrintView(BuildMeta.COMMIT, 40.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                T(tr("当前版本"), 12, p.s, 700)
+                T(mine + (VersionPrint.key(BuildMeta.COMMIT)?.let { " · $it" } ?: ""), 13, p.k, 700, mono = true, modifier = Modifier.padding(top = 2.dp))
+            }
         }
     }
 }

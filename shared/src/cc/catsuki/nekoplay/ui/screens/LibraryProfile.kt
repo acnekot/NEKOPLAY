@@ -97,7 +97,7 @@ object ProfileBg {
         LaunchedEffect(key) {
             synchronized(blurCache) { blurCache[key] }?.let { out = it; return@LaunchedEffect }
             kotlinx.coroutines.delay(80)   // 拖滑块时停手再算
-            val src = withContext(Dispatchers.IO) { if (b is ImageBitmap) b else fetch(b as String) } ?: return@LaunchedEffect
+            val src = withContext(Dispatchers.IO) { if (b is ImageBitmap) b else fetchBitmap(b as String, 720) } ?: return@LaunchedEffect
             val r = withContext(Dispatchers.Default) { Bg.blurred(src, blur.toFloat()) }
             synchronized(blurCache) { blurCache[key] = r; while (blurCache.size > 8) blurCache.remove(blurCache.keys.first()) }
             out = r
@@ -106,14 +106,6 @@ object ProfileBg {
     }
 
     private val blurCache = LinkedHashMap<String, ImageBitmap>()
-
-    /** 主页图原图（模糊用，720 宽就够了） */
-    private fun fetch(url: String): ImageBitmap? = runCatching {
-        val u = MediaHeaders.resize(url, 720)
-        val req = okhttp3.Request.Builder().url(u).apply { MediaHeaders.forUrl(u).forEach { (k, v) -> header(k, v) } }.build()
-        SourceApi.http.newCall(req).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
-            ?.let { Plat.impl.decodeImage(it, 720) }
-    }.getOrNull()
 
     /** 按设置决定显示什么：主页图地址、自定义图，或什么都不显示 */
     @Composable fun pick(homeUrl: String?): Any? {
@@ -164,7 +156,7 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
 }
 
 /**
- * 资料块的背景：顶上一条横幅（主页图或自定义图），下缘渐变到页面底色，没有硬边；资料整体往下挪，头像压在横幅下缘。
+ * 资料块的背景：顶上一条横幅（主页图或自定义图），下缘用像素点消失进页面底色，没有硬边；资料整体往下挪，头像压在横幅下缘。
  * 没图（音源不给、没登录、加载失败、设置里关了）就是原来的纯色样子。换图时淡入淡出。
  */
 @Composable private fun ProfileBgBox(url: String?, content: @Composable () -> Unit) {
@@ -182,7 +174,7 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
 }
 
 /**
- * 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
+ * 横幅本身：图片裁切铺满，下缘用像素点消失进页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
  * 模糊、渐变区域、缩放和位置跟着 设置 → 布局 → 个人资料背景 那一页走。
  * 位置按相对比例对齐（-1 … 1），图片按裁切再乘缩放铺开，总比横幅大，换哪张图都不会露出空边。
  */
@@ -197,7 +189,8 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
             b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
         }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(*profileFadeStops(page, UiPref.libProfileFade))))
+        PixelFadeEdge(blurred ?: b, PixelFade.Edges(down = UiPref.libProfileFade.coerceIn(10, 100) / 100f), page, Modifier.matchParentSize(),
+            UiPref.libProfileZoom / 100f, UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
     }
 }
 

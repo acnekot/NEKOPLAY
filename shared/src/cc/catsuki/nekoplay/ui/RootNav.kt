@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
@@ -128,9 +127,7 @@ import kotlinx.coroutines.launch
 }
 
 /** 子页面层：整页从右侧推入；多级页面按前进/返回双向推拉；左边缘 22dp 支持跟手滑返与速度甩动返回；私人 FM 还能按住返回栏往下拉退出（见 PagePull.kt） */
-@Composable internal fun SubLayer(
-    sub: Animatable<Float, AnimationVector1D>, w: Float, pull: PagePull = rememberPagePull(), pixel: MutableState<Boolean> = remember { mutableStateOf(false) },
-) {
+@Composable internal fun SubLayer(sub: Animatable<Float, AnimationVector1D>, w: Float, pull: PagePull = rememberPagePull()) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf<Page?>(null) }
@@ -145,12 +142,10 @@ import kotlinx.coroutines.launch
     val widthState by rememberUpdatedState(w.coerceAtLeast(1f))
     val originExp = MotionEffects.originExpand
     val geomExp = MotionEffects.geomContainer
-    // 打开和按返回时整层逐块显出 / 消失（pixel），从左边缘滑返时照旧整页跟手平移
-    val turn = rememberPixelTurn(pg) { from, to -> dailyTabSwap(from as? Page, to as? Page) }
     val containerMod = when {
         geomExp -> Modifier.fillMaxSize().geomContainerReveal { sub.value }
         originExp -> Modifier.fillMaxSize().originContainerExpand({ sub.value }, { OriginBus.activePageOrigin() })
-        else -> Modifier.fillMaxSize().pixelMask({ if (pixel.value) sub.value else 1f }).graphicsLayer { translationX = if (pixel.value) 0f else size.width * (1f - sub.value) }.drawBehind {
+        else -> Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (1f - sub.value) }.drawBehind {
             val edgeW = 14.dp.toPx()
             drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .14f * sub.value)), -edgeW, 0f),
                 Offset(-edgeW, 0f), androidx.compose.ui.geometry.Size(edgeW, size.height))
@@ -162,7 +157,6 @@ import kotlinx.coroutines.launch
             AnimatedContent(pg, Modifier.weight(1f), transitionSpec = {
                 if (AnimStyle.off || geomExp) fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())
                 else if (dailyTabSwap(initialState, targetState)) fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick())
-                else if (turn.used) EnterTransition.None togetherWith fadeOut(PixelFx.hold())
                 else if (originExp) {
                     val to = OriginBus.originTransformOrigin(useClosing = !forward)
                     if (forward) (androidx.compose.animation.scaleIn(Motion.page(), 0.84f, to) + fadeIn(Motion.page())) togetherWith
@@ -178,7 +172,7 @@ import kotlinx.coroutines.launch
                 }
             }, label = "sub") { page ->
                 HeroLeavingScope(this) {
-                    Box(Modifier.fillMaxSize().pixelLayer(turn) { page == pg }.then(if (geomExp) Modifier.geomReveal(page, innerScale = false) else Modifier)) { PageContent(page) }
+                    Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(page, innerScale = false) else Modifier)) { PageContent(page) }
                 }
             }
             // 私人 FM 自己就是一整块播放控制，迷你条收起来；离开 FM 时再从底下滑出来
@@ -191,11 +185,7 @@ import kotlinx.coroutines.launch
             var leaves = true
             var pull = 0f
             detectHorizontalDragGestures(
-                onDragStart = {
-                    vt.resetTracking(); leaves = nav.leavesPage(); pull = 0f
-                    // 还没显完就开始滑返：先补齐，再跟着手指走
-                    if (leaves && pixel.value) scope.launch { sub.snapTo(1f); pixel.value = false }
-                },
+                onDragStart = { vt.resetTracking(); leaves = nav.leavesPage(); pull = 0f },
                 onDragEnd = {
                     val vx = vt.calculateVelocity().x
                     val go = vx > 900f || if (leaves) sub.value < .62f else pull > 56.dp.toPx()

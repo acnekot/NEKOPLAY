@@ -334,11 +334,10 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
     val here = nav.onUpdatePage
     LaunchedEffect(here, Updater.dialog) { if (here) Updater.dialog = null }
     val show = Updater.dialog != null && !here
-    val pixel = pixelFxOn()
     val step = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(show) {
         if (show) {
-            if (AnimStyle.off || pixel) step.snapTo(1f)
+            if (AnimStyle.off) step.snapTo(1f)
             else { step.snapTo(0f); step.animateTo(1f, Motion.standard()) }
         }
     }
@@ -347,27 +346,26 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
             .pointerInput(Unit) { detectTapGestures { Updater.dialog = null } })
     }
     AnimatedVisibility(show, Modifier.fillMaxSize(),
-        enter = if (pixel) EnterTransition.None
-        else fadeIn(Motion.standard()) + scaleIn(Motion.hero(), initialScale = .88f) + slideInVertically(Motion.hero()) { it / 8 },
+        enter = fadeIn(Motion.standard()) + scaleIn(Motion.hero(), initialScale = .88f) + slideInVertically(Motion.hero()) { it / 8 },
         exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = .94f) + slideOutVertically(Motion.quick()) { it / 12 }) {
         val info = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().pixelIn(Unit).background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
+            Box(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
+                UpdateArt(info.commit, p.sheet, 190.dp, side = false)
                 Column(Modifier.padding(20.dp)) {
-                    Row(Modifier.fillMaxWidth().graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         PhaseBadge(UpdPhase.FOUND)
+                        Spacer(Modifier.width(8.dp))
+                        ChannelBadge()
                         Spacer(Modifier.weight(1f))
-                        T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
-                        IconHit(NIcons.close, color = p.s) { Updater.dialog = null }
+                        Box(Modifier.background(p.sheet)) { IconHit(NIcons.close, color = p.k) { Updater.dialog = null } }
                     }
-                    T(tr("发现新版本"), 22, p.k, 800, modifier = Modifier.padding(top = 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f })
-                    Column(Modifier.padding(top = 14.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f },
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PrintBlock("新版本", info.title, info.commit, true, accent = true)
-                        PrintBlock("当前版本", "v$APP_VERSION", BuildMeta.COMMIT, false)
+                    Column(Modifier.padding(top = 92.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }) {
+                        T(tr("发现新版本"), 24, p.k, 800)
+                        VersionLines(info, Modifier.padding(top = 6.dp))
                     }
                     Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
-                        UpdateNotes(info.notes, 210)
+                        UpdateNotes(info.notes, 170)
                     }
                     Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3; translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         UpdateActions(info) { target -> Updater.dialog = null; runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" } }

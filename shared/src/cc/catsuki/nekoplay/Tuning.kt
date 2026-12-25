@@ -116,7 +116,6 @@ private val CURVE_PRESETS = listOf(
                         ChipRow(Anim.labels, Anim.level) { Anim.set(it); playPreview() }
                     }
                 }
-                item { SwitchRow("像素块过渡", null, MotionEffects.pixelPage) { MotionEffects.pixelPage = it; MotionEffects.save() } }
                 item {
                     SetLine("动效预览", "点击试播感受当前节奏（含外置动效插件）") {
                         PreviewTrack(preview.value) { playPreview() }

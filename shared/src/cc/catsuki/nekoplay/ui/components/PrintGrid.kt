@@ -10,8 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -23,39 +21,56 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
-/** 版本热力图底下的卡片底色，和更新页状态卡一致 */
+/** 更新页状态卡的底色浓度 */
 internal const val PRINT_CARD = .06f
 private const val REVEAL_MS = 1500
 private const val REVEAL_STEPS = 45
 
+/** 更新页状态卡的实际底色（不透明），头图的边缘消失进它 */
+@Composable internal fun printCard(): Color = c.k.copy(alpha = PRINT_CARD).compositeOver(c.page)
+
+/** 一个版本的格子颜色；认不出提交号时是一块灰格子，不编一张假的 */
+@Composable private fun printCells(commit: String?, paper: Color): Pair<IntArray, Boolean> {
+    val ink = c.k
+    return remember(commit, ink, paper) {
+        VersionPrint.cells(commit)?.let { it to true }
+            ?: (IntArray(VersionPrint.SIZE * VersionPrint.SIZE) { i ->
+                val th = PixelFade.threshold(i % VersionPrint.SIZE, i / VersionPrint.SIZE)
+                ink.copy(alpha = .05f + .12f * (th % .4f) / .4f).compositeOver(paper).toArgb()
+            } to false)
+    }
+}
+
 /**
  * 一个版本的指纹热力图（见 [VersionPrint]）：先是黑白抖动点，再逐阶变细、上色，只放一次。
  * 颜色固定，不跟着主题变，这样在哪都认得出是同一版；黑白阶段用主题的墨色和卡片底色。
- * 认不出提交号时画一块同样大小的灰格子占位，不编一张假的。
  */
 @Composable fun VersionPrintView(commit: String?, size: Dp, modifier: Modifier = Modifier) {
     val pal = c
     val what = tr("版本指纹")
-    val key = VersionPrint.key(commit)
-    val box = modifier.size(size).semantics { contentDescription = what }
-    if (key == null) { Box(box.drawBehind { blankPrint(pal.k) }); return }
-    val cells = remember(key) { VersionPrint.cells(key)!! }
-    val tones = remember(key) { VersionPrint.tones(cells) }
-    val live = MotionEffects.pixelPage && !AnimStyle.off && !Plat.impl.reduceMotion
-    val t = remember(key) { Animatable(if (live) 0f else 1f) }
-    LaunchedEffect(t) {
-        if (t.value >= 1f) return@LaunchedEffect
-        // 等整页的方块扫过来再开始
-        delay(PixelFx.ms / 3L)
-        t.animateTo(1f, tween((REVEAL_MS / Anim.f).toInt(), easing = LinearEasing))
-    }
+    val paper = printCard()
+    val (cells, known) = printCells(commit, paper)
+    val t = remember(cells) { Animatable(if (known && !AnimStyle.off) 0f else 1f) }
+    LaunchedEffect(t) { if (t.value < 1f) t.animateTo(1f, tween((REVEAL_MS / Anim.f).toInt(), easing = LinearEasing)) }
     val ink = pal.k.compositeOver(pal.page)
-    val paper = pal.k.copy(alpha = PRINT_CARD).compositeOver(pal.page)
-    val done = remember(key) { Plat.impl.fromPixels(cells, VersionPrint.SIZE, VersionPrint.SIZE) }
-    val reel = remember(key, ink, paper) { PrintReel(cells, tones, ink.toArgb(), paper.toArgb()) }
-    Box(box.drawBehind { squares(if (t.value >= 1f) done else reel.at(t.value)) })
+    val done = remember(cells) { Plat.impl.fromPixels(cells, VersionPrint.SIZE, VersionPrint.SIZE) }
+    val reel = remember(cells, ink, paper) { PrintReel(cells, VersionPrint.tones(cells), ink.toArgb(), paper.toArgb()) }
+    Box(modifier.size(size).semantics { contentDescription = what }.drawBehind { squares(if (t.value >= 1f) done else reel.at(t.value), this.size.height) })
+}
+
+/** 放大当头图的热力图：宽度铺满，高度不够时下面的行裁掉；[edges] 那几条边用像素点消失进 [paper] */
+@Composable internal fun VersionPrintArt(commit: String?, edges: PixelFade.Edges, paper: Color, modifier: Modifier) {
+    val what = tr("版本指纹")
+    val (cells, _) = printCells(commit, paper)
+    val img = remember(cells) { Plat.impl.fromPixels(cells, VersionPrint.SIZE, VersionPrint.SIZE) }
+    val n = VersionPrint.SIZE
+    Box(modifier.semantics { contentDescription = what }.drawBehind {
+        drawContext.canvas.save(); drawContext.canvas.clipRect(0f, 0f, size.width, size.height)
+        squares(img, size.width)
+        drawContext.canvas.restore()
+    }.pixelPlate(edges, paper, cells) { u, v, w, h, _ -> cells[(v * h / w * n).toInt().coerceIn(0, n - 1) * n + (u * n).toInt().coerceIn(0, n - 1)] })
 }
 
 /** 显现过程的画面：按档生成，同一档重画时不再算 */
@@ -70,14 +85,5 @@ private class PrintReel(private val cells: IntArray, private val tones: FloatArr
     }
 }
 
-private fun DrawScope.squares(img: ImageBitmap) =
-    drawImage(img, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.None)
-
-private fun DrawScope.blankPrint(ink: Color) {
-    val n = VersionPrint.SIZE
-    val s = size.width / n
-    val order = pixelOrder(4, 4)
-    for (y in 0 until n) for (x in 0 until n) {
-        drawRect(ink, Offset(x * s, y * s), Size(s, s), alpha = .05f + .12f * (order[(y % 4) * 4 + x % 4] % .4f) / .4f)
-    }
-}
+private fun DrawScope.squares(img: ImageBitmap, h: Float) =
+    drawImage(img, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), h.roundToInt()), filterQuality = FilterQuality.None)

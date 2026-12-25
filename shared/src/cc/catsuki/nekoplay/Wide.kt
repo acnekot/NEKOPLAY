@@ -2,7 +2,6 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -100,9 +99,7 @@ import kotlinx.coroutines.flow.map
     val showLib = top == null && nav.tab == 1
     var libBuilt by remember { mutableStateOf(false) }
     if (showLib) libBuilt = true
-    // 像素块过渡：主页、曲库和子页面共用一次切页的进度，新的逐块显出、旧的逐块让开，位置都不动
-    val pixel = pixelFxOn()
-    val spatial = MotionEffects.pageScale && !AnimStyle.off && !pixel
+    val spatial = MotionEffects.pageScale && !AnimStyle.off
     // 跟踪前进 / 后退方向，用于空间视差模式下子页面之间的连贯左右推拉
     var lastDepth by remember { mutableIntStateOf(0) }
     val forward = nav.stack.size >= lastDepth
@@ -110,17 +107,13 @@ import kotlinx.coroutines.flow.map
 
     val spec: androidx.compose.animation.core.FiniteAnimationSpec<Float> = Motion.page()
     val fastOut: androidx.compose.animation.core.FiniteAnimationSpec<Float> = Motion.timed(85)
-    val inSpec: androidx.compose.animation.core.FiniteAnimationSpec<Float> = if (pixel) androidx.compose.animation.core.snap() else spec
-    val outSpec: androidx.compose.animation.core.FiniteAnimationSpec<Float> = if (pixel) PixelFx.hold() else fastOut
-    val homeAlpha = animateFloatAsState(if (showHome) 1f else 0f, if (showHome) inSpec else outSpec, label = "wh")
-    val libAlpha = animateFloatAsState(if (showLib) 1f else 0f, if (showLib) inSpec else outSpec, label = "wl")
+    val homeAlpha = animateFloatAsState(if (showHome) 1f else 0f, if (showHome) spec else fastOut, label = "wh")
+    val libAlpha = animateFloatAsState(if (showLib) 1f else 0f, if (showLib) spec else fastOut, label = "wl")
     val tabSlide = if (spatial) animateFloatAsState(if (nav.tab == 1) 1f else 0f, spec, label = "wts") else null
     val subDepth = if (spatial) animateFloatAsState(if (top != null) 1f else 0f, spec, label = "wsd") else null
 
     // 按住私人 FM 的返回栏往下拉：拉开的那一截露出底下的主页 / 曲库（见 PagePull.kt）
     val pull = rememberPagePull()
-    // 往下拉退出的那次，主页已经在原位露出来了，不再过渡一遍
-    val turn = rememberPixelTurn(top ?: nav.tab) { from, to -> pull.closed || dailyTabSwap(from as? Page, to as? Page) }
     LaunchedEffect(top) {
         // 拉到底退出的，等底下那页自己的淡入走完再放手，中间不会闪一下；其余情况（换了页面、半路按返回）立刻回原位
         if (top == null && pull.closed) snapshotFlow { maxOf(homeAlpha.value, libAlpha.value) }.first { it >= .999f }
@@ -135,7 +128,7 @@ import kotlinx.coroutines.flow.map
     var wPx by remember { mutableFloatStateOf(1f) }
     Box(Modifier.fillMaxSize().onSizeChanged { wPx = it.width.toFloat().coerceAtLeast(1f) }) {
         // 主页常驻：空间视差开启时切曲库向左顺滑推开，进子页面快速淡出避免透明重影叠字
-        Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeHome) pl.place(0, 0) } }.peekUnder(pull).pixelLayer(turn) { showHome || peek == 0 }.graphicsLayer {
+        Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeHome) pl.place(0, 0) } }.peekUnder(pull).graphicsLayer {
             alpha = if (peek == 0) 1f else homeAlpha.value
             if (tabSlide != null && subDepth != null) {
                 val depth = if (peek == 0) 0f else subDepth.value
@@ -147,7 +140,7 @@ import kotlinx.coroutines.flow.map
             Centered { HomePage() }
         }
         if (libBuilt) {
-            Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeLib) pl.place(0, 0) } }.peekUnder(pull).pixelLayer(turn) { showLib || peek == 1 }.graphicsLayer {
+            Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeLib) pl.place(0, 0) } }.peekUnder(pull).graphicsLayer {
                 alpha = if (peek == 1) 1f else libAlpha.value
                 if (tabSlide != null && subDepth != null) {
                     val depth = if (peek == 1) 0f else subDepth.value
@@ -164,7 +157,6 @@ import kotlinx.coroutines.flow.map
         AnimatedContent(top, Modifier.fillMaxSize().pagePull(pull, top.pullable()), transitionSpec = {
             if (AnimStyle.off || geomExp) fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())
             else if (dailyTabSwap(initialState, targetState)) fadeIn(Motion.quick()) togetherWith fadeOut(Motion.quick())
-            else if (turn.used) EnterTransition.None togetherWith fadeOut(PixelFx.hold())
             else if (originExp) {
                 val to = OriginBus.originTransformOrigin(useClosing = !forward)
                 if (forward) (scaleIn(Motion.page(), 0.88f, to) + fadeIn(Motion.standard())) togetherWith fadeOut(Motion.timed(80))
@@ -179,7 +171,7 @@ import kotlinx.coroutines.flow.map
                 }
             } else fadeIn(Motion.standard()) togetherWith fadeOut(Motion.timed(80))
         }, label = "widePage") { k ->
-            if (k != null) HeroLeavingScope(this) { Box(Modifier.fillMaxSize().pixelLayer(turn) { k == top }.then(if (geomExp) Modifier.geomReveal(k, innerScale = false) else Modifier)) { PageContent(k) } }
+            if (k != null) HeroLeavingScope(this) { Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(k, innerScale = false) else Modifier)) { PageContent(k) } }
         }
     }
 }

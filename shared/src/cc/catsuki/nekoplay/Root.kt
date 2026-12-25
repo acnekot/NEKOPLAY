@@ -272,21 +272,14 @@ object Boot {
                     // 往下拉退出后主页已经在原位露出来了，横向的退场直接跳到头
                     val pull = rememberPagePull { if (nav.stack.isEmpty()) sub.snapTo(0f); reset() }
                     LaunchedEffect(nav.stack.lastOrNull()) { pull.reset() }
-                    val pixelFx = pixelFxOn()
-                    val pixel = remember { mutableStateOf(false) }
                     LaunchedEffect(inSub) {
-                        // 整页停在原位时才逐块显出 / 消失；手指已经把它拖开了一截，就接着平移到底
-                        val still = sub.value == (if (inSub) 0f else 1f)
-                        pixel.value = if (still) pixelFx else pixel.value && sub.value > 0f
-                        val spec = if (pixel.value) PixelFx.spec()
-                        else if (MotionEffects.geomContainer) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else spF
+                        val spec = if (MotionEffects.geomContainer) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else spF
                         sub.animateTo(if (inSub) 1f else 0f, spec)
-                        pixel.value = false
                     }
                     // 首页 / 曲库：源点模式下就地景深微缩，常规模式下往左退 28% 形成视差，全程纯 graphicsLayer/drawBehind 0 重组
                     val originExp = MotionEffects.originExpand
                     Column(Modifier.fillMaxSize().graphicsLayer {
-                        val sv = if (pull.active || pixel.value) 0f else sub.value
+                        val sv = if (pull.active) 0f else sub.value
                         if (sv > 0.001f) {
                             if (originExp) {
                                 val sc = 1f - .04f * sv; scaleX = sc; scaleY = sc
@@ -301,8 +294,8 @@ object Boot {
                         BottomNav()
                     }
                     val showSubScrim by remember { derivedStateOf { sub.value > 0.001f } }
-                    if (showSubScrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = if (pixel.value) 0f else .18f * sub.value * (1f - pull.progress))) })
-                    SubLayer(sub, subW, pull, pixel)
+                    if (showSubScrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .18f * sub.value * (1f - pull.progress))) })
+                    SubLayer(sub, subW, pull)
                 }
             }
             }
