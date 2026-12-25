@@ -13,9 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,6 +118,7 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
             UpdLook.BIRD -> BirdHead(phase, title, next, commit)
         }
         if (phase == UpdPhase.LATEST || next != null) CheckLine(info, Modifier.padding(top = 12.dp))
+        val mine = if (next == null) myChanges() else null
         when (phase) {
             UpdPhase.IDLE -> {
                 MetaLine(tr("上次检查") + " · " + updAgo(Updater.lastAt, System.currentTimeMillis()))
@@ -141,7 +140,7 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
             }
             else -> if (info != null) {
                 Spacer(Modifier.height(14.dp))
-                UpdateNotes(info.notes, if (phase == UpdPhase.FOUND) 200 else 110)
+                ChangeList("更新内容", newChanges(info))
                 Spacer(Modifier.height(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     UpdateActions(info) { open(it) }
@@ -152,6 +151,10 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
                     }
                 }
             }
+        }
+        if (mine != null) {
+            Spacer(Modifier.height(16.dp))
+            ChangeList("这一版的变化", mine)
         }
     }
     }
@@ -198,32 +201,6 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
 }
 
 @Composable private fun MetaLine(text: String) = T(text, 12, c.s, lines = 2, modifier = Modifier.padding(top = 10.dp))
-
-/** 更新内容：浅底方块，长了在框里滚；Release 说明里的「## 标题」加粗显示，「- / *」列表换成圆点 */
-@Composable internal fun UpdateNotes(notes: String, maxH: Int) {
-    val p = c
-    Column(Modifier.fillMaxWidth()) {
-        T(tr("更新内容"), 12, p.s, 700, modifier = Modifier.padding(bottom = 6.dp))
-        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp, max = maxH.dp).background(p.k.copy(alpha = .05f))
-            .verticalScroll(rememberScrollState()).padding(12.dp)) {
-            val lines = noteLines(notes.ifBlank { tr("包含新功能与稳定性修复，建议更新体验。") })
-            lines.forEachIndexed { i, (head, text) ->
-                if (head) T(text, 13, p.k, 800, lines = 2, modifier = Modifier.padding(top = if (i == 0) 0.dp else 8.dp, bottom = 2.dp))
-                else T(text, 13, p.k, lines = 6, lh = 1.55f)
-            }
-        }
-    }
-}
-
-/** Release 说明逐行整理：(是不是标题, 文字)；空行去掉，**粗体** 和反引号只留文字 */
-internal fun noteLines(md: String): List<Pair<Boolean, String>> = md.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { l ->
-    val plain = { s: String -> s.replace("**", "").replace("`", "") }
-    when {
-        l.startsWith("#") -> true to plain(l.trimStart('#').trim())
-        l.startsWith("- ") || l.startsWith("* ") -> false to "• " + plain(l.drop(2))
-        else -> false to plain(l)
-    }
-}
 
 /** 检查中：一段主题色在细轨道里来回扫 */
 @Composable private fun SweepBar() {

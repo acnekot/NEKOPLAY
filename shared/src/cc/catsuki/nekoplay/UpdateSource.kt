@@ -31,8 +31,8 @@ internal class UpdateSource(
     private val web: String = "https://github.com/$REPO/",
     private val gapMs: Long = 1000L,
 ) {
-    /** 本机这一版 */
-    class Local(val version: String, val commit: String, val commitTime: Long)
+    /** 本机这一版；changes 是随包带的更新日志，用来从新版本的说明里去掉本机已经有的 */
+    class Local(val version: String, val commit: String, val commitTime: Long, val changes: List<Change> = emptyList())
 
     /** 发布订阅里的一条：sha 是说明最后「构建自」的提交（打包流程写的），认不出就是 null；built 是说明里写的提交时间，0 = 没写 */
     class Entry(val tag: String, val time: Long, val sha: String?, val notes: String, val built: Long = 0L)
@@ -44,23 +44,25 @@ internal class UpdateSource(
         .callTimeout(40, TimeUnit.SECONDS).build()
     private val noRedirect = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
+    private val quick = client.newBuilder().callTimeout(6, TimeUnit.SECONDS).build()
+
     suspend fun check(on: UpdChannel): Updater.Info = withContext(Dispatchers.IO) {
         if (on == UpdChannel.CANARY) return@withContext canary()
         val beta = on == UpdChannel.BETA
         try {
-            viaApi(api, beta, TRIES)
+            withChanges(viaApi(api, beta, TRIES))
         } catch (first: Miss) {
             if (first.code == ErrCode.NOT_FOUND) throw first
-            orNull { if (beta) feedNightly() else pageRelease() } ?: viaMirror(beta) ?: throw first
+            orNull { withChanges(if (beta) feedNightly() else pageRelease()) } ?: viaMirror(beta) ?: throw first
         }
     }
 
     // ---------- 请求和重试 ----------
 
-    private suspend fun <T> get(url: String, tries: Int = TRIES, c: OkHttpClient = client, read: (Response) -> T): T {
+    private suspend fun <T> get(url: String, tries: Int = TRIES, c: OkHttpClient = client, accept: String = "application/vnd.github+json", read: (Response) -> T): T {
         val t0 = System.currentTimeMillis()
         val req = Request.Builder().url(url).header("User-Agent", "NEKOPLAY/${local.version}")
-            .apply { if (api in url) header("Accept", "application/vnd.github+json") }.build()
+            .apply { if (api in url) header("Accept", accept) }.build()
         var n = 1
         while (true) {
             val miss = try {
@@ -95,10 +97,44 @@ internal class UpdateSource(
 
     private suspend fun <T> orNull(block: suspend () -> T): T? = try { block() } catch (_: Miss) { null }
 
+    // ---------- 更新摘要 ----------
+
+    /**
+     * 新版本里本机还没有的改动。Nightly 的说明就是整节「未发布」，同一个版本号时减掉本机随包带的就够；
+     * 跨了版本号、或者是 Canary（清单里只有提交标题），去取那一版的 CHANGELOG.md。取不到就用说明里写的，不耽误更新
+     */
+    private suspend fun withChanges(i: Updater.Info): Updater.Info {
+        if (!i.found) return i
+        val base = bare(i.title).substringBefore('-')
+        val pre = '-' in i.title
+        val canary = i.check != null
+        val all = if (pre && !canary && base == local.version && i.notes.isNotBlank()) i.changes
+        else changelog(if (canary) i.commit.orEmpty() else i.title)?.let { ChangeLog.between(it, local.version, base, pre) }
+        val left = ChangeLog.minus(all ?: i.changes, local.changes)
+        // Canary 只改了用户看不见的东西时，至少列出提交标题
+        return i.with(changes = if (canary) left.ifEmpty { i.changes } else left)
+    }
+
+    private suspend fun changelog(ref: String): String? {
+        val ok = { r: Response -> text(r).takeIf { "## [" in it } ?: throw JSONException("not a changelog") }
+        return orNull { get(api + "contents/CHANGELOG.md?ref=$ref", 1, quick, "application/vnd.github.raw+json", ok) }
+            ?: orNull { get(web + "raw/$ref/CHANGELOG.md", 1, quick, read = ok) }
+    }
+
+    /** 本机这一版在 [all]（新的在前）里时，它比上一版多了什么；[full]：每一版的说明是从上个版本号攒到现在的，要减掉上一版的 */
+    private fun mineIn(all: List<Entry>, full: Boolean): ChangeSet? {
+        val n = all.indexOfFirst { local.commit.length >= 7 && it.sha?.startsWith(local.commit) == true }.takeIf { it >= 0 } ?: return null
+        val prev = all.getOrNull(n + 1)?.takeIf { bare(it.tag).substringBefore('-') == local.version }
+        val now = ChangeLog.parse(all[n].notes)
+        val list = if (full) ChangeLog.minus(now, ChangeLog.parse((prev ?: return null).notes)) else now
+        return if (list.isEmpty()) null else ChangeSet(prev?.let { "v" + bare(it.tag) }, "v" + bare(all[n].tag), list)
+    }
+
     // ---------- 1. 接口 ----------
 
     private suspend fun viaApi(base: String, beta: Boolean, tries: Int): Updater.Info {
-        val o = if (beta) nightlyJson(base, tries) else get(base + "releases/latest", tries) { JSONObject(text(it)) }
+        val list = if (beta) nightlies(base, tries) else emptyList()
+        val o = if (beta) nightlyOf(list) else get(base + "releases/latest", tries) { JSONObject(text(it)) }
         val tag = o.optString("tag_name")
         if (!TAG.matches(tag)) throw Miss(MSG_NET, ErrCode.NETWORK, false)
         val time = Updater.epoch(o.optString("published_at").ifEmpty { o.optString("created_at") })
@@ -107,16 +143,20 @@ internal class UpdateSource(
         val asset = Updater.assetOf(o, pick)
         // 手动建的发布这里可能是分支名，认不出就不带
         val commit = o.optString("target_commitish").takeIf { VersionPrint.key(it) != null }
-        return Updater.Info(found, "v" + bare(tag), o.optString("body").take(NOTES_MAX), asset?.url, o.optString("html_url"), asset, commit)
+        val past = list.filter { it.optBoolean("prerelease") && !it.optBoolean("draft") }
+            .map { Entry(it.optString("tag_name"), Updater.epoch(it.optString("published_at")), it.optString("target_commitish"), it.optString("body")) }
+            .sortedByDescending { it.time }
+        return Updater.Info(found, "v" + bare(tag), o.optString("body").take(NOTES_MAX), asset?.url, o.optString("html_url"), asset, commit, mine = mineIn(past, true))
     }
 
     /** 先只要最近一页（100 条有 4 MB 多，慢网下最容易断）；里面没有本平台的包时才往前翻 */
-    private suspend fun nightlyJson(base: String, tries: Int): JSONObject {
+    private suspend fun nightlies(base: String, tries: Int): List<JSONObject> {
         val list = page(base, PAGE, tries)
         val enough = list.size < PAGE || list.any { it.optBoolean("prerelease") && Updater.assetOf(it, pick) != null }
-        return Updater.nightlyFor(if (enough) list else page(base, PAGE_MAX, tries), pick)
-            ?: throw Miss(MSG_NO_NIGHTLY, ErrCode.NOT_FOUND, false)
+        return if (enough) list else page(base, PAGE_MAX, tries)
     }
+
+    private fun nightlyOf(list: List<JSONObject>) = Updater.nightlyFor(list, pick) ?: throw Miss(MSG_NO_NIGHTLY, ErrCode.NOT_FOUND, false)
 
     private suspend fun page(base: String, size: Int, tries: Int): List<JSONObject> = get(base + "releases?per_page=$size", tries) { r ->
         JSONArray(text(r)).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
@@ -154,7 +194,7 @@ internal class UpdateSource(
         for (e in list) {
             // 版本号一样又认不出是哪个提交打的，没法判断新旧，不乱报
             if (e.sha == null && bare(e.tag).substringBefore('-') == local.version) break
-            if (!newNightly(e.tag, e.time, e.sha.orEmpty(), e.built)) return webInfo(false, e.tag, e.notes, null, e.sha)
+            if (!newNightly(e.tag, e.time, e.sha.orEmpty(), e.built)) return webInfo(false, e.tag, e.notes, null, e.sha).with(mine = mineIn(list, true))
             val sums = sums(e.tag) ?: return webInfo(true, e.tag, e.notes, null, e.sha)
             // 这一版没有本平台的包（nightly 不打 iOS、某个平台打包失败）：看前一版
             val asset = assetIn(e.tag, sums) ?: continue
@@ -190,7 +230,8 @@ internal class UpdateSource(
                 return canaryMirror(file) ?: throw first
             }
         }
-        return canaryInfo(builds)
+        val past = builds.map { Entry(it.tag, it.time, it.commit, it.notes) }
+        return withChanges(canaryInfo(builds)).with(mine = mineIn(past, false))
     }
 
     /** 带本平台安装包的最新一版；说明把比本机新的几版都列上 */
@@ -243,7 +284,8 @@ internal class UpdateSource(
         private const val RETRY_WITHIN_MS = 15_000L
         private const val PAGE = 30
         private const val PAGE_MAX = 100
-        private const val NOTES_MAX = 1500
+        /** 说明整份留着比对用，页面上只显示几条 */
+        private const val NOTES_MAX = 60_000
         private val TAG = Regex("""v?\d+(\.\d+){1,3}(-[\w.]+)?""")
 
         private fun bare(tag: String) = tag.removePrefix("v")

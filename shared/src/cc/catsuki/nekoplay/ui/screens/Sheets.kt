@@ -368,7 +368,7 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
                     }
                     CheckLine(info, Modifier.padding(top = 12.dp))
                     Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
-                        UpdateNotes(info.notes, 170)
+                        ChangeList("更新内容", newChanges(info), maxH = 190.dp)
                     }
                     Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3; translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         UpdateActions(info) { target -> Updater.dialog = null; runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" } }
