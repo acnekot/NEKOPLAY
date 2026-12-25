@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if [ ! -f miniaudio.h ]; then
-  curl -fsSL https://raw.githubusercontent.com/mackron/miniaudio/0.11.21/miniaudio.h -o miniaudio.h
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 https://raw.githubusercontent.com/mackron/miniaudio/0.11.21/miniaudio.h -o miniaudio.h
 fi
 
 OS="$(uname -s)"
