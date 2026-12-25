@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.PI
 import kotlin.math.roundToInt
 
 /*
@@ -119,14 +120,13 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
 /** 圆环进度播放键：一圈细环显示播放进度，中间是播放 / 暂停 */
 @Composable private fun RingPlayBtn(durMs: Long, playing: Boolean, onClick: () -> Unit) {
     val p = c
-    val dur = durMs.coerceAtLeast(1L)
-    val frac by remember(dur) { Now.position.map { (it.toFloat() / dur).coerceIn(0f, 1f) }.distinctUntilChanged() }.collectAsState(0f)
+    val line = rememberPlayLine(durMs)
     Box(Modifier.size(44.dp, 48.dp).press(haptic = true, onClick = onClick), contentAlignment = Alignment.Center) {
         Box(Modifier.size(28.dp).drawBehind {
             val sw = 1.6.dp.toPx()
             val tl = Offset(sw / 2, sw / 2); val sz = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
             drawArc(p.l2, 0f, 360f, false, tl, sz, style = Stroke(sw))
-            drawArc(p.k, -90f, 360f * frac, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(p.k, -90f, 360f * line.at(size.width * PI.toFloat()), false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
         }, contentAlignment = Alignment.Center) { NIcon(if (playing) NIcons.pause else NIcons.play, 12.dp) }
     }
 }

@@ -372,7 +372,7 @@ private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
 /** 独立作用域：每秒刷新性能数据只重组这个小浮窗，不牵连整个 Root */
 @Composable private fun PerfOverlay(modifier: Modifier) {
     val active by Perf.active.collectAsState(false)
-    if (active && Plat.impl.name != "android") PerfFrameCounter()
+    if (active && Plat.impl.name != "android" && !Perf.fed) PerfFrameCounter()
     val po by Perf.overlay.collectAsState()
     if (!po) return
     val ps by Perf.stat.collectAsState()
@@ -384,7 +384,8 @@ private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
 }
 
 /**
- * 桌面版和 iOS 没有系统帧统计：性能浮窗或设置页性能区开着时自己数帧（安卓用系统 FrameMetrics）。
+ * iOS 没有系统帧统计：性能浮窗或设置页性能区开着时自己数帧（安卓用系统 FrameMetrics，桌面版数窗口真正画了几次）。
+ * 等帧会让界面每帧都重画，所以这里数到的是屏幕刷新率，不是平时真正重画的次数。
  * 刷新周期取最近 120 帧的中位数（60Hz 稳在 16.7ms，120Hz 稳在 8.3ms，不会被单次提前提交的短帧带偏误报掉帧），
  * 间隔超过 1.5 倍算掉帧；超过 0.5 秒的空档是窗口在后台 / 被系统节流，不算
  */
