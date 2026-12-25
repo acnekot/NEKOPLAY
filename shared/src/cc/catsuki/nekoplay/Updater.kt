@@ -9,9 +9,9 @@ import org.json.JSONObject
 
 /**
  * 检查更新：
- * - 正式版（默认）：GitHub Release 的最新正式版，版本号比本机新就提示，下载对应平台的安装包
- * - 测试版 nightly：GitHub Pre-release 预发布包，直接下载对应平台的安装包（不再经由 Actions / nightly.link）
- * - 尝鲜版 canary：先发后测的包，见 [CanaryFeed]
+ * - Beta（默认）：GitHub Release 的 Latest，版本号比本机新就提示，下载对应平台的安装包
+ * - Nightly：GitHub Pre-release 预发布包，直接下载对应平台的安装包（不再经由 Actions / nightly.link）
+ * - Canary：先发后测的包，见 [CanaryFeed]
  * 走哪条线路、断了怎么重试见 [UpdateSource]。
  * 安卓和桌面在应用里直接下载、核对大小和 SHA-256 后调起安装（见 [UpdateDownload]），iOS 仍然打开网页。
  */
@@ -19,7 +19,7 @@ object Updater {
     /** 本平台的安装包：size 是 GitHub 记录的字节数（0 = 未知），sha256 来自资产的 digest（老的发布没有就是 null） */
     class Asset(val name: String, val url: String, val size: Long, val sha256: String?)
 
-    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹；check：测试结果，只有尝鲜版有 */
+    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹；check：测试结果，只有 Canary 有 */
     class Info(
         val found: Boolean, val title: String, val notes: String, val url: String?, val page: String, val asset: Asset? = null, val commit: String? = null,
         val check: UpdCheck? = null,
@@ -37,7 +37,7 @@ object Updater {
     var lastAt by mutableStateOf(0L); private set
 
     fun load() {
-        // 只认 nightly 开关的老版本也读写这份设置：开关关了就是正式版，开着再看是不是尝鲜版
+        // 只认 nightly 开关的老版本也读写这份设置：开关关了就是 Beta（[UpdChannel.STABLE]），开着再看是不是 Canary
         channel = when {
             !prefs.getBoolean("nightly", false) -> UpdChannel.STABLE
             prefs.getString("channel", "") == UpdChannel.CANARY.name -> UpdChannel.CANARY
@@ -61,7 +61,7 @@ object Updater {
         channel = on ?: beta?.let { if (it) UpdChannel.BETA else UpdChannel.STABLE } ?: channel
     }
 
-    /** 本机这一版的说明：正式版只显示版本号，测试版带上提交号 */
+    /** 本机这一版的说明：版本号，拿得到提交号时带上 */
     val current: String get() = APP_VERSION + (BuildMeta.COMMIT.takeIf { it.length >= 7 }?.let { " · " + it.take(7) } ?: "")
 
     /** 本平台该下哪个文件：按文件名挑 */
@@ -153,14 +153,14 @@ object Updater {
     }
 
     /**
-     * 本平台该升到的预发布版：取带本平台安装包的最新一个。自动 nightly 不打 iOS、某个平台打包失败时，
+     * 本平台该升到的 Nightly：取带本平台安装包的最新一个。自动 nightly 不打 iOS、某个平台打包失败时，
      * 最新那个里没有本平台的包，这时退回上一个有包的；一个都没有才用最新的（只能去网页看）。
      */
     internal fun nightlyFor(list: List<JSONObject>, by: (List<String>) -> String? = Updater::pick): JSONObject? =
         newestPrerelease(list.filter { assetOf(it, by) != null }) ?: newestPrerelease(list)
 
     /**
-     * 最新的预发布版。GitHub 的 releases 列表不按发布时间排：同一天的 nightly 里 .13 会排在 .9 后面，
+     * 最新的 Nightly。GitHub 的 releases 列表不按发布时间排：同一天的 nightly 里 .13 会排在 .9 后面，
      * 取第一个就永远停在 .9。这里按发布时间取最新，时间一样再按标签里的数字比。
      */
     internal fun newestPrerelease(list: List<JSONObject>): JSONObject? = list

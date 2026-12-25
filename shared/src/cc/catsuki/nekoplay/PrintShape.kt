@@ -12,10 +12,10 @@ class PrintShape private constructor(art: String?, val size: Int) {
     fun filled(i: Int): Boolean = cells[i] != '.'
 
     companion object {
-        /** 正式版、测试版的方块 */
+        /** Beta、Nightly 的方块 */
         val SQUARE = PrintShape(null, VersionPrint.SIZE)
 
-        /** 尝鲜版的金丝雀 */
+        /** Canary 的金丝雀 */
         val CANARY = PrintShape(
             """
         ................

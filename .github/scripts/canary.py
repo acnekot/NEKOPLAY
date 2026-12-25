@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""尝鲜版 Canary（先发后测）的发布和测试结果回写。
+"""Canary（先发后测）的发布和测试结果回写。
 
-所有尝鲜版都放在同一个 Release「canary」里，不给每一版单独建 Release，原因是老版本的应用：
-- 测试版通道把任何「预发布」都当成 nightly，所以这个 Release 不能标成预发布；
-- 正式版通道问 releases/latest，所以每次改它都带 make_latest=false；
+所有 Canary 都放在同一个 Release「canary」里，不给每一版单独建 Release，原因是老版本的应用：
+- Nightly 频道把任何「预发布」都当成 nightly，所以这个 Release 不能标成预发布；
+- Beta 频道问 releases/latest，所以每次改它都带 make_latest=false；
 - 发布订阅里标签不像版本号的条目会被丢掉，「canary」就不像版本号。
-这样测试版和正式版的用户，不管装的是哪个老版本，都看不到这里的包。新版本读里面的 canary.json。
+这样 Beta 和 Nightly 的用户，不管装的是哪个老版本，都看不到这里的包。新版本读里面的 canary.json。
 
 文件名：canary-<编号>_<原来的文件名>，编号是 <北京日期>.<当天第几个>。
 canary-<编号>_build.json 最后才传，没有它的编号当作没传完，不对外列出。
@@ -36,7 +36,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "")
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com") + "/repos/" + REPO
 RETRY_GAP = float(os.environ.get("RETRY_GAP", "5"))
 TAG = "canary"
-TITLE = "尝鲜版 Canary（先发后测）"
+TITLE = "Canary（先发后测）"
 KEEP = 8  # 留最近几版
 ORPHAN_SECONDS = 2 * 3600  # 没传完的文件放多久才清：别把正在传的删了
 CHECK_WORKFLOW = "check.yml"
@@ -304,8 +304,8 @@ def fill_notes(builds):
 
 
 def body_of(builds):
-    lines = ["代码合进主线后马上打包放到这里，不等测试；测试随后跑，结果补在每一版下面。可能有没发现的问题，想要测过的包请用测试版或正式版。", "",
-             "应用里：设置 → 软件更新 → 选「尝鲜版」。手动下载时，文件名开头的编号就是下面的版本编号。", ""]
+    lines = ["代码合进主线后马上打包放到这里，不等测试；测试随后跑，结果补在每一版下面。可能有没发现的问题，想要测过的包请用 Nightly 或 Beta。", "",
+             "应用里：设置 → 软件更新 → 选「Canary」。手动下载时，文件名开头的编号就是下面的版本编号。", ""]
     for b in builds:
         check = CHECK_TEXT[b["check"]]
         lines += [f"### {b['tag']}", "", f"{'[' + check + '](' + b['checkUrl'] + ')' if b['checkUrl'] else check}，构建自 {b['commit']}", "", b["notes"], ""]
@@ -322,7 +322,7 @@ def embed(manifest):
 def sync():
     rel = release()
     if rel is None:
-        print("还没有发过尝鲜版")
+        print("还没有发过 Canary")
         return
     files = assets(rel)
     found = groups(files)
@@ -364,7 +364,7 @@ def sync():
                 drop(a)
     latest = get("releases/latest")["tag_name"]
     if latest == TAG:
-        raise SystemExit("::error::GitHub 把尝鲜版当成了最新正式版，正式版用户会收到它。请把上一个正式版设为 Latest")
+        raise SystemExit("::error::GitHub 把 Canary 当成了 Latest，Beta 用户会收到它。请把上一个带版本号的发布设为 Latest")
     for b in builds:
         print(b["tag"], CHECK_TEXT[b["check"]])
 

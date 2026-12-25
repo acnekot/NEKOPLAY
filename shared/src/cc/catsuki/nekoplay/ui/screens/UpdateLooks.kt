@@ -13,17 +13,13 @@ import androidx.compose.ui.unit.dp
 /** 更新界面的几套样子：[ART] 热力图放大当头图、边缘用像素点消失；[PAIR] 新旧两版的小热力图对照；[BIRD] 热力图的格子排成一只金丝雀 */
 internal enum class UpdLook(val shape: PrintShape = PrintShape.SQUARE) { ART, PAIR, BIRD(PrintShape.CANARY) }
 
-/** 选「跟随频道」时哪个频道用哪套，要对调只改这里 */
+/** 哪个频道用哪套，要对调只改这里 */
 private val STABLE_LOOK = UpdLook.ART
 private val BETA_LOOK = UpdLook.PAIR
 private val CANARY_LOOK = UpdLook.BIRD
 
-/** 设置 → 软件更新 →「更新界面样式」的选项，顺序就是 [UiPref.updLook] 的值 */
-internal val UPD_LOOKS = listOf("跟随频道", "大热力图", "新旧对照", "金丝雀")
-
-/** 手动固定了就用固定的那套；跟随频道时，有新版本看新版本是哪个频道的，没有就看现在选的频道 */
+/** 样子跟着频道走：有新版本看新版本是哪个频道的，没有就看现在选的频道 */
 internal fun updLook(next: Updater.Info?): UpdLook {
-    when (UiPref.updLook) { 1 -> return UpdLook.ART; 2 -> return UpdLook.PAIR; 3 -> return UpdLook.BIRD }
     val title = next?.title?.lowercase()
     val on = when {
         title == null -> if (Edition.store) UpdChannel.STABLE else Updater.channel
@@ -42,11 +38,9 @@ internal val UPD_ART = 264.dp
 /** 文字别压到宽屏右边那块图上 */
 private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.56f) else Modifier.fillMaxWidth()
 
-/** 状态卡、弹窗的头图：这一版的热力图放大，边缘用像素点消失进 [paper]；金丝雀是完整的一只，不裁边 */
-@Composable internal fun BoxScope.UpdateArt(look: UpdLook, commit: String?, paper: Color, h: Dp, side: Boolean = Screen.wide) =
-    if (look == UpdLook.BIRD) Box(if (side) Modifier.align(Alignment.TopEnd).size(h) else Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.Center) {
-        VersionPrintView(commit, h * .8f, shape = look.shape)
-    } else if (side) VersionPrintArt(commit, PixelFade.Edges(down = .34f, left = .72f), paper, Modifier.align(Alignment.TopEnd).size(h))
+/** 状态卡、弹窗的头图：这一版的热力图放大，边缘用像素点消失进 [paper] */
+@Composable internal fun BoxScope.UpdateArt(commit: String?, paper: Color, h: Dp, side: Boolean = Screen.wide) =
+    if (side) VersionPrintArt(commit, PixelFade.Edges(down = .34f, left = .72f), paper, Modifier.align(Alignment.TopEnd).size(h))
     else VersionPrintArt(commit, PixelFade.Edges(down = .7f), paper, Modifier.fillMaxWidth().height(h))
 
 /** 更新源小标；压在头图上，自带底色才看得清 */
@@ -54,17 +48,43 @@ private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.5
     T(Updater.channel.badge, 11, c.k, 700, mono = true, ls = .12f)
 }
 
-@Composable internal fun ArtHead(look: UpdLook, phase: UpdPhase, title: String, next: Updater.Info?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+/** 状态和更新源两个小标；字放大到一行放不下时换行 */
+@Composable internal fun HeadBadges(phase: UpdPhase, modifier: Modifier = Modifier) =
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PhaseBadge(phase)
-        if (Edition.selfUpdate) { Spacer(Modifier.width(8.dp)); ChannelBadge() }
+        if (Edition.selfUpdate) ChannelBadge()
     }
+
+@Composable internal fun ArtHead(phase: UpdPhase, title: String, next: Updater.Info?) {
+    HeadBadges(phase)
     Spacer(Modifier.height(if (Screen.wide) 40.dp else UPD_ART - 66.dp))
     T(title, Fs.HERO, c.k, 800, lines = 2, modifier = updTextWidth())
     Spacer(Modifier.height(10.dp))
-    VersionLines(look, next, updTextWidth())
+    VersionLines(UpdLook.ART, next, updTextWidth())
     if (Screen.wide) Spacer(Modifier.height(if (next == null) 70.dp else 12.dp))
 }
+
+/** 金丝雀是完整的一只，自己占一块地方，不垫在文字下面：手机排在小标下面，宽屏排在文字右边 */
+@Composable internal fun ColumnScope.BirdHead(phase: UpdPhase, title: String, next: Updater.Info?, commit: String?) {
+    if (Screen.wide) Row {
+        Column(Modifier.weight(1f)) {
+            HeadBadges(phase)
+            Spacer(Modifier.height(40.dp))
+            T(title, Fs.HERO, c.k, 800, lines = 2)
+            Spacer(Modifier.height(10.dp))
+            VersionLines(UpdLook.BIRD, next)
+        }
+        Bird(commit, 200.dp, Modifier.padding(horizontal = 16.dp).align(Alignment.CenterVertically))
+    } else {
+        HeadBadges(phase)
+        Bird(commit, 164.dp, Modifier.padding(vertical = 10.dp).align(Alignment.CenterHorizontally))
+        T(title, Fs.HERO, c.k, 800, lines = 2)
+        Spacer(Modifier.height(10.dp))
+        VersionLines(UpdLook.BIRD, next)
+    }
+}
+
+@Composable internal fun Bird(commit: String?, size: Dp, modifier: Modifier = Modifier) = VersionPrintView(commit, size, modifier, PrintShape.CANARY)
 
 /** 头图下面的版本文字：有新版时是新版本号，本机这一版带一张小热力图放在下面；没有就只写本机这一版 */
 @Composable internal fun VersionLines(look: UpdLook, next: Updater.Info?, modifier: Modifier = Modifier) {
@@ -84,7 +104,7 @@ private fun updTextWidth(): Modifier = if (Screen.wide) Modifier.fillMaxWidth(.5
     }
 }
 
-/** 尝鲜版的测试结果：一个色点加几个字；别的更新源没有这一行。没有新版时只在说的就是本机这一版时显示 */
+/** Canary 的测试结果：一个色点加几个字；别的更新源没有这一行。没有新版时只在说的就是本机这一版时显示 */
 @Composable internal fun CheckLine(info: Updater.Info?, modifier: Modifier = Modifier) {
     val k = info?.check ?: return
     if (!info.found && VersionPrint.key(info.commit) != VersionPrint.key(BuildMeta.COMMIT)) return
