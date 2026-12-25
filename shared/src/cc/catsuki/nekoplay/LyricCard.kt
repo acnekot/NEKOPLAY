@@ -106,7 +106,9 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
     val pos = remember { if (Now.state.value.current?.id == t.id && Now.posKnown.value) Now.position.value + LyricOffset.of(t.id) else 0L }
     val first = remember(all.size) { sharePicks(all, pos) }
     val sel = remember(all.size) { mutableStateListOf<Int>().apply { addAll(first) } }
-    var song by remember { mutableStateOf(false) }
+    // 只放歌曲信息：自己选的，或者这首歌根本没有歌词
+    var songOnly by remember { mutableStateOf(false) }
+    val song = songOnly || (lines != null && all.isEmpty())
     var style by remember { mutableIntStateOf(if (PlayerLayout.spotify) 1 else 0) }
     val colors = remember { mutableStateListOf(0, 0) }
     var withTr by remember { mutableStateOf(true) }
@@ -153,11 +155,10 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
     val options: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (all.isNotEmpty()) {
-                    ChipBtn("歌词", !song) { song = false }
-                    ChipBtn("歌曲", song) { song = true }
-                } else ChipBtn("歌曲", true) { }
+                if (all.isNotEmpty()) ChipBtn("歌词", !song) { songOnly = false }
+                ChipBtn("歌曲", song) { songOnly = true }
                 Spacer(Modifier.weight(1f))
+                if (lines != null && all.isEmpty()) StatusText("NO LYRICS")
                 if (!song && all.any { it.tr != null }) ChipBtn("翻译", withTr) { withTr = !withTr }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -169,7 +170,7 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
         }
     }
     val list: @Composable (Modifier) -> Unit = { m ->
-        if (all.isEmpty()) StatusText(if (lines == null) "LOADING" else "NO LYRICS", m.padding(Sz.PAGE))
+        if (all.isEmpty()) StatusText("LOADING", m.padding(Sz.PAGE))
         else ShareLines(all, sel, first.firstOrNull() ?: 0, m)
     }
     val actions: @Composable () -> Unit = {
@@ -224,10 +225,10 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
     }
 }
 
-/** 卡片颜色的小圆块 */
+/** 卡片颜色的小圆块；选中的外面套一圈，中间留条缝，和圆块颜色接近时也看得出来 */
 @Composable private fun CardSwatch(fill: Brush, name: String, on: Boolean, onClick: () -> Unit) =
-    Box(Modifier.size(36.dp).semantics { contentDescription = name; selected = on }.press(haptic = true, onClick = onClick).padding(5.dp)
-        .clip(CircleShape).background(fill).border(if (on) 3.dp else 1.dp, if (on) c.k else c.l3, CircleShape))
+    Box(Modifier.size(36.dp).semantics { contentDescription = name; selected = on }.press(haptic = true, onClick = onClick).padding(4.dp)
+        .then(if (on) Modifier.border(2.dp, c.k, CircleShape) else Modifier).padding(5.dp).clip(CircleShape).background(fill).border(1.dp, c.l3, CircleShape))
 
 /** 按 [CARD_PX] 宽排版（设计稿宽 [w]dp），整块缩小到放得下，画的同时录进 [layer]，导出的就是没缩小的那张 */
 @Composable private fun CardFit(layer: GraphicsLayer, w: Int, modifier: Modifier, content: @Composable () -> Unit) =
