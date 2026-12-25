@@ -227,7 +227,9 @@ class PixelTurnTest {
                     clip = File(dir, "clip-$tag").apply { mkdirs() }; run(500)
                     if (wide) tap(90f, 332f, dens) else tap(84f, 465f, dens)
                     run(1100); nav.back(); run(900)
-                    nav.push(Page.Settings); run(900); nav.push(Page.SetSub("update")); run(2600)
+                    nav.push(Page.Settings); run(900)
+                    Updater.preview(found, beta = true, at = at) // 启动时的自动检查可能已经改掉前面摆的结果
+                    nav.push(Page.SetSub("update")); run(2600)
                     clip?.let { still("update-found-$tag") }
                     nav.back(); run(700); nav.back(); run(700)
                     if (wide) { nav.tab = 1; run(900) }
