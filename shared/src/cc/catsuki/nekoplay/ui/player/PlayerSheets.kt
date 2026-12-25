@@ -61,12 +61,13 @@ import kotlinx.coroutines.launch
     AnimatedVisibility(nav.comments != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         val t = last ?: return@AnimatedVisibility
         val pull = rememberPanelPull(Unit, nav.comments != null) { nav.comments = null }
-        Box(Modifier.fillMaxSize().panelPull(pull)) { CommentsBody(t, grip = true) { nav.comments = null } }
+        Box(Modifier.fillMaxSize().panelPull(pull)) { CommentsBody(t, grip = true, lift = { h -> 1f - pull.topPx(h) / h.coerceAtLeast(1f) }) { nav.comments = null } }
     }
 }
 
-/** 评论内容（手机是全屏弹层，[grip] 画出能往下拉的短横条；PC 宽屏放在右栏替换歌词）；背景按设置里的「评论区背景」套 */
-@Composable fun CommentsBody(t: Track, grip: Boolean = false, onClose: () -> Unit) = CommentSurface(t) { CommentsInner(t, grip, onClose) }
+/** 评论内容（手机是全屏弹层，[grip] 画出能往下拉的短横条，[lift] 是拉到一半还剩多少；PC 宽屏放在右栏替换歌词）；背景按设置里的「评论区背景」套 */
+@Composable fun CommentsBody(t: Track, grip: Boolean = false, lift: (Float) -> Float = { 1f }, onClose: () -> Unit) =
+    CommentSurface(t, lift) { CommentsInner(t, grip, onClose) }
 
 @Composable private fun CommentsInner(t: Track, grip: Boolean, onClose: () -> Unit) {
     val nav = LocalNav.current
@@ -115,8 +116,8 @@ import kotlinx.coroutines.launch
             sending = false
         }
     }
-    val onImage = CommentBg.image // 自定义背景图模式：底色交给 CommentSurface，输入栏跟其它栏位一样半透明
-    Column(Modifier.fillMaxSize().background(if (onImage) Color.Transparent else p.sheet).statusBarsPadding().drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }) {
+    val onImage = CommentBg.image // 自定义背景图模式：输入栏跟其它栏位一样半透明。底色都由 CommentSurface 画
+    Column(Modifier.fillMaxSize().statusBarsPadding().drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }) {
         if (grip) PanelGrip()
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = if (grip) 4.dp else 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TagRow("COMMENTS" + if (total > 0) " · $total" else "", 8.dp) }
@@ -177,52 +178,69 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** 一条评论。[onFloor] 为空时不带「N 条回复」；[like] 不为空时点赞状态由外面拿着 */
+/** 一条评论，排法跟着 设置 → 播放页 → 评论布局 走。[onFloor] 为空时不带「N 条回复」；[like] 不为空时点赞状态由外面拿着 */
 @Composable internal fun CommentRow(
     x: Comment, songId: String, modifier: Modifier = Modifier, nested: Boolean = false, parentUser: String? = null,
     like: MutableState<Boolean>? = null, onFloor: ((MutableState<Boolean>) -> Unit)? = null,
     onReply: () -> Unit, onUserOf: (Comment) -> Unit = {}, onReplyOf: (Comment) -> Unit = {}, onUser: () -> Unit,
 ) {
     val p = c
-    val nav = LocalNav.current
     val copy = rememberCopy()
+    val tight = CommentBg.compact
     val likeState = like ?: remember(x.id) { mutableStateOf(x.likedByMe) }
-    var liked by likeState
-    val n = x.liked + (if (liked) 1 else 0) - (if (x.likedByMe) 1 else 0)
-    Row(modifier.fillMaxWidth().drawBehind { if (!Look.flat) drawRect(p.l1, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(vertical = 14.dp)) {
-        Box(Modifier.size(36.dp).background(p.ph).nb(1.dp, p.k).press(onClick = onUser)) {
+    val ago = remember(x.id, x.time) { timeAgo(x.time) }
+    Row(modifier.fillMaxWidth().drawBehind { if (!Look.flat) drawRect(p.l1, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(vertical = if (tight) 8.dp else 14.dp)) {
+        Box(Modifier.size(if (!tight) 36.dp else if (nested) 26.dp else 30.dp).background(p.ph).nb(1.dp, p.k).press(onClick = onUser)) {
             if (x.avatar != null) coil3.compose.AsyncImage(img(x.avatar, 96), null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (tight) 10.dp else 12.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                T(x.user, 13, p.s, 600, modifier = Modifier.weight(1f).press(onClick = onUser))
-                Row(Modifier.press(.9f, true) {
-                    if (!SourceApi.loggedIn) { nav.toast = "登录后才能点赞"; return@press }
-                    val on = !liked; liked = on
-                    Store.run { try { SourceApi.commentLike(songId, x.id, on) } catch (e: Exception) { liked = !on; nav.toast = "点赞失败：${e.message}" } }
-                }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // 点了赞：红色实心；没点：空心
-                    NIcon(if (liked) NIcons.heart else NIcons.heartLine, 15.dp, if (liked) LikeRed else p.s)
-                    Spacer(Modifier.width(4.dp)); T(likeNum(n), 12, if (liked) LikeRed else p.s, mono = true)
+            Row(verticalAlignment = if (tight) Alignment.Top else Alignment.CenterVertically) {
+                if (!tight) T(x.user, 13, p.s, 600, modifier = Modifier.weight(1f).press(onClick = onUser))
+                else Column(Modifier.weight(1f)) {
+                    T(x.user, 13, p.s, 600, modifier = Modifier.fillMaxWidth().press(onClick = onUser))
+                    // 日期太长（字体放得很大）时先截日期，「回复」留全
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T(ago, 11, p.s, mono = true, modifier = Modifier.weight(1f, fill = false))
+                        T(tr("回复"), 11, p.s, 600, modifier = Modifier.press(onClick = onReply).padding(horizontal = 10.dp))
+                    }
                 }
+                CommentLike(x, songId, likeState, tight)
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(if (tight) 3.dp else 4.dp))
             // 轻点回复，长按复制这条评论（跟歌名、歌词的长按复制一样）
-            T(x.content, 15, p.k, lines = 40, lh = 1.5f, modifier = Modifier.press(onLong = { copy(x.content, "评论") }, onClick = onReply))
+            T(x.content, if (tight) 14 else 15, p.k, lines = 40, lh = if (tight) 1.4f else 1.5f, modifier = Modifier.press(onLong = { copy(x.content, "评论") }, onClick = onReply))
             // 楼里的回复不再引用原文：回楼主的什么都不加，回楼里别人的只标一行「回复 @某人」
             if (x.reply != null) {
                 if (!nested) T(x.reply, 13, p.s, lines = 4, lh = 1.5f, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().background(p.hl).padding(8.dp))
                 else { val who = x.reply.removePrefix("@").substringBefore("："); if (who != parentUser) T("回复 @$who", 12, p.s, modifier = Modifier.padding(top = 4.dp)) }
             }
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val ago = remember(x.id, x.time) { timeAgo(x.time) }
-                T(ago, 11, p.s, mono = true, modifier = Modifier.weight(1f))
-                T("回复", 12, p.s, 600, modifier = Modifier.press(onClick = onReply).padding(vertical = 4.dp, horizontal = 2.dp))
+            if (!tight) {
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    T(ago, 11, p.s, mono = true, modifier = Modifier.weight(1f))
+                    T("回复", 12, p.s, 600, modifier = Modifier.press(onClick = onReply).padding(vertical = 4.dp, horizontal = 2.dp))
+                }
             }
             if (onFloor != null && x.replies > 0) FloorReplies(x, songId, onUserOf, onReplyOf) { onFloor(likeState) }
         }
+    }
+}
+
+/** 点赞：点了红色实心，没点空心。紧凑布局数字在前，心形贴着右边排成一竖列 */
+@Composable private fun CommentLike(x: Comment, songId: String, state: MutableState<Boolean>, numFirst: Boolean) {
+    val nav = LocalNav.current
+    var liked by state
+    val n = x.liked + (if (liked) 1 else 0) - (if (x.likedByMe) 1 else 0)
+    val tint = if (liked) LikeRed else c.s
+    Row(Modifier.press(.9f, true) {
+        if (!SourceApi.loggedIn) { nav.toast = "登录后才能点赞"; return@press }
+        val on = !liked; liked = on
+        Store.run { try { SourceApi.commentLike(songId, x.id, on) } catch (e: Exception) { liked = !on; nav.toast = "点赞失败：${e.message}" } }
+    }.padding(start = 12.dp, top = if (numFirst) 0.dp else 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (numFirst) { T(likeNum(n), 12, tint, mono = true); Spacer(Modifier.width(4.dp)) }
+        NIcon(if (liked) NIcons.heart else NIcons.heartLine, 15.dp, tint)
+        if (!numFirst) { Spacer(Modifier.width(4.dp)); T(likeNum(n), 12, tint, mono = true) }
     }
 }
 
@@ -248,7 +266,7 @@ val LikeRed = Color(0xFFE5484D)
             busy = false
         }
     }
-    Column(Modifier.padding(top = 6.dp)) {
+    Column(Modifier.padding(top = if (CommentBg.compact) 2.dp else 6.dp)) {
         if (open) Column(Modifier.fillMaxWidth().drawBehind { drawRect(p.l2, size = Size(2.dp.toPx(), size.height)) }.padding(start = 10.dp)) {
             list.forEach { r ->
                 CommentRow(r, songId, Modifier.commentEnter(r.id, enterFx), nested = true, parentUser = x.user,

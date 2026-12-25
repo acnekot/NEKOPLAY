@@ -52,7 +52,7 @@ class SettingsTopicTest {
 
     @Test fun commentOptionsAreOneGroup() {
         val group = block(layout, "Group(tr(\"评论区\"))", "\n}\n")
-        listOf("SwitchRow(\"上滑打开评论区\"", "CommentBgSettings()", "CommentReplySettings()", "CommentEnterSettings()").forEach {
+        listOf("SwitchRow(\"上滑打开评论区\"", "CommentBgSettings()", "CommentLayoutSettings()", "CommentReplySettings()", "CommentEnterSettings()").forEach {
             assertTrue(it in group, "$it 应当在评论区这一组")
         }
         assertTrue("CommentBgSettings()" !in sections && "CommentEnterSettings()" !in sections, "外观页不应再放评论区选项")
@@ -87,13 +87,13 @@ class SettingsTopicTest {
         assertEquals(
             listOf(
                 "样式", "播放页样式", "播放控件样式", "封面过渡", "宽屏封面大小", "按钮与进度条", "播放页按钮", "按钮竖栏自动隐藏", "进度条显示缓存",
-                "评论区", "上滑打开评论区", "CommentBgSettings", "CommentReplySettings", "CommentEnterSettings",
+                "评论区", "上滑打开评论区", "CommentBgSettings", "CommentLayoutSettings", "CommentReplySettings", "CommentEnterSettings",
             ),
             rows(player),
         )
     }
 
-    private val shared = "(?:Font|CommentBg|CommentReply|CommentEnter)Settings|(?:Skin|Monet|BgColor|ImageCache)Row"
+    private val shared = "(?:Font|CommentBg|CommentLayout|CommentReply|CommentEnter)Settings|(?:Skin|Monet|BgColor|ImageCache)Row"
     private val rowRe = Regex("(?:Group\\(tr\\(|(?:SetLine|SwitchRow|NavRow|ActRow)\\((?:if \\(Plat\\.isDesktop\\) )?)\"([^\"]+)\"|\\b($shared)\\(")
     private fun rows(text: String) = rowRe.findAll(text).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList()
 
