@@ -41,11 +41,11 @@ class ProfileBgApplyTest {
         makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)!!.bytes
     }
 
-    /** 整张图里偏红 / 偏蓝的像素各占多少（千分比） */
-    private fun tint(img: Image): Pair<Int, Int> {
+    /** 图里偏红 / 偏蓝的像素各占多少（千分比）；[top] 只看最上面这么多像素，用户主页下面的歌单行带主色图标，不该算进来 */
+    private fun tint(img: Image, top: Int = Int.MAX_VALUE): Pair<Int, Int> {
         val b = Bitmap.makeFromImage(img)
         var red = 0; var blue = 0; var n = 0; var green = 0
-        for (y in 0 until b.height step 4) for (x in 0 until b.width step 4) {
+        for (y in 0 until minOf(b.height, top) step 4) for (x in 0 until b.width step 4) {
             val c = b.getColor(x, y); val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
             n++
             if (r > 150 && r > bl + 80 && r > g + 60) red++
@@ -106,11 +106,11 @@ class ProfileBgApplyTest {
             }
         }
         var t = 0L
-        fun ImageComposeScene.settle(name: String): Pair<Int, Int> {
+        fun ImageComposeScene.settle(name: String, top: Int = Int.MAX_VALUE): Pair<Int, Int> {
             repeat(90) { render(t * 1_000_000); Thread.sleep(20); t += 20 }
             val img = render(t * 1_000_000)
             shots?.let { File(it, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
-            return tint(img).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰ green=$lastGreen‰") }
+            return tint(img, top).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰ green=$lastGreen‰") }
         }
         try {
             Store.profile.value = Profile(uid, "测试用户", "$base/av.png")
@@ -128,7 +128,7 @@ class ProfileBgApplyTest {
                 which = 0
                 val lib1 = sc.settle("4-library-custom")
                 which = 2
-                val me1 = sc.settle("5-me-custom")
+                val me1 = sc.settle("5-me-custom", top = BANNER_PX)
                 listOf(lib0, page1, lib1, me1)
             } finally { sc.close() }
             // 重启：内存里的设置和图都清掉，从磁盘重新读
@@ -201,11 +201,11 @@ class ProfileBgApplyTest {
             }
         }
         var t = 0L
-        fun ImageComposeScene.settle(name: String, frames: Int = 90): Pair<Int, Int> {
+        fun ImageComposeScene.settle(name: String, frames: Int = 90, top: Int = Int.MAX_VALUE): Pair<Int, Int> {
             repeat(frames) { render(t * 1_000_000); Thread.sleep(20); t += 20 }
             val img = render(t * 1_000_000)
             shots?.let { File(it, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes) }
-            return tint(img).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰ green=$lastGreen‰") }
+            return tint(img, top).also { println("PBG $name red=${it.first}‰ blue=${it.second}‰ green=$lastGreen‰") }
         }
         try {
             Store.profile.value = Profile(uid, "测试用户", "$base/av.png")
@@ -216,7 +216,7 @@ class ProfileBgApplyTest {
             try {
                 sc.settle("t1-library-default"); g0 = lastGreen
                 which = 2
-                sc.settle("t1-me-default"); gMe0 = lastGreen
+                sc.settle("t1-me-default", top = BANNER_PX); gMe0 = lastGreen
                 which = 1
                 sc.settle("t2-page")
                 // 像在预览里拖到最右、放大：拖完马上返回，不等停手存盘
@@ -225,7 +225,7 @@ class ProfileBgApplyTest {
                 which = 0
                 sc.settle("t4-library-tuned"); g1 = lastGreen
                 which = 2
-                sc.settle("t5-me-tuned"); gMe = lastGreen
+                sc.settle("t5-me-tuned", top = BANNER_PX); gMe = lastGreen
             } finally { sc.close() }
             UiPref.libProfileZoom = 100; UiPref.libProfileX = 0
             UiPref.load()
@@ -325,5 +325,10 @@ class ProfileBgApplyTest {
             sc.close(); srv.stop(0)
             Store.profile.value = keepProf; PluginStore.accounts.value = keepAcc; Plugins.delete(s.id)
         }
+    }
+
+    private companion object {
+        /** 用户主页顶上的横幅，头像上缘以上那一段：2 倍屏 100dp */
+        const val BANNER_PX = 200
     }
 }
