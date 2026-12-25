@@ -86,7 +86,7 @@ import kotlin.math.roundToInt
                 "continue" -> {
                 // ---- CONTINUE LISTENING
                 item {
-                    if (AppTheme.pixel && cur?.cover != null) { HomeHero(cur, st, daily, mi == 0); return@item } // 像素主题：封面铺成头图
+                    if (HomeLayout.cont == 1 && cur?.cover != null) { HomeHero(cur, st, daily, mi == 0); return@item } // 首页布局里选了「像素大图」
                     Column(Modifier.padding(top = if (mi > 0) room.s(32.dp) else 0.dp)) {
                         Tag("CONTINUE LISTENING"); Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.Bottom) {

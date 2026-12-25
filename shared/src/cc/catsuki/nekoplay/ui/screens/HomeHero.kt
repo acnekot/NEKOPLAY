@@ -43,7 +43,7 @@ private fun Modifier.coverSquare() = layout { m, cons ->
 }
 
 /**
- * 像素主题主页「继续听」的头图：封面铺开，手机向下、宽屏向左消失进页面底色，歌名和进度落在已经变稀的那一段或底色上。
+ * 首页「继续收听」选「像素大图」时的样子：封面铺开，手机向下、宽屏向左消失进页面底色，歌名和进度落在已经变稀的那一段或底色上。
  * [first] 是排在最前的那一块，图直接贴到页面顶上。
  */
 @Composable internal fun HomeHero(cur: Track, st: PlayState, daily: List<Track>, first: Boolean) {

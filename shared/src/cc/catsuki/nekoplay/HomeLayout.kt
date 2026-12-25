@@ -34,10 +34,15 @@ object HomeLayout {
     fun label(id: String) = pairOf(id)?.let { (a, b) -> "${names[a]} ＋ ${names[b]}" } ?: names[id] ?: id
     val items = mutableStateListOf<Pair<String, Boolean>>()
     val visible: List<String> get() = items.filter { it.second }.map { it.first }
+    /** 「继续收听」的样子：0 小封面在左边 / 1 封面铺成大图，边缘用像素点消失（只管单独一行的，并排组合照旧） */
+    val CONT_STYLES = listOf("小封面", "像素大图")
+    var cont by mutableIntStateOf(0); private set
+    fun pickCont(v: Int) { cont = v.coerceIn(0, CONT_STYLES.lastIndex); prefs?.edit()?.putInt("home_continue", cont)?.apply() }
     private var prefs: KV? = null
 
     fun init() {
         prefs = Plat.prefs("ui")
+        cont = (prefs?.getInt("home_continue", 0) ?: 0).coerceIn(0, CONT_STYLES.lastIndex)
         val saved = prefs?.getString("home_layout", "").orEmpty().split(',').mapNotNull { e ->
             val on = e.substringAfterLast(':') == "1"
             // 旧的按音源分开的模块换成通用的
@@ -63,8 +68,10 @@ object HomeLayout {
     /** 恢复默认；返回的函数用来放回原来的布局 */
     fun reset(): () -> Unit {
         val old = items.toList()
+        val oldCont = cont
+        pickCont(0)
         replace(ALL.map { it.first to (it.first !in OFF_BY_DEFAULT) })
-        return { replace(old) }
+        return { replace(old); pickCont(oldCont) }
     }
     private fun replace(l: List<Pair<String, Boolean>>) { items.clear(); items += l; save() }
     /** 加一个并排组合（放在最前面，默认打开） */
@@ -89,7 +96,8 @@ object HomeLayout {
         }
         sortItems(sort, keys, bg = p.page) { at, i ->
             val (id, on) = rows[i]
-            Row(Modifier.fillMaxWidth().height(64.dp).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().bottomLine()) {
+            Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
                 SortHandle(sort, i, height = 64.dp)
                 T(two(at + 1), 13, if (on) p.p else p.s, 700, mono = true, modifier = Modifier.width(32.dp))
                 Column(Modifier.weight(1f).fillMaxHeight().switchRow(on) { HomeLayout.toggle(i) }, verticalArrangement = Arrangement.Center) {
@@ -99,6 +107,10 @@ object HomeLayout {
                 }
                 if (HomeLayout.pairOf(id) != null) Box(Modifier.size(40.dp).press { HomeLayout.remove(HomeLayout.items.indexOfFirst { it.first == id }) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp, p.s) }
                 NSwitch(on) { HomeLayout.toggle(i) }
+            }
+            if (id == "continue" && on) Row(Modifier.padding(start = 72.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HomeLayout.CONT_STYLES.forEachIndexed { k, n -> ChipBtn(tr(n), k == HomeLayout.cont) { HomeLayout.pickCont(k) } }
+            }
             }
         }
         item {

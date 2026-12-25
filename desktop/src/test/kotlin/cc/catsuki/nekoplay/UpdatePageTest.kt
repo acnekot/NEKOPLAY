@@ -50,6 +50,10 @@ class UpdatePageTest {
         assertEquals(setOf(UpdLook.ART, UpdLook.PAIR), setOf(stable, beta))
         assertEquals(stable, updLook(found("v0.9.0")), "选着测试版、升到正式版时用正式版那套")
         assertEquals(beta, updLook(found("v0.8.6-nightly.20261225.4")))
+        try {
+            UiPref.updLook = 1; assertEquals(setOf(UpdLook.ART), setOf(updLook(null), updLook(found("v0.9.0")), updLook(found("v0.8.6-nightly.20261225.4"))), "固定成大热力图")
+            UiPref.updLook = 2; assertEquals(setOf(UpdLook.PAIR), setOf(updLook(null), updLook(found("v0.9.0"))), "固定成新旧对照")
+        } finally { UiPref.updLook = 0 }
     }
 
     @Test fun agoText() {

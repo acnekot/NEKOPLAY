@@ -174,7 +174,7 @@ private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
     val bg = ProfileBg.pick(url)
     Box(Modifier.fillMaxWidth()) {
         Crossfade(bg, Modifier.matchParentSize().bleed(bleed, bleedTop), animationSpec = Motion.standard(), label = "profileBg") { b ->
-            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + topPad))
+            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + topPad), UiPref.libProfileEdge == 1)
         }
         Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(if (bg == null) 0.dp else bannerH - 40.dp))
@@ -188,13 +188,12 @@ private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
  * 模糊、渐变区域、缩放和位置跟着 设置 → 布局 → 个人资料背景 那一页走。
  * 位置按相对比例对齐（-1 … 1），图片按裁切再乘缩放铺开，总比横幅大，换哪张图都不会露出空边。
  */
-@Composable internal fun ProfileBanner(b: Any, modifier: Modifier) {
+@Composable internal fun ProfileBanner(b: Any, modifier: Modifier, pixel: Boolean) {
     val page = c.page
     val blurred = ProfileBg.blurredOf(b, UiPref.libProfileBlur)
     val scale = remember(UiPref.libProfileZoom) { ZoomCrop(UiPref.libProfileZoom / 100f) }
     val align = BiasAlignment(UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
-    // 像素主题：下缘用像素点消失，渐变区域、缩放、位置照旧跟着设置
-    val pixel = AppTheme.pixel
+    // [pixel]：下缘换成像素点消失，消失多大一块、缩放、位置照旧跟着设置
     val fade = if (!pixel) Modifier else {
         val edges = PixelFade.Edges(down = UiPref.libProfileFade.coerceIn(10, 100) / 100f)
         Modifier.pixelFade(blurred ?: b, edges, UiPref.libProfileZoom / 100f, UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)

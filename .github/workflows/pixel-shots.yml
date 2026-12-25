@@ -1,0 +1,47 @@
+name: 临时出图（像素块）
+on:
+  push:
+    branches: [claude/project-thread-o4ccxs]
+    paths-ignore: [".shots/**"]
+permissions: { contents: write }
+concurrency: { group: pixel-shots, cancel-in-progress: true }
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: |
+          sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+          cd desktop && chmod +x gradlew
+          ./gradlew archCheck ktlintCheck test --tests '*PixelFadeTest' --tests '*AppThemeTest' --tests '*UndoTest' --tests '*QueueUiTest' --tests '*UpdatePageTest' --tests '*I18nCoverageTest' --tests '*ProfileBgApplyTest' --no-daemon 2>&1 | grep -E 'FAILED|Error|e: |BUILD|violat|  - |at cc.catsuki' | cut -c1-400 | tail -80
+          exit ${PIPESTATUS[0]}
+  shots:
+    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { only: [phone-dark, phone-light, wide-dark, wide-light] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - env: { SHOT_DIR: "${{ runner.temp }}/shots", SHOT_COVERS: "${{ github.workspace }}/.shots/in", SHOT_ONLY: "${{ matrix.only }}" }
+        run: |
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg > /dev/null
+          cd desktop && chmod +x gradlew
+          ./gradlew test --tests '*PixelShotsTmpTest' --no-daemon 2>&1 | grep -E 'FAILED|Error|e: |BUILD|at cc.catsuki' | cut -c1-400 | tail -40
+          cd "$SHOT_DIR"
+          for d in clip-*/; do [ -d "$d" ] || continue; ffmpeg -loglevel error -y -framerate 62.5 -i "$d/%04d.jpg" -c:v libx264 -crf 20 -pix_fmt yuv420p -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" "${d%/}.mp4"; rm -r "$d"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.only }}", path: "${{ runner.temp }}/shots" }
+  save:
+    needs: shots
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: /tmp/a, merge-multiple: true }
+      - run: |
+          rm -f .shots/*.png .shots/*.mp4; cp /tmp/a/*.png .shots/; cp /tmp/a/*.mp4 .shots/ || true
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -A -f .shots; git commit -qm "临时：截图" || exit 0; git push -q

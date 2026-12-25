@@ -11,32 +11,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 
 /**
  * 外观主题：一套主题同时决定配色、主页布局、底栏、迷你播放条、交互方式和对应的播放页样式。
- * 0 NEKOPLAY（默认：原来的主页，播放页经典 / 封面沉浸）/ 1 唱片 / 2 Spotify / 3 YT Music / 4 像素（NEKOPLAY 的底子，大图边缘用像素点消失）。
- * 存的是下标，新主题只往后加。
+ * 0 NEKOPLAY（默认：原来的主页，播放页经典 / 封面沉浸）/ 1 唱片 / 2 Spotify / 3 YT Music。
  * 播放页样式仍可以在 设置 → 布局 单独改；选主题时会换成这套主题配的播放页。
  */
 object AppTheme {
-    val NAMES = listOf("NEKOPLAY", "唱片", "Spotify", "YT Music", "像素")
+    val NAMES = listOf("NEKOPLAY", "唱片", "Spotify", "YT Music")
     /** 每套主题配的播放页样式（PlayerLayout.STYLES 的下标） */
-    private val PLAYER = intArrayOf(0, 2, 4, 3, 0)
+    private val PLAYER = intArrayOf(0, 2, 4, 3)
     var id by mutableIntStateOf(0)
     val disc get() = id == 1
     val spotify get() = id == 2
     val ytm get() = id == 3
-    /** 主页封面铺成头图、横幅下缘，都用像素点消失进底色（见 PixelFade）；其余和 NEKOPLAY 一样 */
-    val pixel get() = id == 4
-    /** 用 NEKOPLAY 播放页的主题：经典和封面沉浸都算配套，来回换主题时不动用户选的那个 */
-    private val nekoPlayer get() = id == 0 || pixel
     /** 主页、底栏、迷你条、顶栏整套换掉的主题 */
-    val custom get() = spotify || ytm
+    val custom get() = id >= 2
     /** 底栏有第三个标签：Spotify 是「搜索」，YT Music 是「探索」 */
     val thirdTab get() = custom
 
@@ -63,14 +55,14 @@ object AppTheme {
         id = v.coerceIn(0, NAMES.lastIndex)
         Plat.prefs("ui").edit().putInt("app_theme", id).apply()
         LayoutTheme.set(if (disc) 1 else 0)
-        // NEKOPLAY、像素主题下原来选的封面沉浸留着，其它主题换成配套的播放页
-        if (!(nekoPlayer && PlayerLayout.cover)) PlayerLayout.setStyle(playerFor(id))
+        // NEKOPLAY 主题下原来选的封面沉浸留着，其它主题换成配套的播放页
+        if (!(id == 0 && PlayerLayout.cover)) PlayerLayout.setStyle(playerFor(id))
         // Spotify / YT Music 自带配色和形状，完整皮肤会把它们盖掉，选主题时卸掉
         if (custom && SkinStore.activeId.isNotEmpty()) SkinStore.select("")
     }
 
     /** 播放页没在用主题配的样式（用户在布局里单独换过） */
-    val playerFollows get() = PlayerLayout.style == playerFor(id) || (nekoPlayer && PlayerLayout.cover)
+    val playerFollows get() = PlayerLayout.style == playerFor(id) || (id == 0 && PlayerLayout.cover)
 
     /** 主题自带的配色；NEKOPLAY 和唱片用原来的配色返回 null */
     fun pal(dark: Boolean): Pal? = palOf(id, dark)
@@ -133,16 +125,6 @@ object AppTheme {
                 Row { repeat(3) { Box(Modifier.size(24.dp).padding(end = 3.dp).background(dim)) } }
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(pal.k)); Box(Modifier.fillMaxWidth().height(10.dp).background(card))
-            }
-            4 -> {
-                Box(Modifier.fillMaxWidth().height(62.dp).pixelFade(PixelFade.Edges(down = .7f), bg) { _, v, _, _, _ -> lerp(pal.p, pal.k, v * .45f).toArgb() }
-                    .background(Brush.verticalGradient(listOf(pal.p, lerp(pal.p, pal.k, .45f)))))
-                Box(Modifier.size(44.dp, 6.dp).background(ink)); Spacer(Modifier.height(4.dp)); Box(Modifier.size(28.dp, 4.dp).background(dim))
-                Spacer(Modifier.height(6.dp)); Box(Modifier.fillMaxWidth().height(8.dp).background(pal.p))
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().height(12.dp)) {
-                    Box(Modifier.weight(1f).fillMaxHeight().background(pal.p)); Box(Modifier.weight(1f).fillMaxHeight().background(card))
-                }
             }
             else -> {
                 Box(Modifier.size(40.dp, 6.dp).background(ink)); Spacer(Modifier.height(6.dp))

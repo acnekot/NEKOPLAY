@@ -265,6 +265,8 @@ internal object I18nSettingsDict {
         // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
         "显示顶栏" to "Show Top Bar",
         "曲库显示个人资料" to "Show Profile in Library",
+        "横幅边缘" to "Banner Edge", "个人主页横幅边缘" to "Profile Page Banner Edge", "渐变" to "Gradient", "像素" to "Pixel",
+        "小封面" to "Small Cover", "像素大图" to "Large Pixel Cover",
         "个人资料背景" to "Profile Background", "渐变区域" to "Fade Area", "横幅高度" to "Banner Height", "图片缩放" to "Image Zoom",
         "水平位置" to "Horizontal Position", "垂直位置" to "Vertical Position", "模糊" to "Blur", "主页图" to "Profile Cover", "清除" to "Clear",
         "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
@@ -549,6 +551,8 @@ internal object I18nSettingsDict {
         // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
         "显示顶栏" to "トップバーを表示",
         "曲库显示个人资料" to "ライブラリにプロフィールを表示",
+        "横幅边缘" to "バナーの縁", "个人主页横幅边缘" to "プロフィールページのバナーの縁", "渐变" to "グラデーション", "像素" to "ピクセル",
+        "小封面" to "小さいカバー", "像素大图" to "大きいピクセルカバー",
         "个人资料背景" to "プロフィールの背景", "渐变区域" to "グラデーション範囲", "横幅高度" to "バナーの高さ", "图片缩放" to "画像の拡大",
         "水平位置" to "横位置", "垂直位置" to "縦位置", "模糊" to "ぼかし", "主页图" to "プロフィール画像", "清除" to "クリア",
         "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to

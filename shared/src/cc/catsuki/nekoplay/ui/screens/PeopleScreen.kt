@@ -250,7 +250,7 @@ import kotlinx.coroutines.launch
             // 和曲库顶上的资料同一套横幅：下缘渐变到底色；自己的主页跟着设置里的「个人资料背景」
             val banner = if (isMe) ProfileBg.pick(u?.bg) else u?.bg
             Box(Modifier.fillMaxWidth().height(if (banner != null && isMe) bannerH else 150.dp).then(if (banner == null) Modifier.background(p.ph) else Modifier)) {
-                if (banner != null) ProfileBanner(banner, Modifier.matchParentSize())
+                if (banner != null) ProfileBanner(banner, Modifier.matchParentSize(), UiPref.userEdge == 1)
             }
         }
         item {
