@@ -105,7 +105,10 @@ class PluginBaseTest {
         assertEquals(1, snap.getInt("index")); assertEquals("loc55_1", snap.getJSONObject("track").getString("id"))
         assertEquals(3, snap.getJSONArray("queue").length()); assertEquals(3, snap.getInt("queueSize"))
         assertTrue(snap.getBoolean("playing")); assertEquals("loop_all", snap.getString("mode"))
-        val rev0 = snap.getLong("rev")
+
+        // 开播的几步（换歌、出声、加载完）会分成一两次通知，机器慢时后一次来得晚：先等它们到齐，一直停不下来就算失败
+        withTimeout(5_000) { do { s.call("clear"); delay(PlayerSnapshot.DEBOUNCE_MS * 3) } while (events(s).isNotEmpty() || Engine.state.value.loading) }
+        val rev0 = (s.call("snap", false) as JSONObject).getLong("rev")
 
         // 什么都没变：修订号不动，也没有新事件
         s.call("clear"); delay(PlayerSnapshot.DEBOUNCE_MS * 3)
