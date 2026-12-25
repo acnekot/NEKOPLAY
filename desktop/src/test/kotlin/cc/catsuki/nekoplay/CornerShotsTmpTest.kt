@@ -10,7 +10,6 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import java.io.File
 import java.net.InetSocketAddress
@@ -19,7 +18,10 @@ import kotlin.test.Test
 /** 临时：横幅边缘和右上角按钮出图 */
 class CornerShotsTmpTest {
     private fun scene(w: Int, h: Int, sky: Int, low: Int, sun: Int, hill: Int): ByteArray = Surface.makeRasterN32Premul(w, h).run {
-        canvas.drawRect(Rect.makeWH(w * 1f, h * 1f), Paint().apply { shader = Shader.makeLinearGradient(0f, 0f, 0f, h * 1f, intArrayOf(sky, low)) })
+        for (y in 0 until h) {
+            fun ch(b: Int) = ((sky shr b and 255) * (h - y) + (low shr b and 255) * y) / h shl b
+            canvas.drawRect(Rect.makeXYWH(0f, y * 1f, w * 1f, 1f), Paint().apply { color = 0xFF000000.toInt() or ch(16) or ch(8) or ch(0) })
+        }
         canvas.drawCircle(w * .7f, h * .32f, h * .16f, Paint().apply { color = sun })
         for ((i, x) in listOf(.1f, .42f, .85f).withIndex()) canvas.drawCircle(w * x, h * (1.12f + i * .05f), h * .52f, Paint().apply { color = hill + i * 0x0A0A0A })
         for (i in 0..8) canvas.drawRect(Rect.makeXYWH(w * (.04f + i * .11f), h * (.5f + (i * 7 % 5) * .05f), w * .05f, h * .5f), Paint().apply { color = 0xFF2A3350.toInt() + i * 0x060402 })
