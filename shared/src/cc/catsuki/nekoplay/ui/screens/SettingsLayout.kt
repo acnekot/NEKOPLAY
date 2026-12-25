@@ -89,6 +89,7 @@ internal fun LazyListScope.settingsPlayerSection(nav: Nav, p: Pal) {
         }
     }
     item { CommentBgSettings() }
+    item { CommentLayoutSettings() }
     item { CommentReplySettings() }
     item { CommentEnterSettings() }
 }
