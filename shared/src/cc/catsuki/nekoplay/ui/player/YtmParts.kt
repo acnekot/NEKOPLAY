@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.player.sleepSheet
@@ -50,14 +52,28 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
     }
 }
 
-/** 一个胶囊按钮：图标 + 字，on 时白底黑字 */
-@Composable private fun YChip(icon: String, label: String, on: Boolean = false, onClick: () -> Unit) {
+/**
+ * 一个胶囊按钮：图标 + 字，on 时白底黑字。宽屏那一列比手机窄，按钮小一号，中文两行放得完。
+ * [also] 是这个按钮别的时候会显示的字：宽屏按最长的那种留宽度，点了喜欢、下载完，后面的按钮不挪位，也不会多出一行。
+ */
+@Composable private fun YChip(icon: String, label: String, on: Boolean = false, also: List<String> = emptyList(), onClick: () -> Unit) {
     val fg = if (on) Color.Black else Color.White
-    Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (on) Color.White else Color.White.copy(alpha = .1f))
-        .press(.96f, true, onClick = onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        NIcon(icon, 18.dp, fg); Spacer(Modifier.width(8.dp)); T(label, 14, fg, 600)
+    val small = Screen.wide
+    Box(Modifier.height(if (small) CHIP_H else 40.dp).clip(RoundedCornerShape(20.dp)).background(if (on) Color.White else Color.White.copy(alpha = .1f))
+        .press(.96f, true, onClick = onClick).padding(horizontal = if (small) 13.dp else 16.dp), contentAlignment = Alignment.Center) {
+        if (small) also.forEach { ChipFace(icon, it, fg, true, Modifier.alpha(0f).clearAndSetSemantics {}) }
+        ChipFace(icon, label, fg, small)
     }
 }
+
+@Composable private fun ChipFace(icon: String, label: String, fg: Color, small: Boolean, modifier: Modifier = Modifier) =
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        NIcon(icon, if (small) 16.dp else 18.dp, fg); Spacer(Modifier.width(if (small) 6.dp else 8.dp)); T(label, 14, fg, 600)
+    }
+
+/** 宽屏胶囊按钮的高度和间距 */
+internal val CHIP_H = 36.dp
+internal val CHIP_GAP = 8.dp
 
 /**
  * 胶囊按钮行（横向可滑）：喜欢、歌词、评论、添加到歌单、下载、心动模式、定时关闭。
@@ -67,14 +83,14 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
     Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { ChipItems(t, st) }
 
-/** 宽屏的胶囊按钮：鼠标不好横着滑，放不下就换行 */
+/** 宽屏的胶囊按钮：鼠标不好横着滑，放不下就换行。中文两行，英文和日文字长会到三行，多出来的高度由封面让（见 WideStyles 的 CoverSlot） */
 @Composable internal fun YtmChipsWrap(t: Track, st: PlayState, modifier: Modifier = Modifier) =
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { ChipItems(t, st) }
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), verticalArrangement = Arrangement.spacedBy(CHIP_GAP)) { ChipItems(t, st) }
 
 @Composable private fun ChipItems(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val liked by Store.likedIds.collectAsState(); val on = t.id in liked
-    YChip(if (on) NIcons.heart else NIcons.heartLine, tr(if (on) "已喜欢" else "喜欢"), on) { Store.toggleLike(t) { nav.toast = it } }
+    YChip(if (on) NIcons.heart else NIcons.heartLine, tr(if (on) "已喜欢" else "喜欢"), on, listOf(tr("喜欢"), tr("已喜欢"))) { Store.toggleLike(t) { nav.toast = it } }
     if (!Screen.wide) VolumeChip() // 宽屏的在歌名右边（VolumeBtn），这里再加一个要多占一行
     if (!Screen.wide) YChip(NIcons.lyric, tr("歌词")) { nav.lyrics = true } // 宽屏右边就有「歌词」标签
     val reading = Screen.wide && nav.comments != null // 手机的评论盖住整页，看不到这个按钮
@@ -86,13 +102,13 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
         val has = t.id in dlIds
         val pr = prog
         val label = when { has -> tr("已下载"); pr != null -> if (pr < 0) "…" else "${(pr * 100f).toInt()}%"; else -> tr("下载") }
-        YChip(NIcons.download, label) { if (has) nav.toast = tr("已经下载过了") else if (pr == null) downloadSheet(nav, listOf(t)) }
+        YChip(NIcons.download, label, also = listOf(tr("下载"), tr("已下载"))) { if (has) nav.toast = tr("已经下载过了") else if (pr == null) downloadSheet(nav, listOf(t)) }
     }
     val hbOn = st.mode == Mode.HEARTBEAT
     if (hbOn || (!Now.remote && Heartbeat.available(t))) YChip(NIcons.radio, tr("心动模式"), hbOn) {
         Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式")
     }
-    if (Features.on("sleep")) YChip(NIcons.moon, if (Sleep.active) Sleep.left() else tr("定时关闭"), Sleep.active) { sleepSheet(nav) }
+    if (Features.on("sleep")) YChip(NIcons.moon, if (Sleep.active) Sleep.left() else tr("定时关闭"), Sleep.active, listOf(tr("定时关闭"))) { sleepSheet(nav) }
 }
 
 /** 歌名 ›（点了打开「更多」，长按复制）+ 歌手 */

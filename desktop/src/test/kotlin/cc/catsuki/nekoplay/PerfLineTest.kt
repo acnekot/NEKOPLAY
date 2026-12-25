@@ -37,7 +37,7 @@ class PerfLineTest {
 
     @Test fun desktopShowsRssAndHeap() {
         val s = PerfStat(cpu = 1f, cpuPeak = 2f, fps = 60, frameMs = 16.6f, jank = 0, pss = 400, heapMb = 50, coldStartMs = 900, sampled = true)
-        assertEquals("CPU 1.0%（峰值 2%）· 60 帧/秒\n每帧间隔 16.6ms · 掉帧 0/秒\nRSS 400MB（堆 50MB）· 启动 900ms", Perf.line(s, desktop = true))
+        assertEquals("CPU 1.0%（峰值 2%）· 60 帧/秒\n每帧耗时 16.6ms · 掉帧 0/秒\nRSS 400MB（堆 50MB）· 启动 900ms", Perf.line(s, desktop = true))
         assertEquals("RSS 400MB", Perf.line(s.copy(heapMb = null, cpu = null, fps = null, frameMs = null, jank = null, coldStartMs = null), desktop = true))
     }
 

@@ -85,10 +85,11 @@ object CoverTint { var bg by mutableStateOf<Color?>(null) }
     val target = if (nav.player && PlayerLayout.tinted && !Screen.wide && !Screen.short && !YtmPanel.hidesTop() && tint != null) 1f else 0f
     val f = if (MotionEffects.effectiveCoverTransition == CoverTransition.CUT) target
         else androidx.compose.animation.core.animateFloatAsState(target, Motion.timed(380), label = "barTint").value
-    val base = c; val bar = barBg()
-    if (f <= 0f || tint == null) { content(bar); return }
-    val k = androidx.compose.ui.graphics.lerp(base.k, Color.White, f)
-    CompositionLocalProvider(LocalPal provides base.copy(k = k)) { content(androidx.compose.ui.graphics.lerp(bar, tint, f)) }
+    // 只换配色，顶栏一直是同一份：分两个分支写，开合播放页时整条会重建，搜索按钮收起的动画也断了
+    val on = f > 0f && tint != null
+    val pal = if (on) c.copy(k = androidx.compose.ui.graphics.lerp(c.k, Color.White, f)) else c
+    val bg = barBg().let { if (on) androidx.compose.ui.graphics.lerp(it, tint, f) else it }
+    CompositionLocalProvider(LocalPal provides pal) { content(bg) }
 }
 
 /**

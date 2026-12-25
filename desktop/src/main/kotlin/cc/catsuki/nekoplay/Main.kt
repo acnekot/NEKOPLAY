@@ -146,6 +146,7 @@ private fun boot() {
         onPreviewKeyEvent = { WindowKeys.preview(it, quit = quit) }, onKeyEvent = { WindowKeys.bubble(it) }) {
         window.minimumSize = java.awt.Dimension(360, 560)
         winRef[0] = window
+        remember(window) { DesktopFrames.attach(window) }
         var renderer by remember(window) { mutableStateOf(window.renderApi) }
         DisposableEffect(window) {
             window.onRenderApiChanged { renderer = window.renderApi }

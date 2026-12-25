@@ -74,12 +74,13 @@ object PlaylistEdit {
     fun openFromLibrary(nav: Nav, page: Page.Detail) { pending = page.id; nav.push(page) }
 }
 
-/** 删除整个歌单：先弹确认，删掉后退出详情页 */
-internal fun confirmDeletePlaylist(nav: Nav, kind: String, id: String, name: String, after: () -> Unit = {}) {
+/** 删除整个歌单：先弹确认，删掉后它的详情页跟着关掉 */
+internal fun confirmDeletePlaylist(nav: Nav, kind: String, id: String, name: String) {
+    fun gone() { nav.toast = "已删除"; nav.close { it is Page.Detail && it.kind == kind && it.id == id } }
     nav.sheet = SheetSpec("确定删除「$name」？", "删除后无法恢复", listOf(SheetItem("删除", danger = true) {
-        if (kind == "lpl") { LocalLib.delete(id); nav.toast = "已删除"; after(); return@SheetItem }
+        if (kind == "lpl") { LocalLib.delete(id); gone(); return@SheetItem }
         Store.run {
-            try { SourceApi.deletePlaylist(id); nav.toast = "已删除"; Store.refreshPlaylists(); PluginStore.refresh(); after() }
+            try { SourceApi.deletePlaylist(id); Store.refreshPlaylists(); PluginStore.refresh(); gone() }
             catch (e: Exception) { nav.toast = "删除失败：${e.message}" }
         }
     }))
@@ -201,7 +202,7 @@ internal fun PlaylistEditView(page: Page.Detail, onManage: () -> Unit, onClose: 
                 }
                 if (canDelete) {
                     EditRow("删除歌单", NIcons.trash, danger = true) {
-                        confirmDeletePlaylist(nav, page.kind, page.id, origName) { onClose(); nav.pop() }
+                        confirmDeletePlaylist(nav, page.kind, page.id, origName)
                     }
                 }
             }

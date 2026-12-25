@@ -96,7 +96,7 @@ sealed interface Page {
     data object PluginMgr : Page
     data class PluginLogin(val pid: String, val slot: String? = null, val mode: String? = null) : Page
     data object BtnLayout : Page
-    /** 个人资料背景：来源、模糊、渐变、大小和位置 */
+    /** 个人封面：来源、模糊、渐变、大小和位置 */
     data object ProfileBg : Page
     data class LyricCard(val t: Track) : Page
     data class SongWiki(val t: Track) : Page
@@ -150,8 +150,13 @@ class Nav {
     fun pageBack(): Boolean = perform(pageStep())
     /** 播放页左上角的 ∨：先退歌词或队列，再收起播放页 */
     fun playerBack(): Boolean = perform(playerStep())
-    /** 直接离开当前页：页面自己办完事要走（登录成功、删掉了这个歌单），不管页里还开着什么 */
+    /** 直接离开当前页：页面自己办完事要走（登录成功、关掉开发者选项），不管页里还开着什么 */
     fun pop() { clearPageFilter(); if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    /**
+     * 关掉某些页面，比如删掉了的歌单：在最上面就退出去，压在别的页下面就抽走，已经离开了就什么都不动。
+     * 联网办的事等到结果时，用户可能早就按了返回或打开了别的页，这时用 [pop] 会关错页。
+     */
+    fun close(which: (Page) -> Boolean) { if (stack.lastOrNull()?.let(which) == true) clearPageFilter(); stack.removeAll(which) }
     private fun perform(step: (() -> Unit)?): Boolean { step?.invoke(); return step != null }
 }
 val LocalNav = staticCompositionLocalOf { Nav() }
@@ -375,7 +380,7 @@ private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
 /** 独立作用域：每秒刷新性能数据只重组这个小浮窗，不牵连整个 Root */
 @Composable private fun PerfOverlay(modifier: Modifier) {
     val active by Perf.active.collectAsState(false)
-    if (active && Plat.impl.name != "android") PerfFrameCounter()
+    if (active && Plat.impl.name != "android" && !Perf.fed) PerfFrameCounter()
     val po by Perf.overlay.collectAsState()
     if (!po) return
     val ps by Perf.stat.collectAsState()
@@ -387,7 +392,8 @@ private fun ToastHost(modifier: Modifier, hasTrack: Boolean) {
 }
 
 /**
- * 桌面版和 iOS 没有系统帧统计：性能浮窗或设置页性能区开着时自己数帧（安卓用系统 FrameMetrics）。
+ * iOS 没有系统帧统计：性能浮窗或设置页性能区开着时自己数帧（安卓用系统 FrameMetrics，桌面版数窗口真正画了几次）。
+ * 等帧会让界面每帧都重画，所以这里数到的是屏幕刷新率，不是平时真正重画的次数。
  * 刷新周期取最近 120 帧的中位数（60Hz 稳在 16.7ms，120Hz 稳在 8.3ms，不会被单次提前提交的短帧带偏误报掉帧），
  * 间隔超过 1.5 倍算掉帧；超过 0.5 秒的空档是窗口在后台 / 被系统节流，不算
  */
