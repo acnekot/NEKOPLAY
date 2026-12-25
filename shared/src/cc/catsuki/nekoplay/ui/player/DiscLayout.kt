@@ -12,8 +12,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.PI
@@ -29,21 +31,29 @@ import kotlin.math.roundToInt
 /** 唱片每秒转多少度（约 20 秒一圈） */
 private const val DISC_DEG_PER_SEC = 18f
 
-/** 播放时慢慢转、暂停停在原角度；只在绘制层读角度，转动不触发重组 */
-@Composable internal fun rememberDiscAngle(playing: Boolean): State<Float> {
+/** 播放时慢慢转、暂停停在原角度；只在绘制层读角度，转动不触发重组。迷你条的小唱片给出边长 [mini]：它转得慢，封面边缘走不到半个像素就不重画 */
+@Composable internal fun rememberDiscAngle(playing: Boolean, mini: Dp? = null): State<Float> {
     val ang = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing, AnimStyle.off) {
+    val gapMs = if (mini == null) 0L else discStepMs(with(LocalDensity.current) { mini.toPx() } * MINI_LABEL / 2)
+    LaunchedEffect(playing, AnimStyle.off, gapMs) {
         if (!playing || AnimStyle.off) return@LaunchedEffect
         var last = 0L
-        while (true) withFrameNanos { now ->
-            if (last != 0L) ang.floatValue = (ang.floatValue + (now - last) / 1e9f * DISC_DEG_PER_SEC) % 360f
-            last = now
+        while (true) {
+            withFrameNanos { now ->
+                if (last != 0L) ang.floatValue = (ang.floatValue + (now - last) / 1e9f * DISC_DEG_PER_SEC) % 360f
+                last = now
+            }
+            if (gapMs > 32) delay(gapMs - 16)
         }
     }
     return ang
 }
 
+/** 半径 [r] 像素的圆，边缘走半个像素要多少毫秒 */
+internal fun discStepMs(r: Float): Long = (500f / (r.coerceAtLeast(1f) * DISC_DEG_PER_SEC * PI.toFloat() / 180f)).toLong()
+
 private const val MINI_LABEL = .7f
+private val MINI_SIDE = 42.dp
 private const val PLATTER = .94f
 private const val LABEL = .66f
 
@@ -104,9 +114,9 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
 @Composable fun RowScope.DiscMiniContent(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val p = c
-    val angle = rememberDiscAngle(st.playing)
+    val angle = rememberDiscAngle(st.playing, MINI_SIDE)
     Box(Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, coverStyle = HeroCoverStyle.Disc, discAngle = angle, unclipped = true)) {
-        DiscCover(t, 42.dp, angle, mini = true)
+        DiscCover(t, MINI_SIDE, angle, mini = true)
     }
     Spacer(Modifier.width(12.dp))
     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {

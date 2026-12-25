@@ -100,6 +100,11 @@ class PlaybackIdleTest {
         assertEquals(.1234f, nextLine(0f, .1234f, 0), "还没排版时原样")
     }
 
+    @Test fun miniDiscTurnsHalfAPixelAtATime() {
+        assertEquals(108, discStepMs(14.7f), "电脑上的小唱片一秒转 9 格左右")
+        assertTrue(discStepMs(150f) < 16, "大唱片每帧都要转")
+    }
+
     private val timed = LyricLine(1_000, "一二", null, listOf(Word(1_000, 400, "一"), Word(1_400, 600, "二")))
 
     @Test fun deskSweepRests() {
