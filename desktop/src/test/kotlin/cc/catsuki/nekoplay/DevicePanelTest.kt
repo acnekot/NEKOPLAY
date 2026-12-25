@@ -15,6 +15,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -122,6 +123,14 @@ class DevicePanelTest {
             assertEquals(.4f, DeviceVolume.value(Remote.active.value), .001f, "连按两下加两格")
             until { s.storeRaw("last")?.let { JSONObject(it).optDouble("volume") }?.let { it > .39 } == true }
             assertEquals(.5f, Vol.v, .001f)
+            // 连着调很多下：命令不乱序，那台设备最后停在最新的音量上
+            repeat(30) { i ->
+                for (k in 1..8) DeviceVolume.set(Remote.active.value, (i % 2) * .5f + k * .05f, true)
+                val want = (i % 2) * .5 + .4
+                until { abs(JSONObject(s.storeRaw("last")!!).optDouble("volume") - want) < .001 }
+                delay(20)
+                assertEquals(want, JSONObject(s.storeRaw("last")!!).optDouble("volume"), .001, "第 $i 轮")
+            }
             Remote.select(plain.key); Remote.notice.value = null
             Keys.handleCtrl(Key.DirectionDown, true)
             assertTrue(Remote.notice.value.orEmpty().contains("不能调"), "${Remote.notice.value}")
