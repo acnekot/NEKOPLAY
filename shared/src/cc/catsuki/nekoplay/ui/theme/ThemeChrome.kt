@@ -22,8 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 /** 设置页（含它下面的各级子页）里不显示底部迷你播放条 / 电脑版底部播放条 */
 val Nav.inSettings: Boolean get() = stack.any { it == Page.Settings || it is Page.SetSub }
@@ -118,17 +116,11 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
 
 // ======================= 迷你播放条 =======================
 
-/** 播放进度（0..1），只在绘制阶段读，不让整条重组 */
-@Composable private fun progressState(durMs: Long): State<Float> {
-    val dur = durMs.coerceAtLeast(1L)
-    return remember(dur) { Now.position.map { (it.toFloat() / dur).coerceIn(0f, 1f) }.distinctUntilChanged() }.collectAsState((Now.position.value.toFloat() / dur).coerceIn(0f, 1f))
-}
-
 /** Spotify 迷你条：悬浮的圆角卡片，进度线贴在卡片底边；左右滑切歌，上滑或点开播放页 */
 @Composable fun SpotifyMiniBar(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val p = c
-    val frac = progressState(t.durationMs)
+    val line = rememberPlayLine(t.durationMs)
     val swipe = rememberMiniSwipe()
     val open = { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }
     val card = androidx.compose.ui.graphics.lerp(p.sheet, p.p, if (p.dark) .10f else .06f)
@@ -146,7 +138,7 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp).height(2.dp).drawBehind {
             drawRect(p.k.copy(alpha = .22f))
-            drawRect(p.k, size = Size(size.width * frac.value, size.height))
+            drawRect(p.k, size = Size(size.width * line.at(size.width), size.height))
         })
     }
 }
@@ -155,12 +147,12 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
 @Composable fun YtmMiniBar(t: Track, st: PlayState) {
     val nav = LocalNav.current
     val p = c
-    val frac = progressState(t.durationMs)
+    val line = rememberPlayLine(t.durationMs)
     val swipe = rememberMiniSwipe()
     val open = { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "mini"); nav.lyrics = false; nav.player = true }
     Box(Modifier.fillMaxWidth().height(64.dp).background(p.sheet).drawBehind {
         drawRect(p.k.copy(alpha = .18f), size = Size(size.width, 2.dp.toPx()))
-        drawRect(p.k, size = Size(size.width * frac.value, 2.dp.toPx()))
+        drawRect(p.k, size = Size(size.width * line.at(size.width), 2.dp.toPx()))
     }.miniSwipe(swipe, st.fm, open).press(hover = Hov.FILL, onClick = open)) {
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 4.dp, top = 2.dp).miniSwipeShift(swipe), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clip(RoundedCornerShape(3.dp))) {
