@@ -266,7 +266,7 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
             Box(Modifier.fillMaxSize().clipToBounds().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
                 .then(if (nav.lyrics) Modifier else Modifier.swipeUpOpen(UiPref.swipeComments, catchAll = true) {
                     // 封面页往上划打开评论区：这层吞掉了落在歌词上的触摸，所以由它自己认上划（PlayerSheet.kt）
-                    Now.state.value.current?.let { nav.comments = it }
+                    if (nav.player) Now.state.value.current?.let { nav.comments = it }
                 })) {
                 Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false }
             }

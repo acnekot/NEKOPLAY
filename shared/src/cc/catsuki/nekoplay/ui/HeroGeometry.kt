@@ -34,6 +34,8 @@ internal data class HeroAnchorEntry(
     val corners: (Rect) -> HeroCorners = { HeroCorners.Square },
     // 所在页面正在退场（比如从播放页点歌手跳走时的私人 FM 页），不能再当回飞终点。
     val leaving: () -> Boolean = { false },
+    // 量的是未裁剪的位置：跟着整页平移到屏幕外时仍可以当终点，飞的途中会跟着它滑回来。
+    val unclipped: Boolean = false,
     val getRect: () -> Rect?,
 )
 
