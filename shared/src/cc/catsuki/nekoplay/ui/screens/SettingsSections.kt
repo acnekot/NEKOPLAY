@@ -15,6 +15,7 @@ import kotlin.math.roundToInt
 
 /** 设置二级页分组（外观 / 歌词 / 高级 / 关于）拆分，保持 SettingsScreen 简洁可维护 */
 internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolean) {
+    item { Group(tr("主题与颜色")) }
     // 外观主题放最上面：主页布局、底栏、迷你条、播放页和配色整套换
     item { SetLine("外观主题", "") { AppThemePicker() } }
     // 原来是「跟随系统」「深色模式」两个开关管同一个设置，合成一行三选一
@@ -26,16 +27,30 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
         }
         SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
     }
-    // 自定义背景总开关：背景色和背景图片一起开关，关掉时设过的值留着
-    item { SwitchRow("自定义背景", null, CustomBg.on) { CustomBg.set(it) } }
-    if (CustomBg.on) item { BgColorSettings() }
     item {
-        SetLine("主题与皮肤", "一键切换配色主题或完整皮肤；制作、导入导出在皮肤工坊（长按自定义项可删除）") {
+        SetLine("配色与皮肤", "一键切换配色主题或完整皮肤；制作、导入导出在皮肤工坊（长按自定义项可删除）") {
             SkinPickerRow()
             Row(Modifier.padding(top = 10.dp)) { LinkBtn("皮肤工坊", 12) { nav.push(Page.SkinStudio) } }
         }
     }
-    if (Plat.isDesktop) item { SwitchRow("自适应大小", "按窗口宽度自动微调界面比例（以 1280 宽为基准），拖大窗口更饱满、缩窄更紧凑", UiPref.autoScale) { UiPref.autoScale = it; UiPref.save() } }
+    if (Features.on("monet")) item { MonetSettings() }
+
+    item { Group(tr("背景")) }
+    // 自定义背景总开关：背景色和背景图片一起开关，关掉时设过的值留着
+    item { SwitchRow("自定义背景", null, CustomBg.on) { CustomBg.set(it) } }
+    if (CustomBg.on) item { BgColorSettings() }
+    if (Features.on("bg") && CustomBg.on) item { NavRow("背景图片", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
+    if (Features.on("bg") && Bg.on) item {
+        SetLine("栏位不透明度", "有自定义背景时，侧边栏、顶栏、播放条的不透明度") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { NSlider(UiPref.barAlpha, 0f..1f, onDone = { UiPref.save() }) { UiPref.barAlpha = it } }
+                Spacer(Modifier.width(10.dp)); T("%.0f%%".format(UiPref.barAlpha * 100), 14, p.p, 700, mono = true)
+            }
+        }
+    }
+
+    item { Group(tr("字体与大小")) }
+    item { FontSettings() }
     item {
         var draft by remember { mutableIntStateOf(UiPref.scale) }
         LaunchedEffect(UiPref.scale) { if (UiScalePreview.liveUserScale == null) draft = UiPref.scale }
@@ -65,33 +80,17 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             }
         }
     }
+    if (Plat.isDesktop) item { SwitchRow("自适应大小", "按窗口宽度自动微调界面比例（以 1280 宽为基准），拖大窗口更饱满、缩窄更紧凑", UiPref.autoScale) { UiPref.autoScale = it; UiPref.save() } }
     if (Plat.isDesktop) item { SetLine("留白", null) { ChipRow(Room.NAMES.map { tr(it) }, UiPref.room) { UiPref.room = it; UiPref.save() } } }
-    item { FontSettings() }
-    if (Features.on("monet")) item { MonetSettings() }
-    if (Features.on("bg") && CustomBg.on) item { NavRow("背景图片", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
-    if (Features.on("bg") && Bg.on) item {
-        SetLine("栏位不透明度", "有自定义背景时，侧边栏、顶栏、播放条的不透明度") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { NSlider(UiPref.barAlpha, 0f..1f, onDone = { UiPref.save() }) { UiPref.barAlpha = it } }
-                Spacer(Modifier.width(10.dp)); T("%.0f%%".format(UiPref.barAlpha * 100), 14, p.p, 700, mono = true)
-            }
-        }
-    }
+
     if (Features.on("motion")) {
+        item { Group(tr("动效")) }
         item { NavRow("动效", "简单配置 / 高级曲线与外置动效插件", "${AnimStyle.activeLabel} · ${Anim.labels[Anim.level]}") { nav.push(Page.Tuning) } }
-        item {
-            val hint = if (AnimStyle.off) "已关闭界面动效，播放页将直接切换" else "点播放条展开、点箭头或下拉收起时生效"
-            SetLine("封面过渡", hint) {
-                ChipRow(CoverTransition.entries.map { tr(it.label) }, MotionEffects.coverTransition.ordinal) {
-                    MotionEffects.coverTransition = CoverTransition.entries[it]
-                    MotionEffects.save()
-                }
-            }
-        }
     }
 }
 
 internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
+    item { Group(tr("歌词页")) }
     item {
         val copy = rememberCopy()
         SetLine("歌词滚动样式", "选择内置滚动风格（含 580ms 平滑跟进与逐字浮光效果），或通过 JSON 导入 / 导出自定义样式") {
@@ -141,6 +140,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     item { SwitchRow("逐字高亮", "有逐字歌词的歌，当前句一个字一个字亮起来", UiPref.karaoke) { UiPref.karaoke = it; UiPref.save() } }
     item { SwitchRow("远处歌词模糊", "离当前句较远的行轻微模糊（更有层次，略耗性能）", UiPref.lyricBlur) { UiPref.lyricBlur = it; UiPref.save() } }
     item { SwitchRow("歌词页自动隐藏控件", "播放时几秒没碰就淡出进度条和播放键，点一下或动一下鼠标回来", UiPref.lyricAutoHide) { UiPref.lyricAutoHide = it; UiPref.save() } }
+    if (Features.on("desk") || (!Plat.isDesktop && Features.on("notify")) || Plat.impl.supportsTaskbarLyric) item { Group(tr("其他地方的歌词")) }
     if (!Plat.isDesktop && Features.on("notify")) item { SwitchRow("通知栏歌词", "播放通知里显示当前这句歌词；也会发送状态栏歌词（魅族协议，配合状态栏歌词模块）", DeskLyric.notify) { DeskLyric.notify = it; DeskLyric.save() } }
     if (Features.on("desk")) item {
         val toggle = rememberDeskToggle(nav)

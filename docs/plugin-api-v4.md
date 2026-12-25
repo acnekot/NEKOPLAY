@@ -6,7 +6,7 @@ Plugin API v4 在 v3（QuickJS 沙箱 + 细粒度权限 + 能力探测）基础�
 
 1. **原生高频数据绑定（`lyric.binding`）**：插件只声明数据路径与条件表达式，60fps 歌词与卡拉 OK 进度由本体原生渲染直驱，JS 零帧循环。
 2. **通用声明式浮窗引擎（`overlay.window`）**：内置透明置顶、点击穿透、拖拽、八向缩放、多屏边界记忆、一键回正、播放自动唤出、鼠标移开全透明隐去工具栏与底板。
-3. **声明式设置分区挂载（`settings.section`）**：插件可直接将 `switch / slider / select / action` 挂载到本体任意设置分区（`look / layout / lyric / desklyric / play / storage / desktop / data / adv`），直连插件隔离存储 `nk.store`。
+3. **声明式设置分区挂载（`settings.section`）**：插件可直接将 `switch / slider / select / action` 挂载到本体任意设置分区（`look / home / layout / lyric / desklyric / play / storage / desktop / data / adv`），直连插件隔离存储 `nk.store`。
 4. **声明式托盘菜单（`tray.menu`）**：插件可注册托盘项，并可直接复用内置命令（`player.*` / `overlay.*` / `lyric.offset:<ms>`）。
    > `commands`（命令与默认快捷键）已经接上：获授 `hotkeys` 权限的插件，`commands[].defaultHotkey` 会注册成系统全局快捷键（目前只在 Windows 生效，见第 3 节「命令与全局快捷键」）。`slots`（界面插槽）仍然只解析声明，`nk.host.has('ui.slots')` 返回 false。
 5. **命名布局参数覆写（`layout.tokens`）**：允许授权插件覆写播放页等界面的命名布局参数（如 `player.lyrics.topMinDp`），不再为个人排版偏好硬编码魔数。
@@ -286,6 +286,7 @@ sweep: { line: 12, fill: { gradient: 'vertical', colors: ['#7CFFB2', '#2BD47D'] 
 | `action` 的按钮 | 设置页把 `action` 显示成标题加一个行内按钮（以前是带箭头的整行，看起来像会进下一级）。`button` 写按钮文字（最多 12 个字）；不写时 `overlay.toggle:<id>` 按浮窗真实状态显示「显示 / 隐藏」，浮窗打开时按钮实心，用户关窗或从托盘、快捷键打开后都会同步；`overlay.show` / `overlay.hide` 显示「显示」/「隐藏」，其它动作显示「执行」。用 `settings.button` 探测 |
 | `when` | `{ key: value, ... }`，所有键都等于给定值时才显示，用于「选了自定义配色才显示颜色设置」这类条件；与现有 `visibleWhen` 表达式可以同时写，两者都满足才显示 |
 
+| 分区 `layout` / `home` | 设置里原来的「布局」拆成了「播放页」和「首页与曲库」：`layout` 对应「播放页」，写在 `layout` 的设置项和 `settings:layout` 跳转都不用改；`home` 对应「首页与曲库」，拆开之前的版本没有这一页，写在 `home` 的设置在旧版里不显示 |
 | 分区 `desklyric` | 设置 → 歌词 → 桌面歌词设置子页（打开桌面歌词后才有入口）。提供了 `desklyric` 样式的插件，设置项只在选中它的样式时显示；写在 `lyric` 的设置也归到这一页（这个分区出现前的写法，新旧本体都能用）。没有提供样式的插件写在 `desklyric` 的设置照常显示。用 `settings.desklyric` 探测 |
 
 设置项的值进 `ctx.settings`（`action` 没有值，不出现；滑块值是数字，和设置里显示的一致），改动后按 5.2 的 `settings` 时机重算 `layout`。

@@ -228,7 +228,7 @@ import kotlinx.coroutines.launch
 
 val LikeRed = Color(0xFFE5484D)
 
-/** 楼层回复：点「N 条回复」弹出面板（[onPopup]），或就地展开、楼里的回复缩进显示，跟着 设置 → 布局 → 评论回复 走 */
+/** 楼层回复：点「N 条回复」弹出面板（[onPopup]），或就地展开、楼里的回复缩进显示，跟着 设置 → 播放页 → 评论回复 走 */
 @Composable private fun FloorReplies(x: Comment, songId: String, onUserOf: (Comment) -> Unit, onReplyOf: (Comment) -> Unit, onPopup: () -> Unit) {
     val p = c
     val nav = LocalNav.current

@@ -184,7 +184,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
 @Composable internal fun BtnCol(ks: List<String>, x: BtnCtx, gap: Dp) =
     ks.shown(x).forEachIndexed { i, k -> if (i > 0) Spacer(Modifier.height(gap)); PBtn(k, x) }
 
-// ======================= 设置 → 播放页布局 =======================
+// ======================= 设置 → 播放页 → 播放页按钮 =======================
 @Composable fun PlayerLayoutPage() {
     val nav = LocalNav.current
     val p = c
@@ -270,7 +270,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
     }
 }
 
-// ======================= 设置 → 播放页布局 → 私人 FM =======================
+// ======================= 设置 → 播放页 → 播放页按钮 → 私人 FM =======================
 /** 私人 FM 底部按钮：上面是底栏里的（可上下挪、可拿掉，播放键拿不掉），下面是没放进去的（点「加到底栏」） */
 private fun androidx.compose.foundation.lazy.LazyListScope.fmDockItems(nav: Nav) {
     val shown = FmDockLayout.shown()

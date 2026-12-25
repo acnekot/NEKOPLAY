@@ -81,7 +81,7 @@ object Look {
     fun load() { style = 1; if (Plat.prefs("ui").getInt("look", 1) != 1) Plat.prefs("ui").edit().putInt("look", 1).apply() }
 }
 
-/** 主题布局（设置 → 布局）：迷你播放条和手机底栏的样式。0 NEKOPLAY（默认）/ 1 唱片（一行歌名 + 小唱片 + 圆环进度键，底栏只给选中项上色） */
+/** 主题布局（跟着 设置 → 外观 → 外观主题 换）：迷你播放条和手机底栏的样式。0 NEKOPLAY（默认）/ 1 唱片（一行歌名 + 小唱片 + 圆环进度键，底栏只给选中项上色） */
 object LayoutTheme {
     val NAMES = listOf("NEKOPLAY", "唱片")
     var style by mutableIntStateOf(0)
@@ -276,7 +276,7 @@ object UiPref {
     var autoHideSideTouch by mutableStateOf(false) // 平板宽屏播放页按钮竖栏：默认常驻，打开后点一下 / 划过才显示
     /** 当前设备用哪个开关：电脑看 autoHideSide，平板（触屏）看 autoHideSideTouch */
     val sideAutoHideHere: Boolean get() = if (Plat.isDesktop) autoHideSide else autoHideSideTouch
-    var coverPct by mutableIntStateOf(80)       // PC 播放页封面大小（占可用空间的百分比）
+    var coverPct by mutableIntStateOf(80)       // 宽屏播放页封面大小（占可用空间的百分比）
     var swipeComments by mutableStateOf(true)   // 手机竖屏播放页：封面页往上划打开评论区（歌词页不响应）
     var lyricAutoHide by mutableStateOf(false)  // 歌词页播放时几秒没碰就淡出进度条和播放键，碰一下回来（LyricChrome.kt）
     var room by mutableIntStateOf(0)   // 电脑宽屏的留白档位（Room.kt）：0 紧凑 / 1 稍松 / 2 适中 / 3 宽松

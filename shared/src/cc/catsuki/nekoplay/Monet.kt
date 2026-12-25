@@ -230,10 +230,10 @@ object Monet {
     }
 }
 
-/** 设置里的莫奈取色：模式、浓淡、自定义色相 */
+/** 设置里的动态取色：模式、浓淡、自定义色相 */
 @Composable fun MonetSettings() {
     val p = c
-    SetLine("莫奈取色", "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选") {
+    SetLine("动态取色", "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选") {
         val modes = Monet.availableModes
         ChipRow(modes.map { tr(Monet.MODES[it]) }, modes.indexOf(Monet.mode).coerceAtLeast(0)) { Monet.set(modes[it]) }
         if (Monet.mode == 2 && !Bg.on) T("还没有设置自定义背景图", 13, p.s, modifier = Modifier.padding(top = 8.dp))

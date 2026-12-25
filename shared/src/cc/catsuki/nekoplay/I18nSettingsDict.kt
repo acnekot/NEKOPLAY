@@ -1,6 +1,6 @@
 package cc.catsuki.nekoplay
 
-/** 设置页、动效、桌面歌词、莫奈取色、VST、备份及选项条的英日词条；合进 I18nDict */
+/** 设置页、动效、桌面歌词、动态取色、VST、备份及选项条的英日词条；合进 I18nDict */
 internal object I18nSettingsDict {
     val en: Map<String, String> = mapOf(
         // DeskLyric.kt
@@ -17,7 +17,7 @@ internal object I18nSettingsDict {
         "圆角" to "Rounded",
         "45°切角" to "45° Chamfer",
         // 动态取色与选项
-        "莫奈取色" to "Dynamic Color",
+        "动态取色" to "Dynamic Color",
         "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选" to
             "Generate background, bar, and accent colors from system wallpaper, custom background, current cover, or a custom color",
         "壁纸" to "Wallpaper",
@@ -272,15 +272,21 @@ internal object I18nSettingsDict {
         "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
             "The NEKOPLAY bar at the top of the phone screen (search and the profile menu). When it's off, Settings and Search are at the bottom of the Library",
         "顶栏关着时从这里搜歌" to "Search for music here while the top bar is off",
-        "顶栏可以在 设置 → 布局 里打开" to "Turn the top bar back on in Settings → Layout",
+        "顶栏可以在 设置 → 首页与曲库 里打开" to "Turn the top bar back on in Settings → Home & Library",
+        // 设置各页里的分组小标题
+        "主题与颜色" to "Theme & Colors", "背景" to "Background", "字体与大小" to "Fonts & Sizing",
+        "样式" to "Style", "按钮与进度条" to "Buttons & Progress Bar",
+        "歌词页" to "Lyrics Page", "其他地方的歌词" to "Lyrics Elsewhere",
+        "音效" to "Sound", "切歌" to "Track Changes", "控制" to "Controls",
+        "歌曲文件" to "Song Files", "占用空间" to "Space Used", "窗口" to "Window", "其他" to "Other",
         // SettingsLayout.kt（歌曲列表：VIP 标识位置、歌单序号）
         "歌曲列表" to "Song Lists", "VIP 标识位置" to "VIP Tag Position",
         "歌名后" to "After Title", "歌手前" to "Before Artist", "行尾" to "Row End", "不显示" to "Hidden",
         "歌单显示序号" to "Show Track Numbers",
         // BgColor.kt（全局背景色）
         "背景色" to "Background Color",
-        "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着莫奈取色时以莫奈为准" to
-            "Pick a base color for dark mode and one for light mode; every page and player style follows it. Monet colors take priority when on",
+        "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着动态取色时以莫奈为准" to
+            "Pick a base color for dark mode and one for light mode; every page and player style follows it. Dynamic Color takes priority when on",
         "现在是浅色模式，切到深色后能看到效果" to "You're in light mode now; switch to dark mode to see this",
         "现在是深色模式，切到浅色后能看到效果" to "You're in dark mode now; switch to light mode to see this",
         "这个颜色偏亮，深色模式的浅色文字可能看不清" to "This color is quite bright; light text in dark mode may be hard to read",
@@ -304,7 +310,7 @@ internal object I18nSettingsDict {
         "圆角" to "角丸",
         "45°切角" to "45°面取り",
         // 动态取色与选项
-        "莫奈取色" to "ダイナミックカラー",
+        "动态取色" to "ダイナミックカラー",
         "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选" to
             "システム壁紙、カスタム背景、再生中のジャケット、または任意の色から配色を生成します",
         "壁纸" to "壁紙",
@@ -558,14 +564,20 @@ internal object I18nSettingsDict {
         "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
             "スマホ画面の一番上にある NEKOPLAY のバー（検索とプロフィールメニュー）。オフにすると、設定と検索はライブラリの一番下から開けます",
         "顶栏关着时从这里搜歌" to "トップバーがオフの間はここから検索します",
-        "顶栏可以在 设置 → 布局 里打开" to "トップバーは 設定 → レイアウト で元に戻せます",
+        "顶栏可以在 设置 → 首页与曲库 里打开" to "トップバーは 設定 → ホームとライブラリ で元に戻せます",
+        // 设置各页里的分组小标题
+        "主题与颜色" to "テーマと色", "背景" to "背景", "字体与大小" to "フォントとサイズ",
+        "样式" to "スタイル", "按钮与进度条" to "ボタンとシークバー",
+        "歌词页" to "歌詞画面", "其他地方的歌词" to "歌詞画面以外の歌詞",
+        "音效" to "サウンド", "切歌" to "曲の切り替え", "控制" to "操作",
+        "歌曲文件" to "曲ファイル", "占用空间" to "使用容量", "窗口" to "ウィンドウ", "其他" to "その他",
         // SettingsLayout.kt（歌曲列表：VIP 标识位置、歌单序号）
         "歌曲列表" to "曲リスト", "VIP 标识位置" to "VIP マークの位置",
         "歌名后" to "曲名の後", "歌手前" to "アーティストの前", "行尾" to "行末", "不显示" to "表示しない",
         "歌单显示序号" to "トラック番号を表示",
         // BgColor.kt（全局背景色）
         "背景色" to "背景色",
-        "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着莫奈取色时以莫奈为准" to
+        "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着动态取色时以莫奈为准" to
             "ダークモードとライトモードにそれぞれ背景色を設定でき、すべての画面と再生画面のスタイルに反映されます。モネ配色がオンのときはそちらが優先されます",
         "现在是浅色模式，切到深色后能看到效果" to "現在はライトモードです。ダークモードに切り替えると反映されます",
         "现在是深色模式，切到浅色后能看到效果" to "現在はダークモードです。ライトモードに切り替えると反映されます",

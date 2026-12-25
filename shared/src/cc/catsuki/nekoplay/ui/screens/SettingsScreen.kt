@@ -66,6 +66,9 @@ import kotlinx.coroutines.withContext
         // 分类入口：左边一个线条图标 + 标题，不放说明小字；数量和状态放右边
         item { Group("INTERFACE") }
         item { SecRow("外观", NIcons.palette) { nav.push(Page.SetSub("look")) } }
+        item { SecRow("首页与曲库", NIcons.layout) { nav.push(Page.SetSub("home")) } }
+        item { SecRow("播放页", NIcons.disc) { nav.push(Page.SetSub("layout")) } }
+        item { SecRow("歌词", NIcons.lyric) { nav.push(Page.SetSub("lyric")) } }
         // 语言单独一行，右边显示当前语言
         item {
             NavRow("语言", null, I18n.currentLabel, icon = NIcons.globe, pick = true) {
@@ -77,11 +80,9 @@ import kotlinx.coroutines.withContext
                 })
             }
         }
-        item { SecRow("布局", NIcons.layout) { nav.push(Page.SetSub("layout")) } }
-        item { SecRow("歌词", NIcons.lyric) { nav.push(Page.SetSub("lyric")) } }
         item { Group("PLAYBACK") }
         item { SecRow("播放", NIcons.headphones) { nav.push(Page.SetSub("play")) } }
-        item { SecRow("存储", NIcons.drive) { nav.push(Page.SetSub("storage")) } }
+        item { SecRow("存储与下载", NIcons.drive) { nav.push(Page.SetSub("storage")) } }
         item { Group("EXTENSIONS") }
         item {
             val pl by Plugins.list.collectAsState()
@@ -96,25 +97,45 @@ import kotlinx.coroutines.withContext
         }
         item { Group("SYSTEM") }
         if (Plat.isDesktop) item { SecRow("桌面", NIcons.monitor) { nav.push(Page.SetSub("desktop")) } }
-        item { SecRow("数据", NIcons.database) { nav.push(Page.SetSub("data")) } }
+        item { SecRow("数据与同步", NIcons.database) { nav.push(Page.SetSub("data")) } }
         item { SecRow("高级", NIcons.chip) { nav.push(Page.SetSub("adv")) } }
         item { NavRow("软件更新", null, updRowValue(), icon = NIcons.download) { nav.push(Page.SetSub("update")) } }
         item { NavRow("关于", null, APP_VERSION, icon = NIcons.info) { nav.push(Page.SetSub("about")) } }
        }
        "look" -> settingsLookSection(nav, p, sysDark)
-       "layout" -> settingsLayoutSection(nav, p)
+       "home" -> settingsHomeSection(nav)
+       "layout" -> settingsPlayerSection(nav, p)
        "lyric" -> settingsLyricSection(nav, p)
        "desklyric" -> deskLyricSettings(p)
        "play" -> {
+        item { Group(tr("音质")) }
         item { NavRow(if (Plat.isDesktop) "音质" else "Wi-Fi 音质", "在线播放的档位，拿不到时自动降一档", AudioQuality.name(Engine.quality), pick = true) { qualitySheet(nav) } }
         if (!Plat.isDesktop) item { NavRow("流量音质", "用手机流量时换成这个档位", if (Engine.qualityCell < 0) "同 Wi-Fi" else AudioQuality.name(Engine.qualityCell), pick = true) { cellQualitySheet(nav) } }
-        if (Features.on("fx")) item { NavRow("效果器", "10 段均衡器、低音增强、环绕、响度", if (FxStore.fx.on) FxStore.fx.preset else "关") { nav.push(Page.Effects) } }
-        item { NavRow("音量均衡", "播放不同歌曲与播客时自动平衡响度", if (VolumeNorm.anyOn) "开" else "关") { nav.push(Page.VolumeNorm) } }
         if (UsbExclusive.available) item { NavRow("独占 USB 通道", null, if (UsbExclusive.on) "开" else "关", pick = true) { usbExclusiveSheet(nav) } }
+        item { Group(tr("音效")) }
+        item { NavRow("音量均衡", "播放不同歌曲与播客时自动平衡响度", if (VolumeNorm.anyOn) "开" else "关") { nav.push(Page.VolumeNorm) } }
+        if (Features.on("fx")) item { NavRow("效果器", "10 段均衡器、低音增强、环绕、响度", if (FxStore.fx.on) FxStore.fx.preset else "关") { nav.push(Page.Effects) } }
         if (Features.on("vst")) Plat.impl.vst?.let { v ->
             item { NavRow("VST 插件 (Beta)", "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗", if (v.enabled) "${v.chain.size} 个运行中" else if (v.chain.isNotEmpty()) "已停用（${v.chain.size}）" else "关") { nav.push(Page.Vst) } }
         }
+        item { Group(tr("切歌")) }
+        item {
+            val ms = listOf(0, 150, 300, 800)
+            SetLine("淡入淡出", "暂停、继续和切歌时音量渐变") {
+                ChipRow(listOf("关", "短", "中", "长").map { tr(it) }, ms.indexOf(Engine.fadeMs).coerceAtLeast(0)) { Engine.setFade(ms[it]) }
+            }
+        }
+        item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
+        if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {
+            val m = cc.catsuki.nekoplay.mix.MixPlanner
+            NavRow("混音过渡", "像 DJ 一样把整个歌单接起来：对齐节拍、交换低音；可以逐段调", if (m.on) m.style.preset.label else "关") { nav.push(Page.Mix()) }
+        }
+        item { SwitchRow("上一首直接切歌", null, Engine.prevSkipsDirect) { Engine.changePrevSkipsDirect(it) } }
+        item { Group(tr("控制")) }
+        item { SwitchRow("耳机线控切歌", "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）", HeadsetControl.isEnabled) { HeadsetControl.updateEnabled(it) } }
+        if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
         if (MeterBar.available) {
+            item { Group(tr("音频仪表")) }
             item { NavRow("音频仪表", "频谱、波形、相位、示波器、响度、瀑布频谱（由仪表插件提供）", MeterBar.current()?.title) { nav.push(Page.Meters) } }
             // 仪表在哪显示和仪表本身放在一起：电脑是桌面仪表条，手机是播放页仪表带和迷你条波形
             if (Plat.isDesktop) item { SwitchRow("桌面仪表条", "吸附在屏幕上 / 下边缘置顶显示；拖分隔线调宽度，右键切换布局和吸附位置", MeterBar.visible) { MeterBar.show(it) } }
@@ -123,28 +144,17 @@ import kotlinx.coroutines.withContext
                 item { SwitchRow("迷你播放条波形", "底部播放条上显示一条细波形", MeterBar.miniWave) { MeterBar.showMiniWave(it) } }
             }
         }
-        item {
-            val ms = listOf(0, 150, 300, 800)
-            SetLine("淡入淡出", "暂停、继续和切歌时音量渐变") {
-                ChipRow(listOf("关", "短", "中", "长").map { tr(it) }, ms.indexOf(Engine.fadeMs).coerceAtLeast(0)) { Engine.setFade(ms[it]) }
-            }
-        }
-        item { SwitchRow("无缝播放", "快播完时提前把下一首接上，歌和歌之间不会断一下（现场专辑、连续曲目）", Engine.gapless) { Engine.changeGapless(it) } }
-        item { SwitchRow("上一首直接切歌", null, Engine.prevSkipsDirect) { Engine.changePrevSkipsDirect(it) } }
-        item { SwitchRow("耳机线控切歌", "单击播放 / 暂停，双击下一首，三击上一首（支持有线与蓝牙耳机）", HeadsetControl.isEnabled) { HeadsetControl.updateEnabled(it) } }
-        item { NavRow("跨端续播", "在不同设备间同步播放进度并一键续播", if (CrossResume.configured) "已配置" else null) { nav.push(Page.CrossResume) } }
-        if (Plat.impl.notifyButtons) item { NotifyButtonsSetting() }
-        if (cc.catsuki.nekoplay.mix.MixPlanner.supported) item {
-            val m = cc.catsuki.nekoplay.mix.MixPlanner
-            NavRow("混音过渡", "像 DJ 一样把整个歌单接起来：对齐节拍、交换低音；可以逐段调", if (m.on) m.style.preset.label else "关") { nav.push(Page.Mix()) }
-        }
        }
        "storage" -> {
-        item { NavRow("存储空间管理", "查看缓存与下载占用的空间，一键清理", null) { nav.push(Page.StorageMgr) } }
-        if (Features.on("dl")) item { NavRow("边听边存", "播放时自动保存已缓存的歌曲到本地", if (ListenSave.anyOn) "开" else "关") { nav.push(Page.ListenSave) } }
+        if (Features.on("dl") || Features.on("local")) {
+            item { Group(tr("歌曲文件")) }
+            // 下载的和本机扫到的在同一页（全部 / 下载 / 本机），只留一行
+            item { NavRow("本地音乐", "下载的歌和手机 / 电脑里的歌", "${localCount()} 首") { nav.push(Page.Local) } }
+        }
         if (Features.on("dl")) item { NavRow("下载位置", "新下载的歌放在哪个文件夹；已经下载的不会移动", Downloads.dir.absolutePath.let { if (it.length > 28) "…" + it.takeLast(27) else it }, pick = true) { dirSheet(nav) } }
-        if (Features.on("dl")) item { val dls by Downloads.items.collectAsState(); NavRow("本地下载", "按当前音质下载，附带歌词", "${dls.size} 首") { nav.push(Page.DlList) } }
-        if (Features.on("local")) item { val loc by LocalMusic.list.collectAsState(); NavRow("本地音乐", "扫描手机 / 电脑里的歌", "${loc.size} 首") { nav.push(Page.Local) } }
+        if (Features.on("dl")) item { NavRow("边听边存", "播放时自动保存已缓存的歌曲到本地", if (ListenSave.anyOn) "开" else "关") { nav.push(Page.ListenSave) } }
+        item { Group(tr("占用空间")) }
+        item { NavRow("存储空间管理", "查看缓存与下载占用的空间，一键清理", null) { nav.push(Page.StorageMgr) } }
         if (!Plat.isDesktop) item {
             ActRow("播放缓存", "听过的歌存在本地，再听不用重新下载（上限 1GB）", "%.0f MB".format(cacheSize / 1048576.0), "清空") {
                 nav.sheet = SheetSpec("播放缓存", null, listOf(SheetItem("清空播放缓存", danger = true) {
@@ -155,6 +165,14 @@ import kotlinx.coroutines.withContext
         item { ImageCacheRow(nav) }
        }
        "desktop" -> {
+        item { Group(tr("窗口")) }
+        item {
+            SwitchRow("始终使用手机布局", "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局", UiPref.desktopPhoneLayout) {
+                UiPref.desktopPhoneLayout = it
+                UiPref.save()
+            }
+        }
+        item { SwitchRow("关闭窗口后继续播放", "关闭窗口时缩到系统托盘继续播放；托盘图标可以播放 / 暂停、切歌、退出", UiPref.tray) { UiPref.tray = it; UiPref.save() } }
         if (UiPref.isMac) item { SwitchRow("窗口圆角", "使用 macOS 原生不透明圆角窗口与系统阴影（关掉后为直角无边框窗口，重启后生效）", UiPref.round) { UiPref.round = it; UiPref.save(); nav.toast = "重启后生效" } }
         if (UiPref.isMac) {
             item {
@@ -163,7 +181,7 @@ import kotlinx.coroutines.withContext
                 }
             }
         }
-        item { SwitchRow("后台留存", "关闭窗口时缩到系统托盘继续播放；托盘图标可以播放 / 暂停、切歌、退出", UiPref.tray) { UiPref.tray = it; UiPref.save() } }
+        if (Features.on("side")) item { Group(tr("侧拉模式")) }
         if (Features.on("side")) item { NavRow("侧拉模式", "窗口变成手机宽度贴在屏幕边上，鼠标离开就收起；也可以右键左上角 NEKOPLAY 进入", if (SidePref.active != 0) "使用中" else null, pick = true) { SidePref.menu(nav) } }
         if (Features.on("side")) item {
             SetLine("侧拉宽度", "侧拉模式下窗口的宽度") {
@@ -173,6 +191,8 @@ import kotlinx.coroutines.withContext
                 }
             }
         }
+        item { Group(tr("其他")) }
+        item { NavRow("快捷键", "播放、切歌、音量等键盘操作", "${Keys.HELP.size} 个") { nav.push(Page.KeyMap) } }
         if (Features.on("discord")) item { SwitchRow("Discord 状态", "在 Discord 上显示正在听的歌（需要打开 Discord 客户端）" + if (DiscordPref.status.isNotEmpty()) " · ${DiscordPref.status}" else "", DiscordPref.on) { DiscordPref.on = it; DiscordPref.save() } }
         if (Features.on("discord") && DiscordPref.on) item {
             SetLine("Discord Client ID", "在 discord.com/developers 新建一个应用（名字会显示成「正在听 xxx」），把 Application ID 填这里") {
@@ -183,10 +203,10 @@ import kotlinx.coroutines.withContext
                 }
             }
         }
-        item { NavRow("快捷键", "播放、切歌、音量等键盘操作", "${Keys.HELP.size} 个") { nav.push(Page.KeyMap) } }
        }
        "data" -> {
         item { NavRow("备份 / 导入", "导出配置文件、从文件或剪贴板导入" + if (Features.on("webdav")) "，或备份到 WebDAV 网盘" else "", if (Backup.last > 0) java.text.SimpleDateFormat("MM-dd").format(java.util.Date(Backup.last)) else null) { nav.push(Page.Backup) } }
+        item { NavRow("跨端续播", "在不同设备间同步播放进度并一键续播", if (CrossResume.configured) "已配置" else null) { nav.push(Page.CrossResume) } }
         if (Features.on("stats")) item { NavRow("听歌统计", "本机的播放次数和时长", null) { nav.push(Page.Stats) } }
        }
        "adv" -> settingsAdvSection(nav, p, prefs, scope, mem, analysis) { analysis = it }

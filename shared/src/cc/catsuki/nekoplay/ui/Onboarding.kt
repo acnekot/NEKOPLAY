@@ -114,7 +114,7 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
         else -> "界面用浅色还是深色"
     }
     SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
-    SetLine("主题与皮肤", "一键切换配色主题或完整皮肤") { SkinPickerRow() }
+    SetLine("配色与皮肤", "一键切换配色主题或完整皮肤") { SkinPickerRow() }
     if (Features.on("monet")) MonetSettings()
 }
 
@@ -214,7 +214,7 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
 }
 
 @Composable private fun PlayerStep() {
-    StepTitle("播放页和歌词", "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 外观 / 歌词 里再改。")
+    StepTitle("播放页和歌词", "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 播放页 / 歌词 里再改。")
     SetLine("播放页样式", null) {
         ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
     }

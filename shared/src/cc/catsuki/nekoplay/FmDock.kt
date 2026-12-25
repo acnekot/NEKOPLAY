@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * 私人 FM 底部按钮：放哪几个、什么顺序。手机和宽屏共用一套，在 设置 → 播放页布局 → 私人 FM 里改。
+ * 私人 FM 底部按钮：放哪几个、什么顺序。手机和宽屏共用一套，在 设置 → 播放页 → 播放页按钮 → 私人 FM 里改。
  * 播放键不能拿掉；最多放 [MAX] 个，再多手机上字就挤不下了。
  * 「喜欢」放进底栏时，歌名右边那个大的喜欢键就不再显示，免得两个一样的。
  */

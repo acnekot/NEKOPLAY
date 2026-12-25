@@ -63,7 +63,7 @@ import kotlin.math.roundToInt
     var albumAll by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = room.page, end = room.page, top = room.top - 2.dp, bottom = room.page)) {
-        // 设置 → 布局「曲库显示个人资料」关掉时整块不放，也不去拉资料
+        // 设置 → 首页与曲库「曲库显示个人资料」关掉时整块不放，也不去拉资料
         if (UiPref.libProfile) item { LibraryProfileCard(main, prof) }
         item {
             Column {
@@ -197,12 +197,12 @@ import kotlin.math.roundToInt
             }
         }
         pluginLibrary(nav, except = main?.id)
-        // 手机在 设置 → 布局 里关掉了顶栏：顶栏上的搜索和头像菜单（设置）挪到曲库最底下，免得找不到设置
+        // 手机在 设置 → 首页与曲库 里关掉了顶栏：顶栏上的搜索和头像菜单（设置）挪到曲库最底下，免得找不到设置
         if (!Plat.isDesktop && !Screen.wide && !UiPref.showTopBar) item(key = "topbar_off_entries") {
             Column(Modifier.padding(top = room.s(26.dp))) {
                 Column(Modifier.padding(bottom = 8.dp)) { Tag("MORE") }
                 ListRow({ IconCover(NIcons.search, 56.dp) }, "搜索", "顶栏关着时从这里搜歌") { nav.push(Page.Search) }
-                ListRow({ IconCover(NIcons.gear, 56.dp) }, "设置", "顶栏可以在 设置 → 布局 里打开") { nav.push(Page.Settings) }
+                ListRow({ IconCover(NIcons.gear, 56.dp) }, "设置", "顶栏可以在 设置 → 首页与曲库 里打开") { nav.push(Page.Settings) }
             }
         }
     }
