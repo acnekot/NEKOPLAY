@@ -33,6 +33,7 @@ import cc.catsuki.nekoplay.Tag
 import cc.catsuki.nekoplay.Track
 import cc.catsuki.nekoplay.TrackRow
 import cc.catsuki.nekoplay.c
+import cc.catsuki.nekoplay.logFailure
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.rememberFileQuality
 import cc.catsuki.nekoplay.tr
