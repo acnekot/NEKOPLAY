@@ -126,6 +126,21 @@ internal fun Modifier.ytmDrag(
     }
 }
 
+/** 队列里往下拉：按住标题，或者列表停在最上面时接着往下拉，抽屉跟着手指收回去；松手停在哪一段和拖抓手一样（[ytmTarget]） */
+private class YtmQueuePull(
+    private val q: Animatable<Float, AnimationVector1D>, private val g: YtmGeo, private val scope: CoroutineScope, private val settle: (Int) -> Unit,
+) : PullTrack() {
+    private var from = 0f
+    override var pulled = 0f; private set
+    override fun begin(): Boolean { from = g.px(q.value); pulled = 0f; return true }
+    override fun move(dy: Float) {
+        pulled = (pulled + dy).coerceIn(0f, from)
+        val to = g.q(from - pulled)
+        scope.launch { q.snapTo(to) }
+    }
+    override fun release(vy: Float, up: Float, expandPx: Float) { if (pulled > 0f) settle(ytmTarget(g.q(from - pulled), vy)) }
+}
+
 @Composable fun YtmPlayerBody(
     t: Track, st: PlayState, showTr: Boolean, lt: () -> Float,
     onPull: (Float) -> Unit, onRelease: (Float) -> Unit, toggleTr: () -> Unit,
@@ -236,7 +251,10 @@ internal fun Modifier.ytmDrag(
             if (queueLive) Box(Modifier.fillMaxWidth().layout { m, cs ->
                 val y = g.queueY(q.value, h).roundToInt(); val hh = (h.roundToInt() - y).coerceAtLeast(0)
                 val pl = m.measure(cs.copy(minHeight = hh, maxHeight = hh)); layout(cs.maxWidth, cs.maxHeight) { pl.place(0, y) }
-            }.graphicsLayer { alpha = a() * lyA() }) { YtmQueue(st) }
+            }.graphicsLayer { alpha = a() * lyA() }) {
+                val pull = remember(g) { YtmQueuePull(q, g, scope, settle) }
+                Box(Modifier.fillMaxSize().pullTrack(pull)) { YtmQueue(st) { settle(0) } }
+            }
             val gripRd = remember { RootDrag() }
             Column(Modifier.fillMaxWidth().offset { IntOffset(0, progY() + ((YTM_PROG + YTM_CTRL) * dp).roundToInt()) }
                 .layout { m, cs ->

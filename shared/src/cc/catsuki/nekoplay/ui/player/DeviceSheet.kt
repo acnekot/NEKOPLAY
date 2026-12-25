@@ -75,12 +75,19 @@ object DeviceVolume {
     AnimatedVisibility(nav.devices, Modifier.fillMaxSize(),
         enter = if (wide) fadeIn(Motion.standard()) + scaleIn(Motion.standard(), .96f) else slideInVertically(sp) { it },
         exit = if (wide) fadeOut(Motion.quick()) else slideOutVertically(sp) { it }) {
+        val pull = rememberPanelPull(Unit, nav.devices) { nav.devices = false }
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter) {
             Column((if (wide) Modifier.widthIn(max = 420.dp).fillMaxWidth() else Modifier.fillMaxWidth()).heightIn(max = maxHeight * .85f)
+                .then(if (wide) Modifier else Modifier.panelPull(pull))
                 .then(if (spotify) Modifier.clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).height(maxHeight * .70f) else Modifier)
                 .background(if (spotify && p.dark) Color(0xFF202020) else p.sheet).drawBehind { if (!spotify && !Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }
                 .pointerInput(Unit) { detectTapGestures { } }) {
-                if (spotify) SpHandle { nav.devices = false }
+                if (spotify) SpGrip() else if (!wide) PanelGrip()
+                Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = if (wide) 8.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (spotify) T("Connect", 22, p.k, 800, modifier = Modifier.weight(1f))
+                    else NavLabel("NOW PLAYING ON", modifier = Modifier.weight(1f))
+                    CloseBtn { nav.devices = false }
+                }
                 Column(Modifier.weight(1f, fill = spotify).verticalScroll(rememberScrollState())) { DeviceContent(spotify) }
                 if (spotify && "bluetooth" in Plat.impl.systemPanels) {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(54.dp).clip(RoundedCornerShape(10.dp))
@@ -99,8 +106,8 @@ object DeviceVolume {
     }
 }
 
+/** 标题行以下的内容：当前设备、音量、选择设备 */
 @Composable fun DeviceContent(spotify: Boolean = false) {
-    val nav = LocalNav.current
     val p = c
     val list by Remote.sessions.collectAsState()
     val cur by Remote.active.collectAsState()
@@ -109,11 +116,6 @@ object DeviceVolume {
     val panels = Plat.impl.systemPanels
     val outs = AudioOut.outputs
     val route = AudioOut.route
-    Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (spotify) T("Connect", 22, p.k, 800, modifier = Modifier.weight(1f))
-        else NavLabel("NOW PLAYING ON", modifier = Modifier.weight(1f))
-        IconHit(NIcons.close, Sz.ICON_CLOSE) { nav.devices = false }
-    }
     // 当前设备
     val a = cur
     val col = when { a == null -> p.k; a.connected -> p.p; else -> p.bad }
@@ -235,7 +237,7 @@ private fun outName(r: AudioOut.Route) = r.name.ifEmpty {
             if (!sub.isNullOrEmpty()) T(sub, Fs.META, when { bad -> p.bad; on && chevron -> p.p; else -> p.s })
         }
         if (chevron) NIcon(NIcons.chevronRight, 16.dp, if (on) p.p else p.s)
-        else if (on) T("✓", Fs.BODY, p.p, 700)
+        else if (on) CheckMark()
     }
 }
 

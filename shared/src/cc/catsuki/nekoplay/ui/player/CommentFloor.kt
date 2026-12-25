@@ -7,7 +7,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -73,22 +72,22 @@ class CommentFloor(val track: Track, val parent: Comment, val liked: MutableStat
             }
         } else AnimatedVisibility(cur != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
             val f = last ?: return@AnimatedVisibility
-            val drag = remember(f) { SheetDrag(close) }
-            val frac = rememberSheetFrac(drag)
+            val pull = rememberPanelPull(f, cur != null, expandable = true, close = close)
+            val frac = rememberSheetFrac(if (pull.expanded) SHEET_FULL else SHEET_HALF)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 // 高度定死，回复分批加载出来时面板不会一截一截往上长
                 Column(Modifier.fillMaxWidth().layout { m, cs ->
                     val h = (cs.maxHeight * frac.value).toInt().coerceAtLeast(1)
                     val pl = m.measure(cs.copy(minHeight = h, maxHeight = h))
                     layout(pl.width, pl.height) { pl.place(0, 0) }
-                }.background(c.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }) { key(f) { FloorPanel(f, drag, close) } }
+                }.panelPull(pull).background(c.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }) { key(f) { FloorPanel(f, pull, close) } }
             }
         }
     }
 }
 
-/** 楼主那条评论 + 这一楼的回复 + 输入栏。[drag] 不为空时头部可以拖（手机） */
-@Composable private fun ColumnScope.FloorPanel(f: CommentFloor, drag: SheetDrag?, onClose: () -> Unit) {
+/** 楼主那条评论 + 这一楼的回复 + 输入栏。[pull] 不为空时能拖（手机） */
+@Composable private fun ColumnScope.FloorPanel(f: CommentFloor, pull: PanelPull?, onClose: () -> Unit) {
     val nav = LocalNav.current
     val p = c
     val me = Store.profile.collectAsState().value
@@ -147,14 +146,10 @@ class CommentFloor(val track: Track, val parent: Comment, val liked: MutableStat
     }
     val userOf: (Comment) -> Unit = { r -> fm.clearFocus(); nav.floor = null; nav.comments = null; nav.player = false; nav.push(Page.User(r.uid, r.user)) }
 
-    Column(Modifier.fillMaxWidth().then(if (drag == null) Modifier else Modifier.pointerInput(drag) {
-        detectVerticalDragGestures(onDragEnd = drag::end, onDragCancel = drag::end) { ch, dy -> ch.consume(); drag.drag(dy) }
-    })) {
-        if (drag != null) Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(36.dp).height(4.dp).background(p.l3)) }
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = if (drag == null) 10.dp else 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { TagRow("REPLIES · ${x.replies + sent}", 8.dp) }
-            IconHit(NIcons.close) { fm.clearFocus(); onClose() }
-        }
+    if (pull != null) PanelGrip()
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = if (pull == null) 10.dp else 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { TagRow("REPLIES · ${x.replies + sent}", 8.dp) }
+        CloseBtn { fm.clearFocus(); onClose() }
     }
     LazyColumn(Modifier.fillMaxWidth().weight(1f), ls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 16.dp)) {
         item("parent") {
@@ -177,6 +172,6 @@ class CommentFloor(val track: Track, val parent: Comment, val liked: MutableStat
             }
         }
     }
-    CommentInputBar(text, { text = it }, me != null, "${tr("回复")} @${(replyTo ?: x).user}…", replyTo, { replyTo = null }, sending, fr, p.bar, insets = drag != null,
-        onFocus = { drag?.expanded = true }) { send() }
+    CommentInputBar(text, { text = it }, me != null, "${tr("回复")} @${(replyTo ?: x).user}…", replyTo, { replyTo = null }, sending, fr, p.bar, insets = pull != null,
+        onFocus = { pull?.expanded = true }) { send() }
 }

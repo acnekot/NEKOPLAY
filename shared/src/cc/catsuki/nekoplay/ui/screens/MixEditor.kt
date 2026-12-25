@@ -273,10 +273,9 @@ import kotlinx.coroutines.withContext
 }
 
 private fun pickSheet(nav: cc.catsuki.nekoplay.Nav, title: String, cur: String, labels: List<String>, pick: (Int) -> Unit) {
-    nav.sheet = SheetSpec(title, tr("当前：") + trKnown(cur), labels.mapIndexed { i, l -> SheetItem(l) { pick(i) } })
+    nav.sheet = SheetSpec(title, null, labels.mapIndexed { i, l -> SheetItem(l, on = l == cur) { pick(i) } })
 }
 
 private fun barsSheet(nav: cc.catsuki.nekoplay.Nav, cur: Int, pick: (Int) -> Unit) {
-    nav.sheet = SheetSpec("过渡长度", tr("当前：") + tr("%d 个小节").replace("%d", cur.toString()),
-        MixStyle.BARS.map { b -> SheetItem(tr("%d 个小节").replace("%d", b.toString())) { pick(b) } })
+    nav.sheet = SheetSpec("过渡长度", null, MixStyle.BARS.map { b -> SheetItem(tr("%d 个小节").replace("%d", b.toString()), on = b == cur) { pick(b) } })
 }

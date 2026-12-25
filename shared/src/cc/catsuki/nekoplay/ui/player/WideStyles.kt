@@ -270,7 +270,7 @@ private val CTRL_MAX = 680.dp
         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             T(title, 20, c.k, 800, modifier = Modifier.weight(1f))
             tail()
-            IconHit(NIcons.close, onClick = close)
+            CloseBtn(onClick = close)
         }
         content()
     }

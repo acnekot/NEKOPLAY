@@ -55,10 +55,10 @@ fun downloadSheet(nav: Nav, list: List<Track>) {
     if (todo.isEmpty()) { nav.toast = "都已经下载过了"; return }
     val cur = Downloads.lastQuality
     nav.sheet = SheetSpec(if (todo.size == 1) "下载「${todo[0].title}」" else "下载 ${todo.size} 首", "选择音质；拿不到时自动降一档",
-        listOf(SheetItem((if (cur < 0) "✓  " else "    ") + "跟随播放音质（${AudioQuality.name(Engine.quality)}）") {
+        listOf(SheetItem("跟随播放音质（${AudioQuality.name(Engine.quality)}）", on = cur < 0) {
             Downloads.lastQuality = -1; Downloads.downloadAll(todo, Engine.quality); nav.toast = "已加入下载：${todo.size} 首"
         }) + SourceApi.LEVEL_LABELS.indices.reversed().map { q ->
-            SheetItem((if (cur == q) "✓  " else "    ") + SourceApi.LEVEL_LABELS[q]) { Downloads.lastQuality = q; Downloads.downloadAll(todo, q); nav.toast = "已加入下载：${todo.size} 首" }
+            SheetItem(SourceApi.LEVEL_LABELS[q], on = cur == q) { Downloads.lastQuality = q; Downloads.downloadAll(todo, q); nav.toast = "已加入下载：${todo.size} 首" }
         })
 }
 
@@ -143,15 +143,15 @@ internal fun LazyListScope.downloadItems(
 /** 选择下载位置 */
 fun dirSheet(nav: Nav) {
     val def = Plat.impl.downloadDir().absolutePath
-    fun mark(path: String) = if ((DlPref.custom.ifBlank { def }) == path) "✓  " else "    "
+    fun used(path: String) = DlPref.custom.ifBlank { def } == path
     fun pick(path: String) {
         val f = java.io.File(path)
         if ((f.isDirectory || f.mkdirs()) && f.canWrite()) { DlPref.set(if (path == def) "" else path); nav.toast = "下载位置：$path" }
         else nav.toast = "这个文件夹写不进去，换一个吧"
     }
     nav.sheet = SheetSpec("下载位置", null, buildList {
-        add(SheetItem(mark(def) + "默认 · $def") { DlPref.set(""); nav.toast = "已恢复默认下载位置" })
-        Plat.impl.dirPresets().filter { it.second != def }.forEach { (n, path) -> add(SheetItem(mark(path) + "$n · $path") { pick(path) }) }
+        add(SheetItem("默认 · $def", on = used(def)) { DlPref.set(""); nav.toast = "已恢复默认下载位置" })
+        Plat.impl.dirPresets().filter { it.second != def }.forEach { (n, path) -> add(SheetItem("$n · $path", on = used(path)) { pick(path) }) }
         if (Plat.isDesktop) add(SheetItem("选择文件夹…") {
             Plat.impl.pickFolder(DlPref.custom.ifBlank { def }) { it?.let { p -> pick(p) } }
         })

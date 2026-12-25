@@ -3,7 +3,6 @@ package cc.catsuki.nekoplay
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -20,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -27,33 +28,32 @@ import cc.catsuki.nekoplay.ui.player.sleepSheet
 
 // ======================= Spotify 样式播放页的队列面板（从底部弹出，布局见 SpotifyPlayer.kt） =======================
 // 「队列」标题；「正在播放」下面是当前这首（强调色）；「接下来播放自 / 正在随机播放」下面是后面的歌；能做的事和别的队列一样（QueueKit.kt）。
-// 最下面两个大按钮：随机播放、定时器。点面板外面或把顶上的抓手往下拉收起，往上拉展开。
+// 最下面两个大按钮：随机播放、定时关闭。点面板外面、右上角 × 或往下拉收起，把标题往上拉展开。
 
-/** 上滑展开，下滑收起。 */
-@Composable internal fun SpHandle(onExpand: () -> Unit = {}, onClose: () -> Unit) {
-    val p = c
-    Box(Modifier.fillMaxWidth().height(28.dp).pointerInput(Unit) {
-        var dy = 0f
-        detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
-            if (dy > 34.dp.toPx()) onClose() else if (dy < -34.dp.toPx()) onExpand()
-        }) { ch, delta -> ch.consume(); dy += delta }
-    }, contentAlignment = Alignment.Center) { Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(p.l3)) }
-}
+/** 圆角面板顶上的抓手；拖动由整块面板认（PanelPull.kt） */
+@Composable internal fun SpGrip(modifier: Modifier = Modifier) =
+    Box(modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(c.l3)) }
 
-@Composable internal fun SpSleepMenu(spec: SheetSpec) {
+@Composable internal fun SpSleepMenu(spec: SheetSpec, pull: PanelPull) {
     val nav = LocalNav.current
     val p = c
     val bg = if (p.dark) Color(0xFF202020) else p.sheet
-    Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+    Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).panelPull(pull).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
         .background(bg).pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        SpHandle { nav.sheet = null }
-        T(tr("睡眠定时器"), 16, p.k, 700, modifier = Modifier.padding(bottom = 10.dp))
-        if (Sleep.active) spec.sub?.let { T(trKnown(it), 13, p.s) }
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        SpGrip()
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                T(trKnown(spec.title), 20, p.k, 800)
+                if (Sleep.active) spec.sub?.let { T(trKnown(it), 13, p.s) }
+            }
+            CloseBtn { nav.sheet = null }
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             spec.items.forEach { item ->
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).press { nav.sheet = null; item.run() }
-                    .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-                    T(trKnown(item.label), 16, if (item.danger) p.bad else p.k, 600, lines = 2)
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { if (item.on) selected = true }.press { nav.sheet = null; item.run() }
+                    .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    T(trKnown(item.label), 16, when { item.danger -> p.bad; item.on -> p.p; else -> p.k }, 600, lines = 2, modifier = Modifier.weight(1f))
+                    if (item.on) CheckMark()
                 }
             }
         }
@@ -106,22 +106,22 @@ import cc.catsuki.nekoplay.ui.player.sleepSheet
     val open = SpPanel.queue
     val a by animateFloatAsState(if (open) 1f else 0f, Motion.standard(), label = "spQueue")
     if (!open && a <= 0f) return
-    var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(open) { if (!open) expanded = false }
-    val fraction by animateFloatAsState(if (expanded) 1f else .69f, Motion.standard(), label = "queueHeight")
+    val pull = rememberPanelPull(Unit, open, expandable = true) { SpPanel.queue = false }
+    val fraction by animateFloatAsState(if (pull.expanded) 1f else .69f, Motion.standard(), label = "queueHeight")
     BoxWithConstraints(Modifier.zIndex(4f).fillMaxSize()) {
         val d = LocalDensity.current
         val sheetH = (maxHeight - top - 12.dp) * fraction
         val sheetPx = with(d) { sheetH.toPx() }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = a }.background(Color.Black.copy(alpha = .5f)).pointerInput(Unit) { detectTapGestures { SpPanel.queue = false } })
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetH).graphicsLayer { translationY = (1f - a) * sheetPx }
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(spCard(sp)).pointerInput(Unit) { detectTapGestures { } }) {
-            SpHandle(onExpand = { expanded = true }) { SpPanel.queue = false }
+            .panelPull(pull).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)).background(spCard(sp)).pointerInput(Unit) { detectTapGestures { } }) {
+            SpGrip()
             val ls = rememberLazyListState()
             val kit = rememberQueueKit(st, ls, st.index + 1)
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(tr("队列"), 20, p.k, 800, modifier = Modifier.weight(1f))
                 QueueHeadTools(kit, st, playerSource(st)?.displayName() ?: tr("播放列表"))
+                CloseBtn { SpPanel.queue = false }
             }
             SpQueueBody(st, ls, kit)
             Spacer(Modifier.height(bottom))
@@ -155,6 +155,6 @@ import cc.catsuki.nekoplay.ui.player.sleepSheet
         SpBigBtn(NIcons.modeShuffle, tr("随机播放"), shuf) {
             val m = if (shuf) Mode.LOOP_ALL else Mode.SHUFFLE; Ctl.setMode(m); nav.toast = tr(m.label())
         }
-        if (Features.on("sleep")) SpBigBtn(SP_TIMER, if (Sleep.active) Sleep.left() else tr("定时器"), Sleep.active) { sleepSheet(nav) }
+        if (Features.on("sleep")) SpBigBtn(SP_TIMER, if (Sleep.active) Sleep.left() else tr("定时关闭"), Sleep.active) { sleepSheet(nav) }
     }
 }

@@ -33,12 +33,12 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 // ======================= 操作菜单（底部弹出） =======================
-/** lead：行首的小图（比如歌手头像），参数是图的边长 */
+/** lead：行首的小图（比如歌手头像），参数是图的边长。on：单选菜单里现在用着的那一项，行尾打勾 */
 data class SheetItem(val label: String, val danger: Boolean = false, val icon: String? = null, val chip: SheetChip? = null,
-    val lead: (@Composable (Dp) -> Unit)? = null, val run: () -> Unit)
+    val lead: (@Composable (Dp) -> Unit)? = null, val on: Boolean = false, val run: () -> Unit)
 /**
  * head 不为空时用播放页「更多」那种分区面板：封面头部 + 大按钮 + 带图标的列表（见 PlayerMore.kt）。
- * body 不为空时标题下面放这块自定义内容（比如歌词偏移面板），手机底部按钮换成「完成」。
+ * body 不为空时标题下面放这块自定义内容（比如歌词偏移面板）。
  */
 data class SheetSpec(val title: String, val sub: String?, val items: List<SheetItem>, val head: SheetHead? = null,
     val body: (@Composable () -> Unit)? = null)
@@ -203,6 +203,18 @@ internal fun widePopupEnter(origin: androidx.compose.ui.graphics.TransformOrigin
 internal fun widePopupExit(origin: androidx.compose.ui.graphics.TransformOrigin): ExitTransition = fadeOut(Motion.quick()) +
     scaleOut(Motion.quick(), targetScale = if (MotionEffects.originExpand) .86f else if (MotionEffects.pageScale) .96f else 1f, transformOrigin = origin)
 
+/** 菜单顶上固定不滚的那一块：标题（或封面头部）+ 右上角关闭 */
+@Composable private fun SheetTop(s: SheetSpec, wide: Boolean, onClose: () -> Unit) {
+    if (s.head != null) { SheetHeadView(s.head, onClose); return }
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = if (wide) 8.dp else 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            T(trKnown(s.title), if (wide) 16 else 17, w = 800, lines = 2)
+            if (!s.sub.isNullOrEmpty()) T(trKnown(s.sub), if (wide) 12 else 13, c.s, lines = 2)
+        }
+        CloseBtn(onClick = onClose)
+    }
+}
+
 @Composable fun ActionSheet(wide: Boolean = false) {
     val nav = LocalNav.current
     val p = c
@@ -217,40 +229,34 @@ internal fun widePopupExit(origin: androidx.compose.ui.graphics.TransformOrigin)
     if (wide) AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = widePopupEnter(sheetOrigin), exit = widePopupExit(sheetOrigin)) {
         val s = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(Modifier.width(380.dp).heightIn(max = 620.dp).background(p.sheet).nb(1.dp, p.k).topLine().pointerInput(Unit) { detectTapGestures { } }
-                .verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-                if (s.head != null) SheetHeadView(s.head, {}, {})
-                else Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp)) {
-                    T(trKnown(s.title), 16, w = 800, lines = 2); if (s.sub != null) T(trKnown(s.sub), 12, p.s, lines = 2)
+            Column(Modifier.width(380.dp).heightIn(max = 620.dp).background(p.sheet).nb(1.dp, p.k).topLine().pointerInput(Unit) { detectTapGestures { } }.padding(bottom = 8.dp)) {
+                SheetTop(s, wide = true) { nav.sheet = null }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    s.body?.invoke()
+                    s.items.forEach { it -> SheetRow(it, if (s.head != null) 44.dp else 42.dp, 14, s.head != null) { nav.sheet = null; it.run() } }
                 }
-                s.body?.invoke()
-                s.items.forEach { it -> SheetRow(it, if (s.head != null) 44.dp else 42.dp, 14, s.head != null) { nav.sheet = null; it.run() } }
             }
         }
     }
     else AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         val s = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            // 按住标题、或者列表在最上面时往下拉收起
+            val pull = rememberPanelPull(s, nav.sheet != null, expandable = s.head != null) { nav.sheet = null }
             if (nav.player && PlayerLayout.spotify && s.title == cc.catsuki.nekoplay.ui.player.SLEEP_TITLE) {
-                SpSleepMenu(s)
+                SpSleepMenu(s, pull)
                 return@Box
             }
             // 普通菜单最多占半屏、带面板的 90%；分区面板默认 62%，在头部往上拖展开到 92%（用轻量 layout 限制高度）
-            val drag = remember(s) { if (s.head != null) SheetDrag { nav.sheet = null } else null }
             // 带自定义面板的（歌词偏移）要一屏放下，不卡半屏
-            val frac = rememberSheetFrac(drag, if (s.body != null) .9f else .5f)
+            val frac = rememberSheetFrac(when { s.head == null -> if (s.body != null) .9f else .5f; pull.expanded -> SHEET_FULL; else -> SHEET_HALF })
             Column(Modifier.fillMaxWidth().layout { m, cs -> val p = m.measure(cs.copy(maxHeight = (cs.maxHeight * frac.value).toInt().coerceAtLeast(1))); layout(p.width, p.height) { p.place(0, 0) } }
-                .background(p.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(bottom = 8.dp)) {
-                if (s.head != null && drag != null) SheetHeadView(s.head, drag::drag, drag::end)
-                else Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp)) {
-                    T(trKnown(s.title), 17, w = 800); if (s.sub != null) T(trKnown(s.sub), 13, p.s)
-                }
+                .panelPull(pull).background(p.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(bottom = 8.dp)) {
+                PanelGrip()
+                SheetTop(s, wide = false) { nav.sheet = null }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     s.body?.invoke()
                     s.items.forEach { it -> SheetRow(it, 52.dp, 16, s.head != null) { nav.sheet = null; it.run() } }
-                }
-                Box(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE, vertical = 8.dp)) {
-                    OutlineBtn(if (s.body != null) "完成" else "取消", Btn.M, modifier = Modifier.fillMaxWidth()) { nav.sheet = null }
                 }
             }
         }
@@ -260,15 +266,15 @@ internal fun widePopupExit(origin: androidx.compose.ui.graphics.TransformOrigin)
 // ======================= 歌手页 =======================
 
 fun cellQualitySheet(nav: Nav) {
-    nav.sheet = SheetSpec("流量音质", null, listOf(SheetItem((if (Engine.qualityCell < 0) "✓  " else "    ") + "和 Wi-Fi 一样") { Engine.changeCellQuality(-1); nav.toast = "流量音质：和 Wi-Fi 一样" }) +
+    nav.sheet = SheetSpec("流量音质", null, listOf(SheetItem("和 Wi-Fi 一样", on = Engine.qualityCell < 0) { Engine.changeCellQuality(-1); nav.toast = "流量音质：和 Wi-Fi 一样" }) +
         SourceApi.LEVEL_LABELS.mapIndexed { i, l ->
-            SheetItem((if (i == Engine.qualityCell) "✓  " else "    ") + l) { Engine.changeCellQuality(i); nav.toast = "流量音质：" + AudioQuality.name(i) }
+            SheetItem(l, on = i == Engine.qualityCell) { Engine.changeCellQuality(i); nav.toast = "流量音质：" + AudioQuality.name(i) }
         }.reversed())
 }
 
 fun qualitySheet(nav: Nav) {
     nav.sheet = SheetSpec("选择音质", null, SourceApi.LEVEL_LABELS.mapIndexed { i, l ->
-        SheetItem((if (i == Engine.quality) "✓  " else "    ") + l) { Engine.changeQuality(i); nav.toast = "音质：" + AudioQuality.name(i) }
+        SheetItem(l, on = i == Engine.quality) { Engine.changeQuality(i); nav.toast = "音质：" + AudioQuality.name(i) }
     }.reversed())
 }
 

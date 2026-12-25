@@ -223,7 +223,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
                 Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf(1 to "LYRICS", 2 to "QUEUE").forEach { (k, l) -> ChipBtn(l, nav.side == k, Modifier.padding(end = 8.dp)) { nav.side = k } }
                     Spacer(Modifier.weight(1f))
-                    IconHit(NIcons.close) { nav.side = 0 }
+                    CloseBtn { nav.side = 0 }
                 }
                 AnimatedContent(nav.side, Modifier.weight(1f).fillMaxWidth(), transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1

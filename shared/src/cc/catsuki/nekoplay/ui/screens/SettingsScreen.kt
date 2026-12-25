@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
         item {
             NavRow("语言", null, I18n.currentLabel, icon = NIcons.globe, pick = true) {
                 nav.sheet = SheetSpec("选择语言", null, I18n.options.map { opt ->
-                    SheetItem((if (opt.code == I18n.code) "✓  " else "    ") + I18n.optionLabel(opt)) {
+                    SheetItem(I18n.optionLabel(opt), on = opt.code == I18n.code) {
                         I18n.set(opt.code)
                         nav.toast = "已切换语言：${I18n.currentLabel}"
                     }

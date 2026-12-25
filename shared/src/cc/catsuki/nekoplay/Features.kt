@@ -73,6 +73,8 @@ object Features {
         Plat.prefs("ui").edit().putStringSet("featOff", off).apply()
         if (changed.any { it == "local" || it == "davmusic" || it == "dl" }) SearchSource.fix()
         if ("fx" in changed) FxStore.applyEffective()
+        // 功能关掉后没有地方能取消了，正在跑的定时一起停
+        if ("sleep" in changed && !on("sleep")) Sleep.cancel()
         if ("vst" in changed && !on("vst")) runCatching { Plat.impl.vst?.setEnabled(false) }
         if ("side" in changed && !on("side") && SidePref.active != 0) SidePref.exit?.invoke()
     }

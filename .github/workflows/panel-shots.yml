@@ -1,0 +1,43 @@
+name: 临时出图（面板）
+on:
+  push:
+    branches: [claude/project-thread-bifms9]
+permissions: { contents: write }
+concurrency: { group: panel-shots, cancel-in-progress: true }
+jobs:
+  shots:
+    strategy: { fail-fast: false, matrix: { side: [after, before] } }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: 编译和相关测试
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
+        run: |
+          chmod +x gradlew
+          T="--tests *PanelShotTest"
+          if [ ${{ matrix.side }} = before ]; then
+            cp src/test/kotlin/cc/catsuki/nekoplay/PanelShotTest.kt /tmp/; git checkout -q origin/main -- . ../shared; rm -f ../shared/src/cc/catsuki/nekoplay/ui/components/PanelPull.kt
+            rm -f src/test/kotlin/cc/catsuki/nekoplay/PanelPullTest.kt; cp /tmp/PanelShotTest.kt src/test/kotlin/cc/catsuki/nekoplay/
+          else T="$T --tests *PanelPullTest --tests *UndoUiTest --tests *CommentFloorTest --tests *QueueUiTest --tests *PlayerMoreTest --tests *DevicePanelTest --tests *SpotifyPlayerTest --tests *YtmPlayerTest --tests *I18nCoverageTest"; fi
+          set -f
+          ./gradlew $([ ${{ matrix.side }} = after ] && echo archCheck ktlintCheck) test $T --no-daemon --continue 2>&1 | tail -150
+          exit ${PIPESTATUS[0]}
+      - name: 失败详情
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          for f in glob.glob('desktop/build/test-results/test/*.xml'):
+              t = open(f).read()
+              if '<failure' in t:
+                  print(f)
+                  for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,1500})', t, re.S): print(m[0], '=>', m[1], '\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.side }}", path: ".shots/panel-*", include-hidden-files: true }

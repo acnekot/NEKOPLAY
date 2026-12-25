@@ -157,8 +157,8 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
     T(queueName(st), 14, Color.White.copy(alpha = .85f), 600, modifier = Modifier.graphicsLayer { alpha = labelAlpha() }.padding(horizontal = 24.dp))
 }
 
-/** 拉开后的播放队列：标题（来源名）+ 存为歌单、清空待播，下面一行行歌，点了播放那首；能做的事和别的队列一样（QueueKit.kt） */
-@Composable internal fun YtmQueue(st: PlayState) {
+/** 拉开后的播放队列：标题（来源名）+ 存为歌单、清空待播，下面一行行歌，点了播放那首；能做的事和别的队列一样（QueueKit.kt）。[onClose] 不为空时右上角有关闭（手机） */
+@Composable internal fun YtmQueue(st: PlayState, onClose: (() -> Unit)? = null) {
     val nav = LocalNav.current
     val p = c
     val name = queueName(st)
@@ -170,6 +170,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
             T(if (named) name else "", 20, p.k, 800, modifier = Modifier.weight(1f))
             T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.padding(end = 4.dp))
             QueueHeadTools(kit, st, name, 22.dp)
+            if (onClose != null) CloseBtn(onClick = onClose)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(bottom = LOCATE_CLEARANCE)) {

@@ -27,7 +27,7 @@ fun sleepSheet(nav: Nav) {
         val presets = if (nav.player && PlayerLayout.spotify) listOf(5, 10, 15, 30, 45, 60, 90) else listOf(15, 30, 45, 60, 90)
         presets.forEach { m -> add(SheetItem("$m 分钟") { Sleep.start(m); nav.toast = "$m 分钟后停止播放" }) }
         add(SheetItem("播完这首") { Sleep.startAfterSong(); nav.toast = "播完这首后停止" })
-        add(SheetItem((if (Sleep.finishSong) "✓  " else "    ") + "到点后等这首播完再停") { Sleep.setFinish(!Sleep.finishSong); sleepSheet(nav) })
+        add(SheetItem("到点后等这首播完再停", on = Sleep.finishSong) { Sleep.setFinish(!Sleep.finishSong); sleepSheet(nav) })
         if (Sleep.active) add(SheetItem("取消定时", danger = true) { Sleep.cancel(); nav.toast = "已取消定时关闭" })
     })
 }

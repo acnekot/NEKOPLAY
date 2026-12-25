@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
         Row(verticalAlignment = Alignment.CenterVertically) {
             TagRow("ADD", 0.dp)
             Box(Modifier.weight(1f))
-            IconHit(NIcons.close) { onClose() }
+            CloseBtn { onClose() }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).fieldBox(), contentAlignment = Alignment.CenterStart) {

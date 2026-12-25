@@ -60,14 +60,15 @@ import kotlinx.coroutines.launch
     nav.comments?.let { last = it }
     AnimatedVisibility(nav.comments != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
         val t = last ?: return@AnimatedVisibility
-        CommentsBody(t) { nav.comments = null }
+        val pull = rememberPanelPull(Unit, nav.comments != null) { nav.comments = null }
+        Box(Modifier.fillMaxSize().panelPull(pull)) { CommentsBody(t, grip = true) { nav.comments = null } }
     }
 }
 
-/** 评论内容（手机是全屏弹层；PC 宽屏放在右栏替换歌词）；背景按设置里的「评论区背景」套 */
-@Composable fun CommentsBody(t: Track, onClose: () -> Unit) = CommentSurface(t) { CommentsInner(t, onClose) }
+/** 评论内容（手机是全屏弹层，[grip] 画出能往下拉的短横条；PC 宽屏放在右栏替换歌词）；背景按设置里的「评论区背景」套 */
+@Composable fun CommentsBody(t: Track, grip: Boolean = false, onClose: () -> Unit) = CommentSurface(t) { CommentsInner(t, grip, onClose) }
 
-@Composable private fun CommentsInner(t: Track, onClose: () -> Unit) {
+@Composable private fun CommentsInner(t: Track, grip: Boolean, onClose: () -> Unit) {
     val nav = LocalNav.current
     val p = c
     val me = Store.profile.collectAsState().value
@@ -116,9 +117,10 @@ import kotlinx.coroutines.launch
     }
     val onImage = CommentBg.image // 自定义背景图模式：底色交给 CommentSurface，输入栏跟其它栏位一样半透明
     Column(Modifier.fillMaxSize().background(if (onImage) Color.Transparent else p.sheet).statusBarsPadding().drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }) {
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (grip) PanelGrip()
+        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = if (grip) 4.dp else 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TagRow("COMMENTS" + if (total > 0) " · $total" else "", 8.dp) }
-            IconHit(NIcons.close) { fm.clearFocus(); onClose() }
+            CloseBtn { fm.clearFocus(); onClose() }
         }
         Row(Modifier.padding(horizontal = 18.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(true to "热门", false to "最新").forEach { (k, l) ->
