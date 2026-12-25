@@ -84,7 +84,7 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 }
 
 /**
- * 控制区：按 设置 → 播放页布局 → 私人 FM 里排好的顺序画，默认 上一首（窄一点）/ 不喜欢 / 播放（加宽、主色）/ 下一首。
+ * 控制区：按 设置 → 播放页 → 播放页按钮 → 私人 FM 里排好的顺序画，默认 上一首（窄一点）/ 不喜欢 / 播放（加宽、主色）/ 下一首。
  * 按钮多了（最多 5 个）播放键也跟着收窄一点，图标在上、字在下的格式不变。
  */
 @Composable internal fun FmDock(st: PlayState, cur: Track?, hasPrev: Boolean, acts: FmActs, liked: Boolean = false) {

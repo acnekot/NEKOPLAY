@@ -29,8 +29,8 @@ internal object I18nOnboardDict {
         "订阅暂时打不开，可以稍后在 设置 → 插件 里安装" to "Subscriptions can't be reached right now. You can install later in Settings → Plugins",
         "从文件导入…" to "Import from File…",
         "播放页和歌词" to "Player and Lyrics",
-        "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 外观 / 歌词 里再改。" to
-            "Pick how the player and lyrics look, and you're ready to listen. Change them anytime in Settings → Appearance / Lyrics.",
+        "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 播放页 / 歌词 里再改。" to
+            "Pick how the player and lyrics look, and you're ready to listen. Change them anytime in Settings → Player / Lyrics.",
         "歌词样式" to "Lyrics Style",
         "歌词怎么滚动、当前句怎么突出" to "How lyrics scroll and how the current line stands out",
         "新手向导" to "Getting Started Guide",
@@ -63,8 +63,8 @@ internal object I18nOnboardDict {
         "订阅暂时打不开，可以稍后在 设置 → 插件 里安装" to "購読に接続できません。あとで 設定 → プラグイン から導入できます",
         "从文件导入…" to "ファイルから読み込む…",
         "播放页和歌词" to "再生画面と歌詞",
-        "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 外观 / 歌词 里再改。" to
-            "再生画面と歌詞の見た目を選べば準備完了です。設定 → 外観 / 歌詞 でいつでも変更できます。",
+        "选好播放页和歌词的样子就可以开始听歌了。这些都能在 设置 → 播放页 / 歌词 里再改。" to
+            "再生画面と歌詞の見た目を選べば準備完了です。設定 → 再生画面 / 歌詞 でいつでも変更できます。",
         "歌词样式" to "歌詞スタイル",
         "歌词怎么滚动、当前句怎么突出" to "歌詞のスクロールと現在の行の強調のしかた",
         "新手向导" to "はじめかたガイド",

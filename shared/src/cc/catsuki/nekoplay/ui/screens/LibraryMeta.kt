@@ -10,6 +10,14 @@ import cc.catsuki.nekoplay.ui.settings.localAll
 // 曲库列表里「本地音乐 / 听歌统计 / 听歌识曲」三行下面的小字，用实际数据拼
 
 /** 曲库「本地音乐」一行的小字：合起来几首，两项功能都开时再分下载 / 本机 */
+/** 「本地音乐」一共几首：下载的和本机扫到的合起来，同一首只算一次 */
+@Composable internal fun localCount(): Int {
+    val dlOn = Features.on("dl"); val scanOn = Features.on("local")
+    val dls by Downloads.items.collectAsState()
+    val loc by LocalMusic.list.collectAsState()
+    return remember(dls, loc, dlOn, scanOn) { localAll(if (dlOn) dls else emptyList(), if (scanOn) loc else emptyList()).size }
+}
+
 @Composable internal fun localMeta(): String {
     val dlOn = Features.on("dl"); val scanOn = Features.on("local")
     val dls by Downloads.items.collectAsState()

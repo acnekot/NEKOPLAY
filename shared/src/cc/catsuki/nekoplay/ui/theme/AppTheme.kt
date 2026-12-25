@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 /**
  * 外观主题：一套主题同时决定配色、主页布局、底栏、迷你播放条、交互方式和对应的播放页样式。
  * 0 NEKOPLAY（默认：原来的主页，播放页经典 / 封面沉浸）/ 1 唱片 / 2 Spotify / 3 YT Music。
- * 播放页样式仍可以在 设置 → 布局 单独改；选主题时会换成这套主题配的播放页。
+ * 播放页样式仍可以在 设置 → 播放页 单独改；选主题时会换成这套主题配的播放页。
  */
 object AppTheme {
     val NAMES = listOf("NEKOPLAY", "唱片", "Spotify", "YT Music")

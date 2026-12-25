@@ -53,7 +53,7 @@ fun playerMore(nav: Nav, t: Track) {
         head = SheetHead(t.cover, t.title, t.artist, onSub = { nav.sheet = null; openArtists(nav, t) }, actions = big))
 }
 
-/** 只在播放页「更多」里有的项：音质、独占 USB 通道、播放器样式、定时关闭、播放设置；歌手行加「关注」 */
+/** 只在播放页「更多」里有的项：音质、独占 USB 通道、播放页设置、定时关闭、播放设置；歌手行加「关注」 */
 private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = buildList {
     if (!t.local) {
         val q = AudioQuality.name(Engine.quality)
@@ -61,7 +61,7 @@ private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = bu
     }
     // 独占 USB 通道（安卓）：开关和声卡状态在单独的面板里
     if (UsbExclusive.available) add("usbExclusive" to SheetItem(usbExclusiveLabel(), icon = USB_ICON) { usbExclusiveSheet(nav) })
-    add("style" to SheetItem("播放器样式", icon = NIcons.phone) { nav.player = false; nav.push(Page.BtnLayout) })
+    add("style" to SheetItem("播放页设置", icon = NIcons.phone) { nav.player = false; nav.push(Page.SetSub("layout")) })
     val hasNext = Engine.state.value.let { it.index + 1 < it.queue.size }
     if (cc.catsuki.nekoplay.mix.MixPlanner.supported && hasNext) add("mix" to SheetItem("混音过渡", icon = NIcons.disc) { nav.player = false; nav.push(Page.Mix()) })
     if (Features.on("sleep")) add("sleep" to SheetItem("定时关闭" + if (Sleep.active) " · ${Sleep.left()}" else "", icon = NIcons.moon) { sleepSheet(nav) })

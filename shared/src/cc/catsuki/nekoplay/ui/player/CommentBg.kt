@@ -28,7 +28,7 @@ object CommentBg {
     /** 现在真的在画自定义背景图（评论区底色要透明） */
     val image: Boolean get() = mode == 1 && Bg.on
 
-    /** 评论区动效：评论逐条浮现（设置 → 外观里的开关，默认开） */
+    /** 评论区动效：评论逐条浮现（设置 → 播放页里的开关，默认开） */
     var enter by mutableStateOf(true)
 
     /** 楼层回复怎么看：弹出面板，或在那条评论下面就地展开 */

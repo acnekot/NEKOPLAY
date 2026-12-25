@@ -348,7 +348,7 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
     }
 }
 
-/** 经典布局的控制区：进度条、时间、播放键一排（样式按 设置 → 播放控件样式，ctl 见 PlayerLayout.ctrlFor），row 是下面的按钮行 */
+/** 经典布局的控制区：进度条、时间、播放键一排（样式按 设置 → 播放页 → 播放控件样式，ctl 见 PlayerLayout.ctrlFor），row 是下面的按钮行 */
 @Composable internal fun Controls(t: Track, st: PlayState, ctl: Int = PlayerLayout.ctrlFor(0), row: (@Composable RowScope.() -> Unit)? = null) {
     var scrub by remember { mutableStateOf<Float?>(null) }
     Column(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).navigationBarsPadding()) {

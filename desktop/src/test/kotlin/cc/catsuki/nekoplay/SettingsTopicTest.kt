@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * 设置按主题放在一起，不按「是不是摆位置」拆开：
+ * 设置按「在哪一页看到」放在一起，不按「是颜色还是摆位置」拆开：
  * 歌词停在哪、怎么对齐在歌词页；仪表在哪显示和音频仪表在一起；评论区的几个选项放一组
  */
 class SettingsTopicTest {
@@ -51,10 +51,66 @@ class SettingsTopicTest {
     }
 
     @Test fun commentOptionsAreOneGroup() {
-        val group = block(layout, "Group(tr(\"评论区\"))", "Group(tr(\"其他布局\"))")
+        val group = block(layout, "Group(tr(\"评论区\"))", "\n}\n")
         listOf("SwitchRow(\"上滑打开评论区\"", "CommentBgSettings()", "CommentReplySettings()", "CommentEnterSettings()").forEach {
             assertTrue(it in group, "$it 应当在评论区这一组")
         }
         assertTrue("CommentBgSettings()" !in sections && "CommentEnterSettings()" !in sections, "外观页不应再放评论区选项")
+    }
+
+    /** 每一页从上到下的分组小标题和设置行，换分类、漏一行、重复一行都会红 */
+    @Test fun everyPageKeepsItsRows() {
+        val home = block(layout, "fun LazyListScope.settingsHomeSection", "\n}\n")
+        val player = block(layout, "fun LazyListScope.settingsPlayerSection", "\n}\n")
+        val look = block(sections, "fun LazyListScope.settingsLookSection", "\n}\n")
+        val pages = mapOf(
+            look to listOf(
+                "主题与颜色", "外观主题", "深色模式", "配色与皮肤", "MonetSettings", "背景", "自定义背景", "BgColorSettings", "背景图片", "栏位不透明度",
+                "字体与大小", "FontSettings", "界面缩放", "自适应大小", "留白", "动效", "动效",
+            ),
+            block(screen, "\"play\" -> {", "\"storage\" -> {") to listOf(
+                "音质", "音质", "流量音质", "独占 USB 通道", "音效", "音量均衡", "效果器", "VST 插件 (Beta)",
+                "切歌", "淡入淡出", "无缝播放", "混音过渡", "上一首直接切歌", "控制", "耳机线控切歌", "NotifyButtonsSetting",
+                "音频仪表", "音频仪表", "桌面仪表条", "播放页仪表带", "迷你播放条波形",
+            ),
+            block(screen, "\"storage\" -> {", "\"desktop\" -> {") to
+                listOf("歌曲文件", "本地音乐", "下载位置", "边听边存", "占用空间", "存储空间管理", "播放缓存", "ImageCacheRow"),
+            block(screen, "\"desktop\" -> {", "\"data\" -> {") to listOf(
+                "窗口", "始终使用手机布局", "关闭窗口后继续播放", "窗口圆角", "红绿灯窗口按钮", "侧拉模式", "侧拉模式", "侧拉宽度",
+                "其他", "快捷键", "Discord 状态", "Discord Client ID",
+            ),
+            block(screen, "\"data\" -> {", "\"adv\" -> ") to listOf("备份 / 导入", "跨端续播", "听歌统计"),
+        )
+        pages.forEach { (text, want) -> assertEquals(want, rows(text)) }
+        val homeRows = listOf("首页", "首页内容来源", "首页布局", "显示顶栏", "曲库", "曲库显示个人资料", "歌曲列表", "VIP 标识位置", "歌单显示序号")
+        assertEquals(homeRows, rows(home).filter { it in homeRows })
+        assertEquals(
+            listOf(
+                "样式", "播放页样式", "播放控件样式", "封面过渡", "宽屏封面大小", "按钮与进度条", "播放页按钮", "按钮竖栏自动隐藏", "按钮竖栏自动隐藏", "进度条显示缓存",
+                "评论区", "上滑打开评论区", "CommentBgSettings", "CommentReplySettings", "CommentEnterSettings",
+            ),
+            rows(player),
+        )
+    }
+
+    private val shared = "(?:Monet|BgColor|Font|CommentBg|CommentReply|CommentEnter)Settings|NotifyButtonsSetting|ImageCacheRow"
+    private val rowRe = Regex("(?:Group\\(tr\\(|(?:SetLine|SwitchRow|NavRow|ActRow)\\((?:if \\(Plat\\.isDesktop\\) )?)\"([^\"]+)\"|\\b($shared)\\(")
+    private fun rows(text: String) = rowRe.findAll(text).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList()
+
+    @Test fun groupTitlesAreTranslated() {
+        val titles = listOf(sections, layout, screen).flatMap { Regex("""Group\(tr\("([^"]+)"\)\)""").findAll(it).map { m -> m.groupValues[1] }.toList() }.toSet()
+        assertTrue(titles.size >= 20, "扫到的分组小标题太少：$titles")
+        assertEquals(emptyList(), titles.filter { it !in I18nDict.en || it !in I18nDict.ja }, "缺英文或日文译文")
+    }
+
+    /** 插件写在 layout 的设置项和 settings:layout 跳转落到「播放页」，播放页「更多」里的入口也是这一页 */
+    @Test fun oldLayoutTargetOpensPlayerPage() {
+        TestEnv.init()
+        val nav = Nav()
+        openPluginTarget(nav, "settings:layout")
+        assertEquals(Page.SetSub("layout"), nav.stack.last())
+        assertTrue("\"layout\" -> settingsPlayerSection(" in screen)
+        assertTrue("SecRow(\"播放页\", NIcons.disc) { nav.push(Page.SetSub(\"layout\")) }" in screen)
+        assertTrue("SecRow(\"首页与曲库\", NIcons.layout) { nav.push(Page.SetSub(\"home\")) }" in screen)
     }
 }

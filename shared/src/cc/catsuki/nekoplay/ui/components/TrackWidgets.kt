@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 @Composable fun TrackRow(
     t: Track, current: Boolean, label: String? = null, onLong: (() -> Unit)? = null,
     scrollState: androidx.compose.foundation.lazy.LazyListState? = null,
-    /** 序号（从 1 数）；只有歌单 / 专辑这类有顺序的列表传，并且 设置 → 布局 → 歌单显示序号 开着才显示 */
+    /** 序号（从 1 数）；只有歌单 / 专辑这类有顺序的列表传，并且 设置 → 首页与曲库 → 歌单显示序号 开着才显示 */
     num: Int? = null, numDigits: Int = 2,
     /** 点的是正在放的这首时暂停 / 继续，不从头放；点了另有用处的列表传 false */
     tapToggles: Boolean = true,

@@ -24,7 +24,7 @@ object CustomBg {
 /**
  * 全局背景色：深色、浅色模式各存一个底色（null = 用默认配色）。
  * 在配色这一层换掉页面、栏位、卡片、弹窗、占位块，所以所有页面和各播放页样式都跟着变；
- * 封面取色的背景（封面沉浸、YT Music 播放页、评论区封面主色）照旧，开着莫奈取色时以莫奈为准。
+ * 封面取色的背景（封面沉浸、YT Music 播放页、评论区封面主色）照旧，开着动态取色时以莫奈为准。
  */
 object BgColor {
     var light by mutableStateOf<Int?>(null)
@@ -125,7 +125,7 @@ object BgColor {
     var editDark by remember { mutableStateOf(nowDark) }
     LaunchedEffect(nowDark) { editDark = nowDark }
     val cur = BgColor.of(editDark)
-    SetLine("背景色", "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着莫奈取色时以莫奈为准") {
+    SetLine("背景色", "深色和浅色模式各用一个底色，所有页面和播放页都跟着变；开着动态取色时以莫奈为准") {
         ChipRow(listOf("浅色", "深色"), if (editDark) 1 else 0) { editDark = it == 1 }
         if (editDark != nowDark) {
             T(tr(if (editDark) "现在是浅色模式，切到深色后能看到效果" else "现在是深色模式，切到浅色后能看到效果"), 13, p.s, lines = 2, modifier = Modifier.padding(top = 8.dp))

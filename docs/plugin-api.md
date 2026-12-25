@@ -199,7 +199,7 @@ nk.registerFeature({
 | `addToPlaylist` | 添加到歌单 | `vst` | VST 插件 / 可视化仪 |
 | `removeFromPlaylist` | 从这个歌单删除 | `similar` | 相似歌曲 |
 | `download` / `deleteDownload` | 下载 / 删除下载 | `playlists` | 包含这首歌的歌单 |
-| `quality` | 音质（只在播放页「更多」） | `style` | 播放器样式（只在播放页「更多」） |
+| `quality` | 音质（只在播放页「更多」） | `style` | 播放页设置（只在播放页「更多」） |
 | `sleep` | 定时关闭（只在播放页「更多」） | `playSettings` | 播放设置（只在播放页「更多」） |
 | `mix` | 混音过渡（只在播放页「更多」，有下一首且设备支持时） | `pinTop` | 置顶（只在歌单里长按） |
 | `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | `lyricSource` | 歌词来源（有音源插件时） |

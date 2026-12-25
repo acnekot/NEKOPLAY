@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** 设置 → 布局 →「显示顶栏」：开关存得住；手机上关掉后曲库最底下有设置入口（设了 SHOT_DIR 时存开 / 关两张预览图） */
+/** 设置 → 首页与曲库 →「显示顶栏」：开关存得住；手机上关掉后曲库最底下有设置入口（设了 SHOT_DIR 时存开 / 关两张预览图） */
 class TopBarToggleTest {
     @AfterTest fun tearDown() { UiPref.showTopBar = true; UiPref.save() }
 

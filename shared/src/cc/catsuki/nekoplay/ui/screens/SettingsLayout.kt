@@ -7,30 +7,44 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /**
- * 设置 → 布局：主题布局、播放页布局、评论区、其他布局。
- * 选项按主题放在一起，不按「是不是摆位置」拆：歌词停在哪、怎么对齐在 设置 → 歌词；手机的仪表带、迷你条波形跟音频仪表一起在 设置 → 播放
+ * 设置 → 首页与曲库、播放页。东西在哪一页看到，它的设置就放在哪一类，相近的放一起，不按「是颜色还是摆位置」拆：
+ * 歌词停在哪、怎么对齐在 设置 → 歌词；手机的仪表带、迷你条波形跟音频仪表一起在 设置 → 播放；
+ * 迷你播放条和底栏跟着 设置 → 外观 → 外观主题 一起换，不单独选
  */
-internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
-    item { Group(tr("主题布局")) }
-    if (Plat.isDesktop) item {
-        SwitchRow("始终使用手机布局", "开启后手机界面居中显示，关闭后按窗口宽度自动切换手机和电脑布局", UiPref.desktopPhoneLayout) {
-            UiPref.desktopPhoneLayout = it
-            UiPref.save()
+internal fun LazyListScope.settingsHomeSection(nav: Nav) {
+    item { Group(tr("首页")) }
+    if (HomeSrc.options.size > 1) item {
+        val opts = HomeSrc.options
+        SetLine("首页内容来源", "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜") {
+            ChipRow(opts.map { it.first }, opts.indexOfFirst { it.second == HomeSrc.current }.coerceAtLeast(0)) { HomeSrc.set(opts[it].second) }
         }
     }
-    // 迷你播放条和底栏跟着 设置 → 外观 → 外观主题 一起换，这里不再单独选
+    item { NavRow("首页布局", "调整首页模块的顺序，或关掉不需要的", "${HomeLayout.visible.size}/${HomeLayout.ALL.size}") { nav.push(Page.HomeLayout) } }
     // 电脑版顶上是自绘标题栏（带窗口按钮），不受这个开关影响
     if (!Plat.isDesktop) item {
         SwitchRow("显示顶栏", "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索", UiPref.showTopBar) {
             UiPref.showTopBar = it; UiPref.save()
         }
     }
+
+    item { Group(tr("曲库")) }
     item {
         SwitchRow("曲库显示个人资料", null, UiPref.libProfile) { UiPref.libProfile = it; UiPref.save() }
     }
     item { NavRow("个人资料背景", null, PROFILE_BG_MODES[UiPref.libProfileBg.coerceIn(0, 2)]) { nav.push(Page.ProfileBg) } }
 
-    item { Group(tr("播放页布局")) }
+    item { Group(tr("歌曲列表")) }
+    item {
+        SetLine("VIP 标识位置", null) {
+            ChipRow(listOf("歌名后", "歌手前", "行尾", "不显示").map { tr(it) }, UiPref.vipPos) { UiPref.vipPos = it; UiPref.save() }
+        }
+    }
+    item { SwitchRow("歌单显示序号", null, UiPref.trackNum) { UiPref.trackNum = it; UiPref.save() } }
+}
+
+/** 设置 → 播放页（连评论区）。分类 id 沿用以前「布局」的 layout：插件挂在 layout 的设置项和 settings:layout 跳转都落到这里 */
+internal fun LazyListScope.settingsPlayerSection(nav: Nav, p: Pal) {
+    item { Group(tr("样式")) }
     item {
         SetLine("播放页样式", null) {
             ChipRow(PlayerLayout.STYLES.map { tr(it) }, PlayerLayout.style) { PlayerLayout.setStyle(it) }
@@ -42,19 +56,30 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
             ChipRow(PlayerLayout.CTRL_STYLES.map { tr(it) }, PlayerLayout.ctrl + 1) { PlayerLayout.setCtrl(it - 1) }
         }
     }
-    item { NavRow("播放页按钮", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
-    item {
-        if (Plat.isDesktop) SwitchRow("PC 按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }
-        else SwitchRow("歌词旁竖栏自动隐藏", "平板宽屏播放页歌词旁的按钮平时隐藏，点一下或划过那块才显示", UiPref.autoHideSideTouch) {
-            UiPref.autoHideSideTouch = it; UiPref.save()
+    if (Features.on("motion")) item {
+        val hint = if (AnimStyle.off) "已关闭界面动效，播放页将直接切换" else "点播放条展开、点箭头或下拉收起时生效"
+        SetLine("封面过渡", hint) {
+            ChipRow(CoverTransition.entries.map { tr(it.label) }, MotionEffects.coverTransition.ordinal) {
+                MotionEffects.coverTransition = CoverTransition.entries[it]
+                MotionEffects.save()
+            }
         }
     }
     item {
-        SetLine("PC 播放页封面大小", "宽屏播放页左边封面占可用空间的比例") {
+        SetLine("宽屏封面大小", "宽屏播放页左边封面占可用空间的比例") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { NSlider(UiPref.coverPct.toFloat(), 50f..100f, onDone = { UiPref.save() }) { UiPref.coverPct = it.toInt() } }
                 Spacer(Modifier.width(10.dp)); T("${UiPref.coverPct}%", 14, p.p, 700, mono = true)
             }
+        }
+    }
+
+    item { Group(tr("按钮与进度条")) }
+    item { NavRow("播放页按钮", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
+    item {
+        if (Plat.isDesktop) SwitchRow("按钮竖栏自动隐藏", "歌词旁的按钮平时隐藏，鼠标靠近才显示", UiPref.autoHideSide) { UiPref.autoHideSide = it; UiPref.save() }
+        else SwitchRow("按钮竖栏自动隐藏", "平板宽屏播放页歌词旁的按钮平时隐藏，点一下或划过那块才显示", UiPref.autoHideSideTouch) {
+            UiPref.autoHideSideTouch = it; UiPref.save()
         }
     }
     item { SwitchRow("进度条显示缓存", "进度条上用深一点的颜色标出已经下载好的部分", UiPref.showBuffer) { UiPref.showBuffer = it; UiPref.save() } }
@@ -68,21 +93,4 @@ internal fun LazyListScope.settingsLayoutSection(nav: Nav, p: Pal) {
     item { CommentBgSettings() }
     item { CommentReplySettings() }
     item { CommentEnterSettings() }
-
-    item { Group(tr("歌曲列表")) }
-    item {
-        SetLine("VIP 标识位置", null) {
-            ChipRow(listOf("歌名后", "歌手前", "行尾", "不显示").map { tr(it) }, UiPref.vipPos) { UiPref.vipPos = it; UiPref.save() }
-        }
-    }
-    item { SwitchRow("歌单显示序号", null, UiPref.trackNum) { UiPref.trackNum = it; UiPref.save() } }
-
-    item { Group(tr("其他布局")) }
-    item { NavRow("首页布局", "调整首页模块的顺序，或关掉不需要的", "${HomeLayout.visible.size}/${HomeLayout.ALL.size}") { nav.push(Page.HomeLayout) } }
-    if (HomeSrc.options.size > 1) item {
-        val opts = HomeSrc.options
-        SetLine("首页内容来源", "决定首页与默认搜索使用的音源插件；「混合」将自动聚合各已启用音源的推荐与排行榜") {
-            ChipRow(opts.map { it.first }, opts.indexOfFirst { it.second == HomeSrc.current }.coerceAtLeast(0)) { HomeSrc.set(opts[it].second) }
-        }
-    }
 }
