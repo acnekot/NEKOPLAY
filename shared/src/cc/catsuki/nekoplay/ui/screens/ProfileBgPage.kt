@@ -35,9 +35,9 @@ import kotlin.math.roundToInt
 internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
 
 /**
- * 设置 → 布局 → 个人资料背景：顶上是和曲库一样的实时预览（能直接拖动图片定位、双指或滚轮缩放），
+ * 设置 → 布局 → 个人封面：顶上是和曲库一样的实时预览（能直接拖动图片定位、双指或滚轮缩放），
  * 下面是来源、模糊、渐变区域、横幅高度、图片缩放、水平 / 垂直位置和重置。
- * 改动立刻作用到曲库顶上的资料和「我的主页」，停手 300ms 后存一次，离开这一页时再存一次（拖完马上返回也不丢）。
+ * 改动只作用到曲库顶上的资料（「我的主页」一直是账号的原图，全局背景图也不受影响），停手 300ms 后存一次，离开这一页时再存一次（拖完马上返回也不丢）。
  * 打开时顺手刷新一次自己的主页资料：在官方 App 里换了主页背景图时，预览、曲库和「我的主页」一起换成新图。
  */
 @Composable fun ProfileBgPage() {
@@ -112,12 +112,13 @@ internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
 
 /**
  * 预览：和曲库顶上同样的横幅和头像位置。在图上拖动换露出的位置，双指捏合或滚轮缩放；
- * 位置按相对比例存（-100 … 100），换图也不会露出空边。没图（关闭、没登录、音源不给）时显示原来的纯色样子。
+ * 位置按相对比例存（-100 … 100），换图也不会露出空边。预览不另铺底色，开着全局背景图时下缘露出的就是背景图，和曲库一样。
+ * 没图（关闭、没登录、音源不给）时显示原来的纯色样子。
  */
 @Composable private fun ProfileBgPreview(b: Any?, me: Profile?) {
     val p = c
     val h = bannerH
-    Box(Modifier.fillMaxWidth().height(h + 56.dp).background(p.page).nb(1.dp, p.l2)) {
+    Box(Modifier.fillMaxWidth().height(h + 56.dp).nb(1.dp, p.l2)) {
         if (b != null) {
             ProfileBanner(
                 b,
@@ -143,6 +144,7 @@ internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
                             }
                         }
                     },
+                BannerLook.cover,
             )
         } else {
             Box(Modifier.fillMaxWidth().height(h).background(p.ph))
