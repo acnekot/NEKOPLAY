@@ -26,10 +26,8 @@ private val HERO_PHONE = 336.dp
 private val HERO_WIDE = 320.dp
 
 /** 一张封面当头图：裁切铺满，边缘用像素点消失进页面底色 */
-@Composable internal fun FadeCover(url: String, edges: PixelFade.Edges, modifier: Modifier) = Box(modifier.clipToBounds()) {
-    AsyncImage(img(url, 1080), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-    PixelFadeEdge(url, edges, c.page, Modifier.matchParentSize())
-}
+@Composable internal fun FadeCover(url: String, edges: PixelFade.Edges, modifier: Modifier) =
+    AsyncImage(img(url, 1080), null, modifier.clipToBounds().pixelFade(url, edges), contentScale = ContentScale.Crop)
 
 /** 往外扩到页边（列表四周留了边距），[top] 是往上再多贴多少 */
 private fun Modifier.bleedOut(side: Dp, top: Dp) = layout { m, cons ->
@@ -47,14 +45,14 @@ private fun Modifier.bleedOut(side: Dp, top: Dp) = layout { m, cons ->
     val anchor = Modifier.heroAnchor(if (now) "now:${cur.id}" else null, cur.cover, cur.title, tag = "home", priority = 1)
     val url = cur.cover ?: return
     Box(Modifier.padding(top = if (first) 0.dp else 32.dp).bleedOut(Sz.PAGE, if (first) Sz.PAGE_TOP else 0.dp).then(if (wide) Modifier.height(HERO_WIDE) else Modifier)) {
-        val art = if (wide) Modifier.align(Alignment.TopEnd).fillMaxWidth(.66f).fillMaxHeight() else Modifier.fillMaxWidth().height(HERO_PHONE)
+        val art = if (wide) Modifier.align(Alignment.TopEnd).fillMaxWidth(.6f).fillMaxHeight() else Modifier.fillMaxWidth().height(HERO_PHONE)
         Box(art.press(onClick = onOpen)) {
-            FadeCover(url, if (wide) PixelFade.Edges(left = .72f, down = .3f) else PixelFade.Edges(down = .68f), Modifier.matchParentSize())
+            FadeCover(url, if (wide) PixelFade.Edges(left = .66f, down = .3f) else PixelFade.Edges(down = .68f), Modifier.matchParentSize())
             // 飞进播放页的起点：占一块正方形，自己不画东西
             Box(Modifier.align(Alignment.Center).size(if (wide) HERO_WIDE else HERO_PHONE).then(anchor))
         }
         Column(
-            if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(.46f).padding(start = Sz.PAGE)
+            if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(.42f).padding(start = Sz.PAGE)
             else Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = Sz.PAGE, top = HERO_PHONE - 66.dp),
         ) {
             Tag("CONTINUE LISTENING")

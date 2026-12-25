@@ -1,6 +1,5 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,10 +8,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -25,8 +27,8 @@ import kotlin.math.roundToInt
 
 /**
  * 图片边缘用像素点半虚化地消失进底色：先被细点碎开，再换成大一倍的粗点，越往外越稀、越淡，最后只剩底色。
- * 做法是在图上盖一张小图（一格一个像素，放大画）：图还在的格子透明，其余是「图的颜色混进底色」或底色本身。
- * 小图只在图片、尺寸、底色变了时算一次，之后就是普通的贴图，静止时不重绘，滚动时也没有离屏图层。
+ * 做法是算两张小图（一格一个像素，放大画）：一张抠掉原图该消失的格子，一张画碎开后的半透明点，所以底色是渐变、皮肤还是背景图都接得上。
+ * 小图只在图片、尺寸、底色变了时算一次，之后就是普通的贴图，静止时不重绘。
  */
 internal object PixelFade {
     /** 细格边长（dp），粗格是它的两倍 */
@@ -48,42 +50,37 @@ internal object PixelFade {
         if (e.left > 0f) (e.left - u) / e.left else 0f,
     ).coerceIn(0f, 1f)
 
-    /** [a] 混进 [k] 份 [b]，不透明 */
-    private fun mix(a: Int, b: Int, k: Float): Int {
-        fun ch(s: Int) = ((a shr s and 255) + ((b shr s and 255) - (a shr s and 255)) * k).roundToInt()
-        return (255 shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
-    }
+    private fun fade(c: Int, a: Float) = ((a * 255).roundToInt() shl 24) or (c and 0xFFFFFF)
+
+    /** 一次算好的两张小图：[keep] 是原图留下的格子（白 / 透明），[dots] 是碎开以后的点，半透明，直接叠在任何底色上 */
+    class Plate(val keep: IntArray, val dots: IntArray)
 
     /**
-     * 盖在图上的那张小图：[cols]×[rows] 个细格，[w]×[h] 是图片区域的像素、[cell] 是细格像素。
+     * [cols]×[rows] 个细格，[w]×[h] 是图片区域的像素、[cell] 是细格像素；[base] 只用来比亮度。
      * [sample] 给出图片某处（0..1，按显示出来的裁切算）的颜色。
      */
-    fun plate(w: Float, h: Float, cell: Int, cols: Int, rows: Int, e: Edges, base: Int, sample: (Float, Float) -> Int): IntArray {
-        val out = IntArray(cols * rows)
-        val baseLum = lum(base); val solid = base or (255 shl 24)
+    fun plate(w: Float, h: Float, cell: Int, cols: Int, rows: Int, e: Edges, base: Int, sample: (Float, Float) -> Int): Plate {
+        val keep = IntArray(cols * rows) { -1 }; val dots = IntArray(cols * rows)
+        val baseLum = lum(base)
         val cw = (cols + 1) / 2
-        // 粗格的颜色：点亮时、没点亮时各一种
-        val on = IntArray(cw); val off = IntArray(cw)
+        val line = IntArray(cw) // 这一行粗格的颜色
         for (y in 0 until rows) {
             val cy = y / 2
             if (y % 2 == 0) for (cx in 0 until cw) {
                 val u = ((cx + .5f) * 2 * cell / w).coerceAtMost(1f); val v = ((cy + .5f) * 2 * cell / h).coerceAtMost(1f)
                 val t = depth(u, v, e)
-                if (t <= 0f) { on[cx] = 0; continue }
                 val col = sample(u, v)
                 // 和底色差得多的地方留得久一点，消失的边线会跟着画面走
-                val keep = (1f - ramp(.18f, 1f, t)) * (.72f + .5f * (abs(lum(col) - baseLum) * 1.6f).coerceAtMost(1f))
-                val g = (lum(col) * 255).roundToInt(); val soft = mix(col, (g shl 16) or (g shl 8) or g, .15f)
-                off[cx] = mix(solid, soft, .85f * (1f - ramp(0f, .8f, t)))
-                on[cx] = if (threshold(cx, cy) < keep) mix(soft, solid, .55f * ramp(.1f, 1f, t)) else off[cx]
+                val stay = (1f - ramp(.18f, 1f, t)) * (.72f + .5f * (abs(lum(col) - baseLum) * 1.6f).coerceAtMost(1f))
+                line[cx] = fade(col, if (threshold(cx, cy) < stay) 1f - .55f * ramp(.1f, 1f, t) else .85f * (1f - ramp(0f, .8f, t)))
             }
             for (x in 0 until cols) {
                 val t = depth((x + .5f) * cell / w, (y + .5f) * cell / h, e)
                 if (t <= 0f || threshold(x, y) > ramp(0f, .55f, t) * 1.02f) continue
-                out[y * cols + x] = on[x / 2].takeIf { it != 0 } ?: solid
+                keep[y * cols + x] = 0; dots[y * cols + x] = line[x / 2]
             }
         }
-        return out
+        return Plate(keep, dots)
     }
 }
 
@@ -128,38 +125,43 @@ internal fun fetchBitmap(url: String, side: Int): ImageBitmap? = runCatching {
 }.getOrNull()
 
 /**
- * 盖在图片上面的像素边缘。[b] 是图片地址或图片，图片按「裁切铺满再放大 [zoom] 倍」、对齐 [bx] / [by]（-1..1）显示，和底下那张对得上。
- * 颜色还没取到时先画普通渐隐，取到后换成像素点。
+ * 让图片（这一层的内容）的边缘消失。[b] 是图片地址或图片，图片按「裁切铺满再放大 [zoom] 倍」、对齐 [bx] / [by]（-1..1）显示，取色才对得上。
+ * 颜色还没取到时先用普通渐隐，取到后换成像素点。
  */
-@Composable internal fun PixelFadeEdge(b: Any, edges: PixelFade.Edges, base: Color, modifier: Modifier, zoom: Float = 1f, bx: Float = 0f, by: Float = 0f) {
+@Composable internal fun Modifier.pixelFade(b: Any, edges: PixelFade.Edges, zoom: Float = 1f, bx: Float = 0f, by: Float = 0f): Modifier {
     var src by remember(b) { mutableStateOf(FadeSrc.peek(b)) }
     LaunchedEffect(b) { if (src == null) src = FadeSrc.load(b) }
     val s = src
-    if (s == null) { Spacer(modifier.drawWithCache { val f = plainFade(edges, base, size.width, size.height); onDrawBehind { f.forEach { drawRect(it) } } }); return }
-    Spacer(modifier.pixelPlate(edges, base, s) { u, v, w, h, block ->
+    if (s == null) {
+        return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+            val f = plainFade(edges, size.width, size.height)
+            onDrawWithContent { drawContent(); f.forEach { drawRect(it, blendMode = BlendMode.DstIn) } }
+        }
+    }
+    return pixelFade(edges, c.page) { u, v, w, h, block ->
         val k = max(w / s.w, h / s.h) * zoom
         s.at((u * w - (w - s.w * k) / 2f * (1f + bx)) / k, (v * h - (h - s.h * k) / 2f * (1f + by)) / k, block / 3f / k)
-    })
+    }
 }
 
-/** 画那张小图。[sample] 的参数是位置（0..1）、区域宽高和粗格边长（像素）；[key] 变了重算 */
-internal fun Modifier.pixelPlate(edges: PixelFade.Edges, base: Color, key: Any, sample: (Float, Float, Float, Float, Float) -> Int): Modifier =
-    this.then(Modifier.drawWithCache {
-        key.hashCode()
+/** 同上，颜色由 [sample] 给：参数是位置（0..1）、区域宽高和粗格边长（像素） */
+internal fun Modifier.pixelFade(edges: PixelFade.Edges, base: Color, sample: (Float, Float, Float, Float, Float) -> Int): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; clip = true }.drawWithCache {
         val cell = (PixelFade.CELL_DP * density).roundToInt().coerceAtLeast(2)
         val w = size.width; val h = size.height
         val cols = (w / cell).toInt() + 1; val rows = (h / cell).toInt() + 1
-        val img = Plat.impl.fromPixels(PixelFade.plate(w, h, cell, cols, rows, edges, base.toArgb()) { u, v -> sample(u, v, w, h, cell * 2f) }, cols, rows)
-        onDrawBehind {
-            // 最后一格可能伸出去一点，按区域裁掉
-            drawContext.canvas.save(); drawContext.canvas.clipRect(0f, 0f, w, h)
-            drawImage(img, dstOffset = IntOffset.Zero, dstSize = IntSize(cols * cell, rows * cell), filterQuality = FilterQuality.None)
-            drawContext.canvas.restore()
+        val p = PixelFade.plate(w, h, cell, cols, rows, edges, base.toArgb()) { u, v -> sample(u, v, w, h, cell * 2f) }
+        val keep = Plat.impl.fromPixels(p.keep, cols, rows); val dots = Plat.impl.fromPixels(p.dots, cols, rows)
+        val dst = IntSize(cols * cell, rows * cell)
+        onDrawWithContent {
+            drawContent()
+            drawImage(keep, dstOffset = IntOffset.Zero, dstSize = dst, blendMode = BlendMode.DstIn, filterQuality = FilterQuality.None)
+            drawImage(dots, dstOffset = IntOffset.Zero, dstSize = dst, filterQuality = FilterQuality.None)
         }
-    })
+    }
 
 /** 取不到颜色时的普通渐隐 */
-private fun plainFade(e: PixelFade.Edges, base: Color, w: Float, h: Float): List<Brush> = buildList {
-    if (e.down > 0f) add(Brush.verticalGradient(*profileFadeStops(base, (e.down * 100).roundToInt()), startY = 0f, endY = h))
-    if (e.left > 0f) add(Brush.horizontalGradient(0f to base, 1f to base.copy(alpha = 0f), startX = 0f, endX = w * e.left))
+private fun plainFade(e: PixelFade.Edges, w: Float, h: Float): List<Brush> = buildList {
+    if (e.down > 0f) add(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = h * (1f - e.down), endY = h))
+    if (e.left > 0f) add(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = w * e.left))
 }

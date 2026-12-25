@@ -32,8 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
@@ -179,18 +177,17 @@ private fun Modifier.bleed(px: Int) = layout { m, c ->
  * 位置按相对比例对齐（-1 … 1），图片按裁切再乘缩放铺开，总比横幅大，换哪张图都不会露出空边。
  */
 @Composable internal fun ProfileBanner(b: Any, modifier: Modifier) {
-    val page = c.page
     val blurred = ProfileBg.blurredOf(b, UiPref.libProfileBlur)
-    val scale = remember(UiPref.libProfileZoom) { ZoomCrop(UiPref.libProfileZoom / 100f) }
-    val align = BiasAlignment(UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
-    Box(modifier.clipToBounds()) {
+    val zoom = UiPref.libProfileZoom / 100f; val x = UiPref.libProfileX / 100f; val y = UiPref.libProfileY / 100f
+    val scale = remember(zoom) { ZoomCrop(zoom) }
+    val align = BiasAlignment(x, y)
+    val edges = PixelFade.Edges(down = UiPref.libProfileFade.coerceIn(10, 100) / 100f)
+    Box(modifier.clipToBounds().pixelFade(blurred ?: b, edges, zoom, x, y)) {
         when {
             blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
         }
-        PixelFadeEdge(blurred ?: b, PixelFade.Edges(down = UiPref.libProfileFade.coerceIn(10, 100) / 100f), page, Modifier.matchParentSize(),
-            UiPref.libProfileZoom / 100f, UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
     }
 }
 
@@ -200,24 +197,6 @@ private class ZoomCrop(val z: Float) : ContentScale {
         val s = maxOf(dstSize.width / srcSize.width, dstSize.height / srcSize.height) * z
         return ScaleFactor(s, s)
     }
-}
-
-/**
- * 渐变区域：横幅下面 [pct]% 从透明过渡到页面底色。透明度按 smootherstep 缓动分 12 段，
- * 两头都是平的，中间看不出一条线或色带。
- */
-internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> {
-    val f = pct.coerceIn(10, 100) / 100f
-    val s = 1f - f
-    val n = 12
-    val stops = ArrayList<Pair<Float, Color>>(n + 2)
-    if (s > 0f) stops += 0f to page.copy(alpha = 0f)
-    for (i in 0..n) {
-        val t = i / n.toFloat()
-        val a = t * t * t * (t * (t * 6f - 15f) + 10f)
-        stops += (s + f * t) to page.copy(alpha = a)
-    }
-    return stops.toTypedArray()
 }
 
 /** 横幅高度（设置里能调，下面的资料跟着下移） */

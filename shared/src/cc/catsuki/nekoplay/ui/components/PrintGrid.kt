@@ -60,17 +60,16 @@ private const val REVEAL_STEPS = 45
     Box(modifier.size(size).semantics { contentDescription = what }.drawBehind { squares(if (t.value >= 1f) done else reel.at(t.value), this.size.height) })
 }
 
-/** 放大当头图的热力图：宽度铺满，高度不够时下面的行裁掉；[edges] 那几条边用像素点消失进 [paper] */
+/** 放大当头图的热力图：宽度铺满，高度不够时下面的行裁掉；[edges] 那几条边用像素点消失进底下的卡片（[paper] 是它的颜色） */
 @Composable internal fun VersionPrintArt(commit: String?, edges: PixelFade.Edges, paper: Color, modifier: Modifier) {
     val what = tr("版本指纹")
     val (cells, _) = printCells(commit, paper)
     val img = remember(cells) { Plat.impl.fromPixels(cells, VersionPrint.SIZE, VersionPrint.SIZE) }
     val n = VersionPrint.SIZE
-    Box(modifier.semantics { contentDescription = what }.drawBehind {
-        drawContext.canvas.save(); drawContext.canvas.clipRect(0f, 0f, size.width, size.height)
-        squares(img, size.width)
-        drawContext.canvas.restore()
-    }.pixelPlate(edges, paper, cells) { u, v, w, h, _ -> cells[(v * h / w * n).toInt().coerceIn(0, n - 1) * n + (u * n).toInt().coerceIn(0, n - 1)] })
+    val fade = remember(cells, edges, paper) {
+        Modifier.pixelFade(edges, paper) { u, v, w, h, _ -> cells[(v * h / w * n).toInt().coerceIn(0, n - 1) * n + (u * n).toInt().coerceIn(0, n - 1)] }
+    }
+    Box(modifier.semantics { contentDescription = what }.then(fade).drawBehind { squares(img, size.width) })
 }
 
 /** 显现过程的画面：按档生成，同一档重画时不再算 */
