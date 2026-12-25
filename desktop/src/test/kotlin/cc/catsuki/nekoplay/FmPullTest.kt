@@ -33,7 +33,7 @@ class FmPullTest {
     private class Ui(val scene: UiScene, val nav: Nav, val mouse: Boolean) {
         var now = 0L
         /** 往后走 [ms] 毫秒画面时间，两帧并一帧画 */
-        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now); now += 32 } }
+        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now).close(); now += 32 } }
         fun send(type: PointerEventType, at: Offset) {
             if (mouse) scene.send(type, at, now, PointerType.Mouse, buttons = PointerButtons(isPrimaryPressed = type != PointerEventType.Release), button = if (type == PointerEventType.Move) null else PointerButton.Primary)
             else scene.send(type, at, now, PointerType.Touch)
@@ -47,7 +47,7 @@ class FmPullTest {
         }
         fun drop(at: Offset) { send(PointerEventType.Release, at); run(600) }
         fun row(y: Int): List<Int> = scene.render(now).use { img -> Bitmap.makeFromImage(img).use { b -> (0 until b.width).map { b.getColor(it, y) } } }
-        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> File(d).mkdirs(); File(d, "fm-pull-$name.png").writeBytes(scene.render(now).encodeToData()!!.bytes) } }
+        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> File(d).mkdirs(); File(d, "fm-pull-$name.png").writeBytes(scene.render(now).use { it.encodeToData()!!.bytes }) } }
     }
 
     private fun app(w: Int, h: Int, mouse: Boolean, body: Ui.() -> Unit) {
@@ -55,7 +55,7 @@ class FmPullTest {
         I18n.set(I18n.ZH_CN)
         val scene = UiScene(w, h, Density(1f)) { NekoTheme { Root() } }
         try {
-            scene.render(0); scene.drain()
+            scene.render(0).close(); scene.drain()
             if (Onboard.showing) Onboard.finish()
             val nav = assertNotNull(Keys.nav)
             nav.stack.clear(); nav.tab = 0

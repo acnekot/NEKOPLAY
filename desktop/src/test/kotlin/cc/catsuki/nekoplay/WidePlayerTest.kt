@@ -42,7 +42,7 @@ class WidePlayerTest {
     private class Ui(val scene: UiScene) {
         val nav get() = Keys.nav!!
         private var now = 0L
-        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now); now += 32 } }
+        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now).close(); now += 32 } }
         fun click(x: Int, y: Int) {
             val at = Offset(x.toFloat(), y.toFloat())
             scene.send(PointerEventType.Move, at, now); run(32)
@@ -52,7 +52,7 @@ class WidePlayerTest {
         /** 按一次 Esc */
         fun esc() = DesktopPlat.back().also { run(500) }
         fun <T> pixels(body: (Bitmap) -> T): T = scene.render(now).use { img -> Bitmap.makeFromImage(img).use(body) }
-        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "wide-$name.png").writeBytes(scene.render(now).encodeToData()!!.bytes) } }
+        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "wide-$name.png").writeBytes(scene.render(now).use { it.encodeToData()!!.bytes }) } }
     }
 
     /** 整个界面跑起来并打开播放页；顶上留 60dp 标题栏，和真窗口一样 */

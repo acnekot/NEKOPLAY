@@ -42,7 +42,7 @@ internal class UiScene(w: Int, h: Int, density: Density, content: @Composable ()
         get() = scene.constraints
         set(v) = onUi { scene.constraints = v }
 
-    /** 先跑完排队的界面协程，再画 [ms] 毫秒那一帧 */
+    /** 先跑完排队的界面协程，再画 [ms] 毫秒那一帧。用完要 close：一帧几兆字节，不在 Java 堆里，等垃圾回收会把机器内存占满 */
     fun render(ms: Long): Image = onUi { queue.drain(); scene.render(ms * 1_000_000) }
     fun drain() = onUi { queue.drain() }
     fun send(type: PointerEventType, at: Offset, ms: Long, pointer: PointerType = PointerType.Mouse, buttons: PointerButtons? = null, button: PointerButton? = null) =

@@ -165,7 +165,7 @@ class NavBackTest {
     private inner class Ui(val scene: UiScene, val nav: Nav) {
         var now = 0L
         /** 往后走 [ms] 毫秒画面时间，两帧并一帧画 */
-        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now); now += 32 } }
+        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now).close(); now += 32 } }
         fun until(what: String, ok: () -> Boolean) { val end = System.currentTimeMillis() + 8_000; while (!ok()) { check(System.currentTimeMillis() < end) { "等不到：$what" }; run(48); Thread.sleep(8) } }
         fun send(type: PointerEventType, at: Offset) { scene.send(type, at, now, PointerType.Touch); run(16) }
         fun tap(x: Float, y: Float) { send(PointerEventType.Press, Offset(x, y)); run(48); send(PointerEventType.Release, Offset(x, y)); run(500) }
@@ -177,7 +177,7 @@ class NavBackTest {
             run(120) // 停一下再松手，按距离判定，不算甩
             send(PointerEventType.Release, to); run(700)
         }
-        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "back-$name.png").writeBytes(scene.render(now).encodeToData()!!.bytes) } }
+        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "back-$name.png").writeBytes(scene.render(now).use { it.encodeToData()!!.bytes }) } }
         /** 按一次 Esc（桌面和 iOS 用同一套返回栈，安卓的系统返回键走同一个 Nav.back） */
         fun esc(): Boolean = DesktopPlat.back().also { run(700) }
     }
@@ -198,7 +198,7 @@ class NavBackTest {
         I18n.set(I18n.ZH_CN)
         val scene = UiScene(w, h, Density(1f)) { NekoTheme { Root(); FolderPickHost() } }
         try {
-            scene.render(0); scene.drain()
+            scene.render(0).close(); scene.drain()
             if (Onboard.showing) Onboard.finish()
             val nav = assertNotNull(Keys.nav)
             nav.stack.clear(); nav.tab = 0

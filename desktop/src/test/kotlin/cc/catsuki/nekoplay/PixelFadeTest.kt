@@ -103,7 +103,7 @@ class PixelFadeTest {
         I18n.set(I18n.ZH_CN)
         val scene = UiScene((w * dens).toInt(), (h * dens).toInt(), Density(dens)) { NekoTheme { Root() } }
         try {
-            scene.render(0); scene.drain()
+            scene.render(0).close(); scene.drain()
             if (Onboard.showing) Onboard.finish()
             val nav = assertNotNull(Keys.nav)
             nav.stack.clear(); nav.tab = 0
