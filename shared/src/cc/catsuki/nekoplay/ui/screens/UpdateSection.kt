@@ -111,10 +111,10 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     val next = info?.takeIf { it.found && phase >= UpdPhase.FOUND && phase != UpdPhase.CHECK_FAILED }
     val look = updLook(next)
     Box(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = PRINT_CARD)).animateContentSize(Motion.standard())) {
-    if (look == UpdLook.ART) UpdateArt(if (next != null) next.commit else BuildMeta.COMMIT, printCard(), UPD_ART)
+    if (look != UpdLook.PAIR) UpdateArt(look, if (next != null) next.commit else BuildMeta.COMMIT, printCard(), UPD_ART)
     Column(Modifier.fillMaxWidth().padding(18.dp)) {
         val title = tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase))
-        if (look == UpdLook.ART) ArtHead(phase, title, next) else PairHead(phase, title, next)
+        if (look != UpdLook.PAIR) ArtHead(look, phase, title, next) else PairHead(phase, title, next)
         if (phase == UpdPhase.LATEST || next != null) CheckLine(info, Modifier.padding(top = 12.dp))
         when (phase) {
             UpdPhase.IDLE -> {

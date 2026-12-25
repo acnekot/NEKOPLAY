@@ -351,8 +351,9 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
         val info = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
-                val art = updLook(info) == UpdLook.ART
-                if (art) UpdateArt(info.commit, p.sheet, 190.dp, side = false)
+                val look = updLook(info)
+                val art = look != UpdLook.PAIR
+                if (art) UpdateArt(look, info.commit, p.sheet, if (look == UpdLook.BIRD) 160.dp else 190.dp, side = false)
                 Column(Modifier.padding(20.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         PhaseBadge(UpdPhase.FOUND)
@@ -363,7 +364,7 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
                     }
                     Column(Modifier.padding(top = if (art) 92.dp else 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }) {
                         T(tr("发现新版本"), 24, p.k, 800)
-                        if (art) VersionLines(info, Modifier.padding(top = 6.dp)) else Box(Modifier.padding(top = 14.dp)) { VersionPair(info, side = false) }
+                        if (art) VersionLines(look, info, Modifier.padding(top = 6.dp)) else Box(Modifier.padding(top = 14.dp)) { VersionPair(info, side = false) }
                     }
                     CheckLine(info, Modifier.padding(top = 12.dp))
                     Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
