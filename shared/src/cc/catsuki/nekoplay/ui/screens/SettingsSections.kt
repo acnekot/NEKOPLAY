@@ -247,17 +247,17 @@ private fun devTap(nav: Nav) {
     }
 }
 
-internal const val ALPHA_NOTE = "1.0 之前都是 Alpha 版，功能和界面还会变，也可能出问题"
-
-@Composable private fun AlphaTag(modifier: Modifier = Modifier) =
-    Box(modifier.border(1.dp, c.p).padding(horizontal = 5.dp, vertical = 1.dp)) { T("ALPHA", 10, c.p, 800, mono = true, ls = .06f) }
-
 private fun buildText() = "${Updater.current} / ${if (Edition.store) "Store" else if (Updater.nightly) "Beta" else "Direct"}"
 
 private fun shortUrl(u: String) = when (u) {
     LICENSE_URL -> "All Rights Reserved · LICENSE"
     else -> u.removePrefix("https://").removePrefix("http://").removeSuffix("/")
 }
+
+internal const val ALPHA_NOTE = "1.0 之前都是 Alpha 版，功能和界面还会变，也可能出问题"
+
+@Composable private fun AlphaTag(modifier: Modifier = Modifier) =
+    Box(modifier.border(1.dp, c.p).padding(horizontal = 5.dp, vertical = 1.dp)) { T("ALPHA", 10, c.p, 800, mono = true, ls = .06f) }
 
 internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
     // 顶部：猫 logo + 字标 + 版本号
