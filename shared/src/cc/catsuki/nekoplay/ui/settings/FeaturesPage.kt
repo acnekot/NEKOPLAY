@@ -150,8 +150,8 @@ import cc.catsuki.nekoplay.trKnown
 /** PC 侧拉模式弹窗菜单 */
 fun SidePref.menu(nav: Nav) {
     nav.sheet = SheetSpec("侧拉模式", null, buildList {
-        add(SheetItem((if (active == -1) "✓  " else "    ") + "贴在左边") { enter?.invoke(-1) })
-        add(SheetItem((if (active == 1) "✓  " else "    ") + "贴在右边") { enter?.invoke(1) })
+        add(SheetItem("贴在左边", on = active == -1) { enter?.invoke(-1) })
+        add(SheetItem("贴在右边", on = active == 1) { enter?.invoke(1) })
         if (active != 0) add(SheetItem("退出侧拉模式") { exit?.invoke() })
     })
 }

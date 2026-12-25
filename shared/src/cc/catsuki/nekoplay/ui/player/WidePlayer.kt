@@ -57,7 +57,7 @@ internal fun Nav.wideLyrics(): Boolean = when {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             NavLabel("QUEUE", c.k, Modifier.weight(1f))
-            IconHit(NIcons.close) { nav.side = 0 }
+            CloseBtn { nav.side = 0 }
         }
         Box(Modifier.weight(1f)) { QueueList(st, entering) }
     }

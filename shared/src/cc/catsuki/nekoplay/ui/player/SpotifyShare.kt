@@ -100,13 +100,17 @@ internal fun spExcerpt(lines: List<LyricLine>, index: Int) =
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(.55f))
         .pointerInput(Unit) { detectTapGestures { SpPanel.share = false } }, contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter) {
         val panelW = if (wide) minOf(maxWidth, 460.dp) else maxWidth
-        val width = minOf(panelW * .56f, (maxHeight - top - bottom - (if (wide) 243.dp else 195.dp)) * .5625f, 280.dp).coerceAtLeast(96.dp)
+        val width = minOf(panelW * .56f, (maxHeight - top - bottom - (if (wide) 243.dp else 215.dp)) * .5625f, 280.dp).coerceAtLeast(96.dp)
         val inset = (panelW - width) / 2
         val shape = if (wide) RoundedCornerShape(16.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-        Column(Modifier.width(panelW).clip(shape).background(spCard(sp))
+        val pull = rememberPanelPull(Unit, SpPanel.share) { SpPanel.share = false }
+        Column(Modifier.width(panelW).then(if (wide) Modifier else Modifier.panelPull(pull)).clip(shape).background(spCard(sp))
             .pointerInput(Unit) { detectTapGestures { } }.padding(bottom = bottom + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (wide) Box(Modifier.align(Alignment.End).padding(4.dp)) { IconHit(NIcons.close) { SpPanel.share = false } }
-            else SpHandle { SpPanel.share = false }
+            if (wide) CloseBtn(Modifier.align(Alignment.End).padding(4.dp)) { SpPanel.share = false }
+            else Box(Modifier.fillMaxWidth().height(48.dp)) {
+                SpGrip()
+                CloseBtn(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)) { SpPanel.share = false }
+            }
             HorizontalPager(pager, pageSize = PageSize.Fixed(width), contentPadding = PaddingValues(horizontal = inset), pageSpacing = 12.dp) { page ->
                 val layer = if (page == 0) song else lyric
                 SpPoster(t, if (page == 0) null else excerpt, brushes[theme], Modifier.width(width).aspectRatio(.5625f)

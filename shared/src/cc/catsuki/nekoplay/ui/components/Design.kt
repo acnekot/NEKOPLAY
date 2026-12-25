@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -115,6 +117,12 @@ fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingVal
 /** 图标按钮：44 的点击热区里放一个图标；关闭用 Sz.ICON_CLOSE，列表行尾的删除用 Sz.ICON_ROW（按下震一下） */
 @Composable fun IconHit(icon: String, iconSize: Dp = Sz.ICON_CLOSE, color: Color = c.k, onClick: () -> Unit) =
     Box(Modifier.size(Sz.HIT).press(haptic = iconSize == Sz.ICON_ROW, onClick = onClick), contentAlignment = Alignment.Center) { NIcon(icon, iconSize, color) }
+
+/** 面板右上角的关闭：全应用只有这一种写法，读屏软件念「关闭面板」 */
+@Composable fun CloseBtn(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val what = tr("关闭面板")
+    Box(modifier.size(Sz.HIT).semantics { contentDescription = what }.press(onClick = onClick), contentAlignment = Alignment.Center) { NIcon(NIcons.close, Sz.ICON_CLOSE) }
+}
 
 /** 输入框外框：44 高、左右 12，和 M 档按钮一样高 */
 @Composable fun Modifier.fieldBox(color: Color = c.k): Modifier = fillMaxWidth().height(Sz.FIELD).nbf(1.dp, color).padding(horizontal = Sz.FIELD_PAD)

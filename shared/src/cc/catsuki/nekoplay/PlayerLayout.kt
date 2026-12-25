@@ -216,7 +216,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                         }
                         LinkBtn("移到…", 13) {
                             nav.sheet = SheetSpec("「${b.name}」放在", null, PlayerLayout.slots(isPc).map { (s, l) ->
-                                SheetItem((if (s == slot) "✓  " else "    ") + l) { PlayerLayout.move(isPc, k, s) }
+                                SheetItem(l, on = s == slot) { PlayerLayout.move(isPc, k, s) }
                             })
                         }
                     }

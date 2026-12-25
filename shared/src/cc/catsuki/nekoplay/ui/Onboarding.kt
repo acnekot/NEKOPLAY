@@ -98,7 +98,7 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
     StepTitle("欢迎使用 NEKOPLAY", "花一分钟选好外观和音乐来源。每一步都能跳过，之后在设置里也都能改。")
     NavRow("语言", "立即生效，无需重启应用", I18n.currentLabel, icon = NIcons.globe, pick = true) {
         nav.sheet = SheetSpec("选择语言", "立即生效，无需重启应用", I18n.options.map { opt ->
-            SheetItem((if (opt.code == I18n.code) "✓  " else "    ") + I18n.optionLabel(opt)) { I18n.set(opt.code) }
+            SheetItem(I18n.optionLabel(opt), on = opt.code == I18n.code) { I18n.set(opt.code) }
         })
     }
     NavRow("从备份恢复", "以前导出过备份就从这里导入，恢复完向导直接结束", null) { go(nav, Page.Backup) }

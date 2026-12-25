@@ -2,12 +2,12 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.player.sleepSheet
@@ -64,7 +64,7 @@ private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = bu
     add("style" to SheetItem("播放器样式", icon = NIcons.phone) { nav.player = false; nav.push(Page.BtnLayout) })
     val hasNext = Engine.state.value.let { it.index + 1 < it.queue.size }
     if (cc.catsuki.nekoplay.mix.MixPlanner.supported && hasNext) add("mix" to SheetItem("混音过渡", icon = NIcons.disc) { nav.player = false; nav.push(Page.Mix()) })
-    add("sleep" to SheetItem("定时关闭" + if (Sleep.active) " · ${Sleep.left()}" else "", icon = NIcons.moon) { sleepSheet(nav) })
+    if (Features.on("sleep")) add("sleep" to SheetItem("定时关闭" + if (Sleep.active) " · ${Sleep.left()}" else "", icon = NIcons.moon) { sleepSheet(nav) })
     add("playSettings" to SheetItem("播放设置", icon = NIcons.gear) { nav.player = false; nav.push(Page.SetSub("play")) })
     // iOS 播放页「更多」菜单提供桌面歌词（画中画）入口（#154）
     val deskHost = Plat.impl.deskLyric
@@ -102,20 +102,19 @@ internal object ArtistFollow {
     }
 }
 
-/** 面板头部：拖动条 + 封面 / 歌名 / 歌手 + 大按钮；在头部上拖可以展开到全高、往下拖收起 / 关闭 */
-@Composable fun SheetHeadView(h: SheetHead, onDrag: (Float) -> Unit, onDragEnd: () -> Unit) {
+/** 面板头部：封面 / 歌名 / 歌手 + 右上角关闭，下面一排大按钮 */
+@Composable fun SheetHeadView(h: SheetHead, onClose: () -> Unit) {
     val p = c
-    Column(Modifier.fillMaxWidth().pointerInput(Unit) {
-        detectVerticalDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { ch, dy -> ch.consume(); onDrag(dy) }
-    }) {
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(36.dp).height(4.dp).background(p.l3)) }
-        Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = Sz.PAGE, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(h.cover, 52.dp, h.title, border = false)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 T(h.title, Fs.TITLE, p.k, 800)
                 T(h.sub, Fs.SUB, p.p, 600, modifier = if (h.onSub != null) Modifier.press { h.onSub?.invoke() } else Modifier)
             }
+            Spacer(Modifier.width(4.dp))
+            CloseBtn(onClick = onClose)
         }
         if (h.actions.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).topLine(p.l1, 1.dp)) {
             h.actions.forEach { a ->
@@ -129,31 +128,25 @@ internal object ArtistFollow {
     }
 }
 
-/** 面板里的一行：有图标时左边放图标；行尾可以有小按钮 */
+/** 面板里的一行：有图标时左边放图标；行尾可以有小按钮，单选菜单里用着的那一项打勾 */
 @Composable fun SheetRow(it: SheetItem, height: Dp, font: Int, icons: Boolean, onClick: () -> Unit) {
     val p = c
-    val col = if (it.danger) p.bad else p.k
-    Row(Modifier.fillMaxWidth().height(height).press(hover = Hov.FILL, onClick = onClick).padding(horizontal = Sz.PAGE).topLine(p.l1, 1.dp), verticalAlignment = Alignment.CenterVertically) {
+    val col = when { it.danger -> p.bad; it.on -> p.p; else -> p.k }
+    Row(Modifier.fillMaxWidth().height(height).semantics { if (it.on) selected = true }.press(hover = Hov.FILL, onClick = onClick).padding(horizontal = Sz.PAGE).topLine(p.l1, 1.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         if (icons) { Box(Modifier.width(32.dp)) { if (it.icon != null) NIcon(it.icon, 20.dp, col) } }
         it.lead?.let { l -> l(height * .66f); Spacer(Modifier.width(12.dp)) }
-        T(trKnown(it.label), font, col, modifier = Modifier.weight(1f))
+        T(trKnown(it.label), font, col, if (it.on) 700 else 400, modifier = Modifier.weight(1f))
         it.chip?.let { ch -> SmallBtn(if (ch.on()) ch.onLabel else ch.label, on = !ch.on()) { ch.run() } }
+        if (it.on) CheckMark()
     }
 }
 
-/** 分区面板的展开状态：默认最多 62% 屏高，往上拖展开到 92%，往下拖先收起再关闭 */
-class SheetDrag(private val close: () -> Unit) {
-    var expanded by mutableStateOf(false)
-    private var acc = 0f
-    fun drag(dy: Float) { acc += dy }
-    fun end() {
-        when {
-            acc < -40f -> expanded = true
-            acc > 60f -> if (expanded) expanded = false else close()
-        }
-        acc = 0f
-    }
-}
+/** 单选菜单里用着的那一项，行尾的勾 */
+@Composable internal fun CheckMark() = T("✓", Fs.BODY, c.p, 700, modifier = Modifier.padding(start = 12.dp))
 
-@Composable fun rememberSheetFrac(drag: SheetDrag?, plain: Float = .5f): State<Float> =
-    animateFloatAsState(when { drag == null -> plain; drag.expanded -> .92f; else -> .62f }, Motion.standard(), label = "sheetFrac")
+/** 分区面板平时的高度、往上拖展开后的高度，都是占整屏的比例 */
+internal const val SHEET_HALF = .62f
+internal const val SHEET_FULL = .92f
+
+@Composable internal fun rememberSheetFrac(frac: Float): State<Float> = animateFloatAsState(frac, Motion.standard(), label = "sheetFrac")
