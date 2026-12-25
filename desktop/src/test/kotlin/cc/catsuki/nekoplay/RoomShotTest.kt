@@ -15,7 +15,6 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.PaintMode
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import java.io.File
 import java.net.InetSocketAddress
@@ -34,7 +33,11 @@ class RoomShotTest {
     private fun cover(i: Int): ByteArray = Surface.makeRasterN32Premul(400, 400).run {
         val r = Random(i * 7919 + 3)
         val (a, b, c) = pals[i % pals.size].map { 0xFF000000.toInt() or it }
-        canvas.drawRect(Rect.makeWH(400f, 400f), Paint().apply { shader = Shader.makeLinearGradient(0f, 0f, 200f + r.nextInt(200), 400f, intArrayOf(a, a, b)) })
+        for (y in 0 until 400 step 2) {
+            val f = (y / 400f) * .7f
+            fun ch(sh: Int) = (((a shr sh) and 255) + (((b shr sh) and 255) - ((a shr sh) and 255)) * f).toInt()
+            canvas.drawRect(Rect.makeXYWH(0f, y.toFloat(), 400f, 2f), Paint().apply { color = (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0) })
+        }
         when (i % 5) {
             0 -> { canvas.drawCircle(120f + r.nextInt(160), 150f, 90f, Paint().apply { color = c }); for (k in 0..6) canvas.drawRect(Rect.makeXYWH(0f, 260f + k * 22, 400f, 8f), Paint().apply { color = a }) }
             1 -> for (k in 0..7) canvas.drawCircle(200f, 400f, 380f - k * 46, Paint().apply { color = if (k % 2 == 0) b else c; mode = PaintMode.STROKE; strokeWidth = 18f })
@@ -108,11 +111,12 @@ class RoomShotTest {
             Store.daily.value = daily; Store.recents.value = list.drop(9).take(20); Store.playlists.value = pls
             Engine.state.value = PlayState(list, 2, playing = true); Engine.position.value = 71_000L
         }
+        val lvs = System.getenv("SHOT_LV")?.toIntOrNull()?.let { listOf(it) } ?: listOf(0, 1, 2, 3)
         val pages = listOf("home", "home2", "library", "detail", "daily")
         val sizes = listOf(1280 to 800, 960 to 640, 1920 to 1080)
         val step = mutableIntStateOf(0)
         try {
-            for (dark in listOf(true, false)) for (pg in pages) for ((w, h) in sizes) for (lv in 0..3) {
+            for (dark in listOf(true, false)) for (pg in pages) for ((w, h) in sizes) for (lv in lvs) {
                 if (!dark && (pg != "detail" || w != 1280)) continue
                 if (w == 1920 && pg !in listOf("home", "detail")) continue
                 if (!level(lv) && lv > 0) continue
