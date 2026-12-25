@@ -290,8 +290,11 @@ object Boot {
                             }
                         }
                     }) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) { Tabs() }
-                        if (hasTrack) MiniBar()
+                        // 开着子页面时主页和它的迷你条被盖住了，收起播放页不能飞过来
+                        HeroLeavingScope({ nav.stack.isNotEmpty() }) {
+                            Box(Modifier.weight(1f).fillMaxWidth()) { Tabs() }
+                            if (hasTrack) MiniBar()
+                        }
                         BottomNav()
                     }
                     val showSubScrim by remember { derivedStateOf { sub.value > 0.001f } }
