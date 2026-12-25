@@ -157,9 +157,9 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
 /** 一条细进度线（迷你播放条底下），只有它自己跟着进度重画 */
 @Composable internal fun SpThinBar(durMs: Long, modifier: Modifier = Modifier) {
     val p = c
-    val pos by Now.position.collectAsState()
+    val line = rememberPlayLine(durMs)
     Box(modifier.fillMaxWidth().height(2.dp).drawBehind {
-        val f = if (durMs > 0) (pos.toFloat() / durMs).coerceIn(0f, 1f) else 0f
+        val f = if (durMs > 0) line.at(size.width) else 0f
         drawRect(p.l2); drawRect(p.k, size = Size(size.width * f, size.height))
     })
 }

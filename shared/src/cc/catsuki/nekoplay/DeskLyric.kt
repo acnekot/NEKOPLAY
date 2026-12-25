@@ -216,9 +216,10 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
     val t = st.current
     val offset = t?.let { LyricOffset.of(it.id) } ?: 0L
     val lines by rememberLyricLines(t?.id)
-    // now 仅在 derivedStateOf / drawWithContent 读取，扫光期间 0 重组
-    val now = rememberLyricNow(t?.id, st.playing, offset)
     val l = lines.orEmpty()
+    val sweep = remember { DeskSweep() }
+    // now 仅在 derivedStateOf / drawWithContent 读取，扫光期间 0 重组
+    val now = rememberLyricNow(t?.id, st.playing, offset, rest = remember(l, DeskLyric.karaoke) { { at -> sweep.rest(l, at, DeskLyric.karaoke) } })
     val i by remember(l) { derivedStateOf { if (l.isEmpty()) -1 else Lrc.indexAt(l, now.longValue).coerceAtLeast(0) } }
     val cur = l.getOrNull(i)
     val text = cur?.text?.ifEmpty { "♪" } ?: t?.let { "${it.title} - ${it.artist}" } ?: "NEKOPLAY"
@@ -326,7 +327,10 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                 Box(Modifier.then(if (compact) Modifier.onSizeChanged { if (tx == text) newH = it.height } else Modifier)
                     .padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
                     if (DeskLyric.stroke) BasicText(tx, style = main.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(mainStrokePx, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = mainMax, overflow = TextOverflow.Ellipsis)
-                    BasicText(tx, style = main.copy(color = Color.White), maxLines = mainMax, overflow = TextOverflow.Ellipsis, onTextLayout = { lay = it; if (tx == text) onMainLines(it.lineCount) })
+                    BasicText(tx, style = main.copy(color = Color.White), maxLines = mainMax, overflow = TextOverflow.Ellipsis, onTextLayout = {
+                        lay = it
+                        if (tx == text) { onMainLines(it.lineCount); sweep.laid(tx, it.inkWidth()) }
+                    })
                     BasicText(tx, style = main.copy(color = accent), maxLines = mainMax, overflow = TextOverflow.Ellipsis, modifier = Modifier.drawWithContent {
                         val f = when {
                             tx != text || !DeskLyric.karaoke -> 1f
@@ -340,8 +344,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                             }
                             else -> {
                                 val nt = now.longValue
-                                val next = l.getOrNull(i + 1)?.t ?: (cur.t + 5000)
-                                ((nt - cur.t).toFloat() / (next - cur.t).coerceAtLeast(300)).coerceIn(0f, 1f)
+                                ((nt - cur.t).toFloat() / DeskSweep.lineMs(l, i)).coerceIn(0f, 1f)
                             }
                         }
                         if (f <= 0f) return@drawWithContent
@@ -352,7 +355,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                         val lr = lay ?: return@drawWithContent
                         // 两行时按字数比例先染满第一行再染第二行；只裁正在走的那条边，首字的出血保留
                         val n = lr.lineCount
-                        val total = (0 until n).sumOf { (lr.getLineRight(it) - lr.getLineLeft(it)).toDouble() }.toFloat()
+                        val total = lr.inkWidth()
                         var rest = total * f
                         val bleed = inkInset.roundToPx().toFloat()
                         for (k in 0 until n) {
@@ -409,6 +412,9 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
 }
 internal const val DESK_ENTER_SCALE = .94f
 internal const val DESK_ENTER_RISE_DP = 10
+
+/** 几行字加起来有多宽 */
+private fun TextLayoutResult.inkWidth(): Float = (0 until lineCount).sumOf { (getLineRight(it) - getLineLeft(it)).toDouble() }.toFloat()
 
 /** 桌面歌词控制条上的文字按钮 */
 @Composable internal fun DeskLabelButton(label: String, on: Boolean = false, act: () -> Unit) {
