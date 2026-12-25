@@ -1,7 +1,16 @@
 name: 打包全部版本（安卓 / iOS / Windows / macOS / Linux）
+# 三种发版：
+# - 尝鲜版（Canary，先发后测）：每个 PR 合并进 main 就自动打一份，不等测试；放进固定的 Release「canary」，见 .github/scripts/canary.py。
+#   合并提交里写了 [skip ci] 的不会打
+# - 测试版（nightly）：每晚 23:00 由 nightly.yml 跑完全量测试再调用这里；也可以手动填标签打
+# - 正式版：推 v 开头的标签
 on:
   workflow_dispatch:
     inputs:
+      canary:
+        description: "发到尝鲜版（一般选 main，下面的发布和标签不用填，不含 iOS）"
+        type: boolean
+        default: false
       release:
         description: "打包后发布版本（Pre-release / 正式版）"
         type: boolean
@@ -30,61 +39,59 @@ on:
         description: "打包 iOS"
         type: boolean
         default: true
+  # nightly.yml 用
+  workflow_call:
+    inputs:
+      release: { type: boolean, default: false }
+      tag: { type: string, default: "" }
+      android: { type: boolean, default: true }
+      windows: { type: boolean, default: true }
+      macos: { type: boolean, default: true }
+      linux: { type: boolean, default: true }
+      ios: { type: boolean, default: false }
+      canary: { type: boolean, default: false }
   push:
     tags: ["v*"]
-    # main 有代码更新就自动打 nightly（只改文档、测试不打；nightly 不含 iOS）
+    # main 有代码更新就自动打尝鲜版（只改文档、测试的包和上一份一样，不打；不含 iOS）。改这里的 paths-ignore 时，canary.py 的 SAME_APP 要一起改
     branches: [main]
     paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "LICENSE", "desktop/src/test/**"]
 permissions:
   contents: write
-# 连续推送时只打最新的一次；正式版标签各自独立
-concurrency:
-  group: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 'nightly' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
+# 不设并发组：连着合几个 PR 时各打各的，后一个不取消前一个
 jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
       desktop_os: ${{ steps.calc.outputs.desktop_os }}
       has_desktop: ${{ steps.calc.outputs.has_desktop }}
-      nightly: ${{ steps.nightly.outputs.tag }}
+      canary: ${{ steps.calc.outputs.canary }}
       mac_late: ${{ steps.calc.outputs.mac_late }}
     steps:
-      # 推到 main 时自动定 nightly 版本号：v<Version.kt>-nightly.<北京时间日期>.<当天第几个>
-      - uses: actions/checkout@v5
-        if: github.event_name == 'push' && github.ref_type == 'branch'
-      - id: nightly
-        if: github.event_name == 'push' && github.ref_type == 'branch'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          base=$(sed -n 's/.*APP_VERSION = "\([^"]*\)".*/\1/p' shared/src/cc/catsuki/nekoplay/Version.kt)
-          day=$(TZ=Asia/Shanghai date +%Y%m%d)
-          prefix="v$base-nightly.$day."
-          n=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$prefix" --jq '[.[].ref | sub(".*\\."; "") | tonumber] | max // 0')
-          tag="$prefix$((n + 1))"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "nightly：$tag"
       - id: calc
         env:
-          EVENT_NAME: ${{ github.event_name }}
+          ALL: ${{ github.event_name == 'push' }}   # 推标签、推 main 没有勾选项，全打
           INC_WIN: ${{ inputs.windows }}
           INC_MAC: ${{ inputs.macos }}
           INC_LINUX: ${{ inputs.linux }}
+          CANARY: ${{ inputs.canary || (github.event_name == 'push' && github.ref_type == 'branch') }}
           # 这次要发布的标签；只打包不发布、或者没填标签（按正式版发）时是空的
-          PUB_TAG: ${{ steps.nightly.outputs.tag || (github.ref_type == 'tag' && github.ref_name) || (inputs.release && inputs.tag) || '' }}
+          PUB_TAG: ${{ (github.ref_type == 'tag' && github.ref_name) || (inputs.release && inputs.tag) || '' }}
         run: |
+          # 尝鲜版不建单独的标签；标签里写 -canary. 的会被老版本当成测试版，拦下来
+          if [[ "$PUB_TAG" == *-canary.* ]]; then echo "::error::尝鲜版请勾选「发到尝鲜版」，不要填标签"; exit 1; fi
+          echo "canary=$CANARY" >> "$GITHUB_OUTPUT"
           OS=()
-          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_WIN" = "true" ]; then OS+=('"windows-latest"'); fi
+          if [ "$ALL" = true ] || [ "$INC_WIN" = "true" ]; then OS+=('"windows-latest"'); fi
           # macOS 打两份：macos-latest 是 Apple 芯片（arm64），macos-15-intel 是 Intel（x64）
-          # Apple 芯片的机器常常排不到，等 15 分钟才放弃。发 nightly 不等它：其他包好了先发，发完由 mac-arm.yml 单独打、补进同一版。
+          # Apple 芯片的机器常常排不到，等 15 分钟才放弃。发尝鲜版和 nightly 不等它：其他包好了先发，发完单独打、补进同一版。
           # 正式版、只打包不发布时照旧一起打
           late=false
-          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_MAC" = "true" ]; then
+          if [ "$ALL" = true ] || [ "$INC_MAC" = "true" ]; then
             OS+=('"macos-15-intel"')
-            if [[ "$PUB_TAG" == *-nightly.* ]]; then late=true; else OS+=('"macos-latest"'); fi
+            if [ "$CANARY" = true ] || [[ "$PUB_TAG" == *-nightly.* ]]; then late=true; else OS+=('"macos-latest"'); fi
           fi
           echo "mac_late=$late" >> "$GITHUB_OUTPUT"
-          if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$INC_LINUX" = "true" ]; then OS+=('"ubuntu-latest"'); fi
+          if [ "$ALL" = true ] || [ "$INC_LINUX" = "true" ]; then OS+=('"ubuntu-latest"'); fi
           if [ ${#OS[@]} -eq 0 ]; then
             echo "desktop_os=[]" >> "$GITHUB_OUTPUT"
             echo "has_desktop=false" >> "$GITHUB_OUTPUT"
@@ -95,7 +102,7 @@ jobs:
           fi
 
   android:
-    if: github.event_name != 'workflow_dispatch' || inputs.android
+    if: github.event_name == 'push' || inputs.android
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -143,16 +150,15 @@ jobs:
     with:
       os: ${{ matrix.os }}
 
-  # iOS 打包慢（macOS 机器常要排队），推到 main 的自动 nightly 不打；推 v 标签的正式版和手动勾选时才打
+  # iOS 打包慢（macOS 机器常要排队），尝鲜版不打；推 v 标签的正式版和手动勾选时才打
   ios:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.ios)
+    if: github.ref_type == 'tag' || (inputs.ios && !inputs.canary)
     uses: ./.github/workflows/ios.yml
 
   # 推 v 开头的标签或手动勾选发布时：把所有已成功构建的平台产物放进同一个 GitHub Release（不因单个平台失败而整包跳过）
-  # 整次运行被取消（比如 main 又有新推送，nightly 改打新的）时不发布，免得发出缺平台的半成品
-  # 推到 main 的自动 nightly 也走这里（预发布）
+  # 整次运行被取消时不发布，免得发出缺平台的半成品
   release:
-    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.release || needs.plan.outputs.nightly != '') && (needs.android.result == 'success' || needs.desktop.result == 'success' || needs.ios.result == 'success') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.canary != 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.release) && (needs.android.result == 'success' || needs.desktop.result == 'success' || needs.ios.result == 'success') }}
     needs: [plan, android, ios, desktop]
     runs-on: ubuntu-latest
     outputs:
@@ -163,18 +169,13 @@ jobs:
         id: ver
         env:
           INPUT_TAG: ${{ inputs.tag }}
-          NIGHTLY: ${{ needs.plan.outputs.nightly }}
+          MAC_LATE: ${{ needs.plan.outputs.mac_late }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"
-          elif [[ -n "$NIGHTLY" ]]; then v="${NIGHTLY#v}"
           elif [[ -n "$INPUT_TAG" ]]; then v="${INPUT_TAG#v}"
           else v=$(sed -n 's/.*APP_VERSION = "\([^"]*\)".*/\1/p' shared/src/cc/catsuki/nekoplay/Version.kt); fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
-          # 正式版取对应版本的说明；nightly 取「未发布」一节，并附上这次构建的提交
-          if [[ "$v" == *-nightly.* ]]; then sec="未发布"; else sec="$v"; fi
-          awk -v v="$sec" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "见 CHANGELOG.md" > notes.md
-          if [[ "$v" == *-nightly.* ]]; then printf '\n测试版，构建自 %s。\n' "$(git log -1 --format='%h %s' "$GITHUB_SHA")" >> notes.md; fi
+          .github/scripts/release-notes.sh "$v" "$GITHUB_SHA" "$MAC_LATE" > notes.md
           cat notes.md
       - uses: actions/download-artifact@v4
         # 只收 NEKOPLAY-* 安装包；商店版 MSIX（store-msix）不进 GitHub Release，单独手动上传到 Partner Center
@@ -183,15 +184,7 @@ jobs:
         env:
           GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
-          MAC_LATE: ${{ needs.plan.outputs.mac_late }}
-        run: |
-          .github/scripts/sign-dist.sh dist
-          {
-            echo; echo "---"; echo
-            if [ "$MAC_LATE" = true ]; then echo "没看到 Apple 芯片 Mac 的包（arm64）时：它单独打包，排到机器后自动补进这一版。"; echo; fi
-            echo "**校验**：安装包均由 OpenPGP 钥匙 \`$(cat .github/scripts/signing-key.txt)\` 签名（公钥：https://nekoplay.catsuki.cc/nekoplay.asc）。"
-            echo "下载 \`SHA256SUMS\` 与 \`SHA256SUMS.asc\` 后执行 \`gpg --verify SHA256SUMS.asc SHA256SUMS\`，再用 \`sha256sum -c SHA256SUMS --ignore-missing\` 核对安装包。"
-          } >> notes.md
+        run: .github/scripts/sign-dist.sh dist
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}
@@ -214,3 +207,72 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}
         run: gh workflow run mac-arm.yml -R "$GITHUB_REPOSITORY" --ref "$TAG"
+
+  # ---------- 尝鲜版 ----------
+
+  # 打好就发，不等测试。某个平台没打出来就缺那个平台，应用会停在上一个有包的版本
+  canary:
+    needs: [plan, android, desktop]
+    if: ${{ !cancelled() && needs.plan.outputs.canary == 'true' && (needs.android.result == 'success' || needs.desktop.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      id: ${{ steps.upload.outputs.id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { path: dist, pattern: "NEKOPLAY-*", merge-multiple: true }
+      - name: 签名并发到尝鲜版
+        id: upload
+        env:
+          GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          id=$(python3 .github/scripts/canary.py reserve)
+          python3 .github/scripts/canary.py prefix dist "$id"
+          .github/scripts/sign-dist.sh dist
+          rm dist/canary-*.asc
+          python3 .github/scripts/canary.py upload dist "$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "::notice::尝鲜版 $id 已上传"
+      # 放在单独的工作流里排队跑：几份包同时传完时，清单要一个一个改
+      - name: 更新尝鲜版的清单和说明
+        run: gh workflow run canary-check.yml -R "$GITHUB_REPOSITORY" --ref main || python3 .github/scripts/canary.py sync
+
+  # Apple 芯片 Mac 的机器常排不到，排到了再补进同一版；没排到这一版就没有
+  canary-mac:
+    needs: [plan, canary]
+    if: ${{ !cancelled() && needs.canary.result == 'success' && needs.plan.outputs.mac_late == 'true' }}
+    uses: ./.github/workflows/desktop.yml
+    with:
+      os: macos-latest
+
+  canary-mac-add:
+    needs: [canary, canary-mac]
+    if: ${{ !cancelled() && needs.canary-mac.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: NEKOPLAY-macOS-ARM64, path: dist }
+      - name: 签名并补进这一版
+        env:
+          GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
+          ID: ${{ needs.canary.outputs.id }}
+        run: |
+          python3 .github/scripts/canary.py prefix dist "$ID"
+          python3 .github/scripts/canary.py sums old "$ID"
+          .github/scripts/sign-dist.sh dist old/SHA256SUMS
+          rm dist/canary-*.asc
+          python3 .github/scripts/canary.py upload dist "$ID"
+          gh workflow run canary-check.yml -R "$GITHUB_REPOSITORY" --ref main || python3 .github/scripts/canary.py sync

@@ -1,0 +1,12 @@
+name: 发版脚本的测试
+on:
+  pull_request:
+    paths: [".github/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 .github/scripts/test_canary.py
