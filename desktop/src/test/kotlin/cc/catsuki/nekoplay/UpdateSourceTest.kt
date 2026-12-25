@@ -49,7 +49,8 @@ class UpdateSourceTest {
         OkHttpClient(), UpdateSource.Local(version, OLD, 1_000L), { names -> names.firstOrNull { it.endsWith(".msi") } },
         mirrors, "$root/api/", "$root/web/", gapMs = 1L,
     )
-    private fun check(beta: Boolean, src: UpdateSource = source()) = runBlocking { src.check(beta) }
+    private fun check(beta: Boolean, src: UpdateSource = source()) = runBlocking { src.check(if (beta) UpdChannel.BETA else UpdChannel.STABLE) }
+    private fun canary(src: UpdateSource = source()) = runBlocking { src.check(UpdChannel.CANARY) }
 
     private fun release(tag: String, sha: String = NEW, msi: Boolean = true, at: String = "2026-12-24T09:54:04Z") = JSONObject()
         .put("tag_name", tag).put("prerelease", '-' in tag).put("published_at", at).put("target_commitish", sha)
@@ -228,6 +229,131 @@ class UpdateSourceTest {
         val i = check(true)
         assertEquals("v0.8.6-nightly.20261220.1", i.title); assertNotNull(i.asset)
         assertEquals(2, hits.size)
+    }
+
+    // ---------- 尝鲜版 ----------
+
+    private fun build(n: Int, time: Long, sha: String = NEW, check: String = "pass", version: String = "0.8.6", vararg files: String = arrayOf("x.msi", "a.deb")) = JSONObject()
+        .put("id", "20261226.$n").put("tag", "v$version-canary.20261226.$n").put("version", version).put("commit", sha).put("time", time)
+        .put("check", check).put("notes", "- 第 $n 版")
+        .put("files", JSONArray(files.map { JSONObject().put("name", "canary-20261226.${n}_$it").put("size", 9).put("sha256", SUM) }))
+    private fun list(vararg b: JSONObject) = JSONObject().put("format", 1).put("builds", JSONArray(b.toList()))
+
+    /** 打包流程建的那个 Release：不是预发布、不是最新正式版，里面塞满了各平台的安装包 */
+    private fun canaryRelease() = JSONObject().put("tag_name", "canary").put("prerelease", false).put("draft", false).put("target_commitish", "main")
+        .put("created_at", "2026-12-26T09:00:00Z").put("published_at", "2026-12-26T09:00:00Z").put("html_url", "https://github.com/acnekot/NEKOPLAY/releases/tag/canary")
+        .put("body", "说明\n<!-- canary.json ${list(build(1, 5_000L)).toString().replace("<", "\\u003c").replace(">", "\\u003e")} -->")
+        .put("assets", JSONArray().put(JSONObject().put("name", "canary-20261226.1_x.msi").put("size", 9).put("browser_download_url", "https://example.invalid/c.msi")))
+
+    @Test fun canaryReadsItsOwnList() {
+        serve { p, _ -> if (p == "/web/releases/download/canary/canary.json") ok(list(build(3, 7_000L, check = "running"), build(2, 6_000L), build(1, 900L))) else null }
+        val i = canary()
+        assertTrue(i.found); assertEquals("v0.8.6-canary.20261226.3", i.title); assertEquals(UpdCheck.RUNNING, i.check); assertEquals(NEW, i.commit)
+        assertEquals("$root/web/releases/download/canary/canary-20261226.3_x.msi", i.url); assertEquals(SUM, i.asset?.sha256); assertEquals(9L, i.asset?.size)
+        assertEquals("$root/web/releases/tag/canary", i.page)
+        assertEquals("- 第 3 版\n- 第 2 版", i.notes, "比本机新的几版都列上，更旧的不列")
+        assertEquals(1, hits.size)
+    }
+
+    @Test fun canaryKnowsWhatIsNewer() {
+        fun found(b: JSONObject, version: String = "0.8.6"): Boolean {
+            serve { p, _ -> if (p.endsWith("canary.json")) ok(list(b)) else null }
+            return canary(source(version = version)).found
+        }
+        assertTrue(found(build(1, 1_001L)))
+        assertFalse(found(build(1, 999L)), "提交比本机的旧")
+        assertFalse(found(build(1, 5_000L, sha = OLD)), "就是本机这一版")
+        assertTrue(found(build(1, 999L, version = "0.8.7")))
+        assertFalse(found(build(1, 5_000L), version = "0.8.7"), "版本号更低，安卓装不回去")
+    }
+
+    @Test fun canaryFallsBackToOlderBuildApiAndMirror() {
+        // 最新一版没有本平台的包
+        serve { p, _ -> if (p.endsWith("canary.json")) ok(list(build(2, 6_000L, files = arrayOf("a.deb")), build(1, 5_000L))) else null }
+        assertEquals("v0.8.6-canary.20261226.1", canary().title)
+        serve { p, _ -> if (p.endsWith("canary.json")) ok(list(build(2, 6_000L, files = arrayOf("a.deb")))) else null }
+        assertEquals(UpdateSource.MSG_NO_CANARY_HERE, assertFailsWith<SourceError> { canary() }.message)
+        // github.com 不通，或者清单正在替换：从接口读说明里的那份
+        for (bad in listOf(cut(), MockResponse().setResponseCode(404))) {
+            serve { p, _ -> if (p == "/api/releases/tags/canary") ok(canaryRelease()) else bad }
+            val i = canary()
+            assertEquals("v0.8.6-canary.20261226.1", i.title); assertEquals("$root/web/releases/download/canary/canary-20261226.1_x.msi", i.url)
+        }
+        serve { _, _ -> null }
+        assertEquals(UpdateSource.MSG_NO_CANARY, assertFailsWith<SourceError> { canary() }.message)
+        // 镜像只提示，不给下载地址
+        serve { p, _ -> if (p.startsWith("/mirror/")) ok(list(build(1, 5_000L))) else cut() }
+        val m = canary(source(listOf("$root/mirror/")))
+        assertTrue(m.found); assertNull(m.asset); assertNull(m.url); assertNull(m.check); assertEquals("$root/web/releases/tag/canary", m.page)
+        for (s in listOf(UpdateSource.MSG_NO_CANARY, UpdateSource.MSG_NO_CANARY_HERE) + UpdChannel.entries.map { it.label } + UpdCheck.entries.map { it.label }) {
+            assertTrue(I18nDict.en.containsKey(s) && I18nDict.ja.containsKey(s), s)
+        }
+    }
+
+    @Test fun canaryListIsNotTrusted() {
+        val evil = build(9, 9_000L, files = arrayOf("a.msi")).apply { getJSONArray("files").getJSONObject(0).put("name", "../../evil/x.msi") }
+        val noSum = build(8, 8_000L).apply { getJSONArray("files").getJSONObject(0).put("sha256", "x") }
+        serve { p, _ -> if (p.endsWith("canary.json")) ok(list(evil, noSum, build(7, 7_000L, sha = "main"), build(1, 5_000L))) else null }
+        assertEquals("v0.8.6-canary.20261226.1", canary().title)
+    }
+
+    /** 三个通道互不串：同一个仓库里三种包都有，各走各的，每条备用线路也一样 */
+    @Test fun channelsNeverMix() {
+        val all = JSONArray().put(canaryRelease()).put(release("v0.8.6-nightly.20261225.1")).put(release("v0.8.7"))
+        fun site(p: String): MockResponse? = when {
+            p.startsWith("/api/releases?") -> ok(all)
+            p == "/api/releases/latest" -> ok(release("v0.8.7"))
+            p == "/api/releases/tags/canary" -> ok(canaryRelease())
+            p == "/web/releases/latest" -> MockResponse().setResponseCode(302).setHeader("Location", "$root/web/releases/tag/v0.8.7")
+            p == "/web/releases.atom" -> ok(feed(entry("canary", NEW), entry("v0.8.6-nightly.20261225.1", NEW), entry("v0.8.7", null)))
+            p == "/web/releases/download/canary/canary.json" -> ok(list(build(1, 5_000L)))
+            p.endsWith("SHA256SUMS") -> ok("$SUM  a.msi")
+            else -> null
+        }
+        fun titles() = listOf(check(false).title, check(true).title, canary().title)
+        val want = listOf("v0.8.7", "v0.8.6-nightly.20261225.1", "v0.8.6-canary.20261226.1")
+        serve { p, _ -> site(p) }; assertEquals(want, titles(), "都通")
+        serve { p, _ -> if (p.startsWith("/api/")) MockResponse().setResponseCode(429) else site(p) }; assertEquals(want, titles(), "接口被限流")
+        serve { p, _ -> if (p.startsWith("/web/")) MockResponse().setResponseCode(403) else site(p) }; assertEquals(want, titles(), "github.com 被拦")
+    }
+
+    /** 已经装出去的老版本挑测试版的两种写法，都不能挑中尝鲜版，哪怕它排在最前、时间最新 */
+    @Test fun oldAppsNeverSeeCanary() {
+        val list = listOf(canaryRelease(), release("v0.8.6-nightly.20261225.1"), release("v0.8.6"))
+        // 0.6.8 到 0.8.0：列表里第一个预发布
+        assertEquals("v0.8.6-nightly.20261225.1", list.firstOrNull { it.optBoolean("prerelease") }?.optString("tag_name"))
+        // 0.8.1 起：发布时间最新的预发布，没有本平台的包时放宽
+        assertEquals("v0.8.6-nightly.20261225.1", Updater.newestPrerelease(list)?.optString("tag_name"))
+        assertNull(Updater.nightlyFor(listOf(canaryRelease())) { it.firstOrNull() })
+        // 发布订阅那条路：标签不像版本号的条目直接丢掉
+        assertEquals(emptyList(), UpdateSource.parseFeed(feed(entry("canary", NEW))))
+    }
+
+    /** 从尝鲜版切回测试版：nightly 发布得晚，但代码比本机旧，不能「更新」回去 */
+    @Test fun switchingBackToBetaNeverGoesBackwards() {
+        fun nightly(created: String) = release("v0.8.6-nightly.20261226.1", at = "2026-12-26T09:00:00Z").put("created_at", created)
+        serve { p, _ -> if (p.startsWith("/api/releases?")) ok(JSONArray().put(nightly("1970-01-01T00:10:00Z"))) else null }
+        assertFalse(check(true).found, "提交时间 600 秒，本机是 1000 秒")
+        serve { p, _ -> if (p.startsWith("/api/releases?")) ok(JSONArray().put(nightly("1970-01-01T00:20:00Z"))) else null }
+        assertTrue(check(true).found)
+        // 走发布订阅时看说明里写的提交时间
+        for ((at, want) in listOf("1970-01-01T00:10:00Z" to false, "1970-01-01T00:20:00Z" to true)) {
+            val e = entry("v0.8.6-nightly.20261226.1", NEW).replace(" 标题&lt;/p", " 标题（提交于 $at）。&lt;/p")
+            serve { p, _ -> if (p == "/web/releases.atom") ok(feed(e)) else if (p.endsWith("SHA256SUMS")) ok("$SUM  a.msi") else cut() }
+            assertEquals(want, check(true).found, at)
+        }
+    }
+
+    @Test fun channelIsRememberedAndOldAppsReadItAsBeta() {
+        TestEnv.init()
+        val prefs = Plat.prefs("update")
+        val keep = Updater.channel
+        try {
+            for (on in UpdChannel.entries) { Updater.use(on); Updater.load(); assertEquals(on, Updater.channel) }
+            assertTrue(prefs.getBoolean("nightly", false), "老版本只认这个开关")
+            prefs.edit().putBoolean("nightly", false).apply(); Updater.load()
+            assertEquals(UpdChannel.STABLE, Updater.channel, "在老版本里关掉了测试版")
+        } finally { Updater.use(keep) }
     }
 
     @Test fun mirrorPrefixesFollowRouteSetting() {
