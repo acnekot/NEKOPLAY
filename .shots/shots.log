@@ -1,0 +1,6 @@
+    SHOTFAIL? stack [Settings]
+    SHOTFAIL? twice [Settings]
+    SHOTFAIL? stack [Settings]
+    SHOTFAIL? twice [Settings]
+    SHOTFAIL? pc [Settings]
+BUILD SUCCESSFUL in 2m 40s
