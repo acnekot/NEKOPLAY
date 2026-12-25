@@ -14,7 +14,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** YT Music 歌词页的「翻译」按钮：胶囊不高过 44dp，图标和字在胶囊里上下居中 */
+/** YT Music 歌词页的「翻译」按钮：胶囊不高过 44dp，字在胶囊里上下居中 */
 @OptIn(ExperimentalTestApi::class)
 class YtmPillTest {
     @AfterTest fun tearDown() { I18n.set(I18n.AUTO) }

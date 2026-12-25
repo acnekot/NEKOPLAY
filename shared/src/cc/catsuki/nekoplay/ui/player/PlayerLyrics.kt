@@ -44,6 +44,7 @@ import kotlinx.coroutines.launch
 
 /** 取歌词并跟着后台插件处理（如翻译）的结果自动换新：先出原文，译文好了再刷上 */
 @Composable fun rememberLyricLines(id: String?): State<List<LyricLine>?> {
+    if (LocalStill.current != null) return remember { mutableStateOf(STILL_LYRIC) }
     LocalPlayerLyrics.current?.let { if (it.id == id) return it.lines }
     val st = remember(id) { mutableStateOf(id?.let { LyricCache.peek(it) }) }
     LaunchedEffect(id) {
@@ -65,6 +66,10 @@ val LocalLyricsActive = compositionLocalOf { true }
 @Composable fun Lyrics(t: Track, showTr: Boolean, active: Boolean = true, extraAbove: androidx.compose.ui.unit.Dp = 0.dp, onBlank: (() -> Unit)? = null) {
     // 打开封面只预取数据。切到歌词立即排版，返回时保留到动画结束，避免渐隐中途消失。
     if (!active && LocalPlayerLyrics.current?.showing?.value != true) return
+    if (LocalStill.current != null) {
+        LyricStill(LyricPref.style, LyricPref.size, LyricPref.align, LyricPref.gap, LyricPref.activeScale, Modifier.padding(top = extraAbove))
+        return
+    }
     CompositionLocalProvider(LocalLyricsActive provides active) { LyricsBody(t, showTr, active, extraAbove, onBlank) }
 }
 
@@ -265,6 +270,10 @@ val LocalLyricsActive = compositionLocalOf { true }
     }
 }
 
+/** 离当前句 [band] 行的歌词有多亮（逐字浮光另有一套，见 AmllLyrics.kt） */
+internal fun lyricAlpha(style: Int, band: Int): Float =
+    if (style == 1) when (band) { 0 -> 1f; 1 -> .42f; 2 -> .28f; else -> .18f } else when (band) { 0 -> 1f; 1 -> .5f; 2 -> .36f; else -> .26f }
+
 /** 独立可跳过行作用域：按 distBand 分桶，换句时远端行完全跳过重组，动画值仅在 graphicsLayer 读取 */
 @Composable internal fun LyricLineItem(
     line: LyricLine,
@@ -285,7 +294,7 @@ val LocalLyricsActive = compositionLocalOf { true }
 ) {
     val p = c
     val isCur = distBand == 0
-    val targetAlpha = if (browsing) (if (isCur) 1f else .7f) else if (LyricPref.style == 1) when (distBand) { 0 -> 1f; 1 -> .42f; 2 -> .28f; else -> .18f } else when (distBand) { 0 -> 1f; 1 -> .5f; 2 -> .36f; else -> .26f }
+    val targetAlpha = if (browsing) (if (isCur) 1f else .7f) else lyricAlpha(LyricPref.style, distBand)
     // 亮度和放大跟着这一行的滚动一起起步、一起停稳，不会字先亮、过一会儿才开始挪
     val a = animateFloatAsState(targetAlpha, lyricSpec(spring<Float>(1f, Anim.stiff(260f))), label = "la")
     val big = animateFloatAsState(if (isCur && !browsing) sMax else 1f, lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec(), label = "lz")

@@ -224,7 +224,7 @@ private val CTRL_MAX = 680.dp
     val lines by rememberLyricLines(t.id)
     val sung = remember(lines) { spSungLines(lines) }
     val index = rememberLyricIndex(sung, LyricOffset.of(t.id))
-    DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
+    if (LocalStill.current == null) DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
     BoxWithConstraints(Modifier.fillMaxSize().background(sp.base).drawBehind { drawRect(spGradient(p.page, sp.base)) }) {
         val halfW = maxWidth / 2
         val at = spLeft(halfW, maxHeight, UiPref.coverPct)
@@ -255,7 +255,7 @@ private val CTRL_MAX = 680.dp
                             tail = { QueueHeadTools(kit, st, playerSource(st)?.displayName() ?: tr("播放列表")) }) { SpQueueBody(st, ls, kit) }
                     }
                     WideView.LYRICS -> SpSidePanel(tr("歌词"), panel.background(spLyricBg(sp)), close = { nav.lyrics = false }, tail = {
-                        if (hasLyricTr(t.id)) LyricTrBtn(x.showTr, x.toggleTr)
+                        TopBtns(x, skip = "device") // 播放设备左边最下面一行已经有了
                     }) { Box(Modifier.weight(1f).fillMaxWidth()) { Lyrics(t, x.showTr) } }
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp).navigationBarsPadding(),
                         Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {

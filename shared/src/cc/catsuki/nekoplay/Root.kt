@@ -96,6 +96,10 @@ sealed interface Page {
     data object PluginMgr : Page
     data class PluginLogin(val pid: String, val slot: String? = null, val mode: String? = null) : Page
     data object BtnLayout : Page
+    /** 看图挑样式：kind 是 player（播放页）或 ctrl（播放控件） */
+    data class StylePick(val kind: String) : Page
+    /** 播放页样式的大图，左右滑着看；index 是先看哪一种 */
+    data class StyleZoom(val index: Int) : Page
     /** 个人封面：来源、模糊、渐变、大小和位置 */
     data object ProfileBg : Page
     data class LyricCard(val t: Track) : Page

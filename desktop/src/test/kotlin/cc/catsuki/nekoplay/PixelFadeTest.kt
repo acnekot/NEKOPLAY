@@ -1,11 +1,7 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Bitmap
-import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -57,15 +53,28 @@ class PixelFadeTest {
         for (y in 0 until c) for (x in 0 until c) { val d = p.dots[y * c + x]; if (d ushr 24 == 0 || x in 26..33) continue; assertEquals(x < 30, (d shr 16 and 255) > (d shr 8 and 255), "$x,$y") }
     }
 
-    /** 首页大图、曲库横幅、个人主页横幅各选各的，默认都是原来的样子，重启后还在 */
-    @Test fun eachPlaceHasItsOwnChoice() {
+    /** 首页大图单独选；曲库横幅（主页图、自定义图都算）和个人主页横幅是同一个选项，默认都是原来的样子，重启后还在 */
+    @Test fun bannersShareOneChoice() {
         HomeLayout.init(); UiPref.load()
-        assertEquals(listOf(0, 0, 0), listOf(HomeLayout.cont, UiPref.libProfileEdge, UiPref.userEdge)); assertTrue(!BannerLook.cover.pixel)
+        assertEquals(0 to 0, HomeLayout.cont to UiPref.bannerEdge); assertTrue(!BannerLook.cover.pixel)
         try {
-            UiPref.userEdge = 1; UiPref.save(); assertTrue(!BannerLook.cover.pixel, "个人主页的选项不带到曲库")
-            UiPref.userEdge = 0; UiPref.libProfileEdge = 1; UiPref.save()
-            UiPref.libProfileEdge = 0; UiPref.load(); assertTrue(BannerLook.cover.pixel); assertEquals(0, UiPref.userEdge + HomeLayout.cont)
-        } finally { UiPref.libProfileEdge = 0; UiPref.userEdge = 0; UiPref.save() }
+            UiPref.bannerEdge = 1; UiPref.save(); assertTrue(BannerLook.cover.pixel, "曲库横幅跟着变")
+            UiPref.bannerEdge = 0; UiPref.load(); assertEquals(1 to 0, UiPref.bannerEdge to HomeLayout.cont)
+        } finally { UiPref.bannerEdge = 0; UiPref.save() }
+    }
+
+    /** 以前曲库横幅另存一份：哪边选过像素就沿用像素，只搬一次，之后改回渐变不会又变回来 */
+    @Test fun oldCoverEdgeMovesOver() {
+        val k = Plat.prefs("ui")
+        try {
+            for ((user, cover, want) in listOf(Triple(1, 0, 1), Triple(0, 1, 1), Triple(0, 0, 0))) {
+                k.edit().putInt("userEdge", user).putInt("libProfileEdge", cover).apply()
+                UiPref.load(); assertEquals(want, UiPref.bannerEdge, "个人主页 $user、曲库 $cover")
+                assertTrue("libProfileEdge" !in k.all())
+            }
+            k.edit().putInt("userEdge", 0).putInt("libProfileEdge", 1).apply(); UiPref.load()
+            UiPref.bannerEdge = 0; UiPref.save(); UiPref.load(); assertEquals(0, UiPref.bannerEdge)
+        } finally { k.edit().remove("libProfileEdge").apply(); UiPref.bannerEdge = 0; UiPref.save() }
     }
 
     /** 两张画面差得明显的像素占多少（小标上的呼吸点一直在动，不能要求逐个相同） */
@@ -93,32 +102,25 @@ class PixelFadeTest {
     @Test fun phoneDialogStaysOffUpdatePage() = app(412, 892) { dialogStaysOffUpdatePage() }
     @Test fun wideDialogStaysOffUpdatePage() = app(1280, 800) { dialogStaysOffUpdatePage() }
 
-    private class UiThread : CoroutineDispatcher() {
-        private val tasks = ConcurrentLinkedQueue<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
-        fun drain() { while (true) (tasks.poll() ?: return).run() }
-    }
-
-    private class Ui(val scene: ImageComposeScene, val nav: Nav, val thread: UiThread) {
+    private class Ui(val scene: UiScene, val nav: Nav) {
         var now = 0L
         fun run(ms: Long, nap: Long = 0) {
             val end = now + ms
-            while (now < end) { thread.drain(); scene.render(now * 1_000_000).close(); now += STEP; if (nap > 0) Thread.sleep(nap) }
+            while (now < end) { scene.render(now).close(); now += STEP; if (nap > 0) Thread.sleep(nap) }
         }
-        fun pixels(): IntArray = scene.render(now * 1_000_000).use { img -> Bitmap.makeFromImage(img).use { b -> IntArray(b.width * b.height) { b.getColor(it % b.width, it / b.width) } } }
+        fun pixels(): IntArray = scene.render(now).use { img -> Bitmap.makeFromImage(img).use { b -> IntArray(b.width * b.height) { b.getColor(it % b.width, it / b.width) } } }
     }
 
     private fun app(w: Int, h: Int, dens: Float = 1f, body: Ui.() -> Unit) {
         val lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
-        val thread = UiThread()
-        val scene = ImageComposeScene((w * dens).toInt(), (h * dens).toInt(), Density(dens), thread) { NekoTheme { Root() } }
+        val scene = UiScene((w * dens).toInt(), (h * dens).toInt(), Density(dens)) { NekoTheme { Root() } }
         try {
-            thread.drain(); scene.render(0); thread.drain()
+            scene.render(0).close(); scene.drain()
             if (Onboard.showing) Onboard.finish()
             val nav = assertNotNull(Keys.nav)
             nav.stack.clear(); nav.tab = 0
-            Ui(scene, nav, thread).apply { now = STEP; run(800); body() }
+            Ui(scene, nav).apply { now = STEP; run(800); body() }
         } finally { scene.close(); I18n.set(lang) }
     }
 

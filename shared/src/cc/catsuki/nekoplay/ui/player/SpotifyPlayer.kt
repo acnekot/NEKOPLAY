@@ -136,14 +136,15 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
     val index = rememberLyricIndex(sung, LyricOffset.of(t.id))
     // 首帧先画第一屏，下一帧补齐屏幕下方的卡片。恢复滚动位置时直接排好。
     var cards by remember { mutableStateOf(SpPanel.startScroll > 0 || scroll.value > 0) }
-    LaunchedEffect(Unit) { if (!cards) withFrameNanos { cards = true } }
+    val still = LocalStill.current != null // 样式预览只有第一屏
+    LaunchedEffect(Unit) { if (!cards && !still) withFrameNanos { cards = true } }
     // 测试截图用：卡片内容异步加载完、能滚的距离变长后再滚到指定位置
     if (SpPanel.startScroll > 0) LaunchedEffect(scroll.maxValue) { scroll.scrollTo(SpPanel.startScroll) }
-    DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
+    if (!still) DisposableEffect(Unit) { onDispose { SpPanel.dismiss() } }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(sp.base)) {
         val d = LocalDensity.current
         // 应用顶栏收起后播放页顶到状态栏底下，自己让开状态栏（矮屏外层已经让过）
-        val statusT = if (Screen.short) 0 else WindowInsets.statusBars.getTop(d)
+        val statusT = if (Screen.short || still) 0 else WindowInsets.statusBars.getTop(d)
         val topDp = with(d) { statusT.toDp() }
         val navDp = with(d) { WindowInsets.navigationBars.getBottom(d).toDp() }
         val firstH = maxHeight
@@ -191,6 +192,7 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
             .then(if (nav.lyrics) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier)) {
             SpLyricsPage(t, st, showTr, topDp, navDp, toggleTr)
         }
+        if (still) return@BoxWithConstraints
         SpQueuePanel(st, topDp, navDp)
         AnimatedVisibility(SpPanel.share, Modifier.zIndex(4f).fillMaxSize(),
             enter = slideInVertically(Motion.standard()) { it }, exit = slideOutVertically(Motion.quick()) { it }) {

@@ -289,9 +289,8 @@ object UiPref {
     var libProfileZoom by mutableIntStateOf(100)   // 图片缩放（%，100 … 300）
     var libProfileX by mutableIntStateOf(0)   // 图片露出哪一块：-100 最左 … 100 最右（相对比例，换图也不露空边）
     var libProfileY by mutableIntStateOf(0)   // -100 最上 … 100 最下
-    var libProfileEdge by mutableIntStateOf(0)   // 曲库顶上横幅的下缘：0 渐变 / 1 像素（用像素点消失）
-    var userEdge by mutableIntStateOf(0)   // 个人主页（自己和别人的）横幅的下缘：0 渐变 / 1 像素
-    var updLook by mutableIntStateOf(0)   // 更新界面的样子：0 跟随频道 / 1 大热力图 / 2 新旧对照
+    var bannerEdge by mutableIntStateOf(0)   // 横幅的下缘，曲库顶上和个人主页（自己和别人的）一起管：0 渐变 / 1 像素（用像素点消失）
+    var updLook by mutableIntStateOf(0)   // 更新界面的样子：0 跟随频道 / 1 大热力图 / 2 新旧对照 / 3 金丝雀
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
     /** 歌曲行 VIP 小标放哪：0 歌名后、1 歌手前、2 行尾、3 不显示（所有歌曲列表统一生效） */
     var vipPos by mutableIntStateOf(VIP_AFTER_TITLE)
@@ -317,9 +316,11 @@ object UiPref {
         libProfileZoom = k.getInt("libProfileZoom", 100).coerceIn(100, 300)
         libProfileX = k.getInt("libProfileX", 0).coerceIn(-100, 100)
         libProfileY = k.getInt("libProfileY", 0).coerceIn(-100, 100)
-        libProfileEdge = k.getInt("libProfileEdge", 0).coerceIn(0, 1)
-        userEdge = k.getInt("userEdge", 0).coerceIn(0, 1)
-        updLook = k.getInt("updLook", 0).coerceIn(0, 2)
+        bannerEdge = k.getInt("userEdge", 0).coerceIn(0, 1)
+        // 曲库横幅以前另存一份 libProfileEdge，两份总是一起写、默认都是渐变，看不出渐变是不是自己选的：哪边选过像素就沿用像素，合成一份
+        val old = k.getInt("libProfileEdge", -1)
+        if (old >= 0) { bannerEdge = maxOf(bannerEdge, old.coerceAtMost(1)); k.edit().putInt("userEdge", bannerEdge).remove("libProfileEdge").apply() }
+        updLook = k.getInt("updLook", 0).coerceIn(0, 3)
         vipPos = k.getInt("vipPos", VIP_AFTER_TITLE).coerceIn(VIP_AFTER_TITLE, VIP_HIDDEN)
         trackNum = k.getBoolean("trackNum", false)
         CommentBg.load()
@@ -330,7 +331,7 @@ object UiPref {
             .putInt("libProfileBlur", libProfileBlur).putInt("libProfileFade", libProfileFade).putInt("libProfileH", libProfileH)
             .putInt("libProfileZoom", libProfileZoom).putInt("libProfileX", libProfileX).putInt("libProfileY", libProfileY)
             .putBoolean("lyricAutoHide", lyricAutoHide).putInt("room", room)
-            .putInt("libProfileEdge", libProfileEdge).putInt("userEdge", userEdge).putInt("updLook", updLook)
+            .putInt("userEdge", bannerEdge).putInt("updLook", updLook)
             .putInt("vipPos", vipPos).putBoolean("trackNum", trackNum)
             .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }
@@ -361,15 +362,17 @@ object LyricPref {
     /** 译文实际用的字号：没单独设时用各歌词样式原来的 [auto] */
     fun trSp(auto: Float): Float = if (trSize > 0) trSize.toFloat() else auto
 
+    /** 选一种样式时一起换掉的几项 */
+    class Preset(val align: Int, val gap: Int, val scrollMs: Int, val staggerMs: Int, val scale: Float, val idleMs: Int)
+    val PRESETS = listOf(
+        Preset(0, 26, 520, 35, 1.08f, 3000), Preset(0, 28, 580, 0, 1.06f, 1000),
+        Preset(1, 22, 460, 0, 1.08f, 2000), Preset(0, 30, 540, 50, 1.04f, 2600),
+    )
+
     private val k get() = Plat.prefs("ui")
     fun applyPreset(idx: Int) {
         style = idx.coerceIn(0, STYLES.lastIndex); customName = ""
-        when (style) {
-            1 -> { align = 0; gap = 28; scrollMs = 580; staggerMs = 0; activeScale = 1.06f; idleBackMs = 1000 }
-            2 -> { align = 1; gap = 22; scrollMs = 460; staggerMs = 0; activeScale = 1.08f; idleBackMs = 2000 }
-            3 -> { align = 0; gap = 30; scrollMs = 540; staggerMs = 50; activeScale = 1.04f; idleBackMs = 2600 }
-            else -> { align = 0; gap = 26; scrollMs = 520; staggerMs = 35; activeScale = 1.08f; idleBackMs = 3000 }
-        }
+        PRESETS[style].let { align = it.align; gap = it.gap; scrollMs = it.scrollMs; staggerMs = it.staggerMs; activeScale = it.scale; idleBackMs = it.idleMs }
         save()
     }
     fun changeAnchor(v: Int) { anchor = v.coerceIn(0, 3); save() }

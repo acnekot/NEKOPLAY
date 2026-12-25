@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -18,11 +17,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
-import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -65,19 +61,12 @@ class PlayerExitTest {
         Screen.wide = false
     }
 
-    /** 和真窗口一样，界面协程都回到画面这条线程上跑 */
-    private class UiThread : CoroutineDispatcher() {
-        private val tasks = ConcurrentLinkedQueue<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
-        fun drain() { while (true) (tasks.poll() ?: return).run() }
-    }
-
-    private class Ui(val scene: ImageComposeScene, val thread: UiThread) {
+    private class Ui(val scene: UiScene) {
         lateinit var nav: Nav
         var ms = 0L
-        fun advance(n: Int) = repeat(n) { thread.drain(); scene.render(ms * 1_000_000).close(); ms += 16 }
+        fun advance(n: Int) = repeat(n) { scene.render(ms).close(); ms += 16 }
         fun send(type: PointerEventType, x: Float, y: Float) {
-            scene.sendPointerEvent(type, Offset(x, y), timeMillis = ms, type = PointerType.Touch)
+            scene.send(type, Offset(x, y), ms, PointerType.Touch)
             advance(1)
         }
         fun tap(x: Float, y: Float) { send(PointerEventType.Press, x, y); send(PointerEventType.Release, x, y) }
@@ -88,8 +77,7 @@ class PlayerExitTest {
         }
         fun shot(name: String) {
             val dir = System.getenv("SHOT_DIR") ?: return
-            thread.drain()
-            scene.render(ms * 1_000_000).use { img -> File(dir).mkdirs(); img.encodeToData(EncodedImageFormat.PNG)!!.use { File(dir, "exit-$name.png").writeBytes(it.bytes) } }
+            scene.render(ms).use { img -> File(dir).mkdirs(); img.encodeToData(EncodedImageFormat.PNG)!!.use { File(dir, "exit-$name.png").writeBytes(it.bytes) } }
         }
     }
 
@@ -102,8 +90,7 @@ class PlayerExitTest {
         val nav = Nav().apply { player = true }
         val clicks = IntArray(1)
         val scroll = ScrollState(0)
-        val thread = UiThread()
-        val scene = ImageComposeScene(412, 860, Density(1f), thread) {
+        val scene = UiScene(412, 860, Density(1f)) {
             CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(Color.White)) {
                     PhonePlayerFrame(nav, appBar = false) {
@@ -118,7 +105,7 @@ class PlayerExitTest {
                 }
             }
         }
-        try { Ui(scene, thread).apply { this.nav = nav; advance(40); body(Rows(scroll, clicks)) } } finally { scene.close() }
+        try { Ui(scene).apply { this.nav = nav; advance(40); body(Rows(scroll, clicks)) } } finally { scene.close() }
     }
 
     private val modes = listOf(CoverTransition.ZOOM, CoverTransition.FADE, CoverTransition.PUSH, CoverTransition.CUT)
@@ -199,10 +186,9 @@ class PlayerExitTest {
         I18n.set(I18n.ZH_CN)
         SharedHero.resetForTest()
         HomeLayout.init()
-        val thread = UiThread()
-        val scene = ImageComposeScene(w, h, Density(1f), thread) { NekoTheme { Root() } }
+        val scene = UiScene(w, h, Density(1f)) { NekoTheme { Root() } }
         try {
-            Ui(scene, thread).apply {
+            Ui(scene).apply {
                 advance(1)
                 if (Onboard.showing) Onboard.finish()
                 nav = assertNotNull(Keys.nav)

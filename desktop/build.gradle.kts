@@ -1,4 +1,8 @@
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestListener
+import org.gradle.api.tasks.testing.TestResult
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.concurrent.ConcurrentHashMap
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -264,7 +268,8 @@ tasks.register("archCheck") {
 tasks.test {
     useJUnitPlatform()
     val home = layout.buildDirectory.dir("test-home").get().asFile
-    doFirst { home.deleteRecursively(); home.mkdirs() }
+    // 顺手建好 Music 目录：LocalMusicPage 渲染且本地列表为空时会扫 user.home/Music，避免分片后抛出未捕获异常
+    doFirst { home.deleteRecursively(); File(home, "Music").mkdirs() }
     systemProperty("user.home", home.absolutePath)
     systemProperty("nekoplay.repo", rootDir.parentFile.absolutePath)
     // 和正式运行一样关掉 Compose 自带的滚轮动画（SmoothWheel 接管）。它只在第一次滚动时读一次，得在启动参数里给
@@ -273,5 +278,65 @@ tasks.test {
     val pluginsDir = System.getenv("NEKOPLAY_PLUGINS_DIR").orEmpty()
     inputs.property("pluginsDir", pluginsDir)
     if (pluginsDir.isNotEmpty()) inputs.files(fileTree(pluginsDir) { include("*.js", "index.json") }).withPropertyName("plugins")
+    // CI 并行分片（-PtestShard=1/3）：按测试类名（去 $ 内部类后缀）哈希稳定分组，各平台结果一致
+    val shardSpec = providers.gradleProperty("testShard").orNull
+    inputs.property("testShard", shardSpec.orEmpty())
+    if (shardSpec != null) {
+        val parts = shardSpec.split('/')
+        val shardIndex = parts.getOrNull(0)?.toIntOrNull()
+        val shardTotal = parts.getOrNull(1)?.toIntOrNull()
+        if (parts.size != 2 || shardIndex == null || shardTotal == null || shardTotal < 1 || shardIndex !in 1..shardTotal) {
+            throw GradleException("Invalid -PtestShard='$shardSpec': expected '<index>/<total>' with 1 <= index <= total (e.g. 1/3)")
+        }
+        val target = shardIndex - 1
+        // 实测 Linux 第 3 片集中了 FmPageTest / WidePlayerTest / LyricFarBlurTest / PlayerExitTest 等重测试，
+        // 3 分片时把几条重测试均衡挪到较轻的片，压低最慢片耗时并保持跨平台确定性
+        val shardOverrides = if (shardTotal == 3) {
+            mapOf(
+                "WidePlayerTest" to 1,
+                "LyricFarBlurTest" to 1,
+                "MeterSpectrumTest" to 1,
+                "PlayerExitTest" to 0,
+            )
+        } else {
+            emptyMap()
+        }
+        exclude { details ->
+            if (details.isDirectory || !details.name.endsWith(".class")) return@exclude false
+            val cls = details.name.removeSuffix(".class").substringBefore('$')
+            val bucket = shardOverrides[cls] ?: Math.floorMod(cls.hashCode(), shardTotal)
+            bucket != target
+        }
+    }
+    val classDurations = ConcurrentHashMap<String, Long>()
+    addTestOutputListener { desc, ev ->
+        if (desc.className?.endsWith(".PluginRepoTest") == true) print(ev.message)
+    }
+    addTestListener(
+        object : TestListener {
+            override fun beforeSuite(suite: TestDescriptor) {}
+            override fun beforeTest(testDescriptor: TestDescriptor) {}
+            override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {}
+            override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+                val cls = suite.className
+                if (cls != null && suite.parent != null) {
+                    classDurations[cls.substringAfterLast('.')] = result.endTime - result.startTime
+                }
+                if (suite.parent == null) {
+                    val tag = shardSpec ?: "all"
+                    println(
+                        "testShard=$tag summary: ${classDurations.size} classes, " +
+                            "${result.testCount} tests (${result.successfulTestCount} passed, " +
+                            "${result.failedTestCount} failed, ${result.skippedTestCount} skipped)",
+                    )
+                    val top = classDurations.entries.sortedByDescending { it.value }.take(10)
+                    if (top.isNotEmpty()) {
+                        println("testShard=$tag slowest 10 classes:")
+                        top.forEach { (name, ms) -> println("  ${"%.2f".format(ms / 1000.0)}s  $name") }
+                    }
+                }
+            }
+        },
+    )
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

@@ -44,7 +44,8 @@ object PlayerLayout {
     val ytm get() = style == 3
     val spotify get() = style == 4
     /** 播放页用封面主色当背景（封面沉浸、YT Music、Spotify），主界面顶栏和电脑标题栏跟着染色 */
-    val tinted get() = style == 1 || style == 3 || style == 4
+    val tinted get() = tints(style)
+    fun tints(s: Int) = s == 1 || s == 3 || s == 4
     /** 旧版只存了 player_cover 开关，一起写上，降级回旧版本时仍是对的样式 */
     fun setStyle(v: Int) { styleIdx = v.coerceIn(0, STYLES.lastIndex); Plat.prefs("ui").edit().putInt("player_style", styleIdx).putBoolean("player_cover", style == 1).apply() }
     fun useCover(v: Boolean) = setStyle(if (v) 1 else 0)
@@ -80,6 +81,9 @@ object PlayerLayout {
         l[i] = l[j]; l[j] = k
         put(isPc, get(isPc) + (s to l))
     }
+    /** [old] 的位置换成 [new]，[new] 原来放在别处的话 [old] 就去那里，原来没显示的话 [old] 改成不显示 */
+    fun swap(isPc: Boolean, old: String, new: String) =
+        put(isPc, get(isPc).mapValues { (_, v) -> v.map { if (it == old) new else if (it == new) old else it } })
     /** 恢复默认；返回的函数用来放回原来的布局 */
     fun reset(isPc: Boolean): () -> Unit { val old = get(isPc); put(isPc, if (isPc) PC_DEF else PHONE_DEF); return { put(isPc, old) } }
 
@@ -127,7 +131,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                 }
             }
         }
-        "tr" -> if (hasLyricTr(t.id)) LyricTrBtn(x.showTr, x.toggleTr)
+        "tr" -> if (hasLyricTr(t.id)) TextBtn("译", x.showTr, x.toggleTr)
         "desk" -> { val toggle = rememberDeskToggle(nav); TextBtn("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
         "mode" -> Box(Modifier.size(44.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }, contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedContent(x.st.mode, transitionSpec = {
@@ -164,11 +168,14 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
 }
 
 @Composable private fun TextBtn(s: String, on: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).press(.9f, onClick = onClick), contentAlignment = Alignment.Center) { CharBox(s, on) }
+}
+
+/** 描边小方块里一个字，开着时反白 */
+@Composable internal fun CharBox(s: String, on: Boolean) {
     val p = c
-    Box(Modifier.size(44.dp).press(.9f, onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(24.dp).background(if (on) p.k else Color.Transparent).nbf(1.dp, p.k), contentAlignment = Alignment.Center) {
-            T(s, 12, if (on) p.tagFg else p.k, 700)
-        }
+    Box(Modifier.size(24.dp).background(if (on) p.k else Color.Transparent).nbf(1.dp, p.k), contentAlignment = Alignment.Center) {
+        T(s, 12, if (on) p.tagFg else p.k, 700)
     }
 }
 

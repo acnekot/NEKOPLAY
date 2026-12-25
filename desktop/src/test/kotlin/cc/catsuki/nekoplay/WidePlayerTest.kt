@@ -2,16 +2,13 @@ package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.skia.Bitmap
-import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -29,12 +26,11 @@ class WidePlayerTest {
     private val songs = listOf("雨天专属" to "猫月乐队", "晚风经过天台" to "林间", "Lament Rain" to "Ashrount").mapIndexed { i, (n, a) -> Track("wide$i", n, a, "雨后", 180_000, null) }
 
     @BeforeTest fun setUp() {
-        TestEnv.init(); Boot.initFast()
+        TestEnv.boot(PlayState(queue = songs, index = 0))
         keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN); SpPanel.dismiss(); YtmPanel.open = false
         val lines = listOf("街灯一盏一盏亮起来", "雨停在你走过的转角", "海风吹过旧码头").mapIndexed { i, s -> LyricLine(i * 5_000L, s, null) }
         LyricCache::class.java.getDeclaredMethod("put", String::class.java, List::class.java).apply { isAccessible = true }.invoke(LyricCache, songs[0].id, lines)
-        Engine.state.value = PlayState(queue = songs, index = 0)
     }
 
     @AfterTest fun tearDown() {
@@ -43,36 +39,28 @@ class WidePlayerTest {
         Store.likedIds.value = keepLiked; Downloads.active.value = emptyMap(); Downloads.downloadedIds.value = emptySet(); Sleep.cancel()
     }
 
-    /** 和真窗口一样，界面协程都回到同一条线程上跑 */
-    private class UiThread : CoroutineDispatcher() {
-        private val tasks = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
-        override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
-        fun drain() { while (true) (tasks.poll() ?: return).run() }
-    }
-
-    private class Ui(val scene: ImageComposeScene, val thread: UiThread) {
+    private class Ui(val scene: UiScene) {
         val nav get() = Keys.nav!!
         private var now = 0L
-        fun run(ms: Long) { val end = now + ms; while (now < end) { thread.drain(); scene.render(now * 1_000_000); now += 32 } }
+        fun run(ms: Long) { val end = now + ms; while (now < end) { scene.render(now).close(); now += 32 } }
         fun click(x: Int, y: Int) {
             val at = Offset(x.toFloat(), y.toFloat())
-            scene.sendPointerEvent(PointerEventType.Move, at, timeMillis = now); run(32)
-            scene.sendPointerEvent(PointerEventType.Press, at, timeMillis = now); run(64)
-            scene.sendPointerEvent(PointerEventType.Release, at, timeMillis = now); run(700)
+            scene.send(PointerEventType.Move, at, now); run(32)
+            scene.send(PointerEventType.Press, at, now); run(64)
+            scene.send(PointerEventType.Release, at, now); run(700)
         }
         /** 按一次 Esc */
         fun esc() = DesktopPlat.back().also { run(500) }
-        fun <T> pixels(body: (Bitmap) -> T): T = scene.render(now * 1_000_000).use { img -> Bitmap.makeFromImage(img).use(body) }
-        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "wide-$name.png").writeBytes(scene.render(now * 1_000_000).encodeToData()!!.bytes) } }
+        fun <T> pixels(body: (Bitmap) -> T): T = scene.render(now).use { img -> Bitmap.makeFromImage(img).use(body) }
+        fun shot(name: String) { System.getenv("SHOT_DIR")?.let { d -> java.io.File(d).mkdirs(); java.io.File(d, "wide-$name.png").writeBytes(scene.render(now).use { it.encodeToData()!!.bytes }) } }
     }
 
     /** 整个界面跑起来并打开播放页；顶上留 60dp 标题栏，和真窗口一样 */
     private fun player(style: Int, w: Int = 1280, h: Int = 740, body: Ui.() -> Unit) {
         Screen.wide = w >= 900; PlayerLayout.setStyle(style)
-        val thread = UiThread()
-        val scene = ImageComposeScene(w, h, Density(1f), thread) { NekoTheme { Root(chrome = { Spacer(Modifier.height(60.dp)) }) } }
+        val scene = UiScene(w, h, Density(1f)) { NekoTheme { Root(chrome = { Spacer(Modifier.height(60.dp)) }) } }
         try {
-            Ui(scene, thread).apply {
+            Ui(scene).apply {
                 run(64); if (Onboard.showing) Onboard.finish()
                 nav.stack.clear(); nav.tab = 0; nav.player = true
                 run(900); body()
@@ -134,6 +122,7 @@ class WidePlayerTest {
             I18n.set(lang)
             Store.likedIds.value = emptySet(); Downloads.active.value = emptyMap(); Downloads.downloadedIds.value = emptySet(); Sleep.cancel()
             player(3, 1000, 640) {
+                assertNull(nav.toast, "播放页上盖着提示条，没法比画面")
                 var last = pixels { it.readPixels()!! }
                 fun onlyOneChip(what: String, change: () -> Unit) {
                     change(); run(400)

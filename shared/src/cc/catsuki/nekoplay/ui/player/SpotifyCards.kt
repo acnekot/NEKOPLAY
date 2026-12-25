@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 
 // ======================= Spotify 样式播放页往下滚的卡片和全屏歌词（布局见 SpotifyPlayer.kt） =======================
 
-private const val SP_EXPAND = "s|M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6"
+internal const val SP_EXPAND = "s|M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6"
 
 private val CREDIT_RE = Regex("""^\s*(作词|作曲|编曲|制作人|监制|混音|母带|录音|和声|吉他|贝斯|鼓|键盘|弦乐|出品|词|曲)\s*[:：]\s*(.+?)\s*$""")
 
@@ -100,6 +100,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
 
 /** 歌手卡：大图、名字、关注按钮（登录了音源才显示）、简介；插件没给头像也没给简介时整张不显示。点了进歌手页 */
 @Composable internal fun SpArtistCard(t: Track) {
+    if (LocalStill.current != null) return // 要联网查歌手，样式预览里不画
     val nav = LocalNav.current
     val sp = LocalSp.current
     val p = c
@@ -157,7 +158,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
     }
 }
 
-/** 全屏歌词：封面色底，顶上收起 + 歌名歌手 + 译文开关（有译文才显示），中间大字歌词，底下进度条和播放键 */
+/** 全屏歌词：封面色底，顶上收起 + 歌名歌手 + 右上角按钮（默认是翻译，能换，见 TopBtns.kt），中间大字歌词，底下进度条和播放键 */
 @Composable internal fun SpLyricsPage(t: Track, st: PlayState, showTr: Boolean, top: Dp, bottom: Dp, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val sp = LocalSp.current
@@ -169,7 +170,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
             Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(t.title, 15, p.k, 700); T(t.artist, 13, p.s)
             }
-            if (hasLyricTr(t.id)) LyricTrBtn(showTr, toggleTr) else Spacer(Modifier.width(44.dp))
+            TopBtns(BtnCtx(t, st, showTr, toggleTr))
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
         // 歌词页自动隐藏控件：进度条和播放键往下收、淡出，歌词区跟着变高

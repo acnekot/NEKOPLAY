@@ -12,8 +12,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  arch-and-desktop:
+  style:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: 架构守门检查 + 代码风格
+        working-directory: desktop
+        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck --no-daemon
+
+  linux-desktop-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -21,22 +35,26 @@ jobs:
       # 官方插件在真实运行环境里跑一遍（PluginRepoTest），本体改动弄坏官方插件时这里会红
       - uses: actions/checkout@v5
         with: { repository: acnekot/NEKOPLAY_PLUGINS, path: _plugins }
-      - name: 架构守门检查 + 代码风格 + 桌面端编译与单测
+      - name: 桌面端编译与单测（Linux ${{ matrix.shard }}/3）
         working-directory: desktop
         env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins" }
-        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck compileKotlin test --no-daemon
+        run: chmod +x gradlew && ./gradlew compileKotlin test -PtestShard=${{ matrix.shard }}/3 --no-daemon
 
   # 桌面版主要在 Windows 上用；文件替换、计时这类问题只在 Windows 上出（#49），单测在 Windows 上也跑一遍
   windows-desktop-test:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - name: 桌面端单测（Windows）
+      - name: 桌面端单测（Windows ${{ matrix.shard }}/3）
         working-directory: desktop
         shell: bash
-        run: ./gradlew test --no-daemon
+        run: ./gradlew test -PtestShard=${{ matrix.shard }}/3 --no-daemon
 
   android-compile:
     runs-on: ubuntu-latest

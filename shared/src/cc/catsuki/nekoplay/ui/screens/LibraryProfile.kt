@@ -190,13 +190,13 @@ private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
 
 /**
  * 横幅的画法：模糊、渐变区域（占横幅高度的百分比）、缩放、位置，[pixel] 时下缘用像素点消失、不用渐变。不填就是原样：不模糊、不放大、居中、渐变。
- * 「我的主页」和别人的主页用原样；曲库顶上和设置页预览用 [cover]，也就是设置里为个人封面调的那一套。
+ * 下缘用哪种（渐变还是像素）曲库和个人主页共用一个设置；其余「我的主页」和别人的主页用原样，曲库顶上和设置页预览用 [cover]，也就是设置里为个人封面调的那一套。
  */
 internal data class BannerLook(
     val blur: Int = 0, val fade: Int = PROFILE_FADE_DEFAULT, val zoom: Int = 100, val x: Int = 0, val y: Int = 0, val pixel: Boolean = false,
 ) {
     companion object {
-        val cover get() = BannerLook(UiPref.libProfileBlur, UiPref.libProfileFade, UiPref.libProfileZoom, UiPref.libProfileX, UiPref.libProfileY, UiPref.libProfileEdge == 1)
+        val cover get() = BannerLook(UiPref.libProfileBlur, UiPref.libProfileFade, UiPref.libProfileZoom, UiPref.libProfileX, UiPref.libProfileY, UiPref.bannerEdge == 1)
     }
 }
 

@@ -32,12 +32,13 @@ private const val REVEAL_STEPS = 45
 @Composable internal fun printCard(): Color = c.k.copy(alpha = PRINT_CARD).compositeOver(c.page)
 
 /** 一个版本的格子颜色；认不出提交号时是一块灰格子，不编一张假的 */
-@Composable private fun printCells(commit: String?, paper: Color): Pair<IntArray, Boolean> {
+@Composable private fun printCells(commit: String?, paper: Color, shape: PrintShape = PrintShape.SQUARE): Pair<IntArray, Boolean> {
     val ink = c.k
-    return remember(commit, ink, paper) {
-        VersionPrint.cells(commit)?.let { it to true }
-            ?: (IntArray(VersionPrint.SIZE * VersionPrint.SIZE) { i ->
-                val th = PixelFade.threshold(i % VersionPrint.SIZE, i / VersionPrint.SIZE)
+    return remember(commit, ink, paper, shape) {
+        VersionPrint.cells(commit, shape)?.let { it to true }
+            ?: (IntArray(shape.size * shape.size) { i ->
+                if (!shape.filled(i)) return@IntArray 0
+                val th = PixelFade.threshold(i % shape.size, i / shape.size)
                 ink.copy(alpha = .05f + .12f * (th % .4f) / .4f).compositeOver(paper).toArgb()
             } to false)
     }
@@ -45,18 +46,19 @@ private const val REVEAL_STEPS = 45
 
 /**
  * 一个版本的指纹热力图（见 [VersionPrint]）：先是黑白抖动点，再逐阶变细、上色，只放一次。
+ * [shape] 是外形，默认方块；外形之外透明，露出底下的卡片。
  * 颜色固定，不跟着主题变，这样在哪都认得出是同一版；黑白阶段用主题的墨色和卡片底色。
  */
-@Composable fun VersionPrintView(commit: String?, size: Dp, modifier: Modifier = Modifier) {
+@Composable fun VersionPrintView(commit: String?, size: Dp, modifier: Modifier = Modifier, shape: PrintShape = PrintShape.SQUARE) {
     val pal = c
     val what = tr("版本指纹")
     val paper = printCard()
-    val (cells, known) = printCells(commit, paper)
+    val (cells, known) = printCells(commit, paper, shape)
     val t = remember(cells) { Animatable(if (known && !AnimStyle.off) 0f else 1f) }
     LaunchedEffect(t) { if (t.value < 1f) t.animateTo(1f, tween((REVEAL_MS / Anim.f).toInt(), easing = LinearEasing)) }
     val ink = pal.k.compositeOver(pal.page)
-    val done = remember(cells) { Plat.impl.fromPixels(cells, VersionPrint.SIZE, VersionPrint.SIZE) }
-    val reel = remember(cells, ink, paper) { PrintReel(cells, VersionPrint.tones(cells), ink.toArgb(), paper.toArgb()) }
+    val done = remember(cells) { Plat.impl.fromPixels(cells, shape.size, shape.size) }
+    val reel = remember(cells, ink, paper) { PrintReel(cells, VersionPrint.tones(cells), ink.toArgb(), paper.toArgb(), shape.size) }
     Box(modifier.size(size).semantics { contentDescription = what }.drawBehind { squares(if (t.value >= 1f) done else reel.at(t.value), this.size.height) })
 }
 
@@ -73,14 +75,15 @@ private const val REVEAL_STEPS = 45
 }
 
 /** 显现过程的画面：按档生成，同一档重画时不再算 */
-private class PrintReel(private val cells: IntArray, private val tones: FloatArray, private val ink: Int, private val paper: Int) {
+private class PrintReel(private val cells: IntArray, private val tones: FloatArray, private val ink: Int, private val paper: Int, private val size: Int) {
     private var step = -1
     private var img: ImageBitmap? = null
     fun at(t: Float): ImageBitmap {
         val s = (t * REVEAL_STEPS).toInt()
         img?.let { if (s == step) return it }
         step = s
-        return Plat.impl.fromPixels(VersionPrint.frame(cells, tones, ink, paper, s / REVEAL_STEPS.toFloat()), VersionPrint.DOTS, VersionPrint.DOTS).also { img = it }
+        val dots = size * VersionPrint.DOTS_PER_CELL
+        return Plat.impl.fromPixels(VersionPrint.frame(cells, tones, ink, paper, s / REVEAL_STEPS.toFloat(), size), dots, dots).also { img = it }
     }
 }
 
