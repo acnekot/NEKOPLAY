@@ -45,7 +45,7 @@ class VersionPrintTest {
         }
     }
 
-    /** 尝鲜版：同一套颜色排成金丝雀，鸟以外是空的，每版花纹不同，喙和眼睛每版一样 */
+    /** Canary：同一套颜色排成金丝雀，鸟以外是空的，每版花纹不同，喙和眼睛每版一样 */
     @Test fun canaryIsABirdInEveryVersion() {
         val bird = PrintShape.CANARY
         val all = shas.map { VersionPrint.cells(it, bird)!! }

@@ -94,7 +94,7 @@ NEKOPLAY 是一个**本地音乐播放器**：播放你自己设备上或自己�
 
 ## 下载
 
-正式版与测试版（Nightly Pre-release，每晚测试通过后发布）均在 [Releases](https://github.com/acnekot/NEKOPLAY/releases) 下载。想最早用上新改动，可以装[尝鲜版（Canary）](https://github.com/acnekot/NEKOPLAY/releases/tag/canary)：每次合并后马上打包，测试结果随后补上，可能有没发现的问题。
+Beta（带版本号的发布，应用默认的更新频道）与 Nightly（Pre-release，每晚测试通过后发布）均在 [Releases](https://github.com/acnekot/NEKOPLAY/releases) 下载。想最早用上新改动，可以装 [Canary](https://github.com/acnekot/NEKOPLAY/releases/tag/canary)：每次合并后马上打包，测试结果随后补上，可能有没发现的问题。
 
 
 

@@ -1,18 +1,18 @@
 name: 打包全部版本（安卓 / iOS / Windows / macOS / Linux）
 # 三种发版：
-# - 尝鲜版（Canary，先发后测）：每个 PR 合并进 main 就自动打一份，不等测试；放进固定的 Release「canary」，见 .github/scripts/canary.py。
+# - Canary（先发后测）：每个 PR 合并进 main 就自动打一份，不等测试；放进固定的 Release「canary」，见 .github/scripts/canary.py。
 #   合并提交里写了 [skip ci] 的不会打
-# - 测试版（nightly）：每晚 23:00 由 nightly.yml 跑完全量测试再调用这里；也可以手动填标签打
-# - 正式版：推 v 开头的标签
+# - Nightly：每晚 23:00 由 nightly.yml 跑完全量测试再调用这里；也可以手动填标签打
+# - Beta（带版本号的发布）：推 v 开头的标签
 on:
   workflow_dispatch:
     inputs:
       canary:
-        description: "发到尝鲜版（一般选 main，下面的发布和标签不用填，不含 iOS）"
+        description: "发到 Canary（一般选 main，下面的发布和标签不用填，不含 iOS）"
         type: boolean
         default: false
       release:
-        description: "打包后发布版本（Pre-release / 正式版）"
+        description: "打包后发布版本（Nightly / Beta）"
         type: boolean
         default: false
       tag:
@@ -52,7 +52,7 @@ on:
       canary: { type: boolean, default: false }
   push:
     tags: ["v*"]
-    # main 有代码更新就自动打尝鲜版（只改文档、测试的包和上一份一样，不打；不含 iOS）。改这里的 paths-ignore 时，canary.py 的 SAME_APP 要一起改
+    # main 有代码更新就自动打 Canary（只改文档、测试的包和上一份一样，不打；不含 iOS）。改这里的 paths-ignore 时，canary.py 的 SAME_APP 要一起改
     branches: [main]
     paths-ignore: ["docs/**", "**.md", ".github/ISSUE_TEMPLATE/**", "LICENSE", "desktop/src/test/**"]
 permissions:
@@ -74,17 +74,17 @@ jobs:
           INC_MAC: ${{ inputs.macos }}
           INC_LINUX: ${{ inputs.linux }}
           CANARY: ${{ inputs.canary || (github.event_name == 'push' && github.ref_type == 'branch') }}
-          # 这次要发布的标签；只打包不发布、或者没填标签（按正式版发）时是空的
+          # 这次要发布的标签；只打包不发布、或者没填标签（按带版本号的发布算）时是空的
           PUB_TAG: ${{ (github.ref_type == 'tag' && github.ref_name) || (inputs.release && inputs.tag) || '' }}
         run: |
-          # 尝鲜版不建单独的标签；标签里写 -canary. 的会被老版本当成测试版，拦下来
-          if [[ "$PUB_TAG" == *-canary.* ]]; then echo "::error::尝鲜版请勾选「发到尝鲜版」，不要填标签"; exit 1; fi
+          # Canary 不建单独的标签；标签里写 -canary. 的会被老版本当成 Nightly，拦下来
+          if [[ "$PUB_TAG" == *-canary.* ]]; then echo "::error::Canary 请勾选「发到 Canary」，不要填标签"; exit 1; fi
           echo "canary=$CANARY" >> "$GITHUB_OUTPUT"
           OS=()
           if [ "$ALL" = true ] || [ "$INC_WIN" = "true" ]; then OS+=('"windows-latest"'); fi
           # macOS 打两份：macos-latest 是 Apple 芯片（arm64），macos-15-intel 是 Intel（x64）
-          # Apple 芯片的机器常常排不到，等 15 分钟才放弃。发尝鲜版和 nightly 不等它：其他包好了先发，发完单独打、补进同一版。
-          # 正式版、只打包不发布时照旧一起打
+          # Apple 芯片的机器常常排不到，等 15 分钟才放弃。发 Canary 和 Nightly 不等它：其他包好了先发，发完单独打、补进同一版。
+          # 带版本号的发布、只打包不发布时照旧一起打
           late=false
           if [ "$ALL" = true ] || [ "$INC_MAC" = "true" ]; then
             OS+=('"macos-15-intel"')
@@ -150,7 +150,7 @@ jobs:
     with:
       os: ${{ matrix.os }}
 
-  # iOS 打包慢（macOS 机器常要排队），尝鲜版不打；推 v 标签的正式版和手动勾选时才打
+  # iOS 打包慢（macOS 机器常要排队），Canary 不打；推 v 标签的发布和手动勾选时才打
   ios:
     if: github.ref_type == 'tag' || (inputs.ios && !inputs.canary)
     uses: ./.github/workflows/ios.yml
@@ -208,7 +208,7 @@ jobs:
           TAG: ${{ needs.release.outputs.tag }}
         run: gh workflow run mac-arm.yml -R "$GITHUB_REPOSITORY" --ref "$TAG"
 
-  # ---------- 尝鲜版 ----------
+  # ---------- Canary ----------
 
   # 打好就发，不等测试。某个平台没打出来就缺那个平台，应用会停在上一个有包的版本
   canary:
@@ -226,7 +226,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { path: dist, pattern: "NEKOPLAY-*", merge-multiple: true }
-      - name: 签名并发到尝鲜版
+      - name: 签名并发到 Canary
         id: upload
         env:
           GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -238,9 +238,9 @@ jobs:
           rm dist/canary-*.asc
           python3 .github/scripts/canary.py upload dist "$id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
-          echo "::notice::尝鲜版 $id 已上传"
+          echo "::notice::Canary $id 已上传"
       # 放在单独的工作流里排队跑：几份包同时传完时，清单要一个一个改
-      - name: 更新尝鲜版的清单和说明
+      - name: 更新 Canary 的清单和说明
         run: gh workflow run canary-check.yml -R "$GITHUB_REPOSITORY" --ref main || python3 .github/scripts/canary.py sync
 
   # Apple 芯片 Mac 的机器常排不到，排到了再补进同一版；没排到这一版就没有

@@ -1,10 +1,10 @@
-name: 尝鲜版：写回测试结果
-# 尝鲜版先发后测。main 的完整检查跑完、或者刚传了新的尝鲜版时，重算 Release「canary」里的 canary.json 和说明，写上每一版测试通过没有。
+name: Canary：写回测试结果
+# Canary 先发后测。main 的完整检查跑完、或者刚传了新的 Canary 时，重算 Release「canary」里的 canary.json 和说明，写上每一版测试通过没有。
 # 手动运行也行，重复跑没有副作用
 on:
   workflow_run:
-    # 名字要和 check.yml 的 name 一字不差，test_canary.py 会核对
-    workflows: ["代码检查（架构分层 + 三端编译）"]
+    # 名字要和 check.yml 的 name 一致，test_canary.py 会核对。这里按通配规则匹配，加号要转义，不然永远对不上
+    workflows: ["代码检查（架构分层 \\+ 三端编译）"]
     types: [completed]
   workflow_dispatch:
 
