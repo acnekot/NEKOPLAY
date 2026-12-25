@@ -160,7 +160,7 @@ object SharedHero {
     /** 能当回飞终点的锚点：所在页面没在退场、没被别的页面盖住，而且看得见 */
     private fun landings(key: String): List<Pair<HeroAnchorEntry, Rect>> =
         anchors.values.filter { it.key == key && !it.isTarget && !it.leaving() }.mapNotNull { entry ->
-            entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && (entry.unclipped || it.right > 0f && it.bottom > 0f) }?.let { entry to it }
+            entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && (entry.unclipped || (it.right > 0f && it.bottom > 0f)) }?.let { entry to it }
         }
 
     /** 点击源条目或播放条打开目标前武装直飞；传 tag 可在同屏存在多个同 key 封面时精准定位被点击项 */

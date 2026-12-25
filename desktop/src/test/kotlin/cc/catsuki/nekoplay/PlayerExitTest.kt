@@ -134,8 +134,8 @@ class PlayerExitTest {
                 advance(2)
                 if (mode == CoverTransition.ZOOM && style == 1) shot("list-$style")
                 // 推拉时底下的页面还在往下滑，列表只在上半屏
-                val y = if (mode == CoverTransition.PUSH) 230f else 560f
-                drag(206f, y, y - 200f)
+                val y = if (mode == CoverTransition.PUSH) 180f else 560f
+                drag(206f, y, y - 170f)
                 advance(20)
                 if (nav.comments != null) bad += "$tag 弹出了评论区"
                 if (page.scroll.value < 100) bad += "$tag 列表没有滚动（${page.scroll.value}）"

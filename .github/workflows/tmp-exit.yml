@@ -2,6 +2,8 @@ name: 临时：收起播放页快检（开 PR 前删）
 on:
   push:
     branches: [claude/project-thread-k5hzrz]
+    paths-ignore: ['.shots/**']
+permissions: { contents: write }
 concurrency: { group: tmp-exit, cancel-in-progress: true }
 jobs:
   t:
@@ -11,7 +13,9 @@ jobs:
         include:
           - { name: before, args: "--tests *PlayerExitTest" }
           - { name: after, args: "--tests *PlayerExitTest" }
-          - { name: near, args: "--tests *Player* --tests *Hero* --tests *Cover* --tests *Fm* --tests *Mini* --tests *Ytm* --tests *Spotify* --tests *Wide* --tests *NavBack* --tests *Panel* --tests *LyricAutoHide*" }
+          - { name: near1, args: "--tests *PlayerCover* --tests *PlayerHero* --tests *PlayerSheet* --tests *PlayerVolume* --tests *Hero*" }
+          - { name: near2, args: "--tests *Fm* --tests *Mini* --tests *Ytm* --tests *Spotify*" }
+          - { name: near3, args: "--tests *Wide* --tests *NavBack* --tests *Panel* --tests *LyricAutoHide* --tests *Cover* --tests *PlayerMore* --tests *PlayTrio*" }
           - { name: lint, args: "" }
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -28,6 +32,10 @@ jobs:
           set -f; chmod +x gradlew
           if [ -z "$A" ]; then ./gradlew archCheck ktlintCheck --continue --no-daemon; else ./gradlew test $A --no-daemon; fi 2>&1 | tee /tmp/log | grep -E 'FAILED|Error|e: |BUILD|violat|  - |at cc.catsuki|\.kt:' | tail -100
           exit ${PIPESTATUS[0]}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "shots-${{ matrix.name }}", path: "${{ runner.temp }}/shots", if-no-files-found: ignore }
+      - if: always() && (matrix.name == 'before' || matrix.name == 'after')
+        env: { N: "${{ matrix.name }}" }
+        run: |
+          git reset -q --hard; mkdir -p .shots/$N; cp "$RUNNER_TEMP"/shots/*.png .shots/$N/ || exit 0
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -f .shots; git commit -qm "临时：截图" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && break; sleep 3; done
