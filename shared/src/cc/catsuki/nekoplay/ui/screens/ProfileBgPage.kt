@@ -34,6 +34,9 @@ import kotlin.math.roundToInt
 
 internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
 
+/** 横幅下缘怎么消失进底色，曲库和个人主页各选各的 */
+internal val BANNER_EDGES = listOf("渐变", "像素")
+
 /**
  * 设置 → 布局 → 个人封面：顶上是和曲库一样的实时预览（能直接拖动图片定位、双指或滚轮缩放），
  * 下面是来源、模糊、渐变区域、横幅高度、图片缩放、水平 / 垂直位置和重置。
@@ -84,6 +87,7 @@ internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
             }
         }
         if (on) {
+            item { SetLine("横幅边缘", null) { ChipRow(BANNER_EDGES.map { tr(it) }, UiPref.libProfileEdge) { UiPref.libProfileEdge = it; UiPref.save() } } }
             item { BgSlider("模糊", "${UiPref.libProfileBlur}", UiPref.libProfileBlur, 0..30) { UiPref.libProfileBlur = it } }
             item { BgSlider("渐变区域", "${UiPref.libProfileFade}%", UiPref.libProfileFade, 10..100) { UiPref.libProfileFade = it } }
             item { BgSlider("横幅高度", "${UiPref.libProfileH}", UiPref.libProfileH, 110..260) { UiPref.libProfileH = it } }
@@ -93,6 +97,7 @@ internal val PROFILE_BG_MODES = listOf("主页图", "自定义", "关闭")
             item {
                 Box(Modifier.padding(top = 14.dp)) {
                     OutlineBtn("重置", Btn.M) {
+                        UiPref.libProfileEdge = 0
                         UiPref.libProfileBlur = 0; UiPref.libProfileFade = PROFILE_FADE_DEFAULT; UiPref.libProfileH = PROFILE_H_DEFAULT
                         UiPref.libProfileZoom = 100; UiPref.libProfileX = 0; UiPref.libProfileY = 0; UiPref.save()
                     }

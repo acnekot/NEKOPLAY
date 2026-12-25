@@ -101,7 +101,9 @@ internal class UpdateSource(
         val time = Updater.epoch(o.optString("published_at").ifEmpty { o.optString("created_at") })
         val found = if (beta) newNightly(tag, time, o.optString("target_commitish")) else PluginSubs.newer(bare(tag), local.version)
         val asset = Updater.assetOf(o, pick)
-        return Updater.Info(found, "v" + bare(tag), o.optString("body").take(NOTES_MAX), asset?.url, o.optString("html_url"), asset)
+        // 手动建的发布这里可能是分支名，认不出就不带
+        val commit = o.optString("target_commitish").takeIf { VersionPrint.key(it) != null }
+        return Updater.Info(found, "v" + bare(tag), o.optString("body").take(NOTES_MAX), asset?.url, o.optString("html_url"), asset, commit)
     }
 
     /** 先只要最近一页（100 条有 4 MB 多，慢网下最容易断）；里面没有本平台的包时才往前翻 */
@@ -145,17 +147,17 @@ internal class UpdateSource(
         for (e in list) {
             // 版本号一样又认不出是哪个提交打的，没法判断新旧，不乱报
             if (e.sha == null && bare(e.tag).substringBefore('-') == local.version) break
-            if (!newNightly(e.tag, e.time, e.sha.orEmpty())) return webInfo(false, e.tag, e.notes, null)
-            val sums = sums(e.tag) ?: return webInfo(true, e.tag, e.notes, null)
+            if (!newNightly(e.tag, e.time, e.sha.orEmpty())) return webInfo(false, e.tag, e.notes, null, e.sha)
+            val sums = sums(e.tag) ?: return webInfo(true, e.tag, e.notes, null, e.sha)
             // 这一版没有本平台的包（nightly 不打 iOS、某个平台打包失败）：看前一版
             val asset = assetIn(e.tag, sums) ?: continue
-            return webInfo(true, e.tag, e.notes, asset)
+            return webInfo(true, e.tag, e.notes, asset, e.sha)
         }
         throw Miss(MSG_NET, ErrCode.NETWORK, false)
     }
 
-    private fun webInfo(found: Boolean, tag: String, notes: String, asset: Updater.Asset?) =
-        Updater.Info(found, "v" + bare(tag), notes, asset?.url, web + "releases/tag/$tag", asset)
+    private fun webInfo(found: Boolean, tag: String, notes: String, asset: Updater.Asset?, commit: String? = null) =
+        Updater.Info(found, "v" + bare(tag), notes, asset?.url, web + "releases/tag/$tag", asset, commit)
 
     /** 这一版的 SHA256SUMS（文件名 → 校验值）。没有这个文件返回空表；拿不到返回 null，这时不在应用里装，去网页下 */
     private suspend fun sums(tag: String): Map<String, String>? = try {

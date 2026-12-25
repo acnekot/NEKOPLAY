@@ -73,6 +73,9 @@ internal var updAutoCheckOnOpen = true
 /** 设置首页「软件更新」一行右边的值 */
 internal fun updRowValue(): String? = Updater.latest?.takeIf { it.found }?.let { tr("有新版本") + " " + it.title }
 
+/** 正看着软件更新页（播放页没盖在上面）：新版本已经写在页里，不再另外弹窗 */
+internal val Nav.onUpdatePage: Boolean get() = !player && stack.lastOrNull() == Page.SetSub("update")
+
 internal fun LazyListScope.settingsUpdateSection(nav: Nav, scope: CoroutineScope) {
     if (Edition.store) {
         item { UpdateHero(nav, scope) }
@@ -83,6 +86,7 @@ internal fun LazyListScope.settingsUpdateSection(nav: Nav, scope: CoroutineScope
     item { ChannelPicker(scope) }
     item { Group("OPTIONS") }
     item { SwitchRow("启动时检查更新", null, Updater.autoOn) { Updater.setAuto(it) } }
+    item { SetLine("更新界面样式", null) { ChipRow(UPD_LOOKS.map { tr(it) }, UiPref.updLook) { UiPref.updLook = it; UiPref.save() } } }
     if (UpdateDownload.supported) item {
         SetLine("下载线路", null) {
             val keys = listOf(UpdateMirror.AUTO, UpdateMirror.DIRECT) + UpdateMirror.all.map { it.host }
@@ -104,16 +108,13 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
     val phase = if (Edition.store) UpdPhase.LATEST else updPhase(Updater.checking, Updater.error, info, dl)
     LaunchedEffect(Unit) { if (updAutoCheckOnOpen && Edition.selfUpdate && Updater.latest == null && Updater.error == null) runCheck(scope) }
     val open: (String) -> Unit = { u -> runCatching { uri.openUri(u) }.onFailure { nav.toast = "打不开浏览器" } }
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = .06f)).animateContentSize(Motion.standard()).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PhaseBadge(phase)
-            Spacer(Modifier.weight(1f))
-            if (Edition.selfUpdate) T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
-        }
-        Spacer(Modifier.height(16.dp))
-        T(tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase)), 22, p.k, 800, lines = 2)
-        Spacer(Modifier.height(6.dp))
-        VersionLine(phase, info)
+    val next = info?.takeIf { it.found && phase >= UpdPhase.FOUND && phase != UpdPhase.CHECK_FAILED }
+    val look = updLook(next)
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp).background(p.k.copy(alpha = PRINT_CARD)).animateContentSize(Motion.standard())) {
+    if (look == UpdLook.ART) UpdateArt(if (next != null) next.commit else BuildMeta.COMMIT, printCard(), UPD_ART)
+    Column(Modifier.fillMaxWidth().padding(18.dp)) {
+        val title = tr(if (Edition.store) "由 Microsoft Store 更新" else phaseTitle(phase))
+        if (look == UpdLook.ART) ArtHead(phase, title, next) else PairHead(phase, title, next)
         when (phase) {
             UpdPhase.IDLE -> {
                 MetaLine(tr("上次检查") + " · " + updAgo(Updater.lastAt, System.currentTimeMillis()))
@@ -148,6 +149,7 @@ private fun runCheck(scope: CoroutineScope) { if (!Updater.checking) scope.launc
             }
         }
     }
+    }
 }
 
 private fun phaseTitle(ph: UpdPhase) = when (ph) {
@@ -178,7 +180,8 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
     val failed = ph == UpdPhase.CHECK_FAILED || ph == UpdPhase.DL_FAILED
     val bg by animateColorAsState(if (failed) p.bad else if (strong) p.p else p.k.copy(alpha = .1f), Motion.standard(), label = "updBadge")
     val fg = if (strong) Color.White else p.k
-    Row(Modifier.background(bg).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 下面可能是头图，先垫一层底色
+    Row(Modifier.background(p.page).background(bg).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         val live = ph == UpdPhase.CHECKING || ph == UpdPhase.FOUND || ph == UpdPhase.DOWNLOADING || ph == UpdPhase.VERIFYING
         val pulse = if (live && !AnimStyle.off) {
             rememberInfiniteTransition(label = "updDot").animateFloat(.35f, 1f, infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a")
@@ -187,15 +190,6 @@ private fun phaseTitle(ph: UpdPhase) = when (ph) {
         Spacer(Modifier.width(6.dp))
         T(label, 11, fg, 800, mono = true, ls = .06f)
     }
-}
-
-/** 版本行：有新版时「本机 → 新版」，否则只写本机版本 */
-@Composable private fun VersionLine(ph: UpdPhase, info: Updater.Info?) {
-    val p = c
-    val jump = info != null && info.found && ph != UpdPhase.CHECKING && ph != UpdPhase.CHECK_FAILED && ph != UpdPhase.LATEST && ph != UpdPhase.IDLE
-    if (jump) Row(verticalAlignment = Alignment.CenterVertically) {
-        T("v$APP_VERSION", 13, p.s, 600, mono = true); T("  →  ", 13, p.s, 700, mono = true); T(info.title, 14, p.p, 800, mono = true, lines = 1)
-    } else T(tr("当前版本") + "  v" + Updater.current, 13, p.s, 600, mono = true, lines = 2)
 }
 
 @Composable private fun MetaLine(text: String) = T(text, 12, c.s, lines = 2, modifier = Modifier.padding(top = 10.dp))

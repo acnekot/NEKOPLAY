@@ -330,7 +330,10 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var last by remember { mutableStateOf<Updater.Info?>(null) }
     Updater.dialog?.let { last = it }
-    val show = Updater.dialog != null
+    // 在更新页里不弹；已经弹着时进更新页就收起。直接清掉，离开更新页也不会再补弹
+    val here = nav.onUpdatePage
+    LaunchedEffect(here, Updater.dialog) { if (here) Updater.dialog = null }
+    val show = Updater.dialog != null && !here
     val step = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(show) {
         if (show) {
@@ -347,20 +350,23 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
         exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = .94f) + slideOutVertically(Motion.quick()) { it / 12 }) {
         val info = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
+            Box(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
+                val art = updLook(info) == UpdLook.ART
+                if (art) UpdateArt(info.commit, p.sheet, 190.dp, side = false)
                 Column(Modifier.padding(20.dp)) {
-                    Row(Modifier.fillMaxWidth().graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         PhaseBadge(UpdPhase.FOUND)
+                        if (art) { Spacer(Modifier.width(8.dp)); ChannelBadge() }
                         Spacer(Modifier.weight(1f))
-                        T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
-                        IconHit(NIcons.close, color = p.s) { Updater.dialog = null }
+                        if (!art) T(if (Updater.nightly) "BETA" else "STABLE", 11, p.s, 700, mono = true, ls = .12f)
+                        Box(Modifier.background(p.sheet)) { IconHit(NIcons.close, color = if (art) p.k else p.s) { Updater.dialog = null } }
                     }
-                    T(tr("发现新版本"), 22, p.k, 800, modifier = Modifier.padding(top = 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f })
-                    Row(Modifier.padding(top = 6.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }, verticalAlignment = Alignment.CenterVertically) {
-                        T("v$APP_VERSION", 13, p.s, 600, mono = true); T("  →  ", 13, p.s, 700, mono = true); T(info.title, 14, p.p, 800, mono = true)
+                    Column(Modifier.padding(top = if (art) 92.dp else 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }) {
+                        T(tr("发现新版本"), 24, p.k, 800)
+                        if (art) VersionLines(info, Modifier.padding(top = 6.dp)) else Box(Modifier.padding(top = 14.dp)) { VersionPair(info, side = false) }
                     }
                     Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
-                        UpdateNotes(info.notes, 210)
+                        UpdateNotes(info.notes, 170)
                     }
                     Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3; translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         UpdateActions(info) { target -> Updater.dialog = null; runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" } }
