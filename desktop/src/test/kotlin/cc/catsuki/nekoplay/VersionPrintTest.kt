@@ -45,5 +45,26 @@ class VersionPrintTest {
         }
     }
 
+    /** 尝鲜版：同一套颜色排成金丝雀，鸟以外是空的，每版花纹不同，喙和眼睛每版一样 */
+    @Test fun canaryIsABirdInEveryVersion() {
+        val bird = PrintShape.CANARY
+        val all = shas.map { VersionPrint.cells(it, bird)!! }
+        for (c in all) {
+            assertEquals(bird.size * bird.size, c.size)
+            for (i in c.indices) assertEquals(bird.filled(i), c[i] != 0, "第 $i 格")
+        }
+        val fixed = (0 until bird.size * bird.size).filter { bird.at(it) in "KEL" }
+        for (i in fixed) assertEquals(1, all.map { it[i] }.toSet().size)
+        assertEquals(shas.size, all.map { it.toList() }.toSet().size)
+        for (i in all.indices) for (j in 0 until i) assertTrue(all[i].indices.count { all[i][it] != all[j][it] } > 60, "$i 和 $j 太像")
+        assertNull(VersionPrint.cells("main", bird))
+        // 显现动画：空格子一直透明，最后落在真实颜色上
+        val c = all[0]; val n = bird.size * VersionPrint.DOTS_PER_CELL
+        for (t in listOf(0f, .3f, 1f)) {
+            val f = VersionPrint.frame(c, VersionPrint.tones(c), 0xFF0E1117.toInt(), 0xFFC7D8DD.toInt(), t, bird.size)
+            for (i in f.indices) { val cell = i / n / 4 * bird.size + i % n / 4; if (c[cell] == 0) assertEquals(0, f[i]) else if (t == 1f) assertEquals(c[cell], f[i]) }
+        }
+    }
+
     private companion object { const val GOLDEN = "005351 005351 005351 6bae78 6bae78 6bae78 6bae78 00acbe 00acbe 6bae78 ff6d6c 00acbe" }
 }
