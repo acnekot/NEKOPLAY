@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /**
  * 逐字歌词用的单调播放时钟。
@@ -52,22 +53,36 @@ class LyricClock(private val snapMs: Long = 600, private val maxExtrapolateMs: L
 /**
  * 歌词时间（已加偏移）：播放中每帧用 [LyricClock] 平滑推进，暂停时跟随拖动；换歌、播放 / 暂停、改偏移时重新校准。
  * 只在 derivedStateOf / 绘制阶段读它，扫色期间不会逐帧重组。[smooth] 为 false 时直接用引擎采样（不需要逐帧走的界面）。
+ * [rest] 说画面还有多久才会变，见 [runLyricClock]；用到的歌词变了要换一个新的 lambda。
  */
-@Composable fun rememberLyricNow(trackId: String?, playing: Boolean, offset: Long, smooth: Boolean = true): LongState {
+@Composable fun rememberLyricNow(trackId: String?, playing: Boolean, offset: Long, smooth: Boolean = true, rest: ((Long) -> Long)? = null): LongState {
     if (smooth) DisposableEffect(Unit) { Engine.fastPos++; onDispose { Engine.fastPos-- } }
     val now = remember(trackId) { mutableLongStateOf(Now.position.value + offset) }
-    LaunchedEffect(trackId, playing, offset, smooth) {
+    LaunchedEffect(trackId, playing, offset, smooth, rest) {
         now.longValue = Now.position.value + offset
-        if (!playing || !smooth) Now.position.collect { raw -> now.longValue = raw + offset } else runLyricClock(now, offset)
+        if (!playing || !smooth) Now.position.collect { raw -> now.longValue = raw + offset } else runLyricClock(now, offset, rest = rest)
     }
     return now
 }
 
-/** 播放中每帧把 [now] 推进到平滑后的歌词时间；协程被取消（换行、暂停、改偏移）时结束 */
-suspend fun runLyricClock(now: MutableLongState, offset: Long, lowMem: Boolean = false): Nothing {
-    val clock = LyricClock()
+/** 睡到画面快要变之前这么久就醒，留给播放进度的误差 */
+private const val WAKE_AHEAD_MS = 100L
+
+/**
+ * 播放中每帧把 [now] 推进到平滑后的歌词时间；协程被取消（换行、暂停、改偏移）时结束。
+ * [rest] 按歌词时间算出画面还有多久（毫秒）才会变，0 是正在扫光。等一帧就会让整个窗口重画，
+ * 所以不用变的时候不等帧：短的直接睡，长的盯着播放进度，快到了、或者往回拖了再接着走
+ */
+suspend fun runLyricClock(now: MutableLongState, offset: Long, lowMem: Boolean = false, rest: ((Long) -> Long)? = null): Nothing {
+    var clock = LyricClock()
     while (true) {
         withFrameMillis { f -> now.longValue = clock.tick(f, Now.position.value + offset) }
         if (lowMem) delay(32)
+        val at = now.longValue
+        val r = rest?.invoke(at) ?: 0L
+        if (r > WAKE_AHEAD_MS * 2) {
+            Now.position.first { val p = it + offset; p - at >= r - WAKE_AHEAD_MS || p < at - 600 }
+            clock = LyricClock()
+        } else if (r > 32) delay(r - 16)
     }
 }

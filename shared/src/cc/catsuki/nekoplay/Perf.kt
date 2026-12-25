@@ -41,6 +41,8 @@ object Perf {
     /** 当前是否需要采样（安卓据此挂 / 摘 FrameMetrics 监听） */
     val active = combine(overlay, watchers) { o, w -> o || w > 0 }
     private var frames = 0; private var totalNs = 0L; private var gpuNs = 0L; private var jank = 0
+    /** 平台自己在报帧（桌面版）：界面里不用再逐帧数，一数就会逼着整个窗口每帧重画，读数全是自己带出来的 */
+    @kotlin.concurrent.Volatile var fed = false
     /** 有没有平台给过帧数据 / GPU 耗时：从来没给过就当这台设备读不到 */
     private var framed = false; private var gpuTimed = false
     private var lastTicks = -1L; private var lastAt = 0L; private var peak = 0f
@@ -145,7 +147,7 @@ object Perf {
             else s.pss?.let { "内存 ${it}MB" }
         return rows(
             listOf(s.cpu?.let { "CPU %.1f%%（峰值 %.0f%%）".format(it, s.cpuPeak ?: it) }, s.fps?.let { "$it 帧/秒" + (s.drawnFps?.let { d -> "（交出 $d 帧，GPU 来不及画）" } ?: "") }),
-            listOf(s.frameMs?.let { "每帧间隔 %.1fms".format(it) }, s.gpuMs?.let { "GPU %.1fms".format(it) }, s.jank?.let { "掉帧 $it/秒" }),
+            listOf(s.frameMs?.let { (if (desktop) "每帧耗时 %.1fms" else "每帧间隔 %.1fms").format(it) }, s.gpuMs?.let { "GPU %.1fms".format(it) }, s.jank?.let { "掉帧 $it/秒" }),
             listOf(mem, s.coldStartMs?.let { "启动 ${it}ms" }, s.gpu?.let { "GPU $it" }),
         )
     }

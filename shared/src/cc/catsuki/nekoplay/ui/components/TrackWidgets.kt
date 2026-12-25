@@ -166,7 +166,7 @@ import kotlinx.coroutines.launch
 const val SCRUB_TRAIL_MS = 150
 
 /**
- * 进度条：热区 16，线 4（拖动时 6），拖动时出现方形滑块；全程纯绘制层驱动，播放中 0 重组。
+ * 进度条：热区 16，线 4（拖动时 6），拖动时出现方形滑块；全程纯绘制层驱动，播放中 0 重组，走满一个像素才重画（见 PlayLine.kt）。
  * 按下/拖动时方块立刻跟手，进度线用 150ms 匀速追上方块（拖尾）；关掉动画时直接跳到位。
  */
 @Composable fun ScrubBar(durMs: Long, hit: Dp = 16.dp, interactive: Boolean = true, onScrub: (Float?) -> Unit = {}) {
@@ -177,17 +177,20 @@ const val SCRUB_TRAIL_MS = 150
     val bufFrac = remember(dur) { mutableFloatStateOf((Engine.buffered.value.toFloat() / dur).coerceIn(0f, 1f)) }
     val dragAnim = remember { Animatable(0f) }
     val curScrub by rememberUpdatedState(onScrub)
+    val lineW = remember { intArrayOf(0) }
     LaunchedEffect(dur) {
         Now.position.collectLatest { pos ->
             if (dragState.value != null) return@collectLatest
-            val target = (pos.toFloat() / dur).coerceIn(0f, 1f)
-            if (AnimStyle.off || kotlin.math.abs(target - fill.value) > 0.08f) fill.snapTo(target)
-            else fill.animateTo(target, tween(if (Engine.fastPos > 0) 70 else 240, easing = LinearEasing))
+            val w = lineW[0]
+            val to = nextLine(fill.value, (pos.toFloat() / dur).coerceIn(0f, 1f), w)
+            if (to == fill.value) return@collectLatest
+            if (AnimStyle.off || kotlin.math.abs(to - fill.value) > 0.08f) fill.snapTo(to)
+            else fill.walkLine(to, w, if (Engine.fastPos > 0) 70 else 240) { dragState.value != null }
         }
     }
     if (interactive && UiPref.showBuffer) {
         LaunchedEffect(dur) {
-            Engine.buffered.collect { b -> bufFrac.floatValue = (b.toFloat() / dur).coerceIn(0f, 1f) }
+            Engine.buffered.collect { b -> bufFrac.floatValue = nextLine(bufFrac.floatValue, (b.toFloat() / dur).coerceIn(0f, 1f), lineW[0]) }
         }
     }
     val p = c
@@ -211,6 +214,7 @@ const val SCRUB_TRAIL_MS = 150
             }
         }
     }).drawBehind {
+        lineW[0] = size.width.toInt()
         val y = size.height / 2f
         val da = dragAnim.value
         val hp = (4f + 2f * da).dp.toPx()
