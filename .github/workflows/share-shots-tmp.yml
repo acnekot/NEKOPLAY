@@ -1,0 +1,33 @@
+name: 临时出图（去掉下拉菜单）
+on:
+  push:
+    branches: [claude/top-menu-to-settings-17982417835571]
+    paths-ignore: [".shots/**"]
+permissions: { contents: write }
+concurrency: { group: share-shots, cancel-in-progress: true }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: shots, args: "--tests *ShareShotsTmpTest" }
+          - { n: unit, args: "--tests *ShareCardTest --tests *NavBackTest --tests *WindowKeysTest --tests *SettingsTopicTest --tests *I18nCoverageTest --tests *PlayerExitTest" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - if: matrix.n == 'shots'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - working-directory: desktop
+        run: |
+          set -f; chmod +x gradlew; mkdir -p ../.shots; rm -f ../.shots/${{ matrix.n }}.log
+          X=""; if [ "${{ matrix.n }}" = shots ]; then export SHOT_DIR="$GITHUB_WORKSPACE/.shots"; else X="archCheck ktlintCheck"; fi
+          ./gradlew $X test --continue ${{ matrix.args }} --info --no-daemon > /tmp/log.txt 2>&1 || true
+          grep -E 'FAILED|^e: |BUILD|violat|^  - |at cc.catsuki|\.kts?:[0-9]+:[0-9]+|SHOTFAIL|expected|Error:|Exception:|tests completed' /tmp/log.txt | grep -v '^w: ' | cut -c1-500 | head -150 > ../.shots/${{ matrix.n }}.log
+      - if: always()
+        run: |
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -A -f .shots && git commit -qm "临时截图 ${{ matrix.n }}" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs && git push -q && break; sleep 3; done
