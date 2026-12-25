@@ -40,36 +40,6 @@ import cc.catsuki.nekoplay.ui.settings.StatsPage
 import cc.catsuki.nekoplay.ui.settings.VstPage
 import kotlinx.coroutines.launch
 
-/** 点头像弹出的账号菜单：头部是头像 + 名字，下面每项前面一个图标 */
-@Composable fun AccountMenu(modifier: Modifier) {
-    val nav = LocalNav.current
-    val p = c
-    val prof by Store.profile.collectAsState()
-    Column(modifier.width(212.dp).background(p.pop).nb(1.dp, p.k)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(34.dp, 15)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                T(prof?.name ?: tr("本地用户"), 15, w = 800)
-                T(prof?.let { Plugins.sourceName(it.uid) ?: tr("已登录") } ?: tr("未登录"), Fs.META, p.s)
-            }
-        }
-        val acc by PluginStore.accounts.collectAsState()
-        val rows = listOfNotNull(
-            prof?.let { Triple(NIcons.user, tr("我的主页"), Page.User(it.uid, it.name)) },
-            Triple(NIcons.gear, tr("设置"), Page.Settings),
-        ) + Plugins.enabled.filter { it.canLogin }.filter { acc[it.id] == null }.map { Triple(NIcons.signIn, "${tr("登录")} ${it.name}", Page.PluginLogin(it.id)) }
-        rows.forEach { (icon, t, pg) ->
-            Row(Modifier.fillMaxWidth().height(48.dp).press { nav.menu = false; nav.player = false; nav.push(pg) }.drawBehind { drawRect(p.l1, size = androidx.compose.ui.geometry.Size(size.width, 1f)) }.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { NIcon(icon, 18.dp, p.k) }
-                Spacer(Modifier.width(10.dp))
-                T(t, 15, modifier = Modifier.weight(1f))
-            }
-        }
-    }
-}
-
 @Composable fun Tabs() {
     val nav = LocalNav.current
     var libBuilt by remember { mutableStateOf(false) }

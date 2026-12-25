@@ -23,7 +23,6 @@ internal fun Nav.dialogStep(): (() -> Unit)? {
     if (devices) return { devices = false }
     if (sheet != null) return { sheet = null }
     if (share != null) return { share = null }
-    if (menu) return { menu = false }
     // 楼层回复的面板盖在评论区上面，先关它，评论区留着
     if (floor != null && comments != null) return { floor = null }
     if (comments != null) return { comments = null }

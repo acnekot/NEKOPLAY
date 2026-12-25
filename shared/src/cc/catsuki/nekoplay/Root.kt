@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,7 +20,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -129,7 +127,6 @@ class Nav {
     var lastToast by mutableStateOf(""); private set
     /** 每弹一次 +1：同一句话连弹也会重新计时、重新闪烁 */
     var toastSeq by mutableIntStateOf(0); private set
-    var menu by mutableStateOf(false)
     var sheet by mutableStateOf<SheetSpec?>(null)
     var comments by mutableStateOf<Track?>(null)
     /** 正在给哪首歌做分享图片（LyricCard.kt） */
@@ -147,6 +144,14 @@ class Nav {
     fun clearPageFilter() { pageFilterOn = false; pageFilterQuery = "" }
     fun togglePageFilter() { if (pageFilterOn) clearPageFilter() else pageFilterOn = true }
     fun push(p: Page) { clearPageFilter(); queue = false; share = null; stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
+    /** 顶栏上的头像 / 菜单图标：进设置。已经在设置里就回到设置首页，连着点不会叠出好几层 */
+    fun openSettings() {
+        player = false
+        val at = stack.indexOf(Page.Settings)
+        if (at < 0) { push(Page.Settings); return }
+        clearPageFilter()
+        while (stack.lastIndex > at) stack.removeAt(stack.lastIndex)
+    }
     /** 页面里要先收起来的层（多选、编辑、子文件夹……），由 [PageLayer] 登记，后开的排在后面 */
     internal val layers = mutableStateListOf<NavLayer>()
     /** 返回键、Esc、边缘滑返：只退最上面的一层，顺序见 ui/NavBack.kt；没有可退的返回 false */
@@ -318,16 +323,6 @@ object Boot {
             SharedHeroHost()
             SkinLayersOverlay("global", 100f..399f)
             OnboardLayer(if (chrome != null) 60.dp else 0.dp)
-            if (nav.menu) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { nav.menu = false } })
-            // Spotify 主题的头像在左上，菜单也从左上弹出
-            val menuLeft = AppTheme.spotify && !wide && chrome == null
-            val menuOrigin = androidx.compose.ui.graphics.TransformOrigin(if (menuLeft) 0f else 1f, 0f)
-            val menuAt = Modifier.align(if (menuLeft) Alignment.TopStart else Alignment.TopEnd).statusBarsPadding()
-            AnimatedVisibility(nav.menu, menuAt.padding(top = if (chrome != null) 54.dp else 59.dp, end = 12.dp, start = 12.dp),
-                enter = fadeIn(Motion.standard()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .92f else 1f, transformOrigin = menuOrigin),
-                exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.pageScale) .95f else 1f, transformOrigin = menuOrigin)) {
-                AccountMenu(Modifier)
-            }
             if (!wide) QueueSheet()
             if (!wide) CommentSheet() // PC 宽屏：评论放在右栏
             CommentFloorSheet(wide)

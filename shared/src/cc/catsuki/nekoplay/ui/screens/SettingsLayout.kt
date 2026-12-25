@@ -22,7 +22,7 @@ internal fun LazyListScope.settingsHomeSection(nav: Nav) {
     item { NavRow("首页布局", "调整首页模块的顺序，或关掉不需要的", "${HomeLayout.visible.size}/${HomeLayout.ALL.size}") { nav.push(Page.HomeLayout) } }
     // 电脑版顶上是自绘标题栏（带窗口按钮），不受这个开关影响
     if (!Plat.isDesktop) item {
-        SwitchRow("显示顶栏", "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索", UiPref.showTopBar) {
+        SwitchRow("显示顶栏", "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和设置）；关掉后到曲库最下面进设置和搜索", UiPref.showTopBar) {
             UiPref.showTopBar = it; UiPref.save()
         }
     }
