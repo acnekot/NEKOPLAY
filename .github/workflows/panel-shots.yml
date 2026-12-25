@@ -6,7 +6,7 @@ permissions: { contents: write }
 concurrency: { group: panel-shots, cancel-in-progress: true }
 jobs:
   shots:
-    strategy: { fail-fast: false, matrix: { side: [after, before] } }
+    strategy: { fail-fast: false, matrix: { side: [before] } }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -42,7 +42,7 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/out/.shots/${{ matrix.side }}; cp .shots/panel-* /tmp/out/.shots/${{ matrix.side }}/ || true
-          git checkout -q -f -B back origin/claude/project-thread-bifms9
+          rm -rf .shots; git checkout -q -f -B back origin/claude/project-thread-bifms9
           git config user.name shots; git config user.email shots@users.noreply.github.com
           cp -r /tmp/out/.shots .; git add -f .shots; git commit -qm "临时：截图 [skip ci]" || exit 0
           for i in 1 2 3 4 5; do git push -q origin back:claude/project-thread-bifms9 && break; git fetch -q origin claude/project-thread-bifms9; git rebase -q FETCH_HEAD; done
