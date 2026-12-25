@@ -25,6 +25,10 @@ class UpdatePageTest {
 
     private val asset = Updater.Asset("NEKOPLAY-windows-x64.msi", "https://github.com/acnekot/NEKOPLAY/releases/download/x/a.msi", 31_200_000, "0".repeat(64))
     private fun found(title: String = "v0.8.6") = Updater.Info(true, title, NOTES, asset.url, "https://github.com/acnekot/NEKOPLAY/releases", asset)
+    private fun canary(check: UpdCheck, commit: String = "b7987441c1f65dddc6fa55b7a143f215368ad2d2") = Updater.Info(
+        true, "v0.8.6-canary.20261226.1", "- 更新里加了尝鲜版 (#320)\n- 修两条时好时坏的测试 (#317)", asset.url, "https://github.com/acnekot/NEKOPLAY/releases/tag/canary",
+        asset, commit, check,
+    )
     private val upToDate = Updater.Info(false, "v$APP_VERSION", "", null, "https://github.com/acnekot/NEKOPLAY/releases")
 
     @Test fun phaseFollowsCheckThenDownload() {
@@ -50,9 +54,12 @@ class UpdatePageTest {
         assertEquals(setOf(UpdLook.ART, UpdLook.PAIR), setOf(stable, beta))
         assertEquals(stable, updLook(found("v0.9.0")), "选着测试版、升到正式版时用正式版那套")
         assertEquals(beta, updLook(found("v0.8.6-nightly.20261225.4")))
+        assertEquals(UpdLook.BIRD, updLook(found("v0.8.6-canary.20261226.1")))
+        Updater.preview(null, on = UpdChannel.CANARY); assertEquals(UpdLook.BIRD, updLook(null))
         try {
             UiPref.updLook = 1; assertEquals(setOf(UpdLook.ART), setOf(updLook(null), updLook(found("v0.9.0")), updLook(found("v0.8.6-nightly.20261225.4"))), "固定成大热力图")
             UiPref.updLook = 2; assertEquals(setOf(UpdLook.PAIR), setOf(updLook(null), updLook(found("v0.9.0"))), "固定成新旧对照")
+            UiPref.updLook = 3; assertEquals(setOf(UpdLook.BIRD), setOf(updLook(null), updLook(found("v0.9.0"))), "固定成金丝雀")
         } finally { UiPref.updLook = 0 }
     }
 
@@ -88,6 +95,9 @@ class UpdatePageTest {
             "found" to { Updater.preview(f, beta = true, at = now - 20_000L); UpdateDownload.preview(null) },
             "downloading" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Running(f.title, 12_900_000, asset.size, "gh-proxy.com")) },
             "ready" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Ready(f.title, File("a.msi"))) },
+            "canary-running" to { Updater.preview(canary(UpdCheck.RUNNING), on = UpdChannel.CANARY, at = now - 20_000L); UpdateDownload.preview(null) },
+            "canary-pass" to { Updater.preview(canary(UpdCheck.PASS, "78ca1e3a00000000000000000000000000000000"), on = UpdChannel.CANARY) },
+            "canary-fail" to { Updater.preview(canary(UpdCheck.FAIL, "8141bb2ace7a151e4dbc9aae8780d6f3749c26d0"), on = UpdChannel.CANARY) },
             "dl-failed" to {
                 Updater.preview(f, beta = true)
                 UpdateDownload.preview(UpdateDownload.State.Failed(f.title, "下载失败（直连和 3 个镜像都试过了）：GitHub HTTP 502"))
@@ -104,10 +114,13 @@ class UpdatePageTest {
                 for ((name, setUp) in states) {
                     setUp()
                     shot(dir?.let { File(it, "$name-$tag.png") }, pal, ms) { UpdatePage() }
+                    if (dir != null && "canary" in name) shot(File(dir, "$name-wide-$tag.png"), pal, ms, 1000) { UpdatePage() }
                 }
                 // 启动时弹出的更新提示
                 Updater.preview(f, beta = true); UpdateDownload.preview(null); Updater.dialog = f
                 shot(dir?.let { File(it, "dialog-$tag.png") }, pal, ms) { UpdateDialog(false) }
+                Updater.preview(canary(UpdCheck.RUNNING), on = UpdChannel.CANARY); Updater.dialog = canary(UpdCheck.RUNNING)
+                shot(dir?.let { File(it, "dialog-canary-$tag.png") }, pal, ms) { UpdateDialog(false) }
                 Updater.dialog = null
             }
         } finally { I18n.set(keepLang) }
@@ -123,10 +136,11 @@ class UpdatePageTest {
         ) { settingsUpdateSection(nav, scope) }
     }
 
-    private fun shot(out: File?, pal: Pal, ms: Long, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun shot(out: File?, pal: Pal, ms: Long, w: Int = 412, content: @androidx.compose.runtime.Composable () -> Unit) {
         val nav = Nav()
+        val keepWide = Screen.wide; Screen.wide = w > 900
         val dens = 2f
-        val s = ImageComposeScene((412 * dens).toInt(), (892 * dens).toInt(), Density(dens)) {
+        val s = ImageComposeScene((w * dens).toInt(), (892 * dens).toInt(), Density(dens)) {
             CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
                 Box(Modifier.fillMaxSize().background(pal.page)) { content() }
             }
@@ -136,7 +150,7 @@ class UpdatePageTest {
             while (t <= ms) { s.render(t * 1_000_000); Thread.sleep(6); t += 16 }
             val img = s.render(t * 1_000_000)
             out?.writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-        } finally { s.close() }
+        } finally { s.close(); Screen.wide = keepWide }
     }
 
     private companion object {
