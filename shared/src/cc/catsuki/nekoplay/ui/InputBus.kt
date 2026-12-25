@@ -30,8 +30,8 @@ object Keys {
         when (key) {
             Key.DirectionRight -> Ctl.next()
             Key.DirectionLeft -> Ctl.prev()
-            Key.DirectionUp -> Vol.set(Vol.v + .05f)
-            Key.DirectionDown -> Vol.set(Vol.v - .05f)
+            Key.DirectionUp -> DeviceVolume.step(.05f)
+            Key.DirectionDown -> DeviceVolume.step(-.05f)
             Key.Spacebar -> Ctl.toggle()
             Key.L -> Now.state.value.current?.let { t ->
                 Store.toggleLike(t) { n.toast = it }

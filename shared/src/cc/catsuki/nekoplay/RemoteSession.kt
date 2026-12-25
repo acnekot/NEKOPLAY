@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -224,7 +226,17 @@ object Remote {
             sessions.value = sessions.value.map { if (it.key == a.key) it.with(position = c.optLong("position"), posAt = System.currentTimeMillis()) else it }
             refresh()
         }
-        scope.launch { deliver(a, c) }
+        if (op == "volume") sendVolume(a, c) else scope.launch { deliver(a, c) }
+    }
+
+    /** 每台设备的音量命令排一条队：连按快捷键、连着滚滚轮时几条命令挨得很近，各发各的会乱序，设备最后停在旧的音量上 */
+    private class VolumeLane { val lock = Mutex(); var newest = 0 }
+    private val lanes = HashMap<String, VolumeLane>()
+
+    /** 前一条还没送到时，中间的几条跳过，只送最新的 */
+    private fun sendVolume(a: Session, c: JSONObject) {
+        val (lane, n) = synchronized(this) { lanes.getOrPut(a.key) { VolumeLane() }.let { it to ++it.newest } }
+        scope.launch { lane.lock.withLock { if (synchronized(this@Remote) { lane.newest } == n) deliver(a, c) } }
     }
 
     private suspend fun deliver(a: Session, c: JSONObject): Boolean {

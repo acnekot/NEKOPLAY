@@ -320,7 +320,11 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(d) { ctrlH.toDp() }).skinNode("player.controls")
                         .graphicsLayer { val h = chrome.hide(); alpha = 1f - h; translationY = h * 24.dp.toPx() }.lyricChromeGuard(chrome)) {
                         if (PlayerLayout.disc) DiscControls(t, st, bx)
-                        else Controls(t, st) { SlotRow(false, "left", bx); Spacer(Modifier.weight(1f)); SlotRow(false, "right", bx) }
+                        else Controls(t, st) {
+                            SlotRow(false, "left", bx)
+                            Box(Modifier.weight(1f), Alignment.Center) { VolumeLine(Modifier.padding(horizontal = 10.dp).widthIn(max = 160.dp)) }
+                            SlotRow(false, "right", bx)
+                        }
                     }
                 }
             }

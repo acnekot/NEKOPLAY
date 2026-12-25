@@ -75,6 +75,7 @@ internal fun ytmGradient(page: Color): Brush = Brush.verticalGradient(0f to page
     val nav = LocalNav.current
     val liked by Store.likedIds.collectAsState(); val on = t.id in liked
     YChip(if (on) NIcons.heart else NIcons.heartLine, tr(if (on) "已喜欢" else "喜欢"), on) { Store.toggleLike(t) { nav.toast = it } }
+    if (!Screen.wide) VolumeChip() // 宽屏的在歌名右边（VolumeBtn），这里再加一个要多占一行
     if (!Screen.wide) YChip(NIcons.lyric, tr("歌词")) { nav.lyrics = true } // 宽屏右边就有「歌词」标签
     val reading = Screen.wide && nav.comments != null // 手机的评论盖住整页，看不到这个按钮
     YChip(NIcons.comment, tr("评论"), reading) { nav.comments = if (reading) null else t }
