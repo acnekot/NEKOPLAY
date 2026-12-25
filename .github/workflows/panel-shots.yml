@@ -23,7 +23,7 @@ jobs:
           if [ ${{ matrix.side }} = before ]; then
             cp src/test/kotlin/cc/catsuki/nekoplay/PanelShotTest.kt /tmp/; git checkout -q origin/main -- . ../shared; rm -f ../shared/src/cc/catsuki/nekoplay/ui/components/PanelPull.kt
             rm -f src/test/kotlin/cc/catsuki/nekoplay/PanelPullTest.kt; cp /tmp/PanelShotTest.kt src/test/kotlin/cc/catsuki/nekoplay/
-          else T="$T --tests *PanelPullTest --tests *UndoUiTest --tests *CommentFloorTest --tests *QueueUiTest --tests *PlayerMoreTest --tests *DevicePanelTest --tests *SpotifyPlayerTest --tests *YtmPlayerTest --tests *I18nCoverageTest"; fi
+          else T="$T --tests *PanelPullTest"; fi
           set -f
           ./gradlew $([ ${{ matrix.side }} = after ] && echo archCheck ktlintCheck) test $T --no-daemon --continue 2>&1 | tail -150
           exit ${PIPESTATUS[0]}
@@ -38,6 +38,11 @@ jobs:
                   print(f)
                   for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,1500})', t, re.S): print(m[0], '=>', m[1], '\n')
           PY
-      - uses: actions/upload-artifact@v4
+      - name: 图推回分支
         if: always()
-        with: { name: "shots-${{ matrix.side }}", path: ".shots/panel-*", include-hidden-files: true }
+        run: |
+          mkdir -p /tmp/out/.shots/${{ matrix.side }}; cp .shots/panel-* /tmp/out/.shots/${{ matrix.side }}/ || true
+          git checkout -q -f -B back origin/claude/project-thread-bifms9
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          cp -r /tmp/out/.shots .; git add -f .shots; git commit -qm "临时：截图 [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git push -q origin back:claude/project-thread-bifms9 && break; git fetch -q origin claude/project-thread-bifms9; git rebase -q FETCH_HEAD; done

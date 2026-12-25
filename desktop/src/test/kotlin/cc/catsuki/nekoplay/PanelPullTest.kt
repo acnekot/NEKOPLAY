@@ -156,13 +156,15 @@ class PanelPullTest {
 
     /** 列表滚过以后，同一次按下里拉到顶也不带走面板；松开再拉一次才收 */
     @Test fun listScrollsFirstThenPanelFollows() = each(listOf(Kind.QUEUE, Kind.YTM_QUEUE, Kind.SP_QUEUE, Kind.SONG_MENU)) { k ->
-        val from = Offset(150f, 700f)
-        pull(from, -160f)
+        // YT Music 的队列半开时只占下面一截，拖短一点，别按到标题上
+        val short = k == Kind.YTM_QUEUE
+        val at = Offset(150f, if (short) 620f else 560f); val down = if (short) 135f else 195f
+        pull(Offset(150f, 720f), if (short) -80f else -160f)
         assertTrue(isOpen(k), "$k 往上滚")
-        pull(Offset(150f, 560f), 190f)
+        pull(at, down)
         assertTrue(isOpen(k), "$k 从中间滚回顶上，面板留着")
         if (k == Kind.SONG_MENU) assertTrue(closeBox().top > 100f, "滚列表不会把菜单展开")
-        pull(Offset(150f, 560f), 195f)
+        pull(at, down)
         assertFalse(isOpen(k), "$k 列表已经在最上面，再拉就收起")
     }
 
