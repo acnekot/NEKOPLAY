@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
         // 桌面版的名字在标题栏里，侧边栏就不重复了
         if (!Plat.isDesktop) Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             T("NEKOPLAY", Fs.HEAD, w = 900, ls = .02f, modifier = Modifier.press { nav.player = false; nav.stack.clear(); nav.tab = 0 })
-        } else Spacer(Modifier.height(10.dp))
+        } else Spacer(Modifier.height(room.s(10.dp)))
         val allPlugs by Plugins.list.collectAsState()
         val cfOn = remember(allPlugs, Plugins.off) { Plugins.hasFeature("coverflow") }
         val navIdx = when {
@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
             else -> -1
         }
         val sliding = !AnimStyle.off
+        val sideH = room.side
         var lastNavIdx by remember { mutableIntStateOf(0) }
         if (navIdx >= 0) lastNavIdx = navIdx
         val indY = animateFloatAsState(lastNavIdx.toFloat(), Motion.standard(), label = "sby")
@@ -64,8 +65,8 @@ import kotlinx.coroutines.launch
         Box(Modifier.fillMaxWidth()) {
             // 连贯滑动的选中高亮块：切菜单时蓝色底块顺滑滑到新位置，由统一 Motion 令牌驱动
             // Spotify / YT Music 主题：选中项是圆角浅底块、文字不反白
-            if (sliding) Box(Modifier.fillMaxWidth().height(44.dp).graphicsLayer {
-                translationY = indY.value * 44.dp.toPx()
+            if (sliding) Box(Modifier.fillMaxWidth().height(room.side).graphicsLayer {
+                translationY = indY.value * sideH.toPx()
                 alpha = indA.value
             }.then(if (AppTheme.custom) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(8.dp)) else Modifier).background(sideHighlight(p)))
             Column(Modifier.fillMaxWidth()) {
@@ -82,12 +83,12 @@ import kotlinx.coroutines.launch
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(room.sideGap))
         // 歌单列表一直显示（不再和曲库联动）
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.padding(horizontal = 18.dp)) { TagRow("PLAYLISTS", 0.dp) }
-                Spacer(Modifier.height(6.dp))
+                Box(Modifier.padding(horizontal = room.sidePad)) { TagRow("PLAYLISTS", 0.dp) }
+                Spacer(Modifier.height(room.s(6.dp)))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                     if (liked != null) item {
                         SideList(
@@ -182,14 +183,14 @@ import kotlinx.coroutines.launch
         Modifier.graphicsLayer { val v = hov.value; if (v > 0.001f) translationX = (v * shiftDp).dp.toPx() }
     } else Modifier
     Row(
-        Modifier.fillMaxWidth().height(44.dp).originRippleItem()
+        Modifier.fillMaxWidth().height(room.side).originRippleItem()
             .then(if (deskHover) Modifier.hoverable(src) else Modifier)
             .press(interactionSource = src, hover = Hov.OFF, onClick = onClick)
             .drawBehind {
                 if (on && !slidingBg) drawRect(sideHighlight(p))
                 else if (showTint && !on && hov != null && hov.value > 0.01f) drawRect(p.k.copy(alpha = .06f * hov.value))
             }
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = room.sidePad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(shiftMod, verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +229,7 @@ import kotlinx.coroutines.launch
         Modifier.graphicsLayer { val v = hov.value; if (v > 0.001f) translationX = (v * shiftDp).dp.toPx() }
     } else Modifier
     Row(
-        Modifier.fillMaxWidth().height(44.dp).originRippleItem()
+        Modifier.fillMaxWidth().height(room.side).originRippleItem()
             .then(if (deskHover) Modifier.hoverable(src) else Modifier)
             .press(onLong = onLong, interactionSource = src, hover = Hov.OFF, onClick = onClick)
             .drawBehind {
@@ -239,7 +240,7 @@ import kotlinx.coroutines.launch
                     drawRect(p.p.copy(alpha = sa), Offset(0f, (size.height - bh) / 2f), Size(3.dp.toPx(), bh))
                 } else if (showTint && hov != null && hov.value > 0.01f) drawRect(p.k.copy(alpha = .05f * hov.value))
             }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = room.sidePad - 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(shiftMod, verticalAlignment = Alignment.CenterVertically) {

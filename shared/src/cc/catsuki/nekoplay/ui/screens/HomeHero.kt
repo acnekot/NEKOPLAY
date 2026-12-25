@@ -55,15 +55,15 @@ private fun Modifier.coverSquare() = layout { m, cons ->
     val open: () -> Unit = {
         if (now) { SharedHero.capture("now:${cur.id}", url, cur.title, tag = "home"); nav.lyrics = false; nav.player = true } else playDaily()
     }
-    Box(Modifier.padding(top = if (first) 0.dp else 32.dp).bleedOut(Sz.PAGE, if (first) Sz.PAGE_TOP else 0.dp).then(if (wide) Modifier.height(HERO_WIDE) else Modifier)) {
+    Box(Modifier.padding(top = if (first) 0.dp else room.s(32.dp)).bleedOut(room.page, if (first) room.top else 0.dp).then(if (wide) Modifier.height(HERO_WIDE) else Modifier)) {
         val art = if (wide) Modifier.align(Alignment.TopEnd).fillMaxWidth(.6f).fillMaxHeight() else Modifier.fillMaxWidth().height(HERO_PHONE)
         Box(art.press(onClick = open)) {
             FadeCover(url, if (wide) PixelFade.Edges(left = .66f, down = .3f) else PixelFade.Edges(down = .68f), Modifier.matchParentSize())
             Box(Modifier.matchParentSize().coverSquare().heroAnchor(if (now) "now:${cur.id}" else null, url, cur.title, tag = "home", priority = 1, unclipped = true))
         }
         Column(
-            if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(.38f).padding(start = Sz.PAGE)
-            else Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = Sz.PAGE, top = HERO_PHONE - 66.dp),
+            if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(.38f).padding(start = room.page)
+            else Modifier.fillMaxWidth().padding(start = room.page, end = room.page, top = HERO_PHONE - 66.dp),
         ) {
             Tag("CONTINUE LISTENING")
             Spacer(Modifier.height(10.dp))

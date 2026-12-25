@@ -49,10 +49,10 @@ internal fun playbackArtist(artist: String, badge: String?) = if (badge == null)
 internal data class PlayerBarWidths(val leftDp: Float, val midPadDp: Float, val rightMaxDp: Float)
 
 /** 按宽屏底栏宽度分配左/中/右空间：平时左右对称，连上外部设备显示名字时右区可适度放宽、设备名优先截断，音量条始终完整可见（#156） */
-internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
+internal fun playerBarWidths(barWidthDp: Float, padDp: Float = 14f): PlayerBarWidths {
     val left = (barWidthDp * 0.25f).coerceIn(210f, 300f)
     val midPad = if (barWidthDp < 1040f) 12f else 24f
-    val usable = (barWidthDp - 28f).coerceAtLeast(0f)
+    val usable = (barWidthDp - padDp * 2).coerceAtLeast(0f)
     val rightMax = (usable - left - 280f).coerceIn(300f, 440f)
     return PlayerBarWidths(left, midPad, rightMax)
 }
@@ -74,13 +74,13 @@ internal fun playerBarWidths(barWidthDp: Float): PlayerBarWidths {
             .skinNode("bar.mini")
             .skinSurface(sh.miniBarSurface, sh.miniBarBorder, sh.miniBarShape, p, fallbackBg = barBg())
     } else {
-        Modifier.fillMaxWidth().height(84.dp).background(barBg()).drawBehind {
+        Modifier.fillMaxWidth().height(room.bar).background(barBg()).drawBehind {
             if (!Look.flat) drawRect(p.k, Offset.Zero, Size(size.width, 3.dp.toPx()))
         }
     }
     BoxWithConstraints(barMod) {
-    val w = playerBarWidths(maxWidth.value)
-    Row(Modifier.fillMaxSize().padding(top = 3.dp, start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    val w = playerBarWidths(maxWidth.value, room.barPad.value)
+    Row(Modifier.fillMaxSize().padding(top = 3.dp, start = room.barPad, end = room.barPad), verticalAlignment = Alignment.CenterVertically) {
         // 左：封面 + 歌名（切歌时丝滑上下滑入淡入淡出）
         AnimatedContent(t, Modifier.width(w.leftDp.dp), contentKey = { it?.id ?: "" }, transitionSpec = {
             val ms = Motion.standardMs

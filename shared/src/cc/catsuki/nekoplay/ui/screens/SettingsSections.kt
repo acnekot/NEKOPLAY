@@ -65,6 +65,7 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
             }
         }
     }
+    if (Plat.isDesktop) item { SetLine("留白", null) { ChipRow(Room.NAMES.map { tr(it) }, UiPref.room) { UiPref.room = it; UiPref.save() } } }
     item { FontSettings() }
     if (Features.on("monet")) item { MonetSettings() }
     if (Features.on("bg") && CustomBg.on) item { NavRow("背景图片", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }

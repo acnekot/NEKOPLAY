@@ -146,7 +146,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     LaunchedEffect(SearchBus.query) { val k = SearchBus.query ?: return@LaunchedEffect; SearchBus.query = null; go(k) }
     val p = c
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = room.page), verticalAlignment = Alignment.CenterVertically) {
             // 不要外框：只留文字输入，下方的分隔线就是边界
             Box(Modifier.weight(1f).height(44.dp), contentAlignment = Alignment.CenterStart) {
                 if (q.isEmpty()) T("SEARCH", 13, p.s, mono = true, ls = .08f)
@@ -162,7 +162,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         val searching = r != null || busy
         // 结果类型切换
         // 搜索来源：网易云 / QQ 音乐
-        if (SearchSource.labels.size > 1) LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (SearchSource.labels.size > 1) LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(SearchSource.options) { _, (l, key) ->
                 val on = key == SearchSource.key
                 ChipBtn(l, on) {
@@ -170,7 +170,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                 }
             }
         }
-        LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 歌单始终可以在本机搜索
             val kinds = SearchSource.plugin?.let { Plugins.get(it)?.searchTypes } ?: emptySet()
             fun pick(i: Int) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i }
@@ -184,7 +184,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         val ls = rememberLazyListState()
         val atEnd by remember { derivedStateOf { val li = ls.layoutInfo; li.totalItemsCount > 0 && (li.visibleItemsInfo.lastOrNull()?.index ?: 0) >= li.totalItemsCount - 4 } }
         LaunchedEffect(atEnd, res) { if (atEnd) more() }
-        LazyColumn(Modifier.weight(1f), state = ls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.weight(1f), state = ls, contentPadding = PaddingValues(start = room.page, end = room.page, top = room.s(8.dp), bottom = 24.dp)) {
             if (!searching && q.isNotBlank() && sugg.isNotEmpty()) {
                 items(sugg, key = { "s$it" }) { k ->
                     Row(Modifier.fillMaxWidth().height(48.dp).press { go(k) }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
@@ -201,7 +201,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     }
                 }
                 if (hot.isNotEmpty()) {
-                    item { Box(Modifier.padding(top = 26.dp, bottom = 4.dp)) { TagRow("TRENDING", 12.dp) } }
+                    item { Box(Modifier.padding(top = room.s(26.dp), bottom = 4.dp)) { TagRow("TRENDING", 12.dp) } }
                     itemsIndexed(hot.take(20), key = { _, h -> "t$h" }) { i, h ->
                         Row(Modifier.fillMaxWidth().height(48.dp).press { go(h) }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
                             T(two(i + 1), 13, if (i < 3) p.p else p.s, 700, mono = true, modifier = Modifier.width(34.dp)); T(h, 16, w = if (i < 3) 700 else 400)
@@ -254,7 +254,7 @@ private fun LazyListScope.aggResults(r: SearchRes, busy: Boolean, pending: Set<S
     fun head(tag: String, kind: String) {
         val top = if (first) 0.dp else 22.dp; first = false
         item(key = "agg-$tag", contentType = "head") {
-            Box(Modifier.padding(top = top, bottom = 2.dp)) { TagRow(tag, 12.dp) { LinkBtn(tr("全部")) { open(SEARCH_KINDS.indexOf(kind)) } } }
+            Box(Modifier.padding(top = room.s(top), bottom = 2.dp)) { TagRow(tag, 12.dp) { LinkBtn(tr("全部")) { open(SEARCH_KINDS.indexOf(kind)) } } }
         }
     }
     fun cap(kind: String) = AGG_KINDS.first { it.first == kind }.second
