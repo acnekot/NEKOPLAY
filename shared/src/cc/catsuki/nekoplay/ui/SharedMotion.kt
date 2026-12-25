@@ -154,12 +154,14 @@ object SharedHero {
         if (!enabled(key)) return false
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return false
         val fromRect = src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return false
-        return anchors.values.any { entry ->
-            entry.key == key && !entry.isTarget && !entry.leaving() &&
-                entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && it.right > 0f && it.bottom > 0f }
-                    ?.let { isDistinct(fromRect, it) } == true
-        }
+        return landings(key).any { isDistinct(fromRect, it.second) }
     }
+
+    /** 能当回飞终点的锚点：所在页面没在退场、没被别的页面盖住，而且看得见 */
+    private fun landings(key: String): List<Pair<HeroAnchorEntry, Rect>> =
+        anchors.values.filter { it.key == key && !it.isTarget && !it.leaving() }.mapNotNull { entry ->
+            entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && (entry.unclipped || it.right > 0f && it.bottom > 0f) }?.let { entry to it }
+        }
 
     /** 点击源条目或播放条打开目标前武装直飞；传 tag 可在同屏存在多个同 key 封面时精准定位被点击项 */
     fun capture(key: String, url: String? = null, title: String = "", border: Boolean = true, tag: String = "") {
@@ -212,6 +214,7 @@ object SharedHero {
     /**
      * 主动从关闭中的目标锚点（如播放页大封面）回飞至前台优先级最高的源锚点（优先底栏 MiniBar/PlayerBar）。
      * 正在退场的页面上的锚点不算终点：从播放页点歌手跳走时，私人 FM 页的封面马上就没了，飞过去只会留下残影。
+     * 被子页面盖住的主页也不算：设置页没有迷你条，以前会飞去底下主页「继续听」露在屏幕里的那一窄条。
      * 返回是否真的起飞。
      */
     fun flyBack(key: String, lyrics: Boolean = false): Boolean {
@@ -219,9 +222,7 @@ object SharedHero {
         val src = anchors.values.lastOrNull { it.key == key && it.isTarget } ?: return false
         val reverse = flight?.takeIf { !it.returning && it.key == key && it.destToken == src.token && it.drawnProgress > 0f }
         val fromRect = reverse?.drawnRect() ?: src.getRect()?.takeIf { it.width > 4f && it.height > 4f } ?: return false
-        val dstList = anchors.values.filter { it.key == key && !it.isTarget && !it.leaving() }.mapNotNull { entry ->
-            entry.getRect()?.takeIf { it.width > 4f && it.height > 4f && it.right > 0f && it.bottom > 0f }?.let { entry to it }
-        }
+        val dstList = landings(key)
         if (dstList.isEmpty()) return false
         val maxPrio = dstList.maxOf { it.first.priority }
         val (dst, toRect) = dstList.last { it.first.priority == maxPrio }
@@ -264,8 +265,8 @@ object SharedHero {
 }
 
 /**
- * 页面或底栏是否正在退场。挂在 AnimatedContent / AnimatedVisibility 的内容里，
- * 让退场中的锚点不再被选作回飞终点。
+ * 页面或底栏是否正在退场，或者被别的页面盖住了。挂在 AnimatedContent / AnimatedVisibility 的内容里，
+ * 让这时的锚点不再被选作回飞终点。
  */
 val LocalHeroLeaving = staticCompositionLocalOf<() -> Boolean> { { false } }
 
@@ -275,6 +276,15 @@ fun HeroLeavingScope(scope: androidx.compose.animation.AnimatedVisibilityScope, 
     val tr = scope.transition
     val parent = LocalHeroLeaving.current
     val leaving = remember(tr, parent) { { tr.targetState == androidx.compose.animation.EnterExitState.PostExit || parent() } }
+    CompositionLocalProvider(LocalHeroLeaving provides leaving, content = content)
+}
+
+/** 常驻的页面和底栏没有退场动画，自己说明什么时候不在最上面（[away]）。 */
+@Composable
+fun HeroLeavingScope(away: () -> Boolean, content: @Composable () -> Unit) {
+    val parent = LocalHeroLeaving.current
+    val cur by rememberUpdatedState(away)
+    val leaving = remember(parent) { { cur() || parent() } }
     CompositionLocalProvider(LocalHeroLeaving provides leaving, content = content)
 }
 
@@ -308,15 +318,18 @@ fun Modifier.heroAnchor(
     val artwork = if (playerCover) LocalPlayerArtwork.current?.takeIf { it.url == url } else null
     val leaving = LocalHeroLeaving.current
     val fullBox = playerCover || unclipped
-    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle, density, discAngle, cornerPx, artwork, leaving, fullBox) {
-        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle, discAngle, artwork, leaving = leaving, corners = { rect ->
+    val aside = if (playerCover) LocalPlayerAside.current else null
+    val entry = remember(token, key, url, title, border, isTarget, tag, priority, coverStyle, density, discAngle, cornerPx, artwork, leaving, fullBox, aside) {
+        HeroAnchorEntry(token, key, url, title, border, isTarget, tag, priority, coverStyle, discAngle, artwork, leaving = leaving, unclipped = unclipped, corners = { rect ->
             if (!key.startsWith("now:")) HeroCorners.Square else HeroCorners.resolve(
                 rect, coords?.size?.width ?: 0, density, cornerPx?.invoke() ?: coverStyle.cornerDp * density, coverStyle == HeroCoverStyle.Disc,
             )
         }) {
             coords?.takeIf { it.isAttached }?.let { lc ->
                 // 下拉时窗口底部只裁掉画面，封面本身仍是完整的正方形。
-                if (fullBox) lc.findRootCoordinates().localBoundingBoxOf(lc, clipBounds = false) else lc.boundsInRoot()
+                // 退场中的播放页布局挪到了窗口外，减掉挪开的距离才是看到的位置。
+                if (fullBox) lc.findRootCoordinates().localBoundingBoxOf(lc, clipBounds = false).translate(-(aside?.invoke() ?: 0f), 0f)
+                else lc.boundsInRoot()
             }
         }
     }

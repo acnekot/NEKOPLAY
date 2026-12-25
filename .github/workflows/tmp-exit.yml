@@ -1,0 +1,33 @@
+name: 临时：收起播放页快检（开 PR 前删）
+on:
+  push:
+    branches: [claude/project-thread-k5hzrz]
+concurrency: { group: tmp-exit, cancel-in-progress: true }
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before, args: "--tests *PlayerExitTest" }
+          - { name: after, args: "--tests *PlayerExitTest" }
+          - { name: near, args: "--tests *Player* --tests *Hero* --tests *Cover* --tests *Fm* --tests *Mini* --tests *Ytm* --tests *Spotify* --tests *Wide* --tests *NavBack* --tests *Panel* --tests *LyricAutoHide*" }
+          - { name: lint, args: "" }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - if: matrix.name == 'before'
+        run: git checkout origin/main -- shared
+      - working-directory: desktop
+        env: { SHOT_DIR: "${{ runner.temp }}/shots", A: "${{ matrix.args }}" }
+        run: |
+          set -f; chmod +x gradlew
+          if [ -z "$A" ]; then ./gradlew archCheck ktlintCheck --continue --no-daemon; else ./gradlew test $A --no-daemon; fi 2>&1 | tee /tmp/log | grep -E 'FAILED|Error|e: |BUILD|violat|  - |at cc.catsuki|\.kt:' | tail -100
+          exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.name }}", path: "${{ runner.temp }}/shots", if-no-files-found: ignore }
