@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -39,7 +40,7 @@ class UpdatePageTest {
     private fun found(title: String = "v0.8.6") = Updater.Info(true, title, NOTES, asset.url, "https://github.com/acnekot/NEKOPLAY/releases", asset)
     private fun canary(check: UpdCheck, commit: String = "b7987441c1f65dddc6fa55b7a143f215368ad2d2") = Updater.Info(
         true, "v0.8.6-canary.20261226.1", "- 更新里加了 Canary (#320)\n- 修两条时好时坏的测试 (#317)", asset.url, "https://github.com/acnekot/NEKOPLAY/releases/tag/canary",
-        asset, commit, check,
+        asset, commit, check, changes = ChangeLog.parse(CANARY_LOG),
     )
     private val upToDate = Updater.Info(false, "v$APP_VERSION", "", null, "https://github.com/acnekot/NEKOPLAY/releases")
 
@@ -89,11 +90,6 @@ class UpdatePageTest {
         } finally { I18n.set(keep) }
     }
 
-    @Test fun releaseNotesTidy() {
-        val l = noteLines("## 新功能\n\n- 加了 **A**\n* 修了 `B`\n普通一行")
-        assertEquals(listOf(true to "新功能", false to "• 加了 A", false to "• 修了 B", false to "普通一行"), l)
-    }
-
     @Test fun everyStateRenders() {
         TestEnv.init()
         updAutoCheckOnOpen = false
@@ -109,7 +105,7 @@ class UpdatePageTest {
             "ready" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Ready(f.title, File("a.msi"))) },
             "nightly-latest" to { Updater.preview(upToDate, on = UpdChannel.BETA, at = now - 5 * 60_000L); UpdateDownload.preview(null) },
             "beta-found" to { Updater.preview(found("v0.9.0"), on = UpdChannel.STABLE, at = now - 20_000L) },
-            "canary-latest" to { Updater.preview(upToDate, on = UpdChannel.CANARY, at = now - 5 * 60_000L) },
+            "canary-latest" to { Updater.preview(upToDate.with(mine = ChangeSet("v0.8.6-canary.20261226.2", "v0.8.6-canary.20261226.3", ChangeLog.parse(CANARY_LOG))), on = UpdChannel.CANARY, at = now - 5 * 60_000L) },
             "canary-running" to { Updater.preview(canary(UpdCheck.RUNNING), on = UpdChannel.CANARY, at = now - 20_000L); UpdateDownload.preview(null) },
             "canary-pass" to { Updater.preview(canary(UpdCheck.PASS, "78ca1e3a00000000000000000000000000000000"), on = UpdChannel.CANARY) },
             "canary-fail" to { Updater.preview(canary(UpdCheck.FAIL, "8141bb2ace7a151e4dbc9aae8780d6f3749c26d0"), on = UpdChannel.CANARY) },
@@ -139,6 +135,27 @@ class UpdatePageTest {
                 Updater.dialog = null
             }
         } finally { I18n.set(keepLang) }
+    }
+
+    /** 更新内容先露几条，点开看全部；已是最新时显示这一版的变化 */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun changesFoldAndUnfold() = runComposeUiTest {
+        TestEnv.init()
+        updAutoCheckOnOpen = false
+        val keepAnim = AnimStyle.style; AnimStyle.style = 3
+        try {
+            Updater.preview(found("v0.9.0"), on = UpdChannel.STABLE)
+            setContent { CompositionLocalProvider(LocalPal provides Light, LocalNav provides Nav()) { Box(Modifier.size(412.dp, 1200.dp)) { UpdatePage() } } }
+            onNodeWithText("→ v0.9.0").assertExists()
+            onNodeWithText("- ${tr("去掉")} 1").assertExists()
+            val last = "删除账号歌单时"
+            onNodeWithText(last, substring = true).assertDoesNotExist()
+            onNodeWithText(tr("展开全部 %d 条").replace("%d", "7")).performClick()
+            onNodeWithText(last, substring = true).assertExists()
+            runOnIdle { Updater.preview(upToDate, on = UpdChannel.STABLE) }
+            waitForIdle()
+            onNodeWithText(tr("这一版的变化")).assertExists()
+        } finally { AnimStyle.style = keepAnim }
     }
 
     /** 小标不能盖住金丝雀：窄屏、宽屏、系统字体放大到两倍，已是最新、有新版、下载中，还有弹窗，都要留出空 */
@@ -208,6 +225,10 @@ class UpdatePageTest {
     }
 
     private companion object {
-        const val NOTES = "## 新功能\n- 设置里新增「软件更新」页：状态卡片、更新源切换、下载线路\n- 私人 FM 支持电台模式\n\n## 修复\n- 歌词页收起封面时不再飞回\n- iPad 画中画歌词闪退"
+        const val NOTES = "### 新增\n- 设置里新增「软件更新」页：状态卡片、更新源切换、下载线路。\n- 私人 FM 支持电台模式。\n- 自建歌单可以编辑：改名、换封面、排序。\n" +
+            "### 移除\n- 去掉「关于」页长按猫头变成频谱挂件的彩蛋，关于页的猫头只是图标。\n" +
+            "### 修复\n- 歌词页收起封面时不再飞回。\n- iPad 画中画歌词闪退。\n- 删除账号歌单时，还没删完就按返回，删完会再多退一页。"
+        const val CANARY_LOG = "### 新增\n- 更新源多一个「Canary」：代码一合进主线就打包发出，不等测试。\n### 移除\n- 软件更新里的「更新界面样式」选项。\n" +
+            "### 变更\n- 三个更新频道改用统一的名字：Beta、Nightly、Canary。\n### 修复\n- 金丝雀的头不再被角标盖住。"
     }
 }

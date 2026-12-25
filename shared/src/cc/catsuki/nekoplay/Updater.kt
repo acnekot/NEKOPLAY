@@ -19,11 +19,16 @@ object Updater {
     /** 本平台的安装包：size 是 GitHub 记录的字节数（0 = 未知），sha256 来自资产的 digest（老的发布没有就是 null） */
     class Asset(val name: String, val url: String, val size: Long, val sha256: String?)
 
-    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹；check：测试结果，只有 Canary 有 */
+    /**
+     * found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹；check：测试结果，只有 Canary 有；
+     * changes：本机还没有的改动，本机落后几版时是几版合在一起；mine：本机这一版比它上一版改了什么，查不到是 null，见 [built]
+     */
     class Info(
         val found: Boolean, val title: String, val notes: String, val url: String?, val page: String, val asset: Asset? = null, val commit: String? = null,
-        val check: UpdCheck? = null,
-    )
+        val check: UpdCheck? = null, val changes: List<Change> = ChangeLog.parse(notes), val mine: ChangeSet? = null,
+    ) {
+        fun with(changes: List<Change> = this.changes, mine: ChangeSet? = this.mine) = Info(found, title, notes, url, page, asset, commit, check, changes, mine)
+    }
 
     private val prefs by lazy { Plat.prefs("update") }
     var channel by mutableStateOf(UpdChannel.STABLE); private set
@@ -63,6 +68,12 @@ object Updater {
 
     /** 本机这一版的说明：版本号，拿得到提交号时带上 */
     val current: String get() = APP_VERSION + (BuildMeta.COMMIT.takeIf { it.length >= 7 }?.let { " · " + it.take(7) } ?: "")
+
+    /** 随包带的更新日志：没网、这一版已经从 GitHub 上清掉、自己编译的包，都靠它。没有写内容时是 null */
+    val built: ChangeSet? by lazy {
+        val list = ChangeLog.parse(BuildMeta.NOTES)
+        if (list.isEmpty()) null else ChangeSet(BuildMeta.NOTES_FROM.takeIf { it.isNotEmpty() }?.let { "v$it" }, "v$current", list)
+    }
 
     /** 本平台该下哪个文件：按文件名挑 */
     internal fun pick(names: List<String>): String? {
@@ -125,7 +136,7 @@ object Updater {
     }
 
     private fun source(mirrors: Boolean) = UpdateSource(
-        SourceApi.http, UpdateSource.Local(APP_VERSION, BuildMeta.COMMIT, BuildMeta.COMMIT_TIME), Updater::pick,
+        SourceApi.http, UpdateSource.Local(APP_VERSION, BuildMeta.COMMIT, BuildMeta.COMMIT_TIME, built?.list.orEmpty()), Updater::pick,
         if (mirrors) UpdateMirror.prefixes() else emptyList(),
     )
 

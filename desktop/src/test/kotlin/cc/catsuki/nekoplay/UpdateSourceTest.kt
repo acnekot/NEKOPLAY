@@ -24,6 +24,9 @@ import kotlin.test.assertTrue
 class UpdateSourceTest {
     private lateinit var server: MockWebServer
     private val hits = CopyOnWriteArrayList<String>()
+    /** 取更新日志单独记，不算在 [hits] 里；默认取不到 */
+    private val logHits = CopyOnWriteArrayList<String>()
+    private var log: (String) -> MockResponse? = { null }
     private val root get() = "http://127.0.0.1:${server.port}"
 
     @BeforeTest fun setUp() { TestEnv.init(); server = MockWebServer().apply { start() } }
@@ -34,6 +37,7 @@ class UpdateSourceTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val p = request.path!!
+                if ("CHANGELOG.md" in p) { logHits += p; return log(p) ?: MockResponse().setResponseCode(404) }
                 hits += p
                 return reply(p, hits.count { it == p }) ?: MockResponse().setResponseCode(404)
             }
@@ -45,8 +49,8 @@ class UpdateSourceTest {
     private fun ok(body: Any) = MockResponse().setBody(body.toString())
     private fun hitsOf(prefix: String) = hits.count { it.startsWith(prefix) }
 
-    private fun source(mirrors: List<String> = emptyList(), version: String = "0.8.6") = UpdateSource(
-        OkHttpClient(), UpdateSource.Local(version, OLD, 1_000L), { names -> names.firstOrNull { it.endsWith(".msi") } },
+    private fun source(mirrors: List<String> = emptyList(), version: String = "0.8.6", changes: List<Change> = emptyList()) = UpdateSource(
+        OkHttpClient(), UpdateSource.Local(version, OLD, 1_000L, changes), { names -> names.firstOrNull { it.endsWith(".msi") } },
         mirrors, "$root/api/", "$root/web/", gapMs = 1L,
     )
     private fun check(beta: Boolean, src: UpdateSource = source()) = runBlocking { src.check(if (beta) UpdChannel.BETA else UpdChannel.STABLE) }
@@ -173,7 +177,7 @@ class UpdateSourceTest {
         }
         val i = check(true)
         assertTrue(i.found); assertEquals("v0.8.6-nightly.20261224.9", i.title); assertEquals(SUM, i.asset?.sha256)
-        assertEquals(listOf(true to "修复", false to "• 修了 A & B"), noteLines(i.notes).take(2))
+        assertEquals(listOf("*修了 A & B"), lines(i.changes))
     }
 
     /** 版本指纹用的提交号：接口和发布订阅给的是同一个；分支名、镜像给的都不算 */
@@ -229,6 +233,56 @@ class UpdateSourceTest {
         val i = check(true)
         assertEquals("v0.8.6-nightly.20261220.1", i.title); assertNotNull(i.asset)
         assertEquals(2, hits.size)
+    }
+
+    // ---------- 更新摘要 ----------
+
+    private fun lines(l: List<Change>?) = l?.map { it.kind.sign + it.text }
+
+    @Test fun betaListsEveryVersionInBetween() {
+        val text = "# 更新日志\n## [未发布]\n### 新增\n- 没发的\n## [0.9.0] - 2027\n### 新增\n- 九\n## [0.8.7]\n### 移除\n- 七\n### 修复\n- 修\n## [0.8.6]\n- 六\n"
+        serve { p, _ -> if (p == "/api/releases/latest") ok(release("v0.9.0")) else null }
+        log = { p -> if (p == "/api/contents/CHANGELOG.md?ref=v0.9.0") ok(text) else null }
+        assertEquals(listOf("+九", "-七", "*修"), lines(check(false).changes), "落后两版，两版都列；没发布的不列")
+        // 接口取不到更新日志，走 github.com
+        log = { p -> if (p == "/web/raw/v0.9.0/CHANGELOG.md") ok(text) else MockResponse().setResponseCode(403) }
+        assertEquals(3, check(false).changes.size)
+        // 都取不到：用说明里写的，照样能更新
+        log = { null }
+        serve { p, _ -> if (p == "/api/releases/latest") ok(release("v0.9.0").put("body", "### 新增\n- 说明里的\n\n---\n\n- 校验")) else null }
+        val i = check(false)
+        assertTrue(i.found); assertNotNull(i.asset); assertEquals(listOf("+说明里的"), lines(i.changes))
+        // 已是最新时不去取
+        logHits.clear(); serve { _, _ -> ok(release("v0.8.6")) }; check(false); assertEquals(0, logHits.size)
+    }
+
+    @Test fun nightlyLeavesOutWhatThisBuildHas() {
+        val had = ChangeLog.parse("### 新增\n- 旧的\n")
+        val a = release("v0.8.6-nightly.20261225.2").put("body", "### 新增\n- 新的\n- **旧的**\n")
+        val b = release("v0.8.6-nightly.20261225.1", sha = OLD, at = "2026-12-23T00:00:00Z").put("body", "### 新增\n- 旧的\n- 更早的\n")
+        val z = release("v0.8.6-nightly.20261224.1", at = "2026-12-22T00:00:00Z").put("body", "### 新增\n- 更早的\n")
+        serve { _, _ -> ok(JSONArray().put(a).put(b).put(z)) }
+        val i = check(true, source(changes = had))
+        assertEquals(listOf("+新的"), lines(i.changes)); assertEquals(0, logHits.size, "同一个版本号不用另外取更新日志")
+        assertEquals("v0.8.6-nightly.20261224.1" to "v0.8.6-nightly.20261225.1", i.mine?.from to i.mine?.to)
+        assertEquals(listOf("+旧的"), lines(i.mine?.list), "本机这一版只列比上一个 Nightly 多出来的")
+        // 列表里没有上一个，比不出来，交给随包带的
+        serve { _, _ -> ok(JSONArray().put(a).put(b)) }
+        assertNull(check(true, source(changes = had)).mine)
+    }
+
+    @Test fun canaryReadsTheChangelogOfThatCommit() {
+        val had = ChangeLog.parse("### 新增\n- 旧的\n")
+        serve { p, _ -> if (p.endsWith("canary.json")) ok(list(build(3, 7_000L), build(2, 6_000L), build(1, 1_000L, sha = OLD))) else null }
+        log = { p -> if (p == "/api/contents/CHANGELOG.md?ref=$NEW") ok("## [未发布]\n### 移除\n- 去的\n### 新增\n- 旧的\n- 新的\n## [0.8.6]\n- 六\n") else null }
+        assertEquals(listOf("-去的", "+新的"), lines(canary(source(changes = had)).changes))
+        // 更新日志没写新东西，或者取不到：列提交标题
+        log = { ok("## [未发布]\n### 新增\n- 旧的\n") }
+        assertEquals(listOf("~第 3 版", "~第 2 版"), lines(canary(source(changes = had)).changes))
+        log = { null }
+        val i = canary(source(changes = had))
+        assertEquals(listOf("~第 3 版", "~第 2 版"), lines(i.changes))
+        assertEquals(listOf("~第 1 版"), lines(i.mine?.list)); assertNull(i.mine?.from); assertEquals("v0.8.6-canary.20261226.1", i.mine?.to)
     }
 
     // ---------- Canary ----------
