@@ -31,6 +31,7 @@ jobs:
         if: always()
         run: |
           cp head/desktop/src/test/kotlin/cc/catsuki/nekoplay/PlaybackPerfBench.kt base/desktop/src/test/kotlin/cc/catsuki/nekoplay/
+          sed -i '/DesktopFrames.attach/d' base/desktop/src/test/kotlin/cc/catsuki/nekoplay/PlaybackPerfBench.kt
           cd base/desktop && chmod +x gradlew
           PERF_OUT=/tmp/base.tsv xvfb-run -a -s "-screen 0 1600x1000x24" ./gradlew test --tests '*PlaybackPerfBench' --no-daemon 2>&1 | grep -vE '^w: ' | tail -60; cat /tmp/base.tsv
       - name: 改后

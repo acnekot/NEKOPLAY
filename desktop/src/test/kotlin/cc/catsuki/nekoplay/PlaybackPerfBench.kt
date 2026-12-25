@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -107,6 +108,7 @@ class PlaybackPerfBench {
             androidx.compose.runtime.key(k.desk, k.w) {
                 val st = rememberWindowState(position = WindowPosition(0.dp, 0.dp), size = if (k.desk) DpSize(860.dp, 140.dp) else DpSize(k.w.dp, k.h.dp))
                 Window(onCloseRequest = {}, state = st, undecorated = true) {
+                    if (!k.desk) remember(window) { DesktopFrames.attach(window).also { check(Perf.fed) { "性能浮窗没接上窗口的绘制回调" } } }
                     LaunchedEffect(Unit) {
                         val layer = layerOf(window) ?: error("找不到 SkiaLayer")
                         val real = layer.renderDelegate ?: error("SkiaLayer 还没有 renderDelegate")
