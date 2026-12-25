@@ -255,7 +255,7 @@ private val CTRL_MAX = 680.dp
                             tail = { QueueHeadTools(kit, st, playerSource(st)?.displayName() ?: tr("播放列表")) }) { SpQueueBody(st, ls, kit) }
                     }
                     WideView.LYRICS -> SpSidePanel(tr("歌词"), panel.background(spLyricBg(sp)), close = { nav.lyrics = false }, tail = {
-                        if (hasLyricTr(t.id)) LyricTrBtn(x.showTr, x.toggleTr)
+                        TopBtns(x, skip = "device") // 播放设备左边最下面一行已经有了
                     }) { Box(Modifier.weight(1f).fillMaxWidth()) { Lyrics(t, x.showTr) } }
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp).navigationBarsPadding(),
                         Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {

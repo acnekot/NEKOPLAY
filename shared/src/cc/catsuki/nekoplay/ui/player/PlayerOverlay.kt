@@ -214,9 +214,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                     Box(Modifier.size(44.dp).press { nav.playerBack() }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
                     // 矮屏不显示 NOW PLAYING / LYRICS 标题，省出高度给封面
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (coverOn) CoverTopTitle(coverTitle(st)) { ltState.value } else if (!Screen.short) TopTitle(if (st.fm) "PERSONAL FM" else "NOW PLAYING", !wideP) { ltState.value } }
-                    // 顶栏右侧槽位（默认放「译」，只在歌词页显示）
-                    if (t != null) { val x = BtnCtx(t, st, showTr) { showTr = !showTr }
-                        PlayerLayout.keys(false, "top").forEach { k -> Box(if (k == "tr") Modifier.size(44.dp).graphicsLayer { alpha = ltState.value } else Modifier) { PBtn(k, x) } } }
+                    // 顶栏右侧槽位（默认放「译」，只在歌词页显示），长按能换（TopBtns.kt）
+                    if (t != null) TopBtns(BtnCtx(t, st, showTr) { showTr = !showTr }) { ltState.value }
                     else Spacer(Modifier.width(44.dp))
                 }
                 if (t == null) { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StatusText("NO TRACK") }; return@Column }
