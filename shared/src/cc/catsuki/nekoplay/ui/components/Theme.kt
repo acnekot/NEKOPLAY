@@ -279,6 +279,7 @@ object UiPref {
     var coverPct by mutableIntStateOf(80)       // PC 播放页封面大小（占可用空间的百分比）
     var swipeComments by mutableStateOf(true)   // 手机竖屏播放页：封面页往上划打开评论区（歌词页不响应）
     var lyricAutoHide by mutableStateOf(false)  // 歌词页播放时几秒没碰就淡出进度条和播放键，碰一下回来（LyricChrome.kt）
+    var room by mutableIntStateOf(0)   // 电脑宽屏的留白档位（Room.kt）：0 紧凑 / 1 稍松 / 2 适中 / 3 宽松
     var showTopBar by mutableStateOf(true)   // 手机竖屏最上面的 NEKOPLAY 顶栏；关掉后曲库最底下出现设置和搜索入口
     var libProfile by mutableStateOf(true)   // 曲库最顶上的个人资料（关掉后曲库从标题开始，不再拉资料）
     var libProfileBg by mutableIntStateOf(0)   // 自己资料顶上的背景：0 主页图 / 1 自定义 / 2 关闭
@@ -309,6 +310,7 @@ object UiPref {
         libProfileBlur = k.getInt("libProfileBlur", 0).coerceIn(0, 30)
         libProfileFade = k.getInt("libProfileFade", PROFILE_FADE_DEFAULT).coerceIn(10, 100)
         libProfileH = k.getInt("libProfileH", PROFILE_H_DEFAULT).coerceIn(110, 260)
+        room = k.getInt("room", 0).coerceIn(0, Room.NAMES.lastIndex)
         libProfileZoom = k.getInt("libProfileZoom", 100).coerceIn(100, 300)
         libProfileX = k.getInt("libProfileX", 0).coerceIn(-100, 100)
         libProfileY = k.getInt("libProfileY", 0).coerceIn(-100, 100)
@@ -321,7 +323,7 @@ object UiPref {
             .putBoolean("swipeCmt", swipeComments).putBoolean("topBar", showTopBar).putBoolean("libProfile", libProfile).putInt("libProfileBg", libProfileBg)
             .putInt("libProfileBlur", libProfileBlur).putInt("libProfileFade", libProfileFade).putInt("libProfileH", libProfileH)
             .putInt("libProfileZoom", libProfileZoom).putInt("libProfileX", libProfileX).putInt("libProfileY", libProfileY)
-            .putBoolean("lyricAutoHide", lyricAutoHide)
+            .putBoolean("lyricAutoHide", lyricAutoHide).putInt("room", room)
             .putInt("vipPos", vipPos).putBoolean("trackNum", trackNum)
             .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }

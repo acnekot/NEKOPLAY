@@ -212,7 +212,7 @@ import kotlinx.coroutines.launch
 }
 
 /** 子页面：顶部返回栏 + 页面内容（手机子页面层和宽屏内容区共用） */
-@Composable fun PageContent(page: Page) = CompositionLocalProvider(LocalPage provides page) {
+@Composable fun PageContent(page: Page) = CompositionLocalProvider(LocalPage provides page, LocalRoom provides roomOf(page)) {
     val nav = LocalNav.current
     val p = c
     Column(Modifier.fillMaxSize()) {

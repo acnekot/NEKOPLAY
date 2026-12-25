@@ -283,9 +283,9 @@ import kotlin.math.roundToInt
     val dls = rememberLazyListState()
     if (Plat.isDesktop && !isRecent && !UiPref.lowMem && list.isNotEmpty()) PrefetchTrackCovers(dls, list, hitIdx)
     LaunchedEffect(filterOn) { if (filterOn && dls.firstVisibleItemIndex > 0) dls.scrollToItem(0) }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize()) {
     // 底部留出右下角定位按钮的高度，翻到底时最后一行不被压住
-    LazyColumn((if (room.center) Modifier.widthIn(max = 980.dp) else Modifier).fillMaxSize(), dls, contentPadding = PaddingValues(start = room.page, end = room.page, top = room.top, bottom = LOCATE_CLEARANCE)) {
+    LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = room.page, end = room.page, top = room.top, bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 if (p.kind == "daily") { DailyTabs(nav, 0); Spacer(Modifier.height(18.dp)) }

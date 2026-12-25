@@ -78,7 +78,7 @@ private fun trackEntries(nav: Nav, list: List<Track>, src: QueueSrc? = null) = l
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp)) {
             // 手机的筛选标签在顶栏里；宽屏和电脑版没有那条顶栏，放在页面最上面
             if (Screen.wide || Plat.isDesktop) item {
-                LazyRow(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentPadding = PaddingValues(horizontal = room.page - 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(SpHome.CHIPS) { i, l -> ChipBtn(l, f == i) { SpHome.filter = i } }
                 }
             }
@@ -95,7 +95,7 @@ private fun trackEntries(nav: Nav, list: List<Track>, src: QueueSrc? = null) = l
 /** 两列快捷入口：左边方形封面，右边粗体名字，圆角浅底 */
 @Composable private fun SpShortcutGrid(list: List<HomeEntry>) {
     val p = c
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+    Column(Modifier.padding(horizontal = room.page - 2.dp).padding(bottom = 8.dp)) {
         list.chunked(if (Screen.wide) 4 else 2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { e ->
@@ -113,9 +113,9 @@ private fun trackEntries(nav: Nav, list: List<Track>, src: QueueSrc? = null) = l
 }
 
 private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
-    item(key = "sp_h_$title") { T(title, Fs.HEAD, w = 800, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp)) }
+    item(key = "sp_h_$title") { T(title, Fs.HEAD, w = 800, modifier = Modifier.padding(start = room.page - 2.dp, end = room.page - 2.dp, top = room.s(22.dp), bottom = 12.dp)) }
     item(key = "sp_r_$title") {
-        LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = room.page - 2.dp), horizontalArrangement = Arrangement.spacedBy(room.card)) {
             items(list, key = { it.key }) { e ->
                 Column(Modifier.width(144.dp).press(.97f, onLong = e.long, onClick = e.go)) {
                     Box(Modifier.clip(RoundedCornerShape(6.dp))) { e.cover(144.dp) }
@@ -145,7 +145,7 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
                 if (HomeSrc.has("newAlbums")) add(tr("新碟上架") to { nav.push(Page.NewAlbums) })
                 add(tr("最近播放") to { nav.push(Page.Detail("recent", "recent", "最近播放")) })
             }
-            LazyRow(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentPadding = PaddingValues(horizontal = room.page - 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(chips, key = { it.first }) { (l, go) -> ChipBtn(l, false, haptic = false, onClick = go) }
             }
         }
@@ -161,15 +161,15 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
 @Composable private fun YtQuickPicks(list: List<Track>) {
     val nav = LocalNav.current
     val p = c
-    Column(Modifier.padding(top = 14.dp)) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
+    Column(Modifier.padding(top = room.s(14.dp))) {
+        Row(Modifier.padding(horizontal = room.page - 2.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) { T(tr("从这些歌开始"), 12, p.s); T(tr("快速选择"), Fs.PAGE, w = 800) }
             Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, p.l3, RoundedCornerShape(16.dp)).press(.96f) { Ctl.playList(list, 0) }.padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center) { T(tr("全部播放"), 13, w = 600) }
         }
         Spacer(Modifier.height(10.dp))
         val st = rememberLazyListState()
-        LazyRow(Modifier.fillMaxWidth(), state = st, flingBehavior = rememberSnapFlingBehavior(st), contentPadding = PaddingValues(start = 16.dp, end = 32.dp)) {
+        LazyRow(Modifier.fillMaxWidth(), state = st, flingBehavior = rememberSnapFlingBehavior(st), contentPadding = PaddingValues(start = room.page - 2.dp, end = 32.dp)) {
             itemsIndexed(list.chunked(4)) { page, col ->
                 Column(Modifier.fillParentMaxWidth(if (Screen.wide) .45f else .88f).padding(end = 12.dp)) {
                     col.forEachIndexed { j, t ->
@@ -189,9 +189,9 @@ private fun LazyListScope.spShelf(title: String, list: List<HomeEntry>) {
 }
 
 private fun LazyListScope.ytShelf(title: String, list: List<HomeEntry>, size: Dp) {
-    item(key = "yt_h_$title") { T(title, Fs.PAGE, w = 800, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 12.dp)) }
+    item(key = "yt_h_$title") { T(title, Fs.PAGE, w = 800, modifier = Modifier.padding(start = room.page - 2.dp, end = room.page - 2.dp, top = room.s(26.dp), bottom = 12.dp)) }
     item(key = "yt_r_$title") {
-        LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = room.page - 2.dp), horizontalArrangement = Arrangement.spacedBy(room.card - 2.dp)) {
             items(list, key = { it.key }) { e ->
                 Column(Modifier.width(size).press(.97f, onLong = e.long, onClick = e.go)) {
                     Box(Modifier.clip(RoundedCornerShape(4.dp))) { e.cover(size) }
@@ -216,7 +216,7 @@ private fun LazyListScope.ytShelf(title: String, list: List<HomeEntry>, size: Dp
         if (HomeSrc.has("hotRadios")) add(Triple(NIcons.radio, "播客电台") { nav.push(Page.Radios) })
         if (SourceApi.loggedIn && HomeSrc.has("historyDates")) add(Triple(NIcons.clock, "历史日推") { nav.push(Page.History) })
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 28.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = room.page, end = room.page, top = 6.dp, bottom = 28.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tiles.chunked(if (Screen.wide) 3 else 2).forEach { row ->

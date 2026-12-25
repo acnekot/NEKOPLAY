@@ -45,8 +45,7 @@ import kotlinx.coroutines.flow.map
  * 页面组件和手机版是同一套，只是摆放方式不同。
  */
 @Composable fun WideLayout() {
-    val lv = Room.LEVELS[Room.level]
-    CompositionLocalProvider(LocalRoom provides if (!Plat.isDesktop) Room.NOW else if (Screen.roomy) lv else lv.small()) { WideFrame() }
+    CompositionLocalProvider(LocalRoom provides Room.of(UiPref.room, Plat.isDesktop, Screen.roomy)) { WideFrame() }
 }
 
 @Composable private fun WideFrame() {
@@ -78,7 +77,7 @@ import kotlinx.coroutines.flow.map
                 if (sidePos == "left") AnimatedVisibility(showSidebar,
                     enter = expandHorizontally(Motion.page()) + fadeIn(Motion.standard()),
                     exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) { Sidebar() }
-                Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { Room.contentPx = it.width }) {
                     WideContent()
                     WideSidePanel(covered, hasTrack)
                 }
@@ -90,7 +89,7 @@ import kotlinx.coroutines.flow.map
             AnimatedVisibility(!nav.inSettings) { PlayerBar() }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
-        CompositionLocalProvider(LocalRoom provides Room.NOW) { PlayerOverlay(motion) }
+        CompositionLocalProvider(LocalRoom provides Room.TIGHT) { PlayerOverlay(motion) }
     }
 }
 
@@ -188,7 +187,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
 
 /** 主页 / 曲库在大屏上限制最大宽度并居中，避免一行拉得太长 */
 @Composable private fun Centered(content: @Composable () -> Unit) =
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 980.dp).fillMaxHeight()) { content() } }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = Room.MAX_W).fillMaxHeight()) { content() } }
 
 @Composable internal fun BoxScope.WideSidePanel(covered: Boolean, hasTrack: Boolean) {
     val nav = LocalNav.current
@@ -201,7 +200,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
     AnimatedVisibility((nav.side != 0 || nav.comments != null) && hasTrack,
         Modifier.align(Alignment.CenterEnd),
         enter = slideInHorizontally(Motion.page()) { it } + fadeIn(Motion.standard()),
-        exit = slideOutHorizontally(Motion.standard()) { it } + fadeOut(Motion.quick())) { CompositionLocalProvider(LocalRoom provides Room.NOW) { SidePanel(returning) } }
+        exit = slideOutHorizontally(Motion.standard()) { it } + fadeOut(Motion.quick())) { CompositionLocalProvider(LocalRoom provides Room.TIGHT) { SidePanel(returning) } }
 }
 
 /** 右侧面板：歌词、播放队列与评论统一平滑切换 */
