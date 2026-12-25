@@ -55,10 +55,10 @@ private val SWATCH = 26.dp
             val on = AppTheme.id == i
             val (fill, ink) = looks[i]
             Box(
-                Modifier.size(68.dp, 70.dp).semantics { selected = on }.press(.96f, true) { if (!on) AppTheme.set(i) }
+                Modifier.size(74.dp, 72.dp).semantics { selected = on }.press(.96f, true) { if (!on) AppTheme.set(i) }
                     .background(fill).border(if (on) 2.dp else 1.dp, if (on) p.p else p.l2).padding(6.dp),
                 contentAlignment = Alignment.BottomStart,
-            ) { T(tr(name), 11, ink, 700) }
+            ) { T(tr(name), 11, ink, 700, fitMin = 8) }
         }
     }
 }

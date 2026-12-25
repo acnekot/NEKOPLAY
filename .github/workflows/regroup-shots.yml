@@ -16,7 +16,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
           cd desktop && chmod +x gradlew
-          ./gradlew archCheck ktlintCheck test --continue --tests '*RegroupShotsTmpTest' --tests '*SettingsTopicTest' --tests '*SettingsDedupeTest' --tests '*I18nCoverageTest' --tests '*UnifySettingsTest' --tests '*BgColorTest' --no-daemon > /tmp/log.txt 2>&1 || true
+          ./gradlew test --tests '*RegroupShotsTmpTest' --no-daemon > /tmp/log.txt 2>&1 || true
           cd .. && mkdir -p .shots && rm -f .shots/*.png && cp "$SHOT_DIR"/*.png .shots/ || true
           grep -E 'FAILED|Error|e: |BUILD|violat|  - |at cc.catsuki|\.kt:' /tmp/log.txt | cut -c1-500 | tail -80 > .shots/log.txt
           git config user.name shots; git config user.email shots@users.noreply.github.com

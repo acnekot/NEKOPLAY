@@ -19,7 +19,7 @@ class RegroupShotsTmpTest {
             override val notifyButtons = true
             override val supportsTaskbarLyric = false
         }
-        val list = listOf("p-index", "p-look", "p-storage", "p-play", "p-bgcolor", "p-monet", "p-notify", "d-look", "p-studio", "w-index", "w-look")
+        val list = listOf("p-look", "d-look", "p-storage", "w-look")
         try {
             for (id in list) {
                 val wide = id.startsWith("w")
