@@ -10,7 +10,7 @@ import kotlin.test.Test
 class RegroupShotsTmpTest {
     @Test fun shots() {
         val out = File(System.getenv("SHOT_DIR") ?: return).apply { mkdirs() }
-        TestEnv.init(); Boot.initFast()
+        TestEnv.init(); Boot.initFast(); I18n.set(I18n.ZH_CN)
         val real = Plat.impl
         val phone = object : PlatImpl by real { override val name = "android"; override val notifyButtons = true; override val supportsTaskbarLyric = false }
         val t = Track("1", "Song", "Artist", "Album", 168_000, null)
@@ -23,7 +23,7 @@ class RegroupShotsTmpTest {
                 ThemePref.set(if (dark) 2 else 1); AppTheme.set(0); PlayerBus.openSeq.value = 0
                 val w = if (wide) 1280 else 412
                 val h = if (sec == "more") 892 else if (sec == "" || sec == "storage" || sec == "data" || sec == "desktop") 1300 else 1900
-                val s = ImageComposeScene((w * 1.5f).toInt(), (h * 1.5f).toInt(), Density(1.5f)) { NekoTheme { Root() } }
+                val s = ImageComposeScene((w * 2f).toInt(), (h * 2f).toInt(), Density(2f)) { NekoTheme { Root() } }
                 var ms = 0L
                 fun pump(d: Long) { val e = ms + d; while (ms < e) { s.render(ms * 1_000_000); Thread.sleep(8); ms += 16 } }
                 try {
