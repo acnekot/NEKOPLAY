@@ -3,9 +3,20 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
@@ -13,6 +24,7 @@ import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** 设置 → 软件更新：状态卡该显示哪一种、「几分钟前」，以及每种状态都画得出来（设了 SHOT_DIR 时深浅色都存图） */
 class UpdatePageTest {
@@ -26,7 +38,7 @@ class UpdatePageTest {
     private val asset = Updater.Asset("NEKOPLAY-windows-x64.msi", "https://github.com/acnekot/NEKOPLAY/releases/download/x/a.msi", 31_200_000, "0".repeat(64))
     private fun found(title: String = "v0.8.6") = Updater.Info(true, title, NOTES, asset.url, "https://github.com/acnekot/NEKOPLAY/releases", asset)
     private fun canary(check: UpdCheck, commit: String = "b7987441c1f65dddc6fa55b7a143f215368ad2d2") = Updater.Info(
-        true, "v0.8.6-canary.20261226.1", "- 更新里加了尝鲜版 (#320)\n- 修两条时好时坏的测试 (#317)", asset.url, "https://github.com/acnekot/NEKOPLAY/releases/tag/canary",
+        true, "v0.8.6-canary.20261226.1", "- 更新里加了 Canary (#320)\n- 修两条时好时坏的测试 (#317)", asset.url, "https://github.com/acnekot/NEKOPLAY/releases/tag/canary",
         asset, commit, check,
     )
     private val upToDate = Updater.Info(false, "v$APP_VERSION", "", null, "https://github.com/acnekot/NEKOPLAY/releases")
@@ -46,14 +58,19 @@ class UpdatePageTest {
         assertEquals(UpdPhase.DOWNLOADING, updPhase(true, null, f, UpdateDownload.State.Running(f.title, 1, 2)), "下载中再点检查，卡片仍显示下载")
     }
 
-    /** 正式版和测试版各一套样子：有新版本按新版本算，没有就按选着的更新源 */
+    /** 界面上三个频道叫 Beta / Nightly / Canary，各语言一样；存进设置的常量名不能跟着改，不然老用户选好的频道会变 */
+    @Test fun channelNames() {
+        assertEquals(listOf("STABLE" to "Beta", "BETA" to "Nightly", "CANARY" to "Canary"), UpdChannel.entries.map { it.name to it.label })
+        assertEquals(listOf("BETA", "NIGHTLY", "CANARY"), UpdChannel.entries.map { it.badge })
+    }
+
+    /** Beta 用大热力图、Nightly 用新旧对照、Canary 用金丝雀：有新版本按新版本算，没有就按选着的更新源 */
     @Test fun looksFollowTheChannel() {
         TestEnv.init()
-        Updater.preview(null, beta = false); val stable = updLook(null)
-        Updater.preview(null, beta = true); val beta = updLook(null)
-        assertEquals(setOf(UpdLook.ART, UpdLook.PAIR), setOf(stable, beta))
-        assertEquals(stable, updLook(found("v0.9.0")), "选着测试版、升到正式版时用正式版那套")
-        assertEquals(beta, updLook(found("v0.8.6-nightly.20261225.4")))
+        Updater.preview(null, on = UpdChannel.STABLE); assertEquals(UpdLook.ART, updLook(null))
+        Updater.preview(null, on = UpdChannel.BETA); assertEquals(UpdLook.PAIR, updLook(null))
+        assertEquals(UpdLook.ART, updLook(found("v0.9.0")), "选着 Nightly、升到带版本号的发布时用 Beta 那套")
+        assertEquals(UpdLook.PAIR, updLook(found("v0.8.6-nightly.20261225.4")))
         assertEquals(UpdLook.BIRD, updLook(found("v0.8.6-canary.20261226.1")))
         Updater.preview(null, on = UpdChannel.CANARY); assertEquals(UpdLook.BIRD, updLook(null))
         try {
@@ -95,6 +112,9 @@ class UpdatePageTest {
             "found" to { Updater.preview(f, beta = true, at = now - 20_000L); UpdateDownload.preview(null) },
             "downloading" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Running(f.title, 12_900_000, asset.size, "gh-proxy.com")) },
             "ready" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Ready(f.title, File("a.msi"))) },
+            "nightly-latest" to { Updater.preview(upToDate, on = UpdChannel.BETA, at = now - 5 * 60_000L); UpdateDownload.preview(null) },
+            "beta-found" to { Updater.preview(found("v0.9.0"), on = UpdChannel.STABLE, at = now - 20_000L) },
+            "canary-latest" to { Updater.preview(upToDate, on = UpdChannel.CANARY, at = now - 5 * 60_000L) },
             "canary-running" to { Updater.preview(canary(UpdCheck.RUNNING), on = UpdChannel.CANARY, at = now - 20_000L); UpdateDownload.preview(null) },
             "canary-pass" to { Updater.preview(canary(UpdCheck.PASS, "78ca1e3a00000000000000000000000000000000"), on = UpdChannel.CANARY) },
             "canary-fail" to { Updater.preview(canary(UpdCheck.FAIL, "8141bb2ace7a151e4dbc9aae8780d6f3749c26d0"), on = UpdChannel.CANARY) },
@@ -124,6 +144,45 @@ class UpdatePageTest {
                 Updater.dialog = null
             }
         } finally { I18n.set(keepLang) }
+    }
+
+    /** 小标不能盖住金丝雀：窄屏、宽屏、系统字体放大到两倍，已是最新、有新版、下载中，还有弹窗，都要留出空 */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun badgesStayClearOfTheBird() = runComposeUiTest {
+        TestEnv.init()
+        updAutoCheckOnOpen = false
+        val keepWide = Screen.wide; val keepAnim = AnimStyle.style
+        AnimStyle.style = 3
+        val f = canary(UpdCheck.PASS)
+        var w by mutableIntStateOf(320); var font by mutableFloatStateOf(1f); var dialog by mutableStateOf(false)
+        val nav = Nav()
+        try {
+            setContent {
+                CompositionLocalProvider(LocalPal provides Light, LocalNav provides nav, LocalDensity provides Density(1f, font)) {
+                    Box(Modifier.size(w.dp, 760.dp)) { if (dialog) UpdateDialog(false) else UpdatePage() }
+                }
+            }
+            val sizes = listOf(320 to 1f, 320 to 2f, 412 to 1f, 412 to 1.3f, 640 to 1f, 640 to 2f)
+            for ((badge, inDialog) in listOf("UP TO DATE" to false, "NEW" to false, "DOWNLOADING" to false, "NEW" to true)) for ((cw, cf) in sizes) {
+                runOnIdle {
+                    Updater.preview(if (badge == "UP TO DATE") upToDate else f, on = UpdChannel.CANARY)
+                    UpdateDownload.preview(if (badge == "DOWNLOADING") UpdateDownload.State.Running(f.title, 1, 2) else null)
+                    Updater.dialog = f.takeIf { inDialog }
+                    Screen.wide = cw == 640; w = cw; font = cf; dialog = inDialog
+                }
+                waitForIdle()
+                val what = "${if (inDialog) "弹窗" else "更新页"} $badge，宽 $cw，字体 $cf 倍"
+                // 有新版时本机这一版还有一张小的，挑大的那只；最上面一行格子是空的
+                val bird = onAllNodesWithContentDescription(tr("版本指纹")).fetchSemanticsNodes().map { it.boundsInRoot }.maxBy { it.width }
+                val head = bird.top + bird.height / PrintShape.CANARY.size
+                for (s in listOf(badge, "CANARY")) {
+                    val text = onNodeWithText(s, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                    assertTrue(text.width > 0f && text.right <= cw, "$what：$s 没画全 $text")
+                    // 文字外面还有小标自己的内边距：上下 5、左右 9
+                    assertTrue(head - text.bottom >= 5 + 8 || bird.left - text.right >= 9 + 8, "$what：$s 挨着金丝雀了，$text，$bird")
+                }
+            }
+        } finally { Screen.wide = keepWide; AnimStyle.style = keepAnim }
     }
 
     /** 只画更新页本身（和设置页同样的列表边距），不带设置页其他内容 */

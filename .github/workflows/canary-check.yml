@@ -1,5 +1,5 @@
-name: 尝鲜版：写回测试结果
-# 尝鲜版先发后测。main 的完整检查跑完、或者刚传了新的尝鲜版时，重算 Release「canary」里的 canary.json 和说明，写上每一版测试通过没有。
+name: Canary：写回测试结果
+# Canary 先发后测。main 的完整检查跑完、或者刚传了新的 Canary 时，重算 Release「canary」里的 canary.json 和说明，写上每一版测试通过没有。
 # 手动运行也行，重复跑没有副作用
 on:
   workflow_run:

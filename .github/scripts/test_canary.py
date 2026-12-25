@@ -177,8 +177,8 @@ class CanaryTest(unittest.TestCase):
         self.sync()
         r = self.hub.releases[0]
         self.assertEqual("canary", r["tag_name"])
-        self.assertFalse(r["prerelease"], "标成预发布，老版本的测试版用户就会收到")
-        self.assertEqual("v0.8.6", self.hub.latest, "不能变成最新正式版")
+        self.assertFalse(r["prerelease"], "标成预发布，老版本的 Nightly 用户就会收到")
+        self.assertEqual("v0.8.6", self.hub.latest, "不能变成 Latest")
         self.hub.latest = "canary"
         with self.assertRaises(SystemExit):
             self.c.sync()

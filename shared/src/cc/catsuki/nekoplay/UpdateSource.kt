@@ -15,11 +15,11 @@ import java.util.concurrent.TimeUnit
 /**
  * 查最新版本的线路，前一条不通才换下一条：
  * 1. api.github.com：版本、说明、大小和 SHA-256 都有
- * 2. github.com：正式版看 releases/latest 跳到哪个标签，测试版看发布订阅（releases.atom）；
+ * 2. github.com：Beta 看 releases/latest 跳到哪个标签，Nightly 看发布订阅（releases.atom）；
  *    SHA-256 取自这一版自己发布的 SHA256SUMS，同样直连 GitHub。接口被限流（按 IP 计数，共用代理时常见）时也走得通
  * 3. 第三方镜像：只用来知道「有新版本」。说明、下载地址、校验值一概不用，页面地址自己拼，引导去 GitHub 看；
  *    镜像说没有新版本也不算数（可能是旧缓存）
- * 尝鲜版另走一套：github.com 上的 canary.json → 接口（Release 说明里有同样一份）→ 镜像（同样只用来知道有新版本），见 [CanaryFeed]。
+ * Canary 另走一套：github.com 上的 canary.json → 接口（Release 说明里有同样一份）→ 镜像（同样只用来知道有新版本），见 [CanaryFeed]。
  * 断流、超时、5xx、返回内容不完整会隔一会儿重试；404、限流这类重试没用的直接换线路。
  */
 internal class UpdateSource(
@@ -115,7 +115,7 @@ internal class UpdateSource(
         val list = page(base, PAGE, tries)
         val enough = list.size < PAGE || list.any { it.optBoolean("prerelease") && Updater.assetOf(it, pick) != null }
         return Updater.nightlyFor(if (enough) list else page(base, PAGE_MAX, tries), pick)
-            ?: throw Miss("还没有发布过预发布版", ErrCode.NOT_FOUND, false)
+            ?: throw Miss(MSG_NO_NIGHTLY, ErrCode.NOT_FOUND, false)
     }
 
     private suspend fun page(base: String, size: Int, tries: Int): List<JSONObject> = get(base + "releases?per_page=$size", tries) { r ->
@@ -125,8 +125,8 @@ internal class UpdateSource(
     private fun text(r: Response) = r.body?.string().orEmpty()
 
     /**
-     * 这个预发布版比本机新吗：同一个提交打的不算；版本号一样时比提交时间（built），没有才拿发布时间凑合。
-     * nightly 等测试过了才发，发布时间会晚很多；只看发布时间的话，从尝鲜版切回来会被「更新」到更旧的代码。
+     * 这个 Nightly 比本机新吗：同一个提交打的不算；版本号一样时比提交时间（built），没有才拿发布时间凑合。
+     * nightly 等测试过了才发，发布时间会晚很多；只看发布时间的话，从 Canary 切回来会被「更新」到更旧的代码。
      */
     private fun newNightly(tag: String, time: Long, sha: String, built: Long): Boolean {
         val base = bare(tag).substringBefore('-')
@@ -175,7 +175,7 @@ internal class UpdateSource(
     private fun assetIn(tag: String, sums: Map<String, String>): Updater.Asset? =
         pick(sums.keys.toList())?.let { Updater.Asset(it, web + "releases/download/$tag/$it", 0L, sums[it]) }
 
-    // ---------- 尝鲜版 ----------
+    // ---------- Canary ----------
 
     private suspend fun canary(): Updater.Info {
         val file = web + "releases/download/${CanaryFeed.TAG}/${CanaryFeed.FILE}"
@@ -234,9 +234,10 @@ internal class UpdateSource(
         const val MSG_NET = "连不上 GitHub，检查网络或代理后再试"
         const val MSG_LIMIT = "GitHub 接口请求太频繁，过一会儿再试"
         const val MSG_SERVER = "GitHub 暂时出错，过一会儿再试"
-        const val MSG_NO_RELEASE = "还没有发布过正式版"
-        const val MSG_NO_CANARY = "还没有发布过尝鲜版"
-        const val MSG_NO_CANARY_HERE = "尝鲜版还没有这个平台的安装包"
+        const val MSG_NO_RELEASE = "还没有发布过 Beta 版"
+        const val MSG_NO_NIGHTLY = "还没有发布过 Nightly 版"
+        const val MSG_NO_CANARY = "还没有发布过 Canary 版"
+        const val MSG_NO_CANARY_HERE = "Canary 还没有这个平台的安装包"
         private const val TRIES = 3
         /** 一条线路已经耗了这么久就不再重试，换下一条 */
         private const val RETRY_WITHIN_MS = 15_000L

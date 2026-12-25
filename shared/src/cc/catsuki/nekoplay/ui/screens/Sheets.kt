@@ -353,16 +353,16 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
             Box(Modifier.widthIn(max = if (wide) 440.dp else 380.dp).fillMaxWidth().background(p.sheet).pointerInput(Unit) { detectTapGestures { } }) {
                 val look = updLook(info)
                 val art = look != UpdLook.PAIR
-                if (art) UpdateArt(look, info.commit, p.sheet, if (look == UpdLook.BIRD) 160.dp else 190.dp, side = false)
+                if (look == UpdLook.ART) UpdateArt(info.commit, p.sheet, 190.dp, side = false)
                 Column(Modifier.padding(20.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        PhaseBadge(UpdPhase.FOUND)
-                        if (art) { Spacer(Modifier.width(8.dp)); ChannelBadge() }
-                        Spacer(Modifier.weight(1f))
+                        if (art) HeadBadges(UpdPhase.FOUND, Modifier.weight(1f)) else { PhaseBadge(UpdPhase.FOUND); Spacer(Modifier.weight(1f)) }
                         if (!art) T(Updater.channel.badge, 11, p.s, 700, mono = true, ls = .12f)
                         Box(Modifier.background(p.sheet)) { IconHit(NIcons.close, color = if (art) p.k else p.s) { Updater.dialog = null } }
                     }
-                    Column(Modifier.padding(top = if (art) 92.dp else 12.dp).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }) {
+                    if (look == UpdLook.BIRD) Bird(info.commit, 112.dp, Modifier.padding(top = 4.dp).align(Alignment.CenterHorizontally))
+                    val gap = when (look) { UpdLook.ART -> 92.dp; UpdLook.PAIR -> 12.dp; UpdLook.BIRD -> 4.dp }
+                    Column(Modifier.padding(top = gap).graphicsLayer { val s1 = (step.value * 1.4f).coerceIn(0f, 1f); alpha = s1; translationY = (1f - s1) * 10f }) {
                         T(tr("发现新版本"), 24, p.k, 800)
                         if (art) VersionLines(look, info, Modifier.padding(top = 6.dp)) else Box(Modifier.padding(top = 14.dp)) { VersionPair(info, side = false) }
                     }

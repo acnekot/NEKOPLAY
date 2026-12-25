@@ -3,22 +3,25 @@ package cc.catsuki.nekoplay
 import org.json.JSONException
 import org.json.JSONObject
 
-/** 更新源。要给某个源改名，改这里的 label / badge（译文在 I18nUpdateDict） */
-enum class UpdChannel(val label: String, val badge: String) {
-    /** GitHub Release 的最新正式版 */
-    STABLE("正式版", "STABLE"),
-    /** nightly：GitHub 预发布，测试通过才发 */
-    BETA("测试版", "BETA"),
+/** 更新源。显示的名字各语言一样，要改名只改 label；常量名会存进设置（[Updater.load]），不能跟着改，所以 Beta 频道仍叫 STABLE、Nightly 仍叫 BETA */
+enum class UpdChannel(val label: String) {
+    /** 带版本号标签的发布：GitHub Release 的 Latest，默认 */
+    STABLE("Beta"),
+    /** GitHub 预发布，每晚测试通过才发 */
+    BETA("Nightly"),
     /** 先发后测：代码一合进主线就打包，测试结果随后补上，见 [CanaryFeed] */
-    CANARY("尝鲜版", "CANARY"),
+    CANARY("Canary");
+
+    /** 小标上的大写 */
+    val badge: String get() = label.uppercase()
 }
 
-/** 尝鲜版的测试跑成什么样 */
+/** Canary 的测试跑成什么样 */
 enum class UpdCheck(val label: String) { PASS("测试通过"), FAIL("测试没通过"), RUNNING("正在测试"), NONE("还没测试") }
 
 /**
- * 尝鲜版的清单 canary.json：打包流程（.github/scripts/canary.py）写在固定的 Release「canary」里，说明末尾的注释里有同样一份。
- * 这个 Release 不是预发布、不是最新正式版、标签也不像版本号，所以别的更新源和老版本的应用都看不到它。
+ * Canary 的清单 canary.json：打包流程（.github/scripts/canary.py）写在固定的 Release「canary」里，说明末尾的注释里有同样一份。
+ * 这个 Release 不是预发布、不是 Latest、标签也不像版本号，所以别的更新源和老版本的应用都看不到它。
  */
 internal object CanaryFeed {
     const val TAG = "canary"
@@ -26,7 +29,7 @@ internal object CanaryFeed {
 
     class PkgFile(val name: String, val size: Long, val sha256: String)
 
-    /** time：提交时间（秒）；notes：和上一个尝鲜版比多了哪些提交 */
+    /** time：提交时间（秒）；notes：和上一个 Canary 比多了哪些提交 */
     class Build(
         val tag: String, val version: String, val commit: String, val time: Long, val check: UpdCheck, val notes: String, val files: List<PkgFile>,
     )

@@ -245,7 +245,7 @@ private fun devTap(nav: Nav) {
     }
 }
 
-private fun buildText() = "${Updater.current} / ${if (Edition.store) "Store" else when (Updater.channel) { UpdChannel.STABLE -> "Direct"; UpdChannel.BETA -> "Beta"; UpdChannel.CANARY -> "Canary" }}"
+private fun buildText() = "${Updater.current} / ${if (Edition.store) "Store" else Updater.channel.label}"
 
 private fun shortUrl(u: String) = when (u) {
     LICENSE_URL -> "All Rights Reserved · LICENSE"
