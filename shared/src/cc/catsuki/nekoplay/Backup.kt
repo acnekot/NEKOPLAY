@@ -31,6 +31,8 @@ object Backup {
     var cryptPass by mutableStateOf("")
     var withLogin by mutableStateOf(false)
     var last by mutableLongStateOf(0L)
+    /** 正在上传，或者正在把一份配置写进本机。这两件事不跟着备份页走，离开再回来也要看得到「处理中」 */
+    var busy by mutableStateOf(false)
     /** 插件绑定（#55 backup.transport）：用 Bearer 令牌访问插件配对过的服务器；boundBy 为绑定它的插件 id */
     var token by mutableStateOf(""); private set
     var boundBy by mutableStateOf(""); private set

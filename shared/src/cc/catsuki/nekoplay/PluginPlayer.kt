@@ -99,7 +99,7 @@ object TrackRefs {
         val src = t.src ?: t.id.takeIf { it.startsWith("dav:") }
         val o = when {
             src?.startsWith("dav:") == true -> {
-                val path = src.removePrefix("dav:")
+                val path = DavMusic.encPath(src.removePrefix("dav:"))
                 if (!DavMusic.ready || !path.startsWith(DavMusic.root)) return null
                 JSONObject().put("kind", "webdav").put("library", DavMusic.libraryId()).put("path", path.removePrefix(DavMusic.root))
             }

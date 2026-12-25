@@ -96,8 +96,8 @@ private fun wideLeft(w: Dp, h: Dp, pct: Int, side: Dp, head: Dp, rest: Dp): Wide
     return WideLeft((minOf(h - rest, col * .48f) * (pct / 80f).coerceAtMost(1f)).coerceAtLeast(96.dp), col, true)
 }
 
-/** YT Music：左上角的收起键宽 52dp，封面不碰到它；[YTM_PROG] + [YTM_CTRL] 上面还有两行胶囊按钮 */
-internal fun ytmLeft(w: Dp, h: Dp, pct: Int) = wideLeft(w, h, pct, side = 52.dp, head = 92.dp, rest = 258.dp)
+/** YT Music：左上角的收起键宽 52dp，封面不碰到它；[YTM_PROG] + [YTM_CTRL] 上面还有两行胶囊按钮，换成三行时见 [CoverSlot] */
+internal fun ytmLeft(w: Dp, h: Dp, pct: Int) = wideLeft(w, h, pct, side = 52.dp, head = 92.dp, rest = 248.dp)
 
 /** Spotify：顶栏、进度条、控制键、最下面一行，高度见 SpotifyParts.kt */
 internal fun spLeft(w: Dp, h: Dp, pct: Int) = wideLeft(w, h, pct, side = 32.dp, head = 72.dp, rest = 252.dp)
@@ -109,6 +109,13 @@ internal fun spLeft(w: Dp, h: Dp, pct: Int) = wideLeft(w, h, pct, side = 32.dp, 
         CompositionLocalProvider(LocalPal provides c.copy(k = Color.Transparent)) { CoverRevealSwitch(t.cover, size, t.title, revealKey = t.id) }
     }
 }
+
+/**
+ * 封面占的那一格。胶囊按钮换成几行要看语言和字号，排之前不知道：先排封面以外的，剩下的高度才是封面的，
+ * 放不下 [size] 就把封面缩小（上下仍共留 16dp），播放键不会被挤出窗口。
+ */
+@Composable private fun ColumnScope.CoverSlot(size: Dp, content: @Composable (Dp) -> Unit) =
+    BoxWithConstraints(Modifier.weight(1f, fill = false)) { content(minOf(size, maxHeight - 16.dp).coerceAtLeast(48.dp)) }
 
 /** 歌词下面紧挨着歌名，最后一行渐隐掉，免得贴着歌名切成半截 */
 private fun Modifier.fadeBottom(h: Dp): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -177,11 +184,13 @@ private val CTRL_MAX = 680.dp
                     DeviceBtn(44.dp)
                     Box(Modifier.size(44.dp).press(haptic = true) { playerMore(nav, t) }, contentAlignment = Alignment.Center) { NIcon(NIcons.more, 22.dp) }
                 }
-                if (at.beside) Row(Modifier.width(at.col), verticalAlignment = Alignment.CenterVertically) {
-                    WideSquare(t, at.cover, 10.dp, HeroCoverStyle.Ytm)
-                    Column(Modifier.weight(1f).padding(start = 18.dp)) { YtmInfo(t, st); Row(Modifier.offset(x = (-11).dp)) { more() } }
+                if (at.beside) CoverSlot(at.cover) { cover ->
+                    Row(Modifier.width(at.col), verticalAlignment = Alignment.CenterVertically) {
+                        WideSquare(t, cover, 10.dp, HeroCoverStyle.Ytm)
+                        Column(Modifier.weight(1f).padding(start = 18.dp)) { YtmInfo(t, st); Row(Modifier.offset(x = (-11).dp)) { more() } }
+                    }
                 } else {
-                    WideSquare(t, at.cover, 10.dp, HeroCoverStyle.Ytm)
+                    CoverSlot(at.cover) { WideSquare(t, it, 10.dp, HeroCoverStyle.Ytm) }
                     Row(Modifier.width(at.col).padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { YtmInfo(t, st) }; more() }
                 }
                 Column(Modifier.width(at.col).lyricChromeFade(LocalLyricChrome.current)) {
