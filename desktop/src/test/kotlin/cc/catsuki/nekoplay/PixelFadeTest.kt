@@ -57,6 +57,17 @@ class PixelFadeTest {
         for (y in 0 until c) for (x in 0 until c) { val d = p.dots[y * c + x]; if (d ushr 24 == 0 || x in 26..33) continue; assertEquals(x < 30, (d shr 16 and 255) > (d shr 8 and 255), "$x,$y") }
     }
 
+    /** 首页大图、曲库横幅、个人主页横幅各选各的，默认都是原来的样子，重启后还在 */
+    @Test fun eachPlaceHasItsOwnChoice() {
+        HomeLayout.init(); UiPref.load()
+        assertEquals(listOf(0, 0, 0), listOf(HomeLayout.cont, UiPref.libProfileEdge, UiPref.userEdge)); assertTrue(!BannerLook.cover.pixel)
+        try {
+            UiPref.userEdge = 1; UiPref.save(); assertTrue(!BannerLook.cover.pixel, "个人主页的选项不带到曲库")
+            UiPref.userEdge = 0; UiPref.libProfileEdge = 1; UiPref.save()
+            UiPref.libProfileEdge = 0; UiPref.load(); assertTrue(BannerLook.cover.pixel); assertEquals(0, UiPref.userEdge + HomeLayout.cont)
+        } finally { UiPref.libProfileEdge = 0; UiPref.userEdge = 0; UiPref.save() }
+    }
+
     /** 两张画面差得明显的像素占多少（小标上的呼吸点一直在动，不能要求逐个相同） */
     private fun changed(a: IntArray, b: IntArray) = a.indices.count { a[it] != b[it] } / a.size.toFloat()
     private fun same(a: IntArray, b: IntArray, why: String) = assertTrue(changed(a, b) < .002f, "$why：${changed(a, b)}")

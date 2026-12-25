@@ -247,10 +247,10 @@ import kotlinx.coroutines.launch
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 18.dp)) {
         item {
             // 顶部背景图 + 头像
-            // 和曲库顶上的资料同一套横幅：下缘渐变到底色；自己的主页跟着设置里的「个人资料背景」
-            val banner = if (isMe) ProfileBg.pick(u?.bg) else u?.bg
-            Box(Modifier.fillMaxWidth().height(if (banner != null && isMe) bannerH else 150.dp).then(if (banner == null) Modifier.background(p.ph) else Modifier)) {
-                if (banner != null) ProfileBanner(banner, Modifier.matchParentSize(), UiPref.userEdge == 1)
+            // 一直是账号自己的主页图、按原样画：设置里的「个人封面」只管曲库顶上，不带到这里；下缘是渐变还是像素另有自己的选项
+            val banner = u?.bg
+            Box(Modifier.fillMaxWidth().height(150.dp).then(if (banner == null) Modifier.background(p.ph) else Modifier)) {
+                if (banner != null) ProfileBanner(banner, Modifier.matchParentSize(), BannerLook(pixel = UiPref.userEdge == 1))
             }
         }
         item {

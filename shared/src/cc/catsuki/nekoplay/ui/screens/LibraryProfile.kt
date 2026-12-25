@@ -31,10 +31,14 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
@@ -59,7 +63,8 @@ import java.io.File
 internal var libProfileStartPage = 0
 
 /**
- * 自己资料顶上的背景图：设置 → 布局「个人资料背景」选主页图（音源给的主页背景）、自定义（自己选的一张）或关闭。
+ * 个人封面：曲库顶上自己资料的横幅图。设置 → 布局「个人封面」选主页图（音源给的主页背景）、自定义（自己选的一张）或关闭。
+ * 只管曲库顶上这一块：「我的主页」和别人的主页一直画账号自己的主页图；整个应用的底图是另一套（[Bg]），两边各存各的。
  * 自定义图存在本机 profile_bg.jpg（长边 1600 以内），和全局自定义背景图一样不进配置文件，导入别处的配置后没有这张图时退回主页图。
  */
 object ProfileBg {
@@ -164,7 +169,7 @@ private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
 }
 
 /**
- * 资料块的背景：顶上一条横幅（主页图或自定义图），下缘渐变到页面底色，没有硬边；资料整体往下挪，头像压在横幅下缘。
+ * 资料块的背景：顶上一条横幅（主页图或自定义图），下缘渐隐，没有硬边；资料整体往下挪，头像压在横幅下缘。
  * 没图（音源不给、没登录、加载失败、设置里关了）就是原来的纯色样子。换图时淡入淡出。
  */
 @Composable private fun ProfileBgBox(url: String?, content: @Composable () -> Unit) {
@@ -174,7 +179,7 @@ private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
     val bg = ProfileBg.pick(url)
     Box(Modifier.fillMaxWidth()) {
         Crossfade(bg, Modifier.matchParentSize().bleed(bleed, bleedTop), animationSpec = Motion.standard(), label = "profileBg") { b ->
-            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + topPad), UiPref.libProfileEdge == 1)
+            if (b != null) ProfileBanner(b, Modifier.fillMaxWidth().height(bannerH + topPad), BannerLook.cover)
         }
         Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(if (bg == null) 0.dp else bannerH - 40.dp))
@@ -184,27 +189,34 @@ private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
 }
 
 /**
- * 横幅本身：图片裁切铺满，下面渐变到页面底色（曲库和「我的主页」共用）；[b] 是图片地址或自定义图。
- * 模糊、渐变区域、缩放和位置跟着 设置 → 布局 → 个人资料背景 那一页走。
+ * 横幅的画法：模糊、渐变区域（占横幅高度的百分比）、缩放、位置，[pixel] 时下缘用像素点消失、不用渐变。不填就是原样：不模糊、不放大、居中、渐变。
+ * 「我的主页」和别人的主页用原样；曲库顶上和设置页预览用 [cover]，也就是设置里为个人封面调的那一套。
+ */
+internal data class BannerLook(
+    val blur: Int = 0, val fade: Int = PROFILE_FADE_DEFAULT, val zoom: Int = 100, val x: Int = 0, val y: Int = 0, val pixel: Boolean = false,
+) {
+    companion object {
+        val cover get() = BannerLook(UiPref.libProfileBlur, UiPref.libProfileFade, UiPref.libProfileZoom, UiPref.libProfileX, UiPref.libProfileY, UiPref.libProfileEdge == 1)
+    }
+}
+
+/**
+ * 横幅本身（曲库和用户主页共用）：图片裁切铺满，下缘自己渐隐到透明，后面是底色就露底色、是全局背景图就露背景图。
+ * [b] 是图片地址或自定义图，[look] 是画法。
  * 位置按相对比例对齐（-1 … 1），图片按裁切再乘缩放铺开，总比横幅大，换哪张图都不会露出空边。
  */
-@Composable internal fun ProfileBanner(b: Any, modifier: Modifier, pixel: Boolean) {
-    val page = c.page
-    val blurred = ProfileBg.blurredOf(b, UiPref.libProfileBlur)
-    val scale = remember(UiPref.libProfileZoom) { ZoomCrop(UiPref.libProfileZoom / 100f) }
-    val align = BiasAlignment(UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
-    // [pixel]：下缘换成像素点消失，消失多大一块、缩放、位置照旧跟着设置
-    val fade = if (!pixel) Modifier else {
-        val edges = PixelFade.Edges(down = UiPref.libProfileFade.coerceIn(10, 100) / 100f)
-        Modifier.pixelFade(blurred ?: b, edges, UiPref.libProfileZoom / 100f, UiPref.libProfileX / 100f, UiPref.libProfileY / 100f)
-    }
-    Box(modifier.clipToBounds().then(fade)) {
+@Composable internal fun ProfileBanner(b: Any, modifier: Modifier, look: BannerLook) {
+    val blurred = ProfileBg.blurredOf(b, look.blur)
+    val scale = remember(look.zoom) { ZoomCrop(look.zoom / 100f) }
+    val align = BiasAlignment(look.x / 100f, look.y / 100f)
+    val edge = if (!look.pixel) Modifier.fadeBottom(look.fade)
+    else Modifier.pixelFade(blurred ?: b, PixelFade.Edges(down = look.fade.coerceIn(10, 100) / 100f), look.zoom / 100f, look.x / 100f, look.y / 100f)
+    Box(modifier.clipToBounds().then(edge)) {
         when {
             blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             else -> AsyncImage(img(b as String, 1080), null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
         }
-        if (!pixel) Box(Modifier.matchParentSize().background(Brush.verticalGradient(*profileFadeStops(page, UiPref.libProfileFade))))
     }
 }
 
@@ -217,19 +229,25 @@ private class ZoomCrop(val z: Float) : ContentScale {
 }
 
 /**
- * 渐变区域：横幅下面 [pct]% 从透明过渡到页面底色。透明度按 smootherstep 缓动分 12 段，
- * 两头都是平的，中间看不出一条线或色带。
+ * 渐变区域：下面 [pct]% 从不透明过渡到全透明。擦的是这一层自己的像素，不往上盖颜色，
+ * 所以开着全局背景图、浅色渐变底时，横幅下缘也不会多出一块底色。
  */
-internal fun profileFadeStops(page: Color, pct: Int): Array<Pair<Float, Color>> {
+private fun Modifier.fadeBottom(pct: Int) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+    val mask = Brush.verticalGradient(*profileFadeStops(pct))
+    onDrawWithContent { drawContent(); drawRect(mask, blendMode = BlendMode.DstIn) }
+}
+
+/** 渐隐遮罩的分段：透明度按 smootherstep 缓动分 12 段，两头都是平的，中间看不出一条线或色带 */
+internal fun profileFadeStops(pct: Int): Array<Pair<Float, Color>> {
     val f = pct.coerceIn(10, 100) / 100f
     val s = 1f - f
     val n = 12
     val stops = ArrayList<Pair<Float, Color>>(n + 2)
-    if (s > 0f) stops += 0f to page.copy(alpha = 0f)
+    if (s > 0f) stops += 0f to Color.Black
     for (i in 0..n) {
         val t = i / n.toFloat()
         val a = t * t * t * (t * (t * 6f - 15f) + 10f)
-        stops += (s + f * t) to page.copy(alpha = a)
+        stops += (s + f * t) to Color.Black.copy(alpha = 1f - a)
     }
     return stops.toTypedArray()
 }
