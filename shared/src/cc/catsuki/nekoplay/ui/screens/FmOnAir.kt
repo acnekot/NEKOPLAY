@@ -15,6 +15,7 @@ private const val RISE_MS = 40f
 private const val FALL_MS = 450f
 /** 呼吸和暗下去的时候隔这么久再画下一帧：变得慢，一秒画 20 / 30 次看不出差别，不用每帧都重画整个窗口。往上亮的那一下照旧逐帧 */
 private const val BREATH_GAP_MS = 34L
+private const val BREATH_CYCLE_MS = 1_800L
 private const val FALL_GAP_MS = 18L
 /** 一首歌放稳这么久才去测节拍：连着跳歌时不白费流量和电 */
 private const val SETTLE_MS = 1_200L
@@ -29,9 +30,9 @@ internal fun beatGlow(since: Float, beatMs: Float): Float {
 }
 
 /** 没有节拍可跟时的呼吸：0.9 秒暗下去、0.9 秒亮回来 */
-internal fun breathGlow(ms: Long): Float {
-    val k = ms % 1_800 / 900f
-    return 1f - (1f - DIM) * if (k < 1f) k else 2f - k
+internal fun breathGlow(ms: Long, dim: Float = DIM): Float {
+    val k = ms % BREATH_CYCLE_MS / (BREATH_CYCLE_MS / 2f)
+    return 1f - (1f - dim) * if (k < 1f) k else 2f - k
 }
 
 /**
@@ -58,10 +59,18 @@ internal fun breathGlow(ms: Long): Float {
     return glow
 }
 
-private suspend fun breathe(glow: MutableFloatState): Nothing {
+/** 呼吸动效（约 20fps，隔 [BREATH_GAP_MS] 再画下一帧）：[cycles] > 0 时呼吸这么多次后停在全亮，否则一直呼吸 */
+internal suspend fun breathe(glow: MutableFloatState, cycles: Int = 0, dim: Float = DIM) {
     var t0 = -1L
+    val limit = if (cycles > 0) cycles * BREATH_CYCLE_MS else Long.MAX_VALUE
     while (true) {
-        withFrameMillis { f -> if (t0 < 0) t0 = f; glow.floatValue = breathGlow(f - t0) }
+        var elapsed = 0L
+        withFrameMillis { f ->
+            if (t0 < 0) t0 = f
+            elapsed = (f - t0).coerceAtLeast(0L)
+            glow.floatValue = if (elapsed >= limit) 1f else breathGlow(elapsed, dim)
+        }
+        if (elapsed >= limit) return
         delay(BREATH_GAP_MS)
     }
 }
