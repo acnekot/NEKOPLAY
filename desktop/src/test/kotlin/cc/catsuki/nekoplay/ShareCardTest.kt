@@ -178,7 +178,7 @@ class ShareCardTest {
             runComposeUiTest {
                 setContent { CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) { Box(Modifier.size(412.dp, 1400.dp)) { SettingsPage() } } }
                 waitForIdle()
-                onNodeWithText("好奇猫").performClick(); waitForIdle()
+                onAllNodesWithText("好奇猫")[0].performClick(); waitForIdle()
                 assertEquals(listOf<Page>(Page.User("@cornerin:9", "好奇猫")), nav.stack.toList()); nav.stack.clear()
                 onNodeWithText("乙音源", substring = true).assertExists()
                 onAllNodesWithText("登录")[0].performClick(); waitForIdle()
