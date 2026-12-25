@@ -247,5 +247,22 @@ tasks.test {
     val pluginsDir = System.getenv("NEKOPLAY_PLUGINS_DIR").orEmpty()
     inputs.property("pluginsDir", pluginsDir)
     if (pluginsDir.isNotEmpty()) inputs.files(fileTree(pluginsDir) { include("*.js", "index.json") }).withPropertyName("plugins")
+    // CI 并行分片（-PtestShard=1/3）：按测试类名（去 $ 内部类后缀）哈希稳定分组，各平台结果一致
+    val shardSpec = providers.gradleProperty("testShard").orNull
+    inputs.property("testShard", shardSpec.orEmpty())
+    if (shardSpec != null) {
+        val parts = shardSpec.split('/')
+        val shardIndex = parts.getOrNull(0)?.toIntOrNull()
+        val shardTotal = parts.getOrNull(1)?.toIntOrNull()
+        if (parts.size != 2 || shardIndex == null || shardTotal == null || shardTotal < 1 || shardIndex !in 1..shardTotal) {
+            throw GradleException("Invalid -PtestShard='$shardSpec': expected '<index>/<total>' with 1 <= index <= total (e.g. 1/3)")
+        }
+        val target = shardIndex - 1
+        exclude { details ->
+            if (details.isDirectory || !details.name.endsWith(".class")) return@exclude false
+            val cls = details.name.removeSuffix(".class").substringBefore('$')
+            Math.floorMod(cls.hashCode(), shardTotal) != target
+        }
+    }
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
