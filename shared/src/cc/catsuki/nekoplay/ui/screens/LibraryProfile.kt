@@ -189,12 +189,14 @@ private fun Modifier.bleed(px: Int, top: Int) = layout { m, c ->
 }
 
 /**
- * 横幅的画法：模糊、渐变区域（占横幅高度的百分比）、缩放和位置。不填就是原样：不模糊、不放大、居中。
+ * 横幅的画法：模糊、渐变区域（占横幅高度的百分比）、缩放、位置，[pixel] 时下缘用像素点消失、不用渐变。不填就是原样：不模糊、不放大、居中、渐变。
  * 「我的主页」和别人的主页用原样；曲库顶上和设置页预览用 [cover]，也就是设置里为个人封面调的那一套。
  */
-internal data class BannerLook(val blur: Int = 0, val fade: Int = PROFILE_FADE_DEFAULT, val zoom: Int = 100, val x: Int = 0, val y: Int = 0) {
+internal data class BannerLook(
+    val blur: Int = 0, val fade: Int = PROFILE_FADE_DEFAULT, val zoom: Int = 100, val x: Int = 0, val y: Int = 0, val pixel: Boolean = false,
+) {
     companion object {
-        val cover get() = BannerLook(UiPref.libProfileBlur, UiPref.libProfileFade, UiPref.libProfileZoom, UiPref.libProfileX, UiPref.libProfileY)
+        val cover get() = BannerLook(UiPref.libProfileBlur, UiPref.libProfileFade, UiPref.libProfileZoom, UiPref.libProfileX, UiPref.libProfileY, UiPref.libProfileEdge == 1)
     }
 }
 
@@ -207,7 +209,9 @@ internal data class BannerLook(val blur: Int = 0, val fade: Int = PROFILE_FADE_D
     val blurred = ProfileBg.blurredOf(b, look.blur)
     val scale = remember(look.zoom) { ZoomCrop(look.zoom / 100f) }
     val align = BiasAlignment(look.x / 100f, look.y / 100f)
-    Box(modifier.clipToBounds().fadeBottom(look.fade)) {
+    val edge = if (!look.pixel) Modifier.fadeBottom(look.fade)
+    else Modifier.pixelFade(blurred ?: b, PixelFade.Edges(down = look.fade.coerceIn(10, 100) / 100f), look.zoom / 100f, look.x / 100f, look.y / 100f)
+    Box(modifier.clipToBounds().then(edge)) {
         when {
             blurred != null -> Image(remember(blurred) { BitmapPainter(blurred) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)
             b is ImageBitmap -> Image(remember(b) { BitmapPainter(b) }, null, Modifier.matchParentSize(), alignment = align, contentScale = scale)

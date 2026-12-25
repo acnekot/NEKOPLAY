@@ -97,9 +97,11 @@ class UndoTest {
         FmDockLayout.reset()(); assertEquals(dock, FmDockLayout.shown())
         FmDockLayout.reset()
 
-        HomeLayout.reset(); HomeLayout.toggle(1); HomeLayout.moveTo(0, 2)
+        HomeLayout.reset(); HomeLayout.toggle(1); HomeLayout.moveTo(0, 2); HomeLayout.pickCont(1)
         val home = HomeLayout.items.toList()
-        HomeLayout.reset()(); assertEquals(home, HomeLayout.items.toList())
+        val back0 = HomeLayout.reset(); assertEquals(0, HomeLayout.cont)
+        back0(); assertEquals(home, HomeLayout.items.toList()); assertEquals(1, HomeLayout.cont)
+        HomeLayout.init(); assertEquals(1, HomeLayout.cont, "重启后还是选好的样式")
         HomeLayout.reset()
 
         AnimStyle.reset(); AnimStyle.pageBaseMs = 610; AnimStyle.set(2); MotionEffects.playerSlide = false

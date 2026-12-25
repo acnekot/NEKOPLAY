@@ -175,6 +175,18 @@ class UpdateSourceTest {
         assertEquals(listOf(true to "修复", false to "• 修了 A & B"), noteLines(i.notes).take(2))
     }
 
+    /** 版本指纹用的提交号：接口和发布订阅给的是同一个；分支名、镜像给的都不算 */
+    @Test fun commitComesFromGitHubOnly() {
+        serve { _, _ -> ok(release("v0.8.7")) }
+        assertEquals(NEW, check(false).commit)
+        serve { _, _ -> ok(release("v0.8.7", sha = "main")) }
+        assertNull(check(false).commit)
+        serve { p, _ -> if (p == "/web/releases.atom") ok(feed(entry("v0.8.6-nightly.20261224.9", NEW))) else if (p.endsWith("SHA256SUMS")) ok("$SUM  a.msi") else cut() }
+        assertEquals(NEW, check(true).commit)
+        serve { p, _ -> if (p.startsWith("/mirror/")) ok(release("v0.8.7")) else cut() }
+        assertNull(check(false, source(listOf("$root/mirror/"))).commit)
+    }
+
     @Test fun feedKnowsWhenAlreadyLatest() {
         serve { p, _ -> if (p == "/web/releases.atom") ok(feed(entry("v0.8.6-nightly.20261224.4", OLD), entry("v0.8.6-nightly.20261224.3", NEW))) else cut() }
         assertFalse(check(true).found, "最新的就是本机这个提交打的")

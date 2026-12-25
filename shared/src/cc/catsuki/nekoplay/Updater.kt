@@ -18,8 +18,10 @@ object Updater {
     /** 本平台的安装包：size 是 GitHub 记录的字节数（0 = 未知），sha256 来自资产的 digest（老的发布没有就是 null） */
     class Asset(val name: String, val url: String, val size: Long, val sha256: String?)
 
-    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息 */
-    class Info(val found: Boolean, val title: String, val notes: String, val url: String?, val page: String, val asset: Asset? = null)
+    /** found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹 */
+    class Info(
+        val found: Boolean, val title: String, val notes: String, val url: String?, val page: String, val asset: Asset? = null, val commit: String? = null,
+    )
 
     private val prefs by lazy { Plat.prefs("update") }
     var nightly by mutableStateOf(false); private set
