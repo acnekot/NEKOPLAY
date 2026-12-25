@@ -254,6 +254,7 @@ internal object I18nSettingsDict {
         "封面主色" to "Cover Color",
         "还没有设置自定义背景图，评论区先用默认样式" to "No custom background image yet, so comments use the default style for now",
         "评论区动效" to "Comments Animation",
+        "评论布局" to "Comment Layout",
         "评论回复" to "Comment Replies", "弹出面板" to "Pop-up Panel", "就地展开" to "Expand in Place",
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "Comments fade in one after another when you open them, switch between Hot and Latest, or load more",
@@ -546,6 +547,7 @@ internal object I18nSettingsDict {
         "封面主色" to "ジャケットの色",
         "还没有设置自定义背景图，评论区先用默认样式" to "カスタム背景画像が未設定のため、コメント欄は標準のスタイルで表示します",
         "评论区动效" to "コメント欄のアニメーション",
+        "评论布局" to "コメントのレイアウト",
         "评论回复" to "コメントの返信", "弹出面板" to "ポップアップ", "就地展开" to "その場で展開",
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "コメント欄を開いたとき、人気 / 新着を切り替えたとき、続きを読み込んだときに、コメントが一件ずつ浮かび上がります",
