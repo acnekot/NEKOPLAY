@@ -330,7 +330,10 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var last by remember { mutableStateOf<Updater.Info?>(null) }
     Updater.dialog?.let { last = it }
-    val show = Updater.dialog != null
+    // 在更新页里不弹；已经弹着时进更新页就收起。直接清掉，离开更新页也不会再补弹
+    val here = nav.onUpdatePage
+    LaunchedEffect(here, Updater.dialog) { if (here) Updater.dialog = null }
+    val show = Updater.dialog != null && !here
     val pixel = pixelFxOn()
     val step = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(show) {

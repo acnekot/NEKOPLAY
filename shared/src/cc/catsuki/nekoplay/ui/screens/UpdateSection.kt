@@ -73,6 +73,9 @@ internal var updAutoCheckOnOpen = true
 /** 设置首页「软件更新」一行右边的值 */
 internal fun updRowValue(): String? = Updater.latest?.takeIf { it.found }?.let { tr("有新版本") + " " + it.title }
 
+/** 正看着软件更新页（播放页没盖在上面）：新版本已经写在页里，不再另外弹窗 */
+internal val Nav.onUpdatePage: Boolean get() = !player && stack.lastOrNull() == Page.SetSub("update")
+
 internal fun LazyListScope.settingsUpdateSection(nav: Nav, scope: CoroutineScope) {
     if (Edition.store) {
         item { UpdateHero(nav, scope) }

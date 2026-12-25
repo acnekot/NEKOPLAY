@@ -38,6 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** 像素块过渡：方块次序、新旧两层不叠不漏、手机和宽屏真的切页（设了 SHOT_DIR 时存每一帧和更新页截图） */
@@ -145,6 +146,27 @@ class PixelTurnTest {
 
     @Test fun phoneTurns() = app(412, 892) { turnsBothWays() }
     @Test fun wideTurns() = app(1280, 800) { turnsBothWays() }
+
+    /** 更新弹窗：在更新页里不弹，弹着时进更新页就收起，离开后不补弹；别的页面照常弹，播放页盖着更新页时也算别的页面 */
+    private fun Ui.dialogStaysOffUpdatePage() {
+        val auto = Updater.autoOn; Updater.setAuto(false) // 启动时的自动检查会联网，改掉这里摆的结果
+        val found = Updater.Info(true, "v99.0.0", NOTES, null, "https://example.invalid", null, "4d344bba0ebfd2d25b36d27057d017440c82d65f")
+        fun pop() { Updater.dialog = found; run(900) }
+        try {
+            Updater.preview(found, at = System.currentTimeMillis())
+            val home = pixels()
+            nav.push(Page.SetSub("update")); run(3_000); val page = pixels()
+            pop(); assertNull(Updater.dialog); assertEquals(page.toList(), pixels().toList(), "更新页里没有弹窗")
+            nav.back(); run(900); assertNull(Updater.dialog); assertEquals(home.toList(), pixels().toList(), "离开后没有补弹")
+            pop(); assertNotNull(Updater.dialog); assertNotEquals(home.toList(), pixels().toList(), "主页照常弹")
+            nav.push(Page.SetSub("update")); run(3_000); assertNull(Updater.dialog); assertEquals(page.toList(), pixels().toList(), "进更新页就收起")
+            nav.player = true; run(900); pop(); assertNotNull(Updater.dialog, "播放页盖着时照常弹")
+            nav.player = false; run(900); assertNull(Updater.dialog)
+        } finally { Updater.setAuto(auto) }
+    }
+
+    @Test fun phoneDialogStaysOffUpdatePage() = app(412, 892) { dialogStaysOffUpdatePage() }
+    @Test fun wideDialogStaysOffUpdatePage() = app(1280, 800) { dialogStaysOffUpdatePage() }
 
     /** 从左边缘滑返照旧整页跟着手指走，松手推出去 */
     @Test fun edgeSwipeStillSlides() = app(412, 892) {
