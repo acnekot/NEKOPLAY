@@ -95,6 +95,7 @@ class AccountKeepTest {
               async myPlaylists() { if (plsBad) throw new Error('风控'); return [{ id: 'L', name: '我喜欢', count: 3, liked: true }]; },
             });
         """.trimIndent())
+        Plugins.awaitRefresh()
         val id = s.id
         val saved = File(Plat.impl.filesDir, "accounts.json")
         PluginStore.refresh().join()
@@ -116,9 +117,12 @@ class AccountKeepTest {
         // 自动重试：恢复后不再是沿用的
         PluginStore.waitBeforeRetry = { 30L }
         PluginStore.refresh().join()
+        Store.profile.value = null
         s.call("setMode", "ok")
         withTimeout(5000) { while (id in PluginStore.stale.value) delay(10) }
         assertEquals("me", PluginStore.accounts.value[id])
+        // 主插件恢复后 PluginStore 会触发 Store.refreshAll() 补拉首页资料，等这次后台刷新跑完再统计后面的重试次数
+        withTimeout(5000) { while (Store.profile.value?.name != "me" || Store.loading.value) delay(10) }
 
         // 一直出错：重试有上限
         s.call("setMode", "bad")

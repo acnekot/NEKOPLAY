@@ -14,6 +14,8 @@ object TestEnv {
     @Synchronized fun init() {
         if (ready) return
         Plat.impl = DesktopPlat()
+        // 很多插件测试导入或删除音源后会触发 Store.refreshAll()；单测分片后前面可能还没有其它测试调过 Store.init()，这里一并初始化避免 Store.dir 未就绪
+        Store.init()
         ready = true
     }
 
