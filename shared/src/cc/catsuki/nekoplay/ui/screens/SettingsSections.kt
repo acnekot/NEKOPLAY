@@ -254,7 +254,7 @@ private fun shortUrl(u: String) = when (u) {
     else -> u.removePrefix("https://").removePrefix("http://").removeSuffix("/")
 }
 
-internal const val ALPHA_NOTE = "1.0 之前都是 Alpha 版，功能和界面还会变，也可能出问题"
+internal const val ALPHA_NOTE = "Alpha 版，功能和界面还会变，也可能出问题"
 
 @Composable private fun AlphaTag(modifier: Modifier = Modifier) =
     Box(modifier.border(1.dp, c.p).padding(horizontal = 5.dp, vertical = 1.dp)) { T("ALPHA", 10, c.p, 800, mono = true, ls = .06f) }

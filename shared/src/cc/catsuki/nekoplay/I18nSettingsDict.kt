@@ -294,8 +294,8 @@ internal object I18nSettingsDict {
         "色相" to "Hue", "饱和度" to "Saturation", "亮度" to "Lightness",
         "恢复默认背景色" to "Reset Background Colors",
         // 关于页
-        "1.0 之前都是 Alpha 版，功能和界面还会变，也可能出问题" to
-            "Everything before 1.0 is an alpha. Features and design will still change, and you may run into problems",
+        "Alpha 版，功能和界面还会变，也可能出问题" to
+            "Alpha version. Features and design will still change, and you may run into problems",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -588,7 +588,7 @@ internal object I18nSettingsDict {
         "这个颜色偏暗，浅色模式的深色文字可能看不清" to "暗めの色のため、ライトモードの黒い文字が読みにくくなる場合があります",
         "色相" to "色相", "饱和度" to "彩度", "亮度" to "明るさ",
         "恢复默认背景色" to "背景色を標準に戻す",
-        "1.0 之前都是 Alpha 版，功能和界面还会变，也可能出问题" to
-            "1.0 より前はすべてアルファ版です。機能や画面は今後も変わり、不具合が起きることもあります",
+        "Alpha 版，功能和界面还会变，也可能出问题" to
+            "アルファ版です。機能や画面は今後も変わり、不具合が起きることもあります",
     )
 }
