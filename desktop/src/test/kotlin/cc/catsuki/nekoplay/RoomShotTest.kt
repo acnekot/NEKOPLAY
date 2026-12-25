@@ -139,7 +139,7 @@ class RoomShotTest {
                     }
                     data(); pump(2_500)
                     val at = androidx.compose.ui.geometry.Offset(700f * d, 500f * d)
-                    repeat(9) { s.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, at, scrollDelta = androidx.compose.ui.geometry.Offset(0f, 1f), timeMillis = t); pump(100) }
+                    repeat(17) { s.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, at, scrollDelta = androidx.compose.ui.geometry.Offset(0f, 1f), timeMillis = t); pump(100) }
                     pump(500); nav.toast = null; pump(900)
                     val name = "$pg-$w-$lv"
                     s.render(t * 1_000_000).use { img -> File(out, "$name.webp").writeBytes(img.encodeToData(EncodedImageFormat.WEBP, 94)!!.bytes) }
