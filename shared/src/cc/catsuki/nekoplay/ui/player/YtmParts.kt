@@ -256,7 +256,6 @@ internal val CHIP_GAP = 8.dp
         .graphicsLayer { alpha = 1f - (chrome?.hide() ?: 0f) }.lyricChromeGuard(chrome)) {
         Row(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF3A3A3A).copy(alpha = .92f)).press(.95f, true) { toggleTr() }
             .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            NIcon(NIcons.globe, 18.dp, if (showTr) Color.White else YtmDim); Spacer(Modifier.width(8.dp))
             T(tr("翻译"), 15, if (showTr) Color.White else YtmDim, 600)
         }
     }

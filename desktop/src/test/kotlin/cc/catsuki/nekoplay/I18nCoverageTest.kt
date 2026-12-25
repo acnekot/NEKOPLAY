@@ -30,7 +30,7 @@ class I18nCoverageTest {
             }
         }
         literals += LyricPref.ANCHORS + LyricPref.ALIGNS + LyricPref.STYLES +
-            DeskLyric.LINE_MODES + DeskLyric.ALIGNS + DeskLyric.COLOR_NAMES + Monet.MODES + Monet.ALGOS + CommentBg.MODES + CommentBg.REPLY_MODES
+            DeskLyric.LINE_MODES + DeskLyric.ALIGNS + DeskLyric.COLOR_NAMES + Monet.MODES + Monet.ALGOS + CommentBg.MODES + CommentBg.REPLY_MODES + CommentBg.LAYOUTS
 
         assertTrue(literals.size > 100, "扫到的设置词条过少：${literals.size}")
         val missEn = literals.filter { it !in I18nDict.en }

@@ -66,7 +66,7 @@ class CommentFloor(val track: Track, val parent: Comment, val liked: MutableStat
             AnimatedVisibility(cur != null, Modifier.fillMaxSize(), enter = widePopupEnter(origin), exit = widePopupExit(origin)) {
                 val f = last ?: return@AnimatedVisibility
                 Box(Modifier.fillMaxSize().imePadding().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                    Column(Modifier.width(440.dp).heightIn(max = 620.dp).fillMaxHeight().background(c.sheet).nb(1.dp, c.k).topLine()
+                    Column(Modifier.width(440.dp).heightIn(max = 620.dp).fillMaxHeight().background(CommentDim.flat(c.sheet, c.dark)).nb(1.dp, c.k).topLine()
                         .pointerInput(Unit) { detectTapGestures { } }) { key(f) { FloorPanel(f, null, close) } }
                 }
             }
@@ -80,7 +80,7 @@ class CommentFloor(val track: Track, val parent: Comment, val liked: MutableStat
                     val h = (cs.maxHeight * frac.value).toInt().coerceAtLeast(1)
                     val pl = m.measure(cs.copy(minHeight = h, maxHeight = h))
                     layout(pl.width, pl.height) { pl.place(0, 0) }
-                }.panelPull(pull).background(c.sheet).topLine().pointerInput(Unit) { detectTapGestures { } }) { key(f) { FloorPanel(f, pull, close) } }
+                }.panelPull(pull).background(CommentDim.flat(c.sheet, c.dark)).topLine().pointerInput(Unit) { detectTapGestures { } }) { key(f) { FloorPanel(f, pull, close) } }
             }
         }
     }

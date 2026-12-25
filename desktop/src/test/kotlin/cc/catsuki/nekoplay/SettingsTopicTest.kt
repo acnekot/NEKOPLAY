@@ -52,7 +52,7 @@ class SettingsTopicTest {
 
     @Test fun commentOptionsAreOneGroup() {
         val group = block(layout, "Group(tr(\"评论区\"))", "\n}\n")
-        listOf("SwitchRow(\"上滑打开评论区\"", "CommentBgSettings()", "CommentReplySettings()", "CommentEnterSettings()").forEach {
+        listOf("SwitchRow(\"上滑打开评论区\"", "CommentBgSettings()", "CommentLayoutSettings()", "CommentReplySettings()", "CommentEnterSettings()").forEach {
             assertTrue(it in group, "$it 应当在评论区这一组")
         }
         assertTrue("CommentBgSettings()" !in sections && "CommentEnterSettings()" !in sections, "外观页不应再放评论区选项")
@@ -82,18 +82,18 @@ class SettingsTopicTest {
             block(screen, "\"data\" -> {", "\"adv\" -> ") to listOf("备份 / 导入", "跨端续播", "听歌统计"),
         )
         pages.forEach { (text, want) -> assertEquals(want, rows(text)) }
-        val homeRows = listOf("首页", "首页内容来源", "首页布局", "显示顶栏", "曲库", "曲库显示个人资料", "个人封面", "个人主页横幅边缘", "歌曲列表", "VIP 标识位置", "歌单显示序号")
+        val homeRows = listOf("首页", "首页内容来源", "首页布局", "显示顶栏", "曲库", "曲库显示个人资料", "个人封面", "横幅边缘", "歌曲列表", "VIP 标识位置", "歌单显示序号")
         assertEquals(homeRows, rows(home))
         assertEquals(
             listOf(
                 "样式", "播放页样式", "播放控件样式", "封面过渡", "宽屏封面大小", "按钮与进度条", "播放页按钮", "按钮竖栏自动隐藏", "进度条显示缓存",
-                "评论区", "上滑打开评论区", "CommentBgSettings", "CommentReplySettings", "CommentEnterSettings",
+                "评论区", "上滑打开评论区", "CommentBgSettings", "CommentLayoutSettings", "CommentReplySettings", "CommentEnterSettings",
             ),
             rows(player),
         )
     }
 
-    private val shared = "(?:Font|CommentBg|CommentReply|CommentEnter)Settings|(?:Skin|Monet|BgColor|ImageCache)Row"
+    private val shared = "(?:Font|CommentBg|CommentLayout|CommentReply|CommentEnter)Settings|(?:Skin|Monet|BgColor|ImageCache)Row"
     private val rowRe = Regex("(?:Group\\(tr\\(|(?:SetLine|SwitchRow|NavRow|ActRow)\\((?:if \\(Plat\\.isDesktop\\) )?)\"([^\"]+)\"|\\b($shared)\\(")
     private fun rows(text: String) = rowRe.findAll(text).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList()
 

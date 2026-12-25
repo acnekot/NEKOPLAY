@@ -17,6 +17,15 @@ class VersionTest {
         assertTrue(Regex("""^\d+\.\d+\.\d+$""").matches(APP_VERSION), "APP_VERSION 要是 x.y.z：$APP_VERSION")
     }
 
+    /** 1.0 之前都是 Alpha，哪个更新通道都一样；1.0.0 起（包括它的预发布）不再是 */
+    @Test fun everythingBeforeOneIsAlpha() {
+        listOf("0.1.0", "0.8.6", "v0.8.6", "0.10.0", "0.8.6-nightly.20261225.4", "0.8.6-canary.20261226.1").forEach { assertTrue(isAlpha(it), it) }
+        listOf("1.0.0", "v1.0.0", "1.0.0-nightly.20270101.1", "1.0.0-canary.20270101.1", "1.2.3", "10.0.0", "10.8.6-nightly.20270101.1", "", "abc")
+            .forEach { assertFalse(isAlpha(it), it) }
+        assertEquals(isAlpha(APP_VERSION), isAlpha(), "不传参数时看本机这一版")
+        listOf(I18nDict.en, I18nDict.ja).forEach { assertTrue(ALPHA_NOTE in it, "关于页的 Alpha 提示没有译文") }
+    }
+
     @Test fun newerComparesNumerically() {
         assertTrue(PluginSubs.newer("1.10.0", "1.9.9"))
         assertTrue(PluginSubs.newer("1.2.1", "1.2"))

@@ -157,7 +157,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
     }
 }
 
-/** 全屏歌词：封面色底，顶上收起 + 歌名歌手 + 译文开关（有译文才显示），中间大字歌词，底下进度条和播放键 */
+/** 全屏歌词：封面色底，顶上收起 + 歌名歌手 + 右上角按钮（默认是翻译，能换，见 TopBtns.kt），中间大字歌词，底下进度条和播放键 */
 @Composable internal fun SpLyricsPage(t: Track, st: PlayState, showTr: Boolean, top: Dp, bottom: Dp, toggleTr: () -> Unit) {
     val nav = LocalNav.current
     val sp = LocalSp.current
@@ -169,7 +169,7 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
             Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(t.title, 15, p.k, 700); T(t.artist, 13, p.s)
             }
-            if (hasLyricTr(t.id)) LyricTrBtn(showTr, toggleTr) else Spacer(Modifier.width(44.dp))
+            TopBtns(BtnCtx(t, st, showTr, toggleTr))
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
         // 歌词页自动隐藏控件：进度条和播放键往下收、淡出，歌词区跟着变高

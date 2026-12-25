@@ -289,8 +289,7 @@ object UiPref {
     var libProfileZoom by mutableIntStateOf(100)   // 图片缩放（%，100 … 300）
     var libProfileX by mutableIntStateOf(0)   // 图片露出哪一块：-100 最左 … 100 最右（相对比例，换图也不露空边）
     var libProfileY by mutableIntStateOf(0)   // -100 最上 … 100 最下
-    var libProfileEdge by mutableIntStateOf(0)   // 曲库顶上横幅的下缘：0 渐变 / 1 像素（用像素点消失）
-    var userEdge by mutableIntStateOf(0)   // 个人主页（自己和别人的）横幅的下缘：0 渐变 / 1 像素
+    var bannerEdge by mutableIntStateOf(0)   // 横幅的下缘，曲库顶上和个人主页（自己和别人的）一起管：0 渐变 / 1 像素（用像素点消失）
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
     /** 歌曲行 VIP 小标放哪：0 歌名后、1 歌手前、2 行尾、3 不显示（所有歌曲列表统一生效） */
     var vipPos by mutableIntStateOf(VIP_AFTER_TITLE)
@@ -316,8 +315,10 @@ object UiPref {
         libProfileZoom = k.getInt("libProfileZoom", 100).coerceIn(100, 300)
         libProfileX = k.getInt("libProfileX", 0).coerceIn(-100, 100)
         libProfileY = k.getInt("libProfileY", 0).coerceIn(-100, 100)
-        libProfileEdge = k.getInt("libProfileEdge", 0).coerceIn(0, 1)
-        userEdge = k.getInt("userEdge", 0).coerceIn(0, 1)
+        bannerEdge = k.getInt("userEdge", 0).coerceIn(0, 1)
+        // 曲库横幅以前另存一份 libProfileEdge，两份总是一起写、默认都是渐变，看不出渐变是不是自己选的：哪边选过像素就沿用像素，合成一份
+        val old = k.getInt("libProfileEdge", -1)
+        if (old >= 0) { bannerEdge = maxOf(bannerEdge, old.coerceAtMost(1)); k.edit().putInt("userEdge", bannerEdge).remove("libProfileEdge").apply() }
         vipPos = k.getInt("vipPos", VIP_AFTER_TITLE).coerceIn(VIP_AFTER_TITLE, VIP_HIDDEN)
         trackNum = k.getBoolean("trackNum", false)
         CommentBg.load()
@@ -328,7 +329,7 @@ object UiPref {
             .putInt("libProfileBlur", libProfileBlur).putInt("libProfileFade", libProfileFade).putInt("libProfileH", libProfileH)
             .putInt("libProfileZoom", libProfileZoom).putInt("libProfileX", libProfileX).putInt("libProfileY", libProfileY)
             .putBoolean("lyricAutoHide", lyricAutoHide).putInt("room", room)
-            .putInt("libProfileEdge", libProfileEdge).putInt("userEdge", userEdge)
+            .putInt("userEdge", bannerEdge)
             .putInt("vipPos", vipPos).putBoolean("trackNum", trackNum)
             .apply { if (Plat.isDesktop) putBoolean("desktopPhoneLayout", desktopPhoneLayout) }.apply()
     }

@@ -36,14 +36,21 @@ object CommentBg {
     var reply by mutableIntStateOf(0)
     val replyPopup: Boolean get() = reply == 0
 
+    /** 一条评论怎么排：标准，或头像小、日期跟在昵称下面、行距更密的紧凑 */
+    val LAYOUTS = listOf("标准", "紧凑")
+    var layout by mutableIntStateOf(0)
+    val compact: Boolean get() = layout == 1
+
     fun load() {
         mode = Plat.prefs("ui").getInt("commentBg", 0).coerceIn(0, MODES.size - 1)
         enter = Plat.prefs("ui").getBoolean("commentEnter", true)
         reply = Plat.prefs("ui").getInt("commentReply", 0).coerceIn(0, REPLY_MODES.size - 1)
+        layout = Plat.prefs("ui").getInt("commentLayout", 0).coerceIn(0, LAYOUTS.size - 1)
     }
     fun set(m: Int) { mode = m; Plat.prefs("ui").edit().putInt("commentBg", m).apply() }
     fun saveEnter(on: Boolean) { enter = on; Plat.prefs("ui").edit().putBoolean("commentEnter", on).apply() }
     fun saveReply(m: Int) { reply = m; Plat.prefs("ui").edit().putInt("commentReply", m).apply() }
+    fun saveLayout(m: Int) { layout = m; Plat.prefs("ui").edit().putInt("commentLayout", m).apply() }
 }
 
 /** 封面主色配色：深色主题沿用封面沉浸播放页的压暗底 + 白字；浅色主题用同色相的浅底 + 深字，文字对比度都够 */
@@ -73,17 +80,18 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color = if (dark) coverBg
     return commentCoverPal(bg, p.dark)
 }
 
-/** 给评论区套上背景：自定义背景图（叠一层底色保证文字可读）或封面主色配色 */
-@Composable fun CommentSurface(t: Track, content: @Composable () -> Unit) {
-    val p = c
-    when {
-        CommentBg.image -> Box(Modifier.fillMaxSize()) {
-            BgLayer(base = p.sheet)
-            Box(Modifier.fillMaxSize().background(p.sheet.copy(alpha = .35f)))
+/** 给评论区套上背景：默认底色、自定义背景图（叠一层底色保证文字可读）或封面主色，上面再盖一层跟着进退场走的压暗（CommentDim.kt） */
+@Composable internal fun CommentSurface(t: Track, lift: (Float) -> Float, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalPal provides rememberCommentPal(t)) {
+        val p = c
+        Box(Modifier.fillMaxSize()) {
+            if (CommentBg.image) {
+                BgLayer(base = p.sheet)
+                Box(Modifier.fillMaxSize().background(p.sheet.copy(alpha = CommentDim.BASE)))
+            } else Box(Modifier.fillMaxSize().background(p.sheet))
+            CommentScrim(lift)
             content()
         }
-        CommentBg.mode == 2 -> CompositionLocalProvider(LocalPal provides rememberCommentPal(t), content = content)
-        else -> content()
     }
 }
 
@@ -95,6 +103,11 @@ internal fun commentCoverBg(argb: Int, dark: Boolean): Color = if (dark) coverBg
         ChipRow(modes.map { tr(CommentBg.MODES[it]) }, modes.indexOf(CommentBg.mode).coerceAtLeast(0)) { CommentBg.set(modes[it]) }
         if (CommentBg.mode == 1 && !Bg.on) T(tr("还没有设置自定义背景图，评论区先用默认样式"), 13, p.s, modifier = Modifier.padding(top = 8.dp))
     }
+}
+
+/** 设置里的评论布局选项 */
+@Composable fun CommentLayoutSettings() = SetLine("评论布局", null) {
+    ChipRow(CommentBg.LAYOUTS.map { tr(it) }, CommentBg.layout) { CommentBg.saveLayout(it) }
 }
 
 /** 设置里的评论区动效开关 */

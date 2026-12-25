@@ -254,6 +254,7 @@ internal object I18nSettingsDict {
         "封面主色" to "Cover Color",
         "还没有设置自定义背景图，评论区先用默认样式" to "No custom background image yet, so comments use the default style for now",
         "评论区动效" to "Comments Animation",
+        "评论布局" to "Comment Layout",
         "评论回复" to "Comment Replies", "弹出面板" to "Pop-up Panel", "就地展开" to "Expand in Place",
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "Comments fade in one after another when you open them, switch between Hot and Latest, or load more",
@@ -265,7 +266,7 @@ internal object I18nSettingsDict {
         // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
         "显示顶栏" to "Show Top Bar",
         "曲库显示个人资料" to "Show Profile in Library",
-        "横幅边缘" to "Banner Edge", "个人主页横幅边缘" to "Profile Page Banner Edge", "渐变" to "Gradient", "像素" to "Pixel",
+        "横幅边缘" to "Banner Edge", "渐变" to "Gradient", "像素" to "Pixel",
         "小封面" to "Small Cover", "像素大图" to "Large Pixel Cover",
         "个人封面" to "Profile Cover", "渐变区域" to "Fade Area", "横幅高度" to "Banner Height", "图片缩放" to "Image Zoom",
         "水平位置" to "Horizontal Position", "垂直位置" to "Vertical Position", "模糊" to "Blur", "主页图" to "Profile Page Image", "清除" to "Clear",
@@ -293,6 +294,9 @@ internal object I18nSettingsDict {
         "这个颜色偏暗，浅色模式的深色文字可能看不清" to "This color is quite dark; dark text in light mode may be hard to read",
         "色相" to "Hue", "饱和度" to "Saturation", "亮度" to "Lightness",
         "恢复默认背景色" to "Reset Background Colors",
+        // 关于页
+        "Alpha 版，功能和界面还会变，也可能出问题" to
+            "Alpha version. Features and design will still change, and you may run into problems",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -546,6 +550,7 @@ internal object I18nSettingsDict {
         "封面主色" to "ジャケットの色",
         "还没有设置自定义背景图，评论区先用默认样式" to "カスタム背景画像が未設定のため、コメント欄は標準のスタイルで表示します",
         "评论区动效" to "コメント欄のアニメーション",
+        "评论布局" to "コメントのレイアウト",
         "评论回复" to "コメントの返信", "弹出面板" to "ポップアップ", "就地展开" to "その場で展開",
         "打开评论区、切换热门 / 最新、加载更多时，评论一条接一条浮现出来" to
             "コメント欄を開いたとき、人気 / 新着を切り替えたとき、続きを読み込んだときに、コメントが一件ずつ浮かび上がります",
@@ -557,7 +562,7 @@ internal object I18nSettingsDict {
         // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
         "显示顶栏" to "トップバーを表示",
         "曲库显示个人资料" to "ライブラリにプロフィールを表示",
-        "横幅边缘" to "バナーの縁", "个人主页横幅边缘" to "プロフィールページのバナーの縁", "渐变" to "グラデーション", "像素" to "ピクセル",
+        "横幅边缘" to "バナーの縁", "渐变" to "グラデーション", "像素" to "ピクセル",
         "小封面" to "小さいカバー", "像素大图" to "大きいピクセルカバー",
         "个人封面" to "プロフィールカバー", "渐变区域" to "グラデーション範囲", "横幅高度" to "バナーの高さ", "图片缩放" to "画像の拡大",
         "水平位置" to "横位置", "垂直位置" to "縦位置", "模糊" to "ぼかし", "主页图" to "プロフィール画像", "清除" to "クリア",
@@ -585,5 +590,7 @@ internal object I18nSettingsDict {
         "这个颜色偏暗，浅色模式的深色文字可能看不清" to "暗めの色のため、ライトモードの黒い文字が読みにくくなる場合があります",
         "色相" to "色相", "饱和度" to "彩度", "亮度" to "明るさ",
         "恢复默认背景色" to "背景色を標準に戻す",
+        "Alpha 版，功能和界面还会变，也可能出问题" to
+            "アルファ版です。機能や画面は今後も変わり、不具合が起きることもあります",
     )
 }
