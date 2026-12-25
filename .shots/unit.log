@@ -1,9 +1,1 @@
-StylePreviewTest > longPressOnTheTopKeyZoomsToo() FAILED
-    java.util.NoSuchElementException: List is empty.
-        at cc.catsuki.nekoplay.StylePreviewTest.longPressOnTheTopKeyZoomsToo$lambda$0(StylePreviewTest.kt:73)
-        at cc.catsuki.nekoplay.StylePreviewTest.page(StylePreviewTest.kt:56)
-        at cc.catsuki.nekoplay.StylePreviewTest.page$default(StylePreviewTest.kt:51)
-        at cc.catsuki.nekoplay.StylePreviewTest.longPressOnTheTopKeyZoomsToo(StylePreviewTest.kt:71)
-73 tests completed, 1 failed
-> Task :test FAILED
-BUILD FAILED in 7m 45s
+BUILD SUCCESSFUL in 5m 26s
