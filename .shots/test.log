@@ -1,0 +1,59 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.5.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :convertXmlValueResourcesForMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :generateResourceAccessorsForMain SKIPPED
+> Task :generateActualResourceCollectorsForMain SKIPPED
+> Task :generateComposeResClass SKIPPED
+> Task :compileKotlin UP-TO-DATE
+> Task :compileJava NO-SOURCE
+> Task :assembleMainResources
+> Task :processResources
+> Task :classes
+> Task :jar
+> Task :convertXmlValueResourcesForTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :generateResourceAccessorsForTest SKIPPED
+> Task :assembleTestResources
+> Task :processTestResources
+
+> Task :compileTestKotlin
+e: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/CommentShotsTmpTest.kt:19:27 Unresolved reference 'GradientStyle'.
+e: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/CommentShotsTmpTest.kt:34:93 None of the following candidates is applicable:
+
+fun makeLinearGradient(p0: Point, p1: Point, gradient: Gradient, localMatrix: Matrix33? = ...): Shader:
+  Too many arguments for 'fun makeLinearGradient(p0: Point, p1: Point, gradient: Gradient, localMatrix: Matrix33? = ...): Shader'.
+  Too many arguments for 'fun makeLinearGradient(p0: Point, p1: Point, gradient: Gradient, localMatrix: Matrix33? = ...): Shader'.
+  Too many arguments for 'fun makeLinearGradient(p0: Point, p1: Point, gradient: Gradient, localMatrix: Matrix33? = ...): Shader'.
+  Argument type mismatch: actual type is 'Float', but 'Point' was expected.
+  Argument type mismatch: actual type is 'Float', but 'Point' was expected.
+  Argument type mismatch: actual type is 'Float', but 'Gradient' was expected.
+  Argument type mismatch: actual type is 'Float', but 'Matrix33?' was expected.
+
+fun makeLinearGradient(x0: Float, y0: Float, x1: Float, y1: Float, gradient: Gradient, localMatrix: Matrix33? = ...): Shader:
+  Too many arguments for 'fun makeLinearGradient(x0: Float, y0: Float, x1: Float, y1: Float, gradient: Gradient, localMatrix: Matrix33? = ...): Shader'.
+  Argument type mismatch: actual type is 'IntArray', but 'Gradient' was expected.
+e: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/CommentShotsTmpTest.kt:34:137 Unresolved reference 'GradientStyle'.
+
+> Task :compileTestKotlin FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileTestKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 31s
+7 actionable tasks: 6 executed, 1 up-to-date
