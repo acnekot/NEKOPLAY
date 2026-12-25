@@ -113,8 +113,7 @@ class RoomShotTest {
         }
         val lv = System.getenv("SHOT_LV")!!.toInt()
         val shots = buildList {
-            for (pg in listOf("detail", "home", "home2", "library", "artist", "search", "user", "settings")) add(Triple(pg, 1280, 800))
-            add(Triple("detail", 960, 640)); add(Triple("detail", 1920, 1080)); add(Triple("artist", 1920, 1080)); add(Triple("spotify", 1280, 800)); add(Triple("ytm", 1280, 800))
+            add(Triple("settings", 1280, 800))
         }
         try {
             for ((pg, w, h) in shots) {
@@ -138,7 +137,10 @@ class RoomShotTest {
                         "user" -> nav.push(Page.User(Plugins.wrap(pid, "1"), "示例用户"))
                         "settings" -> { nav.push(Page.Settings); nav.push(Page.SetSub("look")) }
                     }
-                    data(); pump(4_500); nav.toast = null; pump(900)
+                    data(); pump(2_500)
+                    val at = androidx.compose.ui.geometry.Offset(700f * d, 500f * d)
+                    repeat(9) { s.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, at, scrollDelta = androidx.compose.ui.geometry.Offset(0f, 1f), timeMillis = t); pump(100) }
+                    pump(500); nav.toast = null; pump(900)
                     val name = "$pg-$w-$lv"
                     s.render(t * 1_000_000).use { img -> File(out, "$name.webp").writeBytes(img.encodeToData(EncodedImageFormat.WEBP, 94)!!.bytes) }
                 } finally { s.close() }
