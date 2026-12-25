@@ -146,7 +146,7 @@ class UpdatePageTest {
         try {
             Updater.preview(found("v0.9.0"), on = UpdChannel.STABLE)
             setContent { CompositionLocalProvider(LocalPal provides Light, LocalNav provides Nav()) { Box(Modifier.size(412.dp, 1200.dp)) { UpdatePage() } } }
-            onNodeWithText("v$APP_VERSION → v0.9.0").assertExists()
+            onNodeWithText("→ v0.9.0").assertExists()
             onNodeWithText("- ${tr("去掉")} 1").assertExists()
             val last = "删除账号歌单时"
             onNodeWithText(last, substring = true).assertDoesNotExist()

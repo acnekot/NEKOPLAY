@@ -10,7 +10,9 @@ class Change(val kind: ChangeKind, text: String) {
 
     /** 显示用的短句：取第一句；还太长就停在冒号、分号，再不行停在逗号，最后才硬截 */
     val brief: String get() {
-        val first = text.substringBefore('。').trim().trimEnd('：', ':', '；')
+        // 去掉的那几条会划掉显示，开头的「去掉」留着就成了反话
+        val s = if (kind == ChangeKind.DROP) text.replace(dropWord, "") else text
+        val first = s.substringBefore('。').trim().trimEnd('：', ':', '；')
         if (first.length <= BRIEF) return first
         val stop = listOf('：', '；').map { first.indexOf(it, SHORTEST) }.filter { it in SHORTEST..BRIEF }.minOrNull()
         if (stop != null) return first.take(stop)
@@ -22,6 +24,7 @@ class Change(val kind: ChangeKind, text: String) {
         const val BRIEF = 56
         const val SHORTEST = 6
         val linkRe = Regex("""\[([^\]]+)]\([^)]*\)""")
+        val dropWord = Regex("""^(去掉了?|移除了?)[：:]?\s*""")
         val prRe = Regex("""\s*\(#\d+\)$""")
         fun plain(s: String) = s.replace(linkRe, "$1").replace("**", "").replace("`", "").replace(prRe, "").trim()
     }

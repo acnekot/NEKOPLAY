@@ -33,7 +33,10 @@ private const val SHORT = 6
     val shown = remember(set, all) { ChangeLog.head(set.list, if (all) Int.MAX_VALUE else SHORT) }
     Column(Modifier.fillMaxWidth()) {
         T(tr(title), 12, p.s, 700)
-        T(listOfNotNull(set.from, set.to).joinToString(" → "), 12, p.k, 700, mono = true, lines = 3, lh = 1.45f, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+        // 版本号很长，两个放不下一行时整个换行，不从中间断开
+        FlowRow(Modifier.padding(top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (v in listOfNotNull(set.from, if (set.from != null) "→ ${set.to}" else set.to)) T(v, 12, p.k, 700, mono = true, lines = 2, lh = 1.45f)
+        }
         Column(Modifier.fillMaxWidth().then(if (maxH != null) Modifier.heightIn(max = maxH) else Modifier).background(p.k.copy(alpha = .05f))
             .then(if (maxH != null) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(vertical = 8.dp)) {
             if (set.list.isEmpty()) {

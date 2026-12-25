@@ -27,6 +27,7 @@ class ChangeLogTest {
     }
 
     @Test fun briefAndHead() {
+        assertEquals("「关于」页的彩蛋", Change(ChangeKind.DROP, "去掉「关于」页的彩蛋。").brief)
         assertEquals("第一句", Change(ChangeKind.ADD, "第一句。第二句。").brief)
         assertEquals("宽屏播放页补齐五种样式", Change(ChangeKind.ADD, "宽屏播放页补齐五种样式：" + "长".repeat(60)).brief)
         assertTrue(Change(ChangeKind.ADD, "长".repeat(200)).brief.let { it.length <= 56 && it.endsWith("…") })
