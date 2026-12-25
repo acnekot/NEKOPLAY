@@ -13,17 +13,13 @@ import androidx.compose.ui.unit.dp
 /** 更新界面的几套样子：[ART] 热力图放大当头图、边缘用像素点消失；[PAIR] 新旧两版的小热力图对照；[BIRD] 热力图的格子排成一只金丝雀 */
 internal enum class UpdLook(val shape: PrintShape = PrintShape.SQUARE) { ART, PAIR, BIRD(PrintShape.CANARY) }
 
-/** 选「跟随频道」时哪个频道用哪套，要对调只改这里 */
+/** 哪个频道用哪套，要对调只改这里 */
 private val STABLE_LOOK = UpdLook.ART
 private val BETA_LOOK = UpdLook.PAIR
 private val CANARY_LOOK = UpdLook.BIRD
 
-/** 设置 → 软件更新 →「更新界面样式」的选项，顺序就是 [UiPref.updLook] 的值 */
-internal val UPD_LOOKS = listOf("跟随频道", "大热力图", "新旧对照", "金丝雀")
-
-/** 手动固定了就用固定的那套；跟随频道时，有新版本看新版本是哪个频道的，没有就看现在选的频道 */
+/** 样子跟着频道走：有新版本看新版本是哪个频道的，没有就看现在选的频道 */
 internal fun updLook(next: Updater.Info?): UpdLook {
-    when (UiPref.updLook) { 1 -> return UpdLook.ART; 2 -> return UpdLook.PAIR; 3 -> return UpdLook.BIRD }
     val title = next?.title?.lowercase()
     val on = when {
         title == null -> if (Edition.store) UpdChannel.STABLE else Updater.channel

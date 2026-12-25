@@ -86,7 +86,6 @@ internal fun LazyListScope.settingsUpdateSection(nav: Nav, scope: CoroutineScope
     item { ChannelPicker(scope) }
     item { Group("OPTIONS") }
     item { SwitchRow("启动时检查更新", null, Updater.autoOn) { Updater.setAuto(it) } }
-    item { SetLine("更新界面样式", null) { ChipRow(UPD_LOOKS.map { tr(it) }, UiPref.updLook) { UiPref.updLook = it; UiPref.save() } } }
     if (UpdateDownload.supported) item {
         SetLine("下载线路", null) {
             val keys = listOf(UpdateMirror.AUTO, UpdateMirror.DIRECT) + UpdateMirror.all.map { it.host }

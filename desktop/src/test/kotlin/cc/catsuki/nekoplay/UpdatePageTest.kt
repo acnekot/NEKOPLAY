@@ -73,11 +73,6 @@ class UpdatePageTest {
         assertEquals(UpdLook.PAIR, updLook(found("v0.8.6-nightly.20261225.4")))
         assertEquals(UpdLook.BIRD, updLook(found("v0.8.6-canary.20261226.1")))
         Updater.preview(null, on = UpdChannel.CANARY); assertEquals(UpdLook.BIRD, updLook(null))
-        try {
-            UiPref.updLook = 1; assertEquals(setOf(UpdLook.ART), setOf(updLook(null), updLook(found("v0.9.0")), updLook(found("v0.8.6-nightly.20261225.4"))), "固定成大热力图")
-            UiPref.updLook = 2; assertEquals(setOf(UpdLook.PAIR), setOf(updLook(null), updLook(found("v0.9.0"))), "固定成新旧对照")
-            UiPref.updLook = 3; assertEquals(setOf(UpdLook.BIRD), setOf(updLook(null), updLook(found("v0.9.0"))), "固定成金丝雀")
-        } finally { UiPref.updLook = 0 }
     }
 
     @Test fun agoText() {
