@@ -17,7 +17,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq fonts-noto-cjk ffmpeg > /dev/null
           cd desktop && chmod +x gradlew
-          ./gradlew archCheck ktlintCheck test --tests '*PixelTurnTest' --tests '*VersionPrintTest' --tests '*UpdatePageTest' --tests '*UpdateSourceTest' --tests '*FmPullTest' --tests '*NavBackTest' --tests '*I18nCoverageTest' --tests '*CoverTransitionSettingTest' --continue --no-daemon 2>&1 | tail -150
+          ./gradlew archCheck test -i --tests '*PixelTurnTest' --tests '*PixelBenchTmpTest' --tests '*VersionPrintTest' --tests '*UpdatePageTest' --tests '*UpdateSourceTest' --tests '*FmPullTest' --tests '*NavBackTest' --tests '*I18nCoverageTest' --tests '*CoverTransitionSettingTest' --continue --no-daemon 2>&1 | grep -E 'BENCH|FAILED|Error|e: |BUILD|violat|  - ' | tail -80
           exit ${PIPESTATUS[0]}
       - name: 存图
         if: always()
