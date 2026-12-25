@@ -86,11 +86,11 @@ import kotlin.math.roundToInt
                 "continue" -> {
                 // ---- CONTINUE LISTENING
                 item {
-                    Column(Modifier.padding(top = if (mi > 0) 32.dp else 0.dp)) {
+                    Column(Modifier.padding(top = if (mi > 0) room.s(32.dp) else 0.dp)) {
                         Tag("CONTINUE LISTENING"); Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
                             Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
-                            Spacer(Modifier.width(16.dp))
+                            Spacer(Modifier.width(room.s(16.dp)))
                             Column(Modifier.weight(1f)) {
                                 T(cur?.title ?: tr("还没有曲目"), Fs.PAGE, w = 800, lines = 3, lh = 1.1f)
                                 Spacer(Modifier.height(4.dp)); T(cur?.artist ?: tr("选择一首歌开始播放"), 14, c.s2)
@@ -113,7 +113,7 @@ import kotlin.math.roundToInt
                 "daily" -> {
                 // ---- DAILY MIX
                 item {
-                    Column(Modifier.padding(top = 32.dp)) {
+                    Column(Modifier.padding(top = room.s(32.dp))) {
                         Tag("DAILY MIX")
                         Row(Modifier.padding(top = 10.dp).bottomLine(c.k, 3.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             // 可点的标题块：50% 灰色细框，一看就知道能点进去
@@ -142,7 +142,7 @@ import kotlin.math.roundToInt
                 "fm" -> {
                 // ---- PERSONAL FM
                 item {
-                    Column(Modifier.padding(top = 32.dp)) {
+                    Column(Modifier.padding(top = room.s(32.dp))) {
                         Tag("PERSONAL FM")
                         Row(Modifier.padding(top = 10.dp).fillMaxWidth().press { nav.push(Page.Fm) }
                             .bottomLine(c.k, 3.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -161,7 +161,7 @@ import kotlin.math.roundToInt
                 "discover" -> {
                 // ---- DISCOVER
                 if (HomeSrc.has("square") || HomeSrc.has("toplists")) item {
-                    Column(Modifier.padding(top = 32.dp)) {
+                    Column(Modifier.padding(top = room.s(32.dp))) {
                         TagRow("DISCOVER"); Spacer(Modifier.height(2.dp))
                         T(tr("发现"), 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
                         val tiles = buildList {
@@ -174,9 +174,9 @@ import kotlin.math.roundToInt
                             if (SourceApi.loggedIn && HomeSrc.has("historyDates")) add(Triple("历史日推", "HISTORY") { nav.push(Page.History) })
                         }
                         tiles.chunked(2).forEach { row ->
-                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = room.s(8.dp)), horizontalArrangement = Arrangement.spacedBy(room.s(8.dp))) {
                                 row.forEach { (t, en, go) ->
-                                    Column(Modifier.weight(1f).press(.97f, onClick = go).nbf(1.dp, c.k).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                    Column(Modifier.weight(1f).press(.97f, onClick = go).nbf(1.dp, c.k).padding(horizontal = room.s(14.dp), vertical = room.s(12.dp))) {
                                         T(en, 11, c.s, 700, mono = true, ls = .08f); Spacer(Modifier.height(4.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) { T(tr(t), 17, w = 800, modifier = Modifier.weight(1f)); NIcon(NIcons.chevronRight, 16.dp, c.s) }
                                     }
@@ -190,9 +190,9 @@ import kotlin.math.roundToInt
                 "foryou" -> {
                 // ---- 推荐歌单
                 if (recPl.isNotEmpty()) {
-                    item { Column(Modifier.padding(top = 24.dp, bottom = 12.dp)) { TagRow("FOR YOU", 12.dp) { LinkBtn("全部") { nav.push(Page.Playlists("rec", "", "推荐歌单")) } } } }
+                    item { Column(Modifier.padding(top = room.s(24.dp), bottom = 12.dp)) { TagRow("FOR YOU", 12.dp) { LinkBtn("全部") { nav.push(Page.Playlists("rec", "", "推荐歌单")) } } } }
                     item {
-                        LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
                             items(recPl.take(12), key = { "rp" + it.id }, contentType = { "card" }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
                         }
                     }
@@ -201,14 +201,14 @@ import kotlin.math.roundToInt
                 "collections" -> {
                 // ---- RECOMMENDED COLLECTIONS
                 item {
-                    Column(Modifier.padding(top = 32.dp)) {
+                    Column(Modifier.padding(top = room.s(32.dp))) {
                         TagRow("RECOMMENDED COLLECTIONS"); Spacer(Modifier.height(2.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) { T(tr("推荐合集"), 24, w = 800, lh = 1.4f, modifier = Modifier.weight(1f)); LinkBtn("全部") { openMyPlaylists(nav) } }
                         Spacer(Modifier.height(12.dp))
                     }
                 }
                 item {
-                    LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
                         likedLists.forEach { (src, lk) ->
                             val name = if (likedLists.size > 1) "${src.name} 我喜欢" else "我喜欢"
                             item(key = "lk" + lk.id) { CardItem({ LikedCover(lk.cover, 132.dp, Modifier.heroAnchor("pl:${lk.id}", lk.cover, name)) }, name, "${two(lk.count)} 首", { playlistActions(nav, lk, name) }) { SharedHero.capture("pl:${lk.id}", lk.cover, name); nav.push(if (src.id == mainId) Page.Detail("liked", lk.id, name, lk.cover) else Page.Detail("pl", lk.id, name, lk.cover)) } }
@@ -222,7 +222,7 @@ import kotlin.math.roundToInt
                 "stats" -> {
                 // ---- 统计
                 item {
-                    Column(Modifier.padding(top = 14.dp).topLine()) {
+                    Column(Modifier.padding(top = room.s(14.dp)).topLine()) {
                         val go = statLinks(nav, liked, daily)
                         Row { Stat("我喜欢", "${two(liked?.count ?: 0)} 首", false, false, go[0]); Stat("歌单", "${two(pls.count { !it.liked })} 个", true, false, go[1]) }
                         Row { Stat("最近播放", "${two(rec.size)} 首", false, true, go[2]); Stat("每日推荐", "${two(daily.size)} 首", true, true, go[3]) }
@@ -242,14 +242,14 @@ import kotlin.math.roundToInt
         if (err != null) { err = null; value = null }
         if (value == null) try { value = Plugins.toplists(pid).also { HomeSrc.pluginCharts[pid] = it } } catch (e: Exception) { err = e.message; value = emptyList() }
     }
-    Column(Modifier.padding(top = if (first) 0.dp else 32.dp)) {
+    Column(Modifier.padding(top = if (first) 0.dp else room.s(32.dp))) {
         TagRow("CHARTS · " + name.uppercase()); Spacer(Modifier.height(2.dp))
         T(name + "排行榜", 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
         val l = lists
         when {
             l == null -> StatusText("LOADING")
             l.isEmpty() -> if (err != null) LoadFail(err) { tries++ } else StatusText("EMPTY")
-            else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
                 items(l, key = { it.id }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
             }
         }
@@ -285,10 +285,10 @@ object HomeSrc {
     val albums by produceState(HomeSrc.albums[pid], pid) { if (value == null) value = runCatching { Plugins.newAlbums(pid) }.getOrDefault(emptyList()).also { HomeSrc.albums[pid] = it } }
     val l = albums ?: return
     if (l.isEmpty()) return
-    Column(Modifier.padding(top = 28.dp)) {
+    Column(Modifier.padding(top = room.s(28.dp))) {
         TagRow("NEW ALBUMS · " + name.uppercase()); Spacer(Modifier.height(2.dp))
         T(name + "新碟", 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
-        LazyRow(Modifier.fillMaxWidth().layoutNoPad(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
             items(l, key = { it.id }) { a -> CardItem({ Cover(a.pic, 132.dp, a.name, modifier = Modifier.heroAnchor("alb:${a.id}", a.pic, a.name)) }, a.name, a.artist, { albumActions(nav, a) }) { SharedHero.capture("alb:${a.id}", a.pic, a.name); nav.push(Page.Album(a.id, a.name, a.pic)) } }
         }
     }
@@ -340,7 +340,7 @@ internal fun statLinks(nav: Nav, liked: Playlist?, daily: List<Track>): List<(()
 @Composable fun ListRow(cover: @Composable () -> Unit, title: String, meta: String, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val hovered = src.collectIsHoveredAsState()
-    Row(Modifier.fillMaxWidth().height(76.dp).cascadeEnter().originRippleItem()
+    Row(Modifier.fillMaxWidth().height(room.list).cascadeEnter().originRippleItem()
         .press(onLong = onLong, interactionSource = src, hover = Hov.ROW, onClick = onClick).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
         cover(); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) { T(trKnown(title), 16, w = 700, lh = 1.35f); T(trKnown(meta), 12, c.s, mono = true, ls = .04f) }

@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
     val showTint = desktopHover && MotionEffects.hoverTint
     // 只有首屏走错峰入场。滚轮带入的新行直接显示，停下来也不再补播入场。
     val skipEntry = remember(t.id, scrollState) { Plat.isDesktop && scrollState?.isScrollInProgress == true }
-    Row(Modifier.fillMaxWidth().height(64.dp).then(if (skipEntry) Modifier else Modifier.cascadeEnter()).originRippleItem()
+    Row(Modifier.fillMaxWidth().height(room.track).then(if (skipEntry) Modifier else Modifier.cascadeEnter()).originRippleItem()
         .then(if (hovAnim != null && shiftDp > 0f) Modifier.graphicsLayer { val h = hovAnim.value; if (h > 0.001f) translationX = (h * shiftDp).dp.toPx() } else Modifier)
         .then(if (desktopHover || hoverMore) Modifier.pointerInput(Unit) {
             awaitPointerEventScope {

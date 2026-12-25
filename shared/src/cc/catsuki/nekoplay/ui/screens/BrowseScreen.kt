@@ -163,7 +163,7 @@ import kotlinx.coroutines.launch
             }
         }
         items(dates ?: emptyList(), key = { "d$it" }) { d ->
-            Row(Modifier.fillMaxWidth().height(64.dp).press { nav.push(Page.Detail("hist", d, "日推 $d")) }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(room.track).press { nav.push(Page.Detail("hist", d, "日推 $d")) }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
                 T(d, 20, p.p, 600, mono = true, modifier = Modifier.weight(1f)); NIcon(NIcons.chevronRight, 16.dp)
             }
         }
