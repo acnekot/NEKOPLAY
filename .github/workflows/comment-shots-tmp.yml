@@ -1,0 +1,32 @@
+name: 临时：评论区截图（会删掉）
+on:
+  push:
+    branches: [claude/comment-dim-compact-3zp2ro]
+permissions:
+  contents: write
+concurrency:
+  group: comment-shots
+  cancel-in-progress: true
+jobs:
+  shots:
+    if: ${{ !contains(github.event.head_commit.message, '[shots]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji
+      - name: 编译、检查、截图
+        id: t
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
+        run: |
+          chmod +x gradlew; mkdir -p ../.shots
+          set -o pipefail
+          ./gradlew archCheck ktlintCheck compileKotlin --continue --no-daemon 2>&1 | tail -80 | tee ../.shots/build.log
+          ./gradlew test --tests '*CommentShotsTmpTest' --tests '*CommentDimTest' --tests '*CommentCompactTest' --tests '*CommentEnterTest' --tests '*SettingsTopicTest' --tests '*I18nCoverageTest' --no-daemon 2>&1 | tail -150 | tee ../.shots/test.log
+      - name: 存回分支
+        if: always()
+        run: |
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -f .shots && git commit -qm "临时截图 [shots]" && git push
