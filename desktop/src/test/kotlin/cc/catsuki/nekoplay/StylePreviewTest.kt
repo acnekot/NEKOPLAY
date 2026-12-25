@@ -69,7 +69,7 @@ class StylePreviewTest {
     }
 
     @Test fun longPressOnTheTopKeyZoomsToo() = page(Page.StylePick("player")) {
-        tap(165f, 31f, holdMs = 900) // 「经典」预览右上角的按钮，真播放页上长按是换按钮
+        tap(162f, 78f, holdMs = 900) // 返回栏 48 + 边距 20，再往下是预览自己的顶栏；「经典」预览右上角的按钮，真播放页上长按是换按钮
         assertEquals(Page.StyleZoom(0), nav.stack.last(), "长按预览里的顶栏按钮也是看大图")
         assertEquals(null, nav.sheet)
     }
