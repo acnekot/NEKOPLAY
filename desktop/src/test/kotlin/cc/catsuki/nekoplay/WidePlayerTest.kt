@@ -182,8 +182,8 @@ class WidePlayerTest {
         click(1228, 104); assertEquals(WideView.LYRICS, nav.wideView()); shot("spotify-lyrics")
         click(464, 684); assertEquals(WideView.QUEUE, nav.wideView()); shot("spotify-queue")
         click(376, 684); assertEquals(WideView.COMMENTS, nav.wideView()); shot("spotify-comments")
-        click(420, 684); assertTrue(SpPanel.share); shot("spotify-share")
-        assertTrue(esc()); assertTrue(!SpPanel.share && nav.comments != null, "分享面板盖在最上面，先关它")
+        click(420, 684); assertNotNull(nav.share); shot("spotify-share")
+        assertTrue(esc()); assertTrue(nav.share == null && nav.comments != null, "分享面板盖在最上面，先关它")
         val seen = mutableListOf<WideView>()
         while (nav.player) { seen += nav.wideView(); assertTrue(esc()) }
         assertEquals(listOf(WideView.COMMENTS, WideView.QUEUE, WideView.LYRICS, WideView.MAIN), seen)

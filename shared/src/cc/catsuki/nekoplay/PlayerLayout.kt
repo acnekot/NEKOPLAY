@@ -154,7 +154,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
         "more" -> IconBtn("btn.more", NIcons.more) { playerMore(nav, t) }
         "comment" -> IconBtn("btn.comment", NIcons.comment) { nav.comments = if (nav.comments != null) null else t }  // 再点一次关掉
         "queue" -> IconBtn("btn.queue", NIcons.queue) { nav.queue = true }
-        "card" -> IconBtn("btn.card", NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) }
+        "card" -> IconBtn("btn.card", NIcons.image) { nav.share = t }
         "offset" -> IconBtn("btn.offset", NIcons.shift) { offsetSheet(nav, t) }
     }
 }

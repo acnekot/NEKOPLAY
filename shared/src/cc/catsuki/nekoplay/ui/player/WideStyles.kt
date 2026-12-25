@@ -9,9 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -266,10 +264,6 @@ private val CTRL_MAX = 680.dp
                     }
                 }
             }
-        }
-        AnimatedVisibility(SpPanel.share, Modifier.fillMaxSize(),
-            enter = slideInVertically(Motion.standard()) { it } + fadeIn(Motion.standard()), exit = slideOutVertically(Motion.quick()) { it } + fadeOut(Motion.quick())) {
-            key(t.id) { SpSharePanel(t, 0.dp, 0.dp) }
         }
     }
 }

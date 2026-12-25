@@ -227,7 +227,7 @@ import kotlinx.coroutines.launch
         ) {
             Row(Modifier.weight(1f).fillMaxHeight().press { nav.pageBack() }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
-                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "bgcolor" -> "BACKGROUND COLOR"; "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"; is Page.LyricCard -> "CARD"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN" })
+                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "bgcolor" -> "BACKGROUND COLOR"; "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN" })
             }
             // 平板宽屏无全局顶栏、手机关掉了顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
             if (!Plat.isDesktop && (Screen.wide || !UiPref.showTopBar || AppTheme.custom) && page.supportsPageSearch()) {
@@ -288,7 +288,6 @@ import kotlinx.coroutines.launch
                 is Page.StylePick -> if (page.kind == "ctrl") CtrlStylePage() else PlayerStylePage()
                 is Page.StyleZoom -> StyleZoomPage(page.index)
                 Page.ProfileBg -> ProfileBgPage()
-                is Page.LyricCard -> LyricCardPage(page.t)
                 is Page.SongWiki -> SongWikiPage(page.t)
                 Page.Meters -> MetersPage()
                 is Page.Mix -> if (page.index < 0) cc.catsuki.nekoplay.ui.screens.MixSetPage() else cc.catsuki.nekoplay.ui.screens.MixEditorPage(page)
@@ -338,7 +337,7 @@ private fun Modifier.foldWhen(folded: () -> Boolean): Modifier = layout { m, cs 
     }
 }
 
-/** 顶栏右边的搜索 + 头像：在歌单/歌手/专辑页自适应切换为页内搜索，其余页面进全站搜索。两端共用。 */
+/** 顶栏右边的搜索 + 最边上那一格（CornerBtn.kt）：在歌单/歌手/专辑页自适应切换为页内搜索，其余页面进全站搜索。两端共用。 */
 @Composable fun TopActions(box: Dp, icon: Dp, avatar: Dp) {
     val nav = LocalNav.current
     val top = nav.stack.lastOrNull()
@@ -361,5 +360,5 @@ private fun Modifier.foldWhen(folded: () -> Boolean): Modifier = layout { m, cs 
             Spacer(Modifier.width(6.dp))
         }
     }
-    Box(Modifier.size(box).press { nav.menu = !nav.menu }, contentAlignment = Alignment.Center) { Avatar(avatar, (avatar.value * .45f).toInt()) }
+    CornerBtn(box, icon, avatar)
 }

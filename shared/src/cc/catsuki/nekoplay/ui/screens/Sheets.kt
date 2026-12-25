@@ -77,7 +77,7 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
         add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
         add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
         if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
-        if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) })
+        if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.share = t })
         if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移", icon = NIcons.shift) { offsetSheet(nav, t) })
         if (SourceApi.available) add("lyricSource", SheetItem(lyricSourceLabel(t), icon = NIcons.lyric) { lyricSourceSheet(nav, t) })
         add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart) { nav.player = false; nav.push(Page.Effects) })
@@ -95,7 +95,7 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     else if (Features.on("dl")) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
     add("comments", SheetItem("查看评论", icon = NIcons.comment) { nav.comments = t })
     if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科", icon = NIcons.doc) { nav.player = false; nav.push(Page.SongWiki(t)) })
-    if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.player = false; nav.push(Page.LyricCard(t)) })
+    if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.share = t })
     if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.song(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }, icon = NIcons.shift) { offsetSheet(nav, t) })
     // 歌词来源：在各个音源里找同一首歌的歌词选一个用，也能手动搜（LyricSourcePanel.kt）
     if (SourceApi.available) add("lyricSource", SheetItem(lyricSourceLabel(t), icon = NIcons.lyric) { lyricSourceSheet(nav, t) })

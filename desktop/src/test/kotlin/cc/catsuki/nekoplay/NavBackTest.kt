@@ -53,7 +53,7 @@ class NavBackTest {
         if (n.comments != null) add("评论")
         if (n.queue) add("队列面板")
         if (n.lyrics) add("歌词")
-        if (SpPanel.share) add("分享面板")
+        if (n.share != null) add("分享面板")
         if (SpPanel.queue || YtmPanel.open) add("播放页队列")
         if (n.side != 0) add("侧栏")
         if (n.player) add("播放页")
@@ -82,18 +82,18 @@ class NavBackTest {
         layers += NavLayer(stack.last(), true) { layers.clear() }
         player = true
         sheet = SheetSpec("菜单", null, emptyList()); input = InputSpec("输入", "") { }
-        devices = true; menu = true; comments = song
+        devices = true; share = song; menu = true; comments = song
     }
 
     @Test fun phoneClosesOneLayerAtATime() {
         val nav = Nav().fill().apply { queue = true; lyrics = true }
-        assertEquals(listOf("输入框", "播放设备", "菜单", "账号菜单", "评论", "队列面板", "歌词", "播放页", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
+        assertEquals(listOf("输入框", "播放设备", "菜单", "分享面板", "账号菜单", "评论", "队列面板", "歌词", "播放页", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
     }
 
     @Test fun wideClosesOneLayerAtATime() {
         Screen.wide = true
         val nav = Nav().fill().apply { side = 1 }
-        assertEquals(listOf("输入框", "播放设备", "菜单", "账号菜单", "评论", "播放页", "侧栏", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
+        assertEquals(listOf("输入框", "播放设备", "菜单", "分享面板", "账号菜单", "评论", "播放页", "侧栏", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
         // 播放页里的队列是单独一栏，先关它；之后回到底下时侧栏也已经关了
         nav.player = true; nav.side = 2
         assertEquals(listOf("侧栏", "播放页"), closing(nav))
@@ -106,7 +106,7 @@ class NavBackTest {
         }
     }
 
-    /** 宽屏的五种样式：右边那一块里评论盖着队列，队列盖着展开的歌词，分享面板盖住整页 */
+    /** 宽屏的五种样式：右边那一块里评论盖着队列，队列盖着展开的歌词，哪种样式打开的分享面板都盖住整页 */
     @Test fun everyWideStyleClosesThePaneFirst() {
         Screen.wide = true
         for (style in PlayerLayout.STYLES.indices) {
@@ -114,8 +114,8 @@ class NavBackTest {
             val nav = Nav().apply { player = true; side = 2; comments = song }
             assertEquals(listOf("评论", "侧栏", "播放页"), closing(nav), PlayerLayout.STYLES[style])
         }
-        PlayerLayout.setStyle(4); SpPanel.share = true
-        val nav = Nav().apply { player = true; side = 2; comments = song; lyrics = true }
+        PlayerLayout.setStyle(4)
+        val nav = Nav().apply { player = true; side = 2; comments = song; lyrics = true; share = song }
         assertEquals(listOf("分享面板", "评论", "侧栏", "歌词", "播放页"), closing(nav))
     }
 

@@ -26,6 +26,11 @@ internal fun LazyListScope.settingsHomeSection(nav: Nav) {
             UiPref.showTopBar = it; UiPref.save()
         }
     }
+    item {
+        SetLine("顶栏头像", null) {
+            ChipRow(listOf("头像", "菜单").map { tr(it) }, if (UiPref.cornerMenu) 1 else 0) { UiPref.cornerMenu = it == 1; UiPref.save() }
+        }
+    }
 
     item { Group(tr("曲库")) }
     item {
@@ -73,6 +78,11 @@ internal fun LazyListScope.settingsPlayerSection(nav: Nav, p: Pal) {
 
     item { Group(tr("按钮与进度条")) }
     item { NavRow("播放页按钮", "每个按钮放在哪、什么顺序；手机和 PC 各一套", null) { nav.push(Page.BtnLayout) } }
+    item {
+        SetLine("播放页顶栏头像", null) {
+            ChipRow(listOf("分享", "隐藏").map { tr(it) }, UiPref.playerCorner) { UiPref.playerCorner = it; UiPref.save() }
+        }
+    }
     item {
         val hint = if (Plat.isDesktop) "歌词旁的按钮平时隐藏，鼠标靠近才显示" else "平板宽屏播放页歌词旁的按钮平时隐藏，点一下或划过那块才显示"
         SwitchRow("按钮竖栏自动隐藏", hint, if (Plat.isDesktop) UiPref.autoHideSide else UiPref.autoHideSideTouch) {

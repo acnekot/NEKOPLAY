@@ -59,7 +59,7 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
     val nav = LocalNav.current
     val p = c
     Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).press { nav.menu = !nav.menu }, contentAlignment = Alignment.Center) { Box(Modifier.clip(CircleShape)) { Avatar(32.dp, 14) } }
+        MenuBtn(36.dp, 22.dp) { Box(Modifier.clip(CircleShape)) { Avatar(32.dp, 14) } }
         Spacer(Modifier.width(10.dp))
         when (nav.tab) {
             0 -> LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,7 +83,7 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
         Spacer(Modifier.weight(1f))
         DeviceBtn(44.dp)
         Box(Modifier.size(44.dp).press(.92f) { nav.player = false; nav.push(Page.Search) }, contentAlignment = Alignment.Center) { NIcon(NIcons.search, 22.dp, c.k) }
-        Box(Modifier.size(44.dp).press { nav.menu = !nav.menu }, contentAlignment = Alignment.Center) { Box(Modifier.clip(CircleShape)) { Avatar(30.dp, 13) } }
+        MenuBtn(44.dp, 22.dp) { Box(Modifier.clip(CircleShape)) { Avatar(30.dp, 13) } }
         Spacer(Modifier.width(4.dp))
     }
 }

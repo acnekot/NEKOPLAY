@@ -37,7 +37,7 @@ object Keys {
                 Store.toggleLike(t) { n.toast = it }
                 n.toast = if (t.id in Store.likedIds.value) "已喜欢" else "已取消喜欢"
             }
-            Key.P -> { if (Now.state.value.current != null) { n.lyrics = false; n.player = !n.player } }
+            Key.P -> { if (Now.state.value.current != null) { n.share = null; n.lyrics = false; n.player = !n.player } }
             Key.F -> n.openSearch()
             Key.Q -> toggleQueue(n)
             Key.D -> toggleLyrics(n)
@@ -49,23 +49,26 @@ object Keys {
 
     /** 播放队列开 / 关。Spotify 和 YT Music 样式的播放页各有自己的队列面板，开的是那一个 */
     private fun toggleQueue(n: Nav) {
+        if (Screen.wide) return toggleSide(n, 2)
+        // 分享面板盖住整页：先让开，下面本来开着的队列露出来就好
+        val hidden = n.share != null
+        n.share = null
         when {
-            Screen.wide -> toggleSide(n, 2)
             // 这两种样式的歌词页盖在队列上面，先让开
-            n.player && PlayerLayout.spotify -> { val open = SpPanel.queue && !n.lyrics; SpPanel.dismiss(); n.lyrics = false; SpPanel.queue = !open }
-            n.player && PlayerLayout.ytm -> { val open = YtmPanel.open && !n.lyrics; n.lyrics = false; YtmPanel.open = !open }
-            else -> n.queue = !n.queue
+            n.player && PlayerLayout.spotify -> { val open = SpPanel.queue && !n.lyrics && !hidden; SpPanel.dismiss(); n.lyrics = false; SpPanel.queue = !open }
+            n.player && PlayerLayout.ytm -> { val open = YtmPanel.open && !n.lyrics && !hidden; n.lyrics = false; YtmPanel.open = !open }
+            else -> n.queue = !n.queue || hidden
         }
     }
 
     /** 歌词：宽窗口开关右边的歌词栏；窄窗口没有那一栏，打开播放页的歌词，再按一次回封面 */
     private fun toggleLyrics(n: Nav) {
         if (Now.state.value.current == null) return
-        if (!Screen.wide) { n.lyrics = !(n.player && n.lyrics); n.player = true; return }
+        if (!Screen.wide) { n.lyrics = !(n.player && n.lyrics) || n.share != null; n.share = null; n.player = true; return }
         // Spotify 样式的播放页右边平时放的是卡片，开关的是展开的那一整块歌词；盖在它上面的先让开
         if (!(n.player && PlayerLayout.spotify)) return toggleSide(n, 1)
-        val open = !SpPanel.share && n.wideView() == WideView.LYRICS
-        SpPanel.dismiss(); n.comments = null; if (n.side == 2) n.side = 0
+        val open = n.share == null && n.wideView() == WideView.LYRICS
+        n.share = null; SpPanel.dismiss(); n.comments = null; if (n.side == 2) n.side = 0
         n.lyrics = !open
     }
 
@@ -86,10 +89,12 @@ object Keys {
 
 /** 宽屏右侧栏切到 [which]（1 歌词 / 2 队列），已经看着这一栏就收起 */
 internal fun Nav.flipSide(which: Int) {
-    // 评论和歌词、队列共用这一栏并且盖在上面，Spotify 样式的分享面板盖住整页，都先让开；
+    // 评论和歌词、队列共用这一栏并且盖在上面，分享面板盖住整页，都先让开；
     // 只有经典和唱片样式的播放页评论在中间、队列另有一栏，不挡
-    val hidden = (player && SpPanel.share) || (comments != null && (!player || PlayerLayout.tinted))
-    if (hidden) { SpPanel.dismiss(); comments = null }
+    val under = comments != null && (!player || PlayerLayout.tinted)
+    val hidden = under || share != null
+    if (under) { SpPanel.dismiss(); comments = null }
+    share = null
     side = if (side == which && !hidden) 0 else which
 }
 

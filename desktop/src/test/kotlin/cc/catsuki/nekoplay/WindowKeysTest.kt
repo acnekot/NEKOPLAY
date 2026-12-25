@@ -76,6 +76,11 @@ class WindowKeysTest {
         PlayerLayout.setStyle(3); nav.lyrics = true
         press(Key.Q, ctrl = true); assertTrue(YtmPanel.level == 1 && !nav.lyrics && !nav.queue)
         press(Key.Q, ctrl = true); assertEquals(0, YtmPanel.level)
+        // 分享面板盖着的时候：只让它让开，下面开着的队列和歌词留着
+        YtmPanel.open = true; nav.share = Engine.state.value.current
+        press(Key.Q, ctrl = true); assertTrue(nav.share == null && YtmPanel.open)
+        YtmPanel.open = false; nav.lyrics = true; nav.share = Engine.state.value.current
+        press(Key.D, ctrl = true); assertTrue(nav.share == null && nav.lyrics)
         assertTrue(nav.player)
     }
 
@@ -93,8 +98,8 @@ class WindowKeysTest {
             if (style !in listOf(0, 2)) { press(Key.Q, ctrl = true); assertTrue(nav.side == 2 && nav.comments == null, "$name：队列本来就开着、只是被评论盖住，露出来就好") }
         }
         // 分享面板盖住整页，先让开
-        nav.side = 2; SpPanel.share = true
-        press(Key.Q, ctrl = true); assertTrue(!SpPanel.share && nav.side == 2)
+        nav.side = 2; nav.share = song
+        press(Key.Q, ctrl = true); assertTrue(nav.share == null && nav.side == 2)
         assertTrue(nav.player && !nav.queue && !SpPanel.queue)
     }
 
@@ -106,7 +111,7 @@ class WindowKeysTest {
         // 队列、评论、分享面板盖在上面时先让开
         nav.side = 2; press(Key.D, ctrl = true); assertEquals(WideView.LYRICS, nav.wideView()); assertEquals(0, nav.side)
         nav.comments = Engine.state.value.current; press(Key.D, ctrl = true); assertEquals(WideView.LYRICS, nav.wideView())
-        SpPanel.share = true; press(Key.D, ctrl = true); assertTrue(!SpPanel.share && nav.wideView() == WideView.LYRICS)
+        nav.share = Engine.state.value.current; press(Key.D, ctrl = true); assertTrue(nav.share == null && nav.wideView() == WideView.LYRICS)
         assertTrue(nav.player)
         // 不在播放页时开关的是主界面右边的歌词栏
         nav.player = false; nav.lyrics = false

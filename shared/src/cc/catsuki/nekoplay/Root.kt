@@ -102,7 +102,6 @@ sealed interface Page {
     data class StyleZoom(val index: Int) : Page
     /** 个人封面：来源、模糊、渐变、大小和位置 */
     data object ProfileBg : Page
-    data class LyricCard(val t: Track) : Page
     data class SongWiki(val t: Track) : Page
     data object Meters : Page
     data class Mix(val index: Int = -1) : Page
@@ -133,6 +132,8 @@ class Nav {
     var menu by mutableStateOf(false)
     var sheet by mutableStateOf<SheetSpec?>(null)
     var comments by mutableStateOf<Track?>(null)
+    /** 正在给哪首歌做分享图片（LyricCard.kt） */
+    var share by mutableStateOf<Track?>(null)
     /** 评论区里弹出来看的那一楼回复，只在评论区开着时有 */
     var floor by mutableStateOf<CommentFloor?>(null)
     /** 宽屏右侧面板：0 关 / 1 歌词 / 2 播放队列 */
@@ -145,7 +146,7 @@ class Nav {
     var input by mutableStateOf<InputSpec?>(null)
     fun clearPageFilter() { pageFilterOn = false; pageFilterQuery = "" }
     fun togglePageFilter() { if (pageFilterOn) clearPageFilter() else pageFilterOn = true }
-    fun push(p: Page) { clearPageFilter(); queue = false; stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
+    fun push(p: Page) { clearPageFilter(); queue = false; share = null; stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
     /** 页面里要先收起来的层（多选、编辑、子文件夹……），由 [PageLayer] 登记，后开的排在后面 */
     internal val layers = mutableStateListOf<NavLayer>()
     /** 返回键、Esc、边缘滑返：只退最上面的一层，顺序见 ui/NavBack.kt；没有可退的返回 false */
@@ -330,6 +331,7 @@ object Boot {
             if (!wide) QueueSheet()
             if (!wide) CommentSheet() // PC 宽屏：评论放在右栏
             CommentFloorSheet(wide)
+            SharePanel(wide)
             ActionSheet(wide)
             DevicePanel(wide)
             InputDialog()
