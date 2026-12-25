@@ -1,0 +1,49 @@
+name: 临时出图（留白）
+on:
+  push:
+    branches: [claude/project-thread-f3xevk]
+permissions: { contents: write }
+concurrency: { group: room-shots, cancel-in-progress: true }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: 出图
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
+        run: |
+          chmod +x gradlew; set -f
+          SHOT_SIDE=a ./gradlew test --tests *RoomShotTest --tests *PlayerBar* --tests *NavBackTest --no-daemon --continue 2>&1 | tail -80
+          R=${PIPESTATUS[0]}
+          mkdir -p /tmp/o; set +f; cp -r ../.shots /tmp/o/ || true
+          exit $R
+      - name: 主分支核对
+        working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/.shots", SHOT_SIDE: main }
+        run: |
+          git checkout -q origin/main -- ../shared; rm -f ../shared/src/cc/catsuki/nekoplay/ui/components/Room.kt
+          set -f; ./gradlew test --tests *RoomShotTest --no-daemon 2>&1 | tail -30
+      - name: 失败详情
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          for f in glob.glob('desktop/build/test-results/test/*.xml'):
+              t = open(f).read()
+              if '<failure' in t:
+                  print(f)
+                  for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,1500})', t, re.S): print(m[0], '=>', m[1], '\n')
+          PY
+      - name: 图推回分支
+        if: always()
+        run: |
+          mkdir -p /tmp/out; cp -r .shots /tmp/out/ || exit 0
+          git reset -q --hard; git clean -fdq; git fetch -q origin claude/project-thread-f3xevk; git checkout -q -f -B back FETCH_HEAD
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          rm -rf .shots; cp -r /tmp/out/.shots .; git add -f .shots; git commit -qm "临时：截图 [skip ci]" || exit 0
+          git push -q origin back:claude/project-thread-f3xevk

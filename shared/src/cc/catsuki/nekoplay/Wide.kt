@@ -45,6 +45,11 @@ import kotlinx.coroutines.flow.map
  * 页面组件和手机版是同一套，只是摆放方式不同。
  */
 @Composable fun WideLayout() {
+    val lv = Room.LEVELS[Room.level]
+    CompositionLocalProvider(LocalRoom provides if (!Plat.isDesktop) Room.NOW else if (Screen.roomy) lv else lv.half()) { WideFrame() }
+}
+
+@Composable private fun WideFrame() {
     val nav = LocalNav.current
     val hasTrack by remember { Now.state.map { it.current != null }.distinctUntilChanged() }.collectAsState(Now.state.value.current != null)
     // 手机版里「打开队列」的操作，在宽屏上改为打开右侧队列面板
@@ -85,7 +90,7 @@ import kotlinx.coroutines.flow.map
             AnimatedVisibility(!nav.inSettings) { PlayerBar() }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
-        PlayerOverlay(motion)
+        CompositionLocalProvider(LocalRoom provides Room.NOW) { PlayerOverlay(motion) }
     }
 }
 
@@ -196,7 +201,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
     AnimatedVisibility((nav.side != 0 || nav.comments != null) && hasTrack,
         Modifier.align(Alignment.CenterEnd),
         enter = slideInHorizontally(Motion.page()) { it } + fadeIn(Motion.standard()),
-        exit = slideOutHorizontally(Motion.standard()) { it } + fadeOut(Motion.quick())) { SidePanel(returning) }
+        exit = slideOutHorizontally(Motion.standard()) { it } + fadeOut(Motion.quick())) { CompositionLocalProvider(LocalRoom provides Room.NOW) { SidePanel(returning) } }
 }
 
 /** 右侧面板：歌词、播放队列与评论统一平滑切换 */

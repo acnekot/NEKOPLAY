@@ -49,7 +49,7 @@ enum class Btn(val h: Dp, val font: Int, val pad: Dp) {
 }
 
 /** 列表页统一的内容边距 */
-fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = Sz.PAGE_TOP) = PaddingValues(start = Sz.PAGE, end = Sz.PAGE, top = top, bottom = bottom)
+@Composable fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = room.top) = PaddingValues(start = room.page, end = room.page, top = top, bottom = bottom)
 
 /** 实心按钮（弹窗里的确认、允许这类）：主色底白字，危险操作用报错色 */
 @Composable fun FillBtn(label: String, modifier: Modifier = Modifier, sz: Btn = Btn.M, danger: Boolean = false, onClick: () -> Unit) {

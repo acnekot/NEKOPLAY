@@ -243,6 +243,8 @@ object Screen {
         !phoneOnly && widthDp >= (if (wasWide) 868f else 900f)
 
     var wide by mutableStateOf(false)
+    /** 窗口宽度 ≥ 1100dp：留白给足；更窄的宽屏只加一半 */
+    var roomy by mutableStateOf(false)
     /** 矮屏（窗口高度 < 720dp，比如 4.7 寸以下的 iPhone）：打开播放页时收起顶栏，把高度让给封面 */
     var short by mutableStateOf(false)
     /** 窄屏（宽度 < 360dp，比如 iPhone SE 一代）：按钮文字缩小、少留边 */

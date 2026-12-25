@@ -62,7 +62,7 @@ import kotlin.math.roundToInt
     var albumCard by remember { mutableStateOf(Plat.prefs("ui").getInt("lib_album_style", 0) == 0) }
     var albumAll by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = room.page, end = room.page, top = room.top - 2.dp, bottom = room.page)) {
         // 设置 → 布局「曲库显示个人资料」关掉时整块不放，也不去拉资料
         if (UiPref.libProfile) item { LibraryProfileCard(main, prof) }
         item {
@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
                     }
                     else T(tr("${two(others.size)} 个歌单"), 13, c.s, mono = true, ls = .06f, modifier = Modifier.padding(bottom = 6.dp))
                 }
-                Spacer(Modifier.height(10.dp)); Rule()
+                Spacer(Modifier.height(room.s(10.dp))); Rule()
             }
         }
         val net = main != null
@@ -107,7 +107,7 @@ import kotlin.math.roundToInt
             val ll by LocalLib.liked.collectAsState()
             val lls by LocalLib.lists.collectAsState()
             Column {
-                Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("ON THIS DEVICE", 12.dp) { LinkBtn("新建本地歌单", 13) { newLocalPlaylist(nav) } } }
+                Column(Modifier.padding(top = room.s(26.dp), bottom = 8.dp)) { TagRow("ON THIS DEVICE", 12.dp) { LinkBtn("新建本地歌单", 13) { newLocalPlaylist(nav) } } }
                 ListRow({ LikedCover(ll.firstOrNull { it.cover != null }?.cover, 56.dp) }, "本机喜欢", if (ll.isEmpty()) "本地歌和没登录的来源点喜欢会记在这里" else "${two(ll.size)} 首", { localLikedActions(nav) }) { nav.push(Page.Detail("llike", "llike", "本机喜欢")) }
                 lls.forEach { l ->
                     ListRow({ Cover(l.tracks.firstOrNull { it.cover != null }?.cover, 56.dp, l.name) }, l.name, "本地歌单 · ${two(l.tracks.size)} 首", onLong = { localPlaylistActions(nav, l.id, l.name) }) { nav.push(Page.Detail("lpl", l.id, l.name)) }
@@ -130,7 +130,7 @@ import kotlin.math.roundToInt
             fun openAl(al: Album) { SharedHero.capture("alb:${al.id}", al.pic, al.name); nav.push(Page.Album(al.id, al.name, al.pic)) }
             fun longAl(al: Album) = albumActions(nav, al, subbed = true)
             item {
-                Column(Modifier.padding(top = 26.dp, bottom = 6.dp)) {
+                Column(Modifier.padding(top = room.s(26.dp), bottom = 6.dp)) {
                     TagRow("ALBUMS · 专辑", 12.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             T(trKnown("${two(albums.size)} 张"), 12, c.s, mono = true)
@@ -145,7 +145,7 @@ import kotlin.math.roundToInt
                     }
                     if (albumCard && !albumAll) {
                         Spacer(Modifier.height(14.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(room.card - 2.dp)) {
                             items(albums, key = { "al" + it.id }, contentType = { "albumCard" }) { al ->
                                 Column(Modifier.width(124.dp).press(onLong = { longAl(al) }) { openAl(al) }) {
                                     Cover(al.pic, 124.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name))
@@ -163,7 +163,7 @@ import kotlin.math.roundToInt
                 val cols = if (Screen.wide) 5 else if (Screen.narrow) 2 else 3
                 val rows = albums.chunked(cols)
                 itemsIndexed(rows, key = { idx, r -> "al_grid_${idx}_${r.first().id}" }, contentType = { _, _ -> "albumGridRow" }) { idx, row ->
-                    Row(Modifier.fillMaxWidth().padding(top = if (idx == 0) 8.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = if (idx == 0) 8.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(room.card - 2.dp)) {
                         row.forEach { al ->
                             Column(Modifier.weight(1f).press(onLong = { longAl(al) }) { openAl(al) }) {
                                 CoverFill(al.pic, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name))
@@ -185,9 +185,9 @@ import kotlin.math.roundToInt
                 }
             }
         }
-        if (made.isNotEmpty()) item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("CREATED", 12.dp) { T(trKnown("${two(made.size)} 个"), 13, c.s, mono = true) } } }
+        if (made.isNotEmpty()) item { Column(Modifier.padding(top = room.s(26.dp), bottom = 8.dp)) { TagRow("CREATED", 12.dp) { T(trKnown("${two(made.size)} 个"), 13, c.s, mono = true) } } }
         items(made, key = { it.id }, contentType = { "pl" }) { p -> ListRow({ PlaylistCover(p.cover, 56.dp, p.name, p.creatorAvatar ?: prof?.avatar, Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, playlistMeta(p, prof?.name), onLong = { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
-        if (faved.isNotEmpty()) item { Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow("COLLECTED", 12.dp) { T(trKnown("${two(faved.size)} 个"), 13, c.s, mono = true) } } }
+        if (faved.isNotEmpty()) item { Column(Modifier.padding(top = room.s(26.dp), bottom = 8.dp)) { TagRow("COLLECTED", 12.dp) { T(trKnown("${two(faved.size)} 个"), 13, c.s, mono = true) } } }
         items(faved, key = { it.id }, contentType = { "pl" }) { p -> ListRow({ PlaylistCover(p.cover, 56.dp, p.name, p.creatorAvatar, Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, playlistMeta(p, prof?.name), onLong = { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
         // 没有任何插件：本体只剩本地功能
         if (main == null) item {
@@ -199,7 +199,7 @@ import kotlin.math.roundToInt
         pluginLibrary(nav, except = main?.id)
         // 手机在 设置 → 布局 里关掉了顶栏：顶栏上的搜索和头像菜单（设置）挪到曲库最底下，免得找不到设置
         if (!Plat.isDesktop && !Screen.wide && !UiPref.showTopBar) item(key = "topbar_off_entries") {
-            Column(Modifier.padding(top = 26.dp)) {
+            Column(Modifier.padding(top = room.s(26.dp))) {
                 Column(Modifier.padding(bottom = 8.dp)) { Tag("MORE") }
                 ListRow({ IconCover(NIcons.search, 56.dp) }, "搜索", "顶栏关着时从这里搜歌") { nav.push(Page.Search) }
                 ListRow({ IconCover(NIcons.gear, 56.dp) }, "设置", "顶栏可以在 设置 → 布局 里打开") { nav.push(Page.Settings) }
@@ -283,9 +283,9 @@ import kotlin.math.roundToInt
     val dls = rememberLazyListState()
     if (Plat.isDesktop && !isRecent && !UiPref.lowMem && list.isNotEmpty()) PrefetchTrackCovers(dls, list, hitIdx)
     LaunchedEffect(filterOn) { if (filterOn && dls.firstVisibleItemIndex > 0) dls.scrollToItem(0) }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     // 底部留出右下角定位按钮的高度，翻到底时最后一行不被压住
-    LazyColumn(Modifier.fillMaxSize(), dls, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = LOCATE_CLEARANCE)) {
+    LazyColumn((if (room.center) Modifier.widthIn(max = 980.dp) else Modifier).fillMaxSize(), dls, contentPadding = PaddingValues(start = room.page, end = room.page, top = room.top, bottom = LOCATE_CLEARANCE)) {
         item {
             Column {
                 if (p.kind == "daily") { DailyTabs(nav, 0); Spacer(Modifier.height(18.dp)) }
@@ -299,7 +299,7 @@ import kotlin.math.roundToInt
                         p.kind == "recent" -> RecentCover(list.firstOrNull()?.cover, 112.dp, heroMod)
                         else -> Cover(heroUrl, 112.dp, p.title, modifier = heroMod)
                     }
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(room.s(16.dp)))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         T(trKnown(shownTitle), 24, w = 800, lines = 2, lh = 1.25f)
                         Spacer(Modifier.height(4.dp))
@@ -317,7 +317,7 @@ import kotlin.math.roundToInt
                     }
                 }
                 if (shownDesc.isNotBlank()) { Spacer(Modifier.height(12.dp)); T(shownDesc, 13, c.s, lines = 3, lh = 1.45f) }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(room.s(16.dp)))
                 ActionRow {
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { if (isRecent) playHistory() else Ctl.playList(list, 0) }
                     Spacer(Modifier.width(10.dp))
@@ -343,7 +343,7 @@ import kotlin.math.roundToInt
                     Spacer(Modifier.height(12.dp))
                     TrackFilterBar(fq, hitIdx?.size ?: list.size, list.size, p.searchPlaceholder(), onGlobalSearch = { nav.push(Page.Search) }) { nav.pageFilterQuery = it }
                 }
-                Spacer(Modifier.height(12.dp)); Rule()
+                Spacer(Modifier.height(room.s(12.dp))); Rule()
                 val gap = Modifier.padding(vertical = 28.dp)
                 if (err != null) LoadFail(err, gap) { tries++ }
                 else if (!isRecent && tracks == null) StatusText("LOADING", gap)
