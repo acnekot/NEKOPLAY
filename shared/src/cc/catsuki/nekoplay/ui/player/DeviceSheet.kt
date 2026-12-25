@@ -271,14 +271,19 @@ private fun outName(r: AudioOut.Route) = r.name.ifEmpty {
 private fun sessionStatus(a: Remote.Session): String =
     (if (a.cast) tr("正在投放") else tr("正在控制")) + if (!a.posKnown) " · " + tr("设备没有报告进度") else ""
 
+/** 播放设备按钮现在出不出现。iOS 能选 AirPlay，一直在；迷你播放条（[mini]）上只在正在用 AirPlay 时出现，免得挤 */
+@Composable internal fun deviceBtnShown(mini: Boolean = false): Boolean {
+    val list by Remote.sessions.collectAsState()
+    val cur by Remote.active.collectAsState()
+    return list.isNotEmpty() || cur != null || CastTargets.available || AudioOut.route.airplay || (!mini && (AudioOut.pickable || AudioOut.outputs.size > 1))
+}
+
 /** 播放条 / 播放页上的设备按钮：没有远端会话、也没有投放插件时不显示；正在控制远端时高亮并显示设备名 */
 @Composable fun DeviceBtn(size: Dp = 44.dp, label: Boolean = false, mini: Boolean = false, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
-    val list by Remote.sessions.collectAsState()
     val cur by Remote.active.collectAsState()
-    // iOS 能选 AirPlay，按钮一直在；迷你播放条上只在正在用 AirPlay 时出现，免得挤
     val air = AudioOut.route.airplay
-    if (list.isEmpty() && cur == null && !CastTargets.available && !air && !(AudioOut.pickable && !mini) && !(AudioOut.outputs.size > 1 && !mini)) return
+    if (!deviceBtnShown(mini)) return
     val col = when { cur == null -> if (air) c.p else c.k; cur!!.connected -> c.p; else -> c.bad }
     Row(modifier.height(size).press(haptic = true) { deviceSheet(nav) }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(size * .5f), contentAlignment = Alignment.Center) { NIcon(DEVICE_ICON, size * .5f, col) }
