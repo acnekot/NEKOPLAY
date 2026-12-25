@@ -3,8 +3,8 @@ name: Canary：写回测试结果
 # 手动运行也行，重复跑没有副作用
 on:
   workflow_run:
-    # 名字要和 check.yml 的 name 一字不差，test_canary.py 会核对
-    workflows: ["代码检查（架构分层 + 三端编译）"]
+    # 名字要和 check.yml 的 name 一致，test_canary.py 会核对。这里按通配规则匹配，加号要转义，不然永远对不上
+    workflows: ["代码检查（架构分层 \\+ 三端编译）"]
     types: [completed]
   workflow_dispatch:
 

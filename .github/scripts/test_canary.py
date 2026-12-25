@@ -297,6 +297,8 @@ class CanaryTest(unittest.TestCase):
             with open(os.path.join(ROOT, ".github/workflows", f), encoding="utf-8") as h:
                 return h.read()
         name = re.search(r"^name: (.+)$", read("check.yml"), re.M)[1]
+        # workflow_run 的名字按通配规则匹配，特殊字符前面要加反斜杠
+        name = re.sub(r"([*+?!\[\]])", r"\\\\\1", name)
         self.assertIn(f'workflows: ["{name}"]', read("canary-check.yml"), "check.yml 改名后，canary-check.yml 就收不到结果了")
         for pattern in json.loads(re.search(r"paths-ignore: (\[.+\])", read("build.yml"))[1]):
             sample = pattern.replace("**.md", "a/b.md").replace("**", "a/b.txt")
