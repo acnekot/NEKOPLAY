@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -36,6 +37,8 @@ class PlaybackIdleTest {
             val now = (System.nanoTime() - t0) / 1_000_000
             if (now >= ms) return drawn
             Engine.position.value = posMs + now / 250 * 250
+            // 真窗口里有专门的协程转发状态变化，离屏场景要自己来
+            Snapshot.sendApplyNotifications()
             if (hasInvalidations()) { render(System.nanoTime()).close(); drawn++ }
             Thread.sleep(10)
         }

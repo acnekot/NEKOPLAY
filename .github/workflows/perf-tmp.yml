@@ -14,6 +14,7 @@ jobs:
           ./gradlew archCheck ktlintCheck test --tests '*PlaybackIdleTest' --tests '*ScrubTrailTest' --tests '*DeskLyric*' --tests '*LyricClockTest' --tests '*PerfLineTest' --tests '*FmOnAirTest' --no-daemon 2>&1 | grep -vE '^w: ' | tail -80
           exit ${PIPESTATUS[0]}
   bench:
+    if: contains(github.event.head_commit.message, '[量]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
