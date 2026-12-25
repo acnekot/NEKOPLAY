@@ -192,6 +192,7 @@ class PixelTurnTest {
     /** 出图：主页 → 最近播放（封面飞入）→ 返回 → 设置 → 软件更新 → 返回，逐帧存下来；更新页、弹窗每种情况各一张 */
     @Test fun clips() {
         if (dir == null) return
+        Boot.initFast()
         val pngs = listOf(0xE2556B to 0x1E8FD8, 0xF2A541 to 0xC2412D, 0x2BB673 to 0x1D4E89, 0x8E5BD8 to 0xE05AA0).map { (a, b) -> coverPng(a, b) }
         val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/") { ex ->
