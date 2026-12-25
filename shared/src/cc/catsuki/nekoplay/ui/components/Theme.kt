@@ -291,7 +291,7 @@ object UiPref {
     var libProfileY by mutableIntStateOf(0)   // -100 最上 … 100 最下
     var libProfileEdge by mutableIntStateOf(0)   // 曲库顶上横幅的下缘：0 渐变 / 1 像素（用像素点消失）
     var userEdge by mutableIntStateOf(0)   // 个人主页（自己和别人的）横幅的下缘：0 渐变 / 1 像素
-    var updLook by mutableIntStateOf(0)   // 更新界面的样子：0 跟随频道 / 1 大热力图 / 2 新旧对照
+    var updLook by mutableIntStateOf(0)   // 更新界面的样子：0 跟随频道 / 1 大热力图 / 2 新旧对照 / 3 金丝雀
     var homePlugin by mutableStateOf("")   // 首页内容来源：插件 id，或 "mix" 混合；空 = 第一个可用音源
     /** 歌曲行 VIP 小标放哪：0 歌名后、1 歌手前、2 行尾、3 不显示（所有歌曲列表统一生效） */
     var vipPos by mutableIntStateOf(VIP_AFTER_TITLE)
@@ -319,7 +319,7 @@ object UiPref {
         libProfileY = k.getInt("libProfileY", 0).coerceIn(-100, 100)
         libProfileEdge = k.getInt("libProfileEdge", 0).coerceIn(0, 1)
         userEdge = k.getInt("userEdge", 0).coerceIn(0, 1)
-        updLook = k.getInt("updLook", 0).coerceIn(0, 2)
+        updLook = k.getInt("updLook", 0).coerceIn(0, 3)
         vipPos = k.getInt("vipPos", VIP_AFTER_TITLE).coerceIn(VIP_AFTER_TITLE, VIP_HIDDEN)
         trackNum = k.getBoolean("trackNum", false)
         CommentBg.load()

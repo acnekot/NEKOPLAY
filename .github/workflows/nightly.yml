@@ -1,0 +1,77 @@
+name: 每晚 23 点：全量测试，通过了发 nightly
+# 北京时间 23:00（GitHub 的定时任务可能晚一些才开始）。上一个 nightly 之后应用没有改动就不跑。
+# 测试没过不打包、不发布，这次运行显示失败。手动运行随时可以，流程一样。
+on:
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      changed: ${{ steps.plan.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 .github/scripts/canary.py nightly-plan "$GITHUB_SHA"
+
+  # check.yml 没有 workflow_call，不能直接调用：触发它在 main 上跑一次，等它出结果
+  test:
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 跑一遍完整检查
+        run: |
+          set -euo pipefail
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?event=workflow_dispatch&branch=main&per_page=20"
+          before=$(gh api "$runs" --jq '[.workflow_runs[].id] | max // 0')
+          gh workflow run check.yml -R "$GITHUB_REPOSITORY" --ref main
+          id=""
+          for _ in $(seq 30); do
+            sleep 5
+            read -r id sha < <(gh api "$runs" --jq "[.workflow_runs[] | select(.id > $before)] | min_by(.id) | \"\(.id // \"\") \(.head_sha // \"\")\"") || true
+            if [ -n "$id" ]; then break; fi
+          done
+          [ -n "$id" ] || { echo "::error::完整检查没有启动"; exit 1; }
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+          # 触发的一瞬间 main 又合进了东西：测的和要打的不是同一份，从新的提交重来
+          if [ "$sha" != "$GITHUB_SHA" ]; then
+            gh workflow run nightly.yml -R "$GITHUB_REPOSITORY" --ref main
+            echo "::error::main 刚有新提交，这次作废，已经从新的提交重新开始"; exit 1
+          fi
+          echo "完整检查：$url"
+          until [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .status || true)" = completed ]; do sleep 30; done
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .conclusion)
+          # 尝鲜版的测试结果也更新一下：由工作流触发的检查跑完，不会再触发 canary-check.yml
+          gh workflow run canary-check.yml -R "$GITHUB_REPOSITORY" --ref main || true
+          if [ "$result" != success ]; then
+            echo "没有发 nightly：完整检查的结果是 $result，见 $url" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::完整检查没通过（$result），今晚不发 nightly：$url"; exit 1
+          fi
+
+  release:
+    needs: [plan, test]
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/build.yml
+    with:
+      release: true
+      tag: ${{ needs.plan.outputs.tag }}
+    secrets: inherit
