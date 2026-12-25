@@ -24,7 +24,7 @@ import kotlin.math.pow
  */
 internal object CommentDim {
     /** 深色：背景亮的地方压到这么暗，昵称和日期那种灰字的对比度才有 4.5 */
-    const val DARK_MAX = .24f
+    const val DARK_MAX = .23f
 
     /** 浅色：背景暗的地方至少提到这么亮，道理同上 */
     const val LIGHT_MIN = .77f
