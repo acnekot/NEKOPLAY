@@ -27,7 +27,7 @@ class DevicePanelTest {
     @BeforeTest fun setUp() { TestEnv.init(); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList() }
     @AfterTest fun tearDown() {
         AudioOut.reportOutputs(emptyList()); AudioOut.update(AudioOut.Route()); AudioOut.chooser = null
-        Plugins.delete("_cast107"); Plugins.delete("_r107"); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList()
+        Plugins.delete("_cast107"); Plugins.delete("_r107"); Plugins.delete("_r107k"); Remote.reset(); Remote.notice.value = null; CastTargets.devices.value = emptyList()
     }
 
     private val castPlugin = """
@@ -109,7 +109,7 @@ class DevicePanelTest {
 
     /** 控制别的设备时，Ctrl + ↑ / ↓ 调的是那台，本机音量不动；那台不支持时提示，也不去动本机的 */
     @Test fun volumeKeysFollowTheControlledDevice() = runBlocking<Unit> {
-        val s = Plugins.importAll(remotePlugin)
+        val s = Plugins.importAll(remotePlugin.replace("_r107", "_r107k")) // 换个 id：插件的存储删了还在，别和上一条测试抢 last
         s.call("reg", JSONObject().put("name", "不能调"))
         s.call("reg", JSONObject().put("name", "能调音量").put("ops", JSONArray().put("play").put("volume"))
             .put("snapshot", JSONObject().put("volume", .3)))

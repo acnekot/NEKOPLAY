@@ -5,7 +5,24 @@ on:
 permissions: { contents: write }
 concurrency: { group: vol-shots, cancel-in-progress: true }
 jobs:
-  shots:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - working-directory: desktop
+        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck test --continue --no-daemon 2>&1 | tail -80; exit ${PIPESTATUS[0]}
+      - if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          for f in glob.glob('desktop/build/test-results/test/*.xml'):
+              t = open(f).read()
+              for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,600})', t, re.S): print('RESULT', f.split('-')[-1], m[0], '=>', m[1], '\n')
+          PY
+  font:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -13,30 +30,17 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
-      - name: 编译和相关测试
-        working-directory: desktop
+      - working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/.shots" }
-        run: |
-          chmod +x gradlew
-          ./gradlew archCheck ktlintCheck test --tests '*VolShots' --tests '*PlayerVolumeTest' --tests '*DevicePanelTest' --tests '*WidePlayerTest' --tests '*UnifySettingsTest' --tests '*PlayerBarLayoutTest' --tests '*WindowKeysTest' --tests '*CoverPlayerTest' --continue --no-daemon 2>&1 | tail -150
-          exit ${PIPESTATUS[0]}
-      - name: 失败详情
-        if: failure()
+        run: chmod +x gradlew && ./gradlew test --tests '*VolShots' --tests '*PlayerVolumeTest' --tests '*DevicePanelTest' --tests '*WidePlayerTest' --continue --no-daemon 2>&1 | tail -20
+      - if: always()
         run: |
           python3 - <<'PY'
           import glob, re
           for f in glob.glob('desktop/build/test-results/test/*.xml'):
               t = open(f).read()
-              if '<failure' in t:
-                  print(f)
-                  for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,1500})', t, re.S): print(m[0], '=>', m[1], '\n')
+              for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,600})', t, re.S): print('RESULT', f.split('-')[-1], m[0], '=>', m[1], '\n')
           PY
-      - name: 图推回分支
-        if: always()
-        run: |
-          ls .shots || exit 0
-          git config user.name shots; git config user.email shots@users.noreply.github.com
-          git add -f .shots/vol-* && git commit -m "临时：截图 [skip ci]" && git push || true
   before:
     runs-on: ubuntu-latest
     steps:
@@ -45,12 +49,22 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: sudo apt-get install -y -q fonts-noto-cjk >/dev/null
-      - name: main 上跑同一条测试和截图（应当失败）
-        env: { SHOT_DIR: "${{ github.workspace }}/.before" }
+      - env: { SHOT_DIR: "${{ github.workspace }}/.before" }
         run: |
+          rm shared/src/cc/catsuki/nekoplay/ui/player/PlayerVolume.kt
           git checkout origin/main -- shared
           cd desktop && chmod +x gradlew
-          ./gradlew test --tests '*VolShots' --tests '*PlayerVolumeTest' --tests '*DevicePanelTest' --continue --no-daemon 2>&1 | tail -60
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: before, path: .before, include-hidden-files: true }
+          ./gradlew test --tests '*VolShots' --tests '*PlayerVolumeTest' --tests '*DevicePanelTest' --tests '*WidePlayerTest' --continue --no-daemon 2>&1 | tail -20
+      - if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          for f in glob.glob('desktop/build/test-results/test/*.xml'):
+              t = open(f).read()
+              for m in re.findall(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="(.{0,600})', t, re.S): print('RESULT', f.split('-')[-1], m[0], '=>', m[1], '\n')
+          PY
+      - name: 图推回分支
+        run: |
+          git reset -q --hard; mkdir -p .shots; for f in .before/vol-*; do cp $f .shots/before-$(basename $f); done
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -f .shots/before-* && git commit -m "临时：截图 [skip ci]" && git pull --rebase && git push || true
