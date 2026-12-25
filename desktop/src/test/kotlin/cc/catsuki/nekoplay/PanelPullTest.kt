@@ -61,7 +61,7 @@ class PanelPullTest {
     }
 
     /** 手机上从底部弹出来的每一种 */
-    private enum class Kind { MENU, SONG_MENU, QUEUE, COMMENTS, DEVICES, SLEEP, SP_QUEUE, SP_SHARE, YTM_QUEUE }
+    private enum class Kind { MENU, SONG_MENU, QUEUE, COMMENTS, DEVICES, SLEEP, SP_QUEUE, SHARE, YTM_QUEUE }
 
     private fun open(k: Kind) {
         when (k) {
@@ -72,7 +72,7 @@ class PanelPullTest {
             Kind.DEVICES -> nav.devices = true
             Kind.SLEEP -> sleepSheet(nav)
             Kind.SP_QUEUE -> SpPanel.queue = true
-            Kind.SP_SHARE -> SpPanel.share = true
+            Kind.SHARE -> nav.share = songs[0]
             Kind.YTM_QUEUE -> YtmPanel.open = true
         }
     }
@@ -83,7 +83,7 @@ class PanelPullTest {
         Kind.COMMENTS -> nav.comments != null
         Kind.DEVICES -> nav.devices
         Kind.SP_QUEUE -> SpPanel.queue
-        Kind.SP_SHARE -> SpPanel.share
+        Kind.SHARE -> nav.share != null
         Kind.YTM_QUEUE -> YtmPanel.open
     }
 
@@ -97,7 +97,8 @@ class PanelPullTest {
                     Kind.COMMENTS -> CommentSheet()
                     Kind.DEVICES -> DevicePanel(false)
                     Kind.SP_QUEUE -> Box(Modifier.fillMaxSize()) { SpQueuePanel(st, 40.dp, 0.dp) }
-                    Kind.SP_SHARE, Kind.YTM_QUEUE -> PlayerOverlay()
+                    Kind.SHARE -> SharePanel(false)
+                    Kind.YTM_QUEUE -> PlayerOverlay()
                 }
             }
         }
@@ -105,14 +106,14 @@ class PanelPullTest {
 
     private fun each(kinds: List<Kind>, run: ComposeUiTest.(Kind) -> Unit) {
         for (k in kinds) {
-            nav.player = k in listOf(Kind.SLEEP, Kind.SP_QUEUE, Kind.SP_SHARE, Kind.YTM_QUEUE)
-            PlayerLayout.setStyle(when (k) { Kind.SLEEP, Kind.SP_QUEUE, Kind.SP_SHARE -> 4; Kind.YTM_QUEUE -> 3; else -> 0 })
+            nav.player = k in listOf(Kind.SLEEP, Kind.SP_QUEUE, Kind.YTM_QUEUE)
+            PlayerLayout.setStyle(when (k) { Kind.SLEEP, Kind.SP_QUEUE -> 4; Kind.YTM_QUEUE -> 3; else -> 0 })
             runComposeUiTest {
                 setContent { Stage(k) }
                 settle(); runOnIdle { open(k) }; settle()
                 assertTrue(isOpen(k), "$k 打开了")
                 run(k)
-                runOnIdle { nav.sheet = null; nav.queue = false; nav.comments = null; nav.devices = false; SpPanel.dismiss(); YtmPanel.open = false }
+                runOnIdle { nav.sheet = null; nav.queue = false; nav.comments = null; nav.devices = false; nav.share = null; SpPanel.dismiss(); YtmPanel.open = false }
             }
         }
     }

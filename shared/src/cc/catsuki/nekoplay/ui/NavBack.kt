@@ -22,11 +22,10 @@ internal fun Nav.dialogStep(): (() -> Unit)? {
     if (input != null) return { input = null }
     if (devices) return { devices = false }
     if (sheet != null) return { sheet = null }
+    if (share != null) return { share = null }
     if (menu) return { menu = false }
     // 楼层回复的面板盖在评论区上面，先关它，评论区留着
     if (floor != null && comments != null) return { floor = null }
-    // 宽屏的评论摆在播放页右边，Spotify 样式的分享面板盖住整页，先关它
-    if (Screen.wide && player && SpPanel.share) return { SpPanel.dismiss() }
     if (comments != null) return { comments = null }
     if (queue) return { queue = false }
     return null
@@ -46,7 +45,7 @@ internal fun Nav.playerStep(): (() -> Unit)? {
             else -> null
         }
         song && lyrics -> ({ lyrics = false })
-        SpPanel.share || SpPanel.queue -> ({ SpPanel.dismiss() })
+        SpPanel.queue -> ({ SpPanel.dismiss() })
         PlayerLayout.ytm && YtmPanel.open -> ({ YtmPanel.open = false })
         else -> null
     }

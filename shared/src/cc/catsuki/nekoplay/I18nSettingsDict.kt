@@ -265,6 +265,7 @@ internal object I18nSettingsDict {
             "On the phone player's cover page, swipe up to open comments. The lyrics page ignores it so lyrics can still scroll",
         // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
         "显示顶栏" to "Show Top Bar",
+        "顶栏头像" to "Top Bar Avatar", "播放页顶栏头像" to "Top Bar Avatar in Player",
         "曲库显示个人资料" to "Show Profile in Library",
         "横幅边缘" to "Banner Edge", "渐变" to "Gradient", "像素" to "Pixel",
         "小封面" to "Small Cover", "像素大图" to "Large Pixel Cover",
@@ -561,6 +562,7 @@ internal object I18nSettingsDict {
             "スマホの再生画面でジャケット表示中に上へスワイプするとコメント欄が開きます。歌詞表示中は歌詞のスクロールを優先して反応しません",
         // SettingsLayout.kt / LibraryDetailScreen.kt（显示顶栏）
         "显示顶栏" to "トップバーを表示",
+        "顶栏头像" to "トップバーのアイコン", "播放页顶栏头像" to "再生画面のトップバーのアイコン",
         "曲库显示个人资料" to "ライブラリにプロフィールを表示",
         "横幅边缘" to "バナーの縁", "渐变" to "グラデーション", "像素" to "ピクセル",
         "小封面" to "小さいカバー", "像素大图" to "大きいピクセルカバー",

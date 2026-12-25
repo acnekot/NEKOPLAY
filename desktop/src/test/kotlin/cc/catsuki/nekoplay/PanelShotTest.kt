@@ -65,7 +65,7 @@ class PanelShotTest {
                     Box(Modifier.fillMaxSize().background(Dark.page)) {
                         if (player) PlayerOverlay()
                         if (w <= 900) { QueueSheet(); CommentSheet() }
-                        ActionSheet(w > 900); DevicePanel(w > 900)
+                        SharePanel(w > 900); ActionSheet(w > 900); DevicePanel(w > 900)
                     }
                 }
             }
@@ -92,7 +92,7 @@ class PanelShotTest {
         shot("devices") { it.devices = true }
         shot("sp-queue", style = 4, player = true) { SpPanel.queue = true }
         shot("sp-sleep", style = 4, player = true) { sleepSheet(it) }
-        shot("sp-share", style = 4, player = true) { SpPanel.share = true }
+        shot("share") { it.share = songs[1] }
         shot("ytm-queue", style = 3, player = true) { YtmPanel.open = true }
         shot("wide-menu", w = 1000, h = 640) { qualitySheet(it) }
     }

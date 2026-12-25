@@ -82,11 +82,11 @@ class SettingsTopicTest {
             block(screen, "\"data\" -> {", "\"adv\" -> ") to listOf("备份 / 导入", "跨端续播", "听歌统计"),
         )
         pages.forEach { (text, want) -> assertEquals(want, rows(text)) }
-        val homeRows = listOf("首页", "首页内容来源", "首页布局", "显示顶栏", "曲库", "曲库显示个人资料", "个人封面", "横幅边缘", "歌曲列表", "VIP 标识位置", "歌单显示序号")
+        val homeRows = listOf("首页", "首页内容来源", "首页布局", "显示顶栏", "顶栏头像", "曲库", "曲库显示个人资料", "个人封面", "横幅边缘", "歌曲列表", "VIP 标识位置", "歌单显示序号")
         assertEquals(homeRows, rows(home))
         assertEquals(
             listOf(
-                "样式", "播放页样式", "播放控件样式", "封面过渡", "宽屏封面大小", "按钮与进度条", "播放页按钮", "按钮竖栏自动隐藏", "进度条显示缓存",
+                "样式", "播放页样式", "播放控件样式", "封面过渡", "宽屏封面大小", "按钮与进度条", "播放页按钮", "播放页顶栏头像", "按钮竖栏自动隐藏", "进度条显示缓存",
                 "评论区", "上滑打开评论区", "CommentBgSettings", "CommentLayoutSettings", "CommentReplySettings", "CommentEnterSettings",
             ),
             rows(player),

@@ -1,9 +1,6 @@
 package cc.catsuki.nekoplay
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,8 +73,7 @@ internal fun spOnK(sp: SpColors): Color = if (sp.dark) Color.Black else Color.Wh
 /** 队列面板开着没有；打开时播放页外层不响应下拉收起 */
 internal object SpPanel {
     var queue by mutableStateOf(false)
-    var share by mutableStateOf(false)
-    fun dismiss() { queue = false; share = false }
+    fun dismiss() { queue = false }
     /** 测试用：打开播放页时先滚到这个位置（px） */
     internal var startScroll = 0
 }
@@ -91,7 +87,7 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (!nav.player || nav.lyrics || SpPanel.queue || SpPanel.share || scroll.value != 0) return@awaitEachGesture
+            if (!nav.player || nav.lyrics || SpPanel.queue || scroll.value != 0) return@awaitEachGesture
             val vt = VelocityTracker()
             vt.addPointerInputChange(down)
             var lastY = down.position.y
@@ -194,10 +190,6 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
         }
         if (still) return@BoxWithConstraints
         SpQueuePanel(st, topDp, navDp)
-        AnimatedVisibility(SpPanel.share, Modifier.zIndex(4f).fillMaxSize(),
-            enter = slideInVertically(Motion.standard()) { it }, exit = slideOutVertically(Motion.quick()) { it }) {
-            key(t.id) { SpSharePanel(t, topDp, navDp) }
-        }
     }
 }
 
