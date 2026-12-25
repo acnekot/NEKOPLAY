@@ -52,7 +52,7 @@ private fun Modifier.bleedOut(side: Dp, top: Dp) = layout { m, cons ->
             Box(Modifier.align(Alignment.Center).size(if (wide) HERO_WIDE else HERO_PHONE).then(anchor))
         }
         Column(
-            if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(.42f).padding(start = Sz.PAGE)
+            if (wide) Modifier.align(Alignment.BottomStart).fillMaxWidth(.38f).padding(start = Sz.PAGE)
             else Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = Sz.PAGE, top = HERO_PHONE - 66.dp),
         ) {
             Tag("CONTINUE LISTENING")

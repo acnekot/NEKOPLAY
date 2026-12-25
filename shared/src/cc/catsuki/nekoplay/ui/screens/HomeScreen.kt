@@ -86,7 +86,11 @@ import kotlin.math.roundToInt
                 "continue" -> {
                 // ---- CONTINUE LISTENING
                 item {
-                    val open: () -> Unit = { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }
+                    val open: () -> Unit = {
+                        val t = st.current
+                        if (t != null) { SharedHero.capture("now:${t.id}", t.cover, t.title, tag = "home"); nav.lyrics = false; nav.player = true }
+                        else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY)
+                    }
                     val buttons: @Composable () -> Unit = {
                         Row(Modifier.fillMaxWidth()) { // 首页这条播放按钮在宽屏也保持整条
                             PrimaryBar(if (st.playing) "暂停" else if (st.current != null) "继续播放" else "播放", if (st.playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) {
