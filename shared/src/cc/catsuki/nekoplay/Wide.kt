@@ -86,7 +86,7 @@ import kotlinx.coroutines.flow.map
                     exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) { Sidebar() }
             }
             // 设置页里不留底部播放条
-            AnimatedVisibility(!nav.inSettings) { PlayerBar() }
+            AnimatedVisibility(!nav.inSettings) { HeroLeavingScope(this) { PlayerBar() } }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
         CompositionLocalProvider(LocalRoom provides Room.TIGHT) { PlayerOverlay(motion) }
@@ -141,7 +141,7 @@ import kotlinx.coroutines.flow.map
                 scaleX = s; scaleY = s
             }
         }) {
-            Centered { HomePage() }
+            HeroLeavingScope({ !showing(nav, 0) }) { Centered { HomePage() } }
         }
         if (libBuilt) {
             Box(Modifier.fillMaxSize().layout { m, cs -> val pl = m.measure(cs); layout(pl.width, pl.height) { if (placeLib) pl.place(0, 0) } }.peekUnder(pull).graphicsLayer {
@@ -153,7 +153,7 @@ import kotlinx.coroutines.flow.map
                     scaleX = s; scaleY = s
                 }
             }) {
-                Centered { LibraryPage() }
+                HeroLeavingScope({ !showing(nav, 1) }) { Centered { LibraryPage() } }
             }
         }
         val originExp = MotionEffects.originExpand
@@ -179,6 +179,9 @@ import kotlinx.coroutines.flow.map
         }
     }
 }
+
+/** 主页 / 曲库常驻不拆，没显示的那个和被子页面盖住时，上面的封面都不能当播放页收起的终点 */
+private fun showing(nav: Nav, tab: Int) = nav.stack.isEmpty() && nav.tab == tab
 
 /** 宽屏的子页面没有自己的底色：只画拉开的那一截，不从页面后面透出来 */
 private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {

@@ -176,7 +176,10 @@ import kotlinx.coroutines.launch
                 }
             }
             // 私人 FM 自己就是一整块播放控制，迷你条收起来；离开 FM 时再从底下滑出来
-            SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && !nav.inSettings)
+            // 整层往右退走时（回到主页），封面改飞主页的迷你条
+            HeroLeavingScope({ nav.stack.isEmpty() }) {
+                SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && !nav.inSettings)
+            }
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
         }
         Box(Modifier.fillMaxHeight().width(24.dp).pointerInput(Unit) {
