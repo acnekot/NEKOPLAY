@@ -8,8 +8,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.jetbrains.skia.EncodedImageFormat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -50,8 +53,11 @@ class ListenTogetherTest {
         keep = Engine.state.value; wide = Screen.wide; style = PlayerLayout.style
         lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
+        // 只数插件带来的条目，本体自己有几个尝鲜功能不影响
+        Labs.testList = emptyList()
     }
     @AfterTest fun tearDown() {
+        Labs.testList = null
         Plugins.delete("listen_together"); Plugins.delete("netease"); PluginSubs.urls.filter { "127.0.0.1" in it }.forEach { PluginSubs.remove(it) }; server?.stop(0)
         QueueSlots.reset(); Engine.state.value = keep; Engine.error.value = null; Screen.wide = wide; PlayerLayout.setStyle(style); I18n.set(lang)
     }
@@ -166,6 +172,18 @@ class ListenTogetherTest {
         Engine.state.value = Engine.state.value.copy(playing = true, want = true, loading = false)
         panel("together-host"); panel("together-host-ytm", style = 3); panel("together-host-spotify", style = 4)
         for ((n, st) in listOf("" to 0, "-cover" to 1, "-disc" to 2, "-ytm" to 3, "-spotify" to 4)) panel("together-wide$n", style = st, w = 1280, h = 760)
+        // 私信邀请（一起听 0.2.0、网易云 1.11.0 起）：人由用户在本体弹窗里挑，点了发送才发
+        if ("私信邀请" in page()) {
+            PluginStore.refresh().join()
+            val asked = async(Dispatchers.Default) { act("invite") }
+            withTimeout(5_000) { while (HostAsk.queue.isEmpty()) delay(20) }
+            assertTrue(calls.none { "msg/private" in it.first })
+            HostAsk.submit(HostAsk.queue.first(), JSONObject().put("to", "2002").put("toName", "小林"))
+            assertEquals("邀请已经发给 小林", asked.await())
+            val dm = calls.single { it.first == "/api/msg/private/send" }.second
+            assertEquals("text" to "[2002]", dm.getString("type") to dm.getString("userIds"))
+            assertTrue("roomId=room_test_1&inviterId=1001" in dm.getString("msg"))
+        }
         // 切回自己的列表：房间那份停着往下走，自己换了列表也不进房间
         val sent = calls.size
         act("mine")

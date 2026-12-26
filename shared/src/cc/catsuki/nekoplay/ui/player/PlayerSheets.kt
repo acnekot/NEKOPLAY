@@ -43,6 +43,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -170,7 +172,8 @@ import kotlinx.coroutines.launch
             }
             Spacer(Modifier.width(8.dp))
             val can = text.isNotBlank() && !sending
-            Box(Modifier.size(44.dp).press(.92f, true) { onSend() }.background(if (can) p.p else p.l3), contentAlignment = Alignment.Center) {
+            val send = tr("发送")
+            Box(Modifier.size(44.dp).semantics { contentDescription = send }.press(.92f, true) { onSend() }.background(if (can) p.p else p.l3), contentAlignment = Alignment.Center) {
                 if (sending) T("…", 16, Color.White, 800) else NIcon(NIcons.send, 20.dp, Color.White)
             }
         }

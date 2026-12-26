@@ -60,7 +60,8 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                     r.error?.let { T(it, 12, p.bad, lines = 3, modifier = Modifier.padding(top = 10.dp)) }
                 }
                 Spacer(Modifier.height(16.dp))
-                DialogBtns(r.cancel, if (r.busy) "…" else r.ok, danger = r.danger, onCancel = { HostAsk.cancel(r) }) { submit() }
+                val picked = r.fields.none { it.kind == "people" && texts[it.key].isNullOrEmpty() }
+                DialogBtns(r.cancel, if (r.busy) "…" else r.ok, danger = r.danger, ready = picked, onCancel = { HostAsk.cancel(r) }) { submit() }
             }
         }
     }
@@ -106,6 +107,8 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                 }
             }
         }
+        // 挑一个人：hint 是音源插件 id，选中的人的 id 放进这个字段，名字放进「字段 + Name」
+        "people" -> Column(Modifier.padding(top = 12.dp)) { PeoplePick(f.hint, texts[f.key].orEmpty()) { texts[f.key] = it.uid; texts[f.key + "Name"] = it.name } }
         else -> Column(Modifier.padding(top = 10.dp)) {
             AskText(f, texts, submit)
             if (f.sub.isNotEmpty()) T(f.sub, 12, p.s, lines = 3, modifier = Modifier.padding(top = 4.dp))

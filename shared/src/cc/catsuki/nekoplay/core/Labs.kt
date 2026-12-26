@@ -24,6 +24,7 @@ object Labs {
     private val ALL = listOf(
         Lab("recent", "账号最近播放", cap = "recentPlays"),
         Lab("cloudUp", "云盘上传", cap = "cloudUpload"),
+        Lab(Messages.LAB, "私信", cap = "messageThreads"),
         Lab("chorus", "副歌标记", cap = "songChorus"),
         Lab("motionCover", "动态封面", cap = "dynamicCover") { Plat.impl.supportsLoopVideo },
     )

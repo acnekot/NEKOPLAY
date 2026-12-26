@@ -10,6 +10,11 @@ internal object I18nLabsDict {
         "等待上传" to "Waiting", "正在上传" to "Uploading", "已上传" to "Uploaded", "云端已有这个文件，已加进云盘" to "Already on the server, added to your cloud", "上传失败" to "Upload failed",
         "要先更新音源插件才能用" to "Update your source plugin to use this",
         "我的列表" to "My queue", "切回" to "Switch to", "这份列表不能自己切歌" to "You can't pick songs in this queue",
+        "私信" to "Messages", "发私信" to "Message", "写私信" to "Write a message", "发送" to "Send", "私信邀请" to "Invite by message", "最近联系" to "Recent",
+        "我关注的人" to "Following", "按名字找" to "Find by name", "先选一个人" to "Pick someone first", "更早的没读到：" to "Couldn't load earlier messages: ",
+        "发送失败" to "Couldn't send", "要先安装插件" to "Install the plugin first", "插件关着，或者要更新" to "The plugin is off or needs an update", "要先在设置里打开" to "Turn it on in Settings first",
+        "去打开" to "Turn on", "去看看" to "View", "去安装" to "Install", "一起听邀请" to "Listen Together invite",
+        "进房" to "Join",
     )
     val ja: Map<String, String> = mapOf(
         "尝鲜功能" to "お試し機能", "一起听" to "一緒に聴く",
@@ -19,5 +24,10 @@ internal object I18nLabsDict {
         "等待上传" to "待機中", "正在上传" to "アップロード中", "已上传" to "アップロード済み", "云端已有这个文件，已加进云盘" to "サーバーに同じファイルがあるため追加しました", "上传失败" to "アップロード失敗",
         "要先更新音源插件才能用" to "先に音源プラグインを更新してください",
         "我的列表" to "自分のリスト", "切回" to "切り替え：", "这份列表不能自己切歌" to "このリストでは曲を選べません",
+        "私信" to "メッセージ", "发私信" to "メッセージを送る", "写私信" to "メッセージを書く", "发送" to "送信", "私信邀请" to "メッセージで招待", "最近联系" to "最近",
+        "我关注的人" to "フォロー中", "按名字找" to "名前で探す", "先选一个人" to "相手を選んでください", "更早的没读到：" to "以前のメッセージを読み込めませんでした：",
+        "发送失败" to "送信できませんでした", "要先安装插件" to "先にプラグインを入れてください", "插件关着，或者要更新" to "プラグインがオフか、更新が必要です", "要先在设置里打开" to "先に設定でオンにしてください",
+        "去打开" to "オンにする", "去看看" to "見る", "去安装" to "インストール", "一起听邀请" to "「一緒に聴く」への招待",
+        "进房" to "参加",
     )
 }

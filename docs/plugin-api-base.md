@@ -19,6 +19,7 @@
 | `credentials.sync` | `await nk.credentials.export()`、`await nk.credentials.import(envelope)` | `credentials.sync`（新，高风险） |
 | `player.items`、`player.execute` | 快照里的 `sessionId` / `itemId` / `items`，`await nk.player.execute(命令)` | `player.read` / `player.control` |
 | `player.queues` | 注册对象的 `queues`，`snapshot` / `execute` 的 `slot`（见「自己的播放队列」） | `player.control` |
+| `messages.compose`、`opens` | `await nk.messages.compose(o)`，注册对象的 `opens`（见「私信」） | 不需要，每次都由用户在本体弹窗里挑人、点发送 |
 | `player.handoffTx`、`player.localRefs` | `nk.player.handoff.prepareTx / freeze / commit / abort / status / takeover`，本地曲目引用 | `player.control`（`status` 只要 `player.read`） |
 | `backup.snapshot` | `await nk.backup.create / inspect / restore` | `backup.snapshot`（新，中风险）；`inspect` 不需要 |
 | `ui.qr` | `await nk.ui.qr.show(text, o)`、`await nk.ui.qr.read(o)`、`nk.ui.qr.close()` | 不需要 |
@@ -194,6 +195,31 @@ const s = nk.player.snapshot({ slot: 'room' });   // 多带 open（开没开）�
 - 切换时会收到 `onPlayerChange`，再用 `snapshot({ slot }).active` 判断用户在听哪份。
 - 用户的列表和进度一直单独保存，重启应用后恢复的是用户自己的；插件停用、更新或卸载时它开的队列一起关掉。
 - 控制别的设备时不显示插件的队列。
+
+## 私信（`messages.compose`、`opens`）
+
+插件想把一段文字（比如邀请链接）用私信发给用户的朋友时，请本体弹一个窗：
+
+```js
+const r = await nk.messages.compose({ source: 'netease', title: '私信邀请', text: '来和我一起听歌：https://…' });
+// { ok: true, name: '对方的名字' } 或 { ok: false, reason, message }
+```
+
+- `source` 是用哪个音源插件的账号发（要实现 `sendMessage`）。弹窗写明来自哪个插件、要发的全文，列出最近联系的人和关注的人，能按名字找；用户挑一个人、点了「发送」才发，一次一个人。
+- 插件拿不到名单，也不能自己发：只知道发没发成、对方叫什么。和「私信」这个尝鲜开关开没开无关。
+- `reason`：`cancelled` 用户取消；`not_found` 没有这个音源插件；`unsupported` 它还不能发私信；`login_required` 没登录；`unknown` 弹窗在发送途中关掉了，可能已经发出去。
+
+反过来，音源插件在私信里认出了能交给别的插件处理的内容时，给那条消息带上 `open`。接收的插件要在注册对象里声明：
+
+```js
+nk.registerFeature({
+  opens: [{ id: 'join', visibleWhen: '$store.on' }],   // visibleWhen 和 entries 的写法一样
+  onAction(action, payload) { if (action === 'join') return join(payload.value); },
+});
+```
+
+- 私信里画成一张卡片，用户点了按钮才调 `onAction(open.action, { value: open.value })`，返回值和平常的 `onAction` 一样。没声明过的动作不会被调。
+- 插件没装、关着、`visibleWhen` 没满足时，卡片上写清楚差哪一步，按钮带用户过去，不替用户安装或打开。
 
 ## 播放接力：`player.handoff`
 

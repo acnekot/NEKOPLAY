@@ -78,7 +78,8 @@ import androidx.compose.ui.unit.lerp
         }
 
         private fun Page.follows() = when (this) {
-            is Page.Detail, Page.CloudUp, is Page.Artist, is Page.Album, is Page.User, is Page.Follows, is Page.Playlists, is Page.Subs, is Page.Rank, is Page.ArtistAlbums, is Page.SongWiki,
+            is Page.Detail, is Page.Inbox, is Page.Chat, Page.CloudUp,
+            is Page.Artist, is Page.Album, is Page.User, is Page.Follows, is Page.Playlists, is Page.Subs, is Page.Rank, is Page.ArtistAlbums, is Page.SongWiki,
             Page.Search, Page.Square, Page.NewAlbums, Page.History, Page.DailyStyle, Page.Mvs, Page.Radios, Page.DlList, Page.Local, Page.Dav, Page.Cd, Page.Stats, Page.Recognize -> true
             else -> false
         }
