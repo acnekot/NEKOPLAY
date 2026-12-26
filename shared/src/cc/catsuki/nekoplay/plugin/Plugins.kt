@@ -26,9 +26,15 @@ object Plugins {
     /** 缓存热路径查询结果：避免曲目行/控制栏每帧 filter 分配临时 List */
     var enabledSourceCount by mutableIntStateOf(0); private set
     var hasScrubPlugin by mutableStateOf(false); private set
+    /** 旧插件 id → 接手它的插件 id（@replaces）：只在旧插件没装或关着时才算 */
+    @Volatile private var heirs: Map<String, String> = emptyMap()
+    /** 这个插件没在用、又有接手的，就换成接手的那个；否则原样 */
+    fun heirOf(pid: String): String = heirs[pid] ?: pid
     fun bump() {
         val curOff = off; val curList = list.value
         var src = 0; var scrub = false
+        val used = curList.filter { it.id !in curOff }.mapTo(HashSet()) { it.id }
+        heirs = curList.filter { it.id in used && it.isSource }.flatMap { s -> s.replaces.filter { it !in used }.map { it to s.id } }.toMap()
         for (s in curList) {
             if (s.id in curOff) continue
             if (s.isSource) src++
@@ -272,7 +278,7 @@ object Plugins {
     /** 在线 id（不是本地文件、也不是空）都归某个插件 */
     fun isPlugin(id: String?) = !id.isNullOrEmpty() && (id.startsWith("@") || LEGACY.keys.any { id.startsWith(it) } || id.all { it.isDigit() })
     fun pidOf(id: String): String = when {
-        id.startsWith("@") -> id.removePrefix("@").substringBefore(':')
+        id.startsWith("@") -> heirOf(id.removePrefix("@").substringBefore(':'))
         else -> LEGACY.entries.firstOrNull { id.startsWith(it.key) }?.value ?: "netease"
     }
     fun raw(id: String): String = when {
@@ -293,7 +299,7 @@ object Plugins {
     var preferredHomeId: () -> String = { "" }
     fun main(): JsSource? {
         val en = enabledSources
-        val pref = preferredHomeId()
+        val pref = heirOf(preferredHomeId())
         return en.firstOrNull { it.id == pref } ?: en.firstOrNull { it.has("account") } ?: en.firstOrNull()
     }
     /** 提供某个功能的音源插件：先看主插件，再找第一个实现了它的音源插件 */

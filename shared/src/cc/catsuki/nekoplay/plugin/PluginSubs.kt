@@ -35,6 +35,8 @@ object PluginSubs {
         val requires: List<String> = emptyList(),
         /** 头注释 @labs：开关在 设置 → 尝鲜功能 里的插件，没装时那一页也列出来 */
         val labs: Boolean = false,
+        /** 头注释 @replaces：已经并进这个插件的旧插件 id */
+        val replaces: List<String> = emptyList(),
     ) {
         val name: String get() = PluginI18n.pickSub(i18n, "name", name0)
         val desc: String get() = PluginI18n.pickSub(i18n, "desc", desc0)
@@ -111,7 +113,8 @@ object PluginSubs {
                                     Item(id, p.optString("name").ifEmpty { id }, p.optString("version", "0"), p.optString("author"), p.optString("desc"), resolve(u, url), name, p.optString("type", "source"),
                                         p.optString("details"), shots, p.optString("minHost"), p.optString("permissions"), p.optInt("api", 1), p.optString("sha256").lowercase(),
                                         PluginI18n.fromJson(p.optJSONObject("i18n")),
-                                        p.optString("requires").split(',').map { it.trim() }.filter { it.isNotEmpty() }, p.optBoolean("labs"))
+                                        p.optString("requires").split(',').map { it.trim() }.filter { it.isNotEmpty() }, p.optBoolean("labs"),
+                                        p.optJSONArray("replaces")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
                                 }
                             }
                             Sub(u, name, items, null)
@@ -129,6 +132,11 @@ object PluginSubs {
         for (i in 0 until maxOf(x.size, y.size)) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d > 0 }
         return false
     }
+    /** 给人挑的列表：同一份订阅里已经并进别的插件的旧插件不列；装着旧插件的照样有详情和更新 */
+    val offered: List<Item> get() = subs.values.flatMap { s ->
+        val gone = s.items.flatMapTo(HashSet()) { it.replaces }
+        s.items.filter { it.id !in gone }
+    }.distinctBy { it.id }
     /** 订阅里这个插件的条目（详情页用） */
     fun itemOf(id: String): Item? = subs.values.flatMap { it.items }.firstOrNull { it.id == id }
     /** 已安装插件头注释里的展示图：相对地址按安装来源的脚本地址补全 */

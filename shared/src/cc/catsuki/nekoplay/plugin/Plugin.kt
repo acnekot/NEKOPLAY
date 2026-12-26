@@ -80,6 +80,8 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     val hostCompatible: Boolean get() = apiVersion <= PluginBridge.API && (minHost.isEmpty() || !PluginSubs.newer(minHost, APP_VERSION)) && missingFeatures.isEmpty()
     /** 头注释 @requires：必须有的本体能力（可写等级：player.execute@2）；这台设备缺的见 [missingFeatures] */
     val requires: List<String> get() = meta["requires"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+    /** 头注释 @replaces：已经并进这个插件的旧插件 id */
+    val replaces: List<String> get() = meta["replaces"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
     val missingFeatures: List<String> get() = PluginFeatures.missing(requires)
     /** 功能插件绑定的扩展槽位标识（头注释 // @feature coverflow 等） */
     val featureSlot: String get() = meta["feature"]?.lowercase()?.trim().orEmpty()
