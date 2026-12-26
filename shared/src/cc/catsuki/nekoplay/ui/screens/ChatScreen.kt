@@ -164,7 +164,8 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             }
         }
         Box(Modifier.padding(horizontal = (room.page - 10.dp).coerceAtLeast(0.dp))) {
-            CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false, lead = nowPlaying?.let { t -> { NowBtn { askSong(t) } } }) { send() }
+            val lead: (@Composable () -> Unit)? = nowPlaying?.let { t -> { NowBtn { askSong(t) } } }
+            CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false, lead = lead) { send() }
         }
     }
 }

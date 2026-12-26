@@ -254,17 +254,16 @@ class DesktopPlat : PlatImpl {
         val info = codec.framesInfo
         val full = org.jetbrains.skia.Bitmap(); full.allocPixels(codec.imageInfo)
         val m = maxOf(codec.width, codec.height)
-        val to = minOf(px, kotlin.math.sqrt(GIF_BYTES / (4f * n)).toInt())
+        val to = minOf(px, m, kotlin.math.sqrt(GIF_BYTES / (4f * n)).toInt())
         val tw = (codec.width * to / m).coerceAtLeast(1); val th = (codec.height * to / m).coerceAtLeast(1)
         // 逐帧解到同一块缓冲（GIF 帧会叠加在前一帧上），再缩成小图存起来
         return (0 until n).map { k ->
             codec.readPixels(full, k)
-            val small = if (m <= to) full.makeClone() else {
-                val surf = org.jetbrains.skia.Surface.makeRasterN32Premul(tw, th)
-                surf.canvas.drawImageRect(org.jetbrains.skia.Image.makeFromBitmap(full), org.jetbrains.skia.Rect.makeWH(codec.width.toFloat(), codec.height.toFloat()),
-                    org.jetbrains.skia.Rect.makeWH(tw.toFloat(), th.toFloat()), org.jetbrains.skia.SamplingMode.LINEAR, null, true)
-                org.jetbrains.skia.Bitmap.makeFromImage(surf.makeImageSnapshot())
-            }
+            // 每一帧都要画到自己的一块内存里：makeClone 和原图共用像素，最后会全变成最后一帧
+            val surf = org.jetbrains.skia.Surface.makeRasterN32Premul(tw, th)
+            surf.canvas.drawImageRect(org.jetbrains.skia.Image.makeFromBitmap(full), org.jetbrains.skia.Rect.makeWH(codec.width.toFloat(), codec.height.toFloat()),
+                org.jetbrains.skia.Rect.makeWH(tw.toFloat(), th.toFloat()), org.jetbrains.skia.SamplingMode.LINEAR, null, true)
+            val small = org.jetbrains.skia.Bitmap.makeFromImage(surf.makeImageSnapshot())
             small.setImmutable(); small.asComposeImageBitmap() to (info.getOrNull(k)?.duration ?: 100)
         }
     }
