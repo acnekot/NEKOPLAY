@@ -11,10 +11,17 @@
 
 ```
 shared/src/cc/catsuki/nekoplay/   三端共用的代码
-  core/     平台接口、版本号、调试、性能、功能开关、检查更新、备份
-  data/     数据模型、插件引擎和订阅、本地库、WebDAV、下载、统计
-  player/   播放引擎、效果器、歌词、私人 FM、桌面歌词、播放页
-  ui/       导航和根布局、通用组件、各页面、首页、插件管理
+  根目录    Version.kt（版本号）、Root.kt（根布局）、AppGraph.kt（服务组装）、Plat.kt（平台接口）
+  core/     调试、性能、功能开关、网络、检查更新
+  i18n/     多语言支持和翻译词典
+  data/     音源调用、数据存储、本地库、WebDAV、下载、统计、备份
+  player/   播放引擎、队列、音频输出、效果器、歌词处理
+  plugin/   插件引擎、宿主接口、权限、订阅
+  remote/   投放、远程控制、跨设备接力
+  meters/   音频仪表的信号处理和界面
+  mix/      节拍分析、混音规划和处理
+  skin/     皮肤、皮肤编辑器
+  ui/       导航、通用组件、各页面、桌面歌词、插件界面
 app/        安卓壳（ExoPlayer、通知、WebView）
 desktop/    桌面壳（Compose Desktop、libmpv、WebView2 / JavaFX）和单元测试
 ios/        iOS 壳（AVPlayer、iOS 缺的 JVM 类的替代实现）
@@ -22,7 +29,7 @@ plugins/    官方音源插件和订阅列表 index.json
 docs/       插件接口、架构说明
 ```
 
-更详细的模块关系见 [docs/architecture.md](docs/architecture.md)。
+按职责分目录，移入子目录的文件仍用 `package cc.catsuki.nekoplay`。更详细的模块关系见 [docs/architecture.md](docs/architecture.md)。
 
 ## 分支
 
@@ -70,7 +77,7 @@ for f in plugins/*.js; do node --check "$f"; done
 
 ## 代码约定
 
-- 平台相关的能力放进 `core/Plat.kt` 的 `PlatImpl` 接口，由三个壳各自实现；共用代码里不要直接写某个平台的 API
+- 平台相关的能力放进共用代码根目录 `Plat.kt` 的 `PlatImpl` 接口，由三个壳各自实现。共用代码里不要直接写某个平台的 API
 - 共用代码也会在 iOS 上编译，iOS 没有的 JVM 类在 `ios/src/iosArm64Main` 里有替代实现。用新的 JVM 类之前先确认 iOS 那边有没有
 - 共用代码里不要通配导入 `kotlinx.coroutines.*`：iOS 上 `Dispatchers.IO` 是根包补的，会撞名
 - 新增的纯逻辑（解析、计算、协议）写单元测试，放在 `desktop/src/test/kotlin`
@@ -124,7 +131,7 @@ nightly 不等 Apple 芯片 Mac 的包（GitHub 的机器常常排不到）：
 
 ## Microsoft Store 版
 
-商店版与直装版是同一份代码，打包时用环境变量 `NEKOPLAY_CHANNEL=store` 切换渠道（见 `shared/src/cc/catsuki/nekoplay/Edition.kt`）：
+商店版与直装版是同一份代码，打包时用环境变量 `NEKOPLAY_CHANNEL=store` 切换渠道（见 `shared/src/cc/catsuki/nekoplay/core/Edition.kt`）：
 
 - 首次启动**不默认订阅任何插件源**，由用户自行添加；不内置任何音源插件
 - 关闭应用内检查更新，设置页显示「由 Microsoft Store 自动更新」

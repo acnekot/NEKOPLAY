@@ -158,9 +158,7 @@ tasks.register("archCheck") {
         // 分层守门默认检查全部共享文件：新文件不用登记就自动受检。只有界面层（ui/、skin/ 和下面登记的界面文件）可以依赖界面
         val uiDirs = listOf("ui/", "skin/")
         val uiFiles = setOf(
-            "Bg.kt", "DeskLyric.kt", "DeskLyricHit.kt", "EngineScrub.kt", "Fm.kt", "HomeCards.kt", "HomeLayout.kt",
-            "LyricCard.kt", "LyricClock.kt", "LyricOffset.kt", "Monet.kt", "Plat.kt", "PlayerLayout.kt", "PluginUi.kt",
-            "Root.kt", "Tuning.kt", "Wide.kt",
+            "Plat.kt", "Root.kt",
             "meters/MeterMobile.kt", "meters/MeterSpectrum.kt", "meters/MeterTimeViews.kt", "meters/MeterViews.kt",
         )
         val sharedFiles = sharedRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { it.relativeTo(sharedRoot).invariantSeparatorsPath }.toList()
@@ -228,9 +226,9 @@ tasks.register("archCheck") {
         // 核心单例单向依赖守门：Engine -> Store -> SourceApi -> Plugins
         val coreOrder = "Engine -> Store -> SourceApi -> Plugins"
         val coreForbidden = mapOf(
-            "Plugins.kt" to listOf("SourceApi", "Store", "Engine"),
-            "SourceApi.kt" to listOf("Store", "Engine"),
-            "Store.kt" to listOf("Engine"),
+            "plugin/Plugins.kt" to listOf("SourceApi", "Store", "Engine"),
+            "data/SourceApi.kt" to listOf("Store", "Engine"),
+            "data/Store.kt" to listOf("Engine"),
         )
         for ((file, forbidden) in coreForbidden) {
             val f = sharedRoot.resolve(file)
