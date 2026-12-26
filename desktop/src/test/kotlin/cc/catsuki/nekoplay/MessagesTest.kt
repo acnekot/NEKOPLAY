@@ -88,6 +88,12 @@ class MessagesTest {
             nk.store.set('sent', sent().concat({ uid, text, time: Date.now() }));
             return true;
           },
+          async sendCard(uid, card) {
+            nk.store.set('tries', (nk.store.get('tries') || 0) + 1);
+            if (nk.store.get('refuse')) throw new Error(nk.store.get('refuse'));
+            nk.store.set('cards', (nk.store.get('cards') || []).concat([[uid, card.type, card.roomId]]));
+            return true;
+          },
           async messageContacts() { return [P('2', '小林'), P('1', '我')]; },
           async userFollows(uid, offset) { return { items: offset ? [P('8', '山茶')] : [P('3', '南岸'), P('2', '小林'), P('6', '白鹭现场')], more: !offset }; },
         });
@@ -106,6 +112,8 @@ class MessagesTest {
           async onAction(a, p) {
             if (a === 'join') { nk.store.set('joined', p.value); return { toast: '已经进房' }; }
             if (a === 'invite') return nk.messages.compose({ source: '_dm_src', title: '私信邀请', text: '来和我一起听歌，点开就能进房：https://example.com/?room=R1' });
+            if (a === 'card') return nk.messages.compose({ source: '_dm_src', title: '私信邀请', text: '来和我一起听歌，点开就能进房：https://example.com/?room=R1',
+              card: { type: 'together', roomId: 'R1' }, cardText: '我的耳机分你一半，和我一起听歌吧~' });
             if (a === 'bad') return nk.messages.compose({ source: p.value, text: 'x' });
             return {};
           },
@@ -116,7 +124,7 @@ class MessagesTest {
         TestEnv.init(); wide = Screen.wide
         lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO; I18n.set(I18n.ZH_CN)
         runBlocking { src = Plugins.importAll(source); feat = Plugins.importAll(feature); PluginStore.refresh().join() }
-        for (k in listOf("sent", "tries", "refuse", "fail")) PluginExtV4.writeStore(src.id, k, null)
+        for (k in listOf("sent", "cards", "tries", "refuse", "fail")) PluginExtV4.writeStore(src.id, k, null)
         Messages.reset(); PageMemo.clear(); Labs.set(Messages.LAB, true)
     }
 
@@ -244,7 +252,8 @@ class MessagesTest {
         sees("第二页的人"); shot("dm-inbox")
         onNodeWithText("小林").performClick()
         sees("最早的一条"); sees("进房"); shot("dm-chat")
-        onAllNodesWithText("来和我一起听歌", true).assertCountEquals(0)
+        onAllNodesWithText("example.com", true).assertCountEquals(0)
+        onAllNodesWithText("来和我一起听歌，点开就能进房").assertCountEquals(1)
         onNodeWithText("进房").performClick()
         waitUntil(timeoutMillis = 5_000) { "room=R1" in feat.storeRaw("joined").orEmpty() }
         waitUntil(timeoutMillis = 5_000) { nav.toast == "已经进房" }
@@ -292,6 +301,25 @@ class MessagesTest {
         onNodeWithText("发送").performClick()
         waitUntil(timeoutMillis = 5_000) { sentTo().map { it.first } == listOf("6") }
         assertEquals("白鹭现场", runBlocking { out.await() }!!.optString("name"))
+    }
+
+    @Test fun inviteAsACard() = runComposeUiTest {
+        val nav = Nav()
+        show(nav) { HostAskDialog() }
+        val out = feat.act("card")
+        sees("山茶"); sees("发卡片：我的耳机分你一半，和我一起听歌吧~")
+        onNodeWithText("南岸").performClick(); waitForIdle(); shot("dm-invite-card")
+        PluginExtV4.writeStore(src.id, "refuse", "对方的设置不接收你的私信")
+        onNodeWithText("发送").performClick(); sees("对方的设置不接收你的私信")
+        assertEquals(1, tries()); assertTrue(sentTo().isEmpty(), "卡片没发出去，不会自己换成文字")
+        PluginExtV4.writeStore(src.id, "refuse", null)
+        onNodeWithText("发送").performClick()
+        val r = runBlocking { out.await() }!!
+        assertEquals(Triple(true, "南岸", "card"), Triple(r.optBoolean("ok"), r.optString("name"), r.optString("as")))
+        assertEquals("""[["3","together","R1"]]""", stored("cards")); assertTrue(sentTo().isEmpty())
+        val again = feat.act("card")
+        sees("山茶"); onNodeWithText("发文字：", true).performClick(); onNodeWithText("小林").performClick(); onNodeWithText("发送").performClick()
+        assertEquals("text", runBlocking { again.await() }!!.optString("as")); assertEquals(1, sentTo().size)
     }
 
     @Test fun wideScreen() = runComposeUiTest {

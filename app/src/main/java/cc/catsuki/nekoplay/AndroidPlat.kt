@@ -499,7 +499,10 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         }
         var err by remember { mutableStateOf<String?>(null) }
         DisposableEffect(Unit) {
-            val l = object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = "播放失败：${e.errorCodeName}" } }
+            val l = object : Player.Listener {
+                override fun onPlayerError(e: PlaybackException) { err = "播放失败：${e.errorCodeName}" }
+                override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) { if (v.width > 0 && v.height > 0) control.onSize((v.width * v.pixelWidthHeightRatio).toInt(), v.height) }
+            }
             player.addListener(l)
             control.toggle = { if (player.isPlaying) player.pause() else player.play() }
             control.seek = { player.seekTo(it) }

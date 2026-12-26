@@ -220,7 +220,7 @@ class ListenTogetherTest {
     /** 三种同步状态：绿在线、黄连接中、红掉线带原因；掉线时歌接着放，网络回来马上接上 */
     private suspend fun lights(s: JsSource, room: String) {
         suspend fun page() = texts(s.call("render", JSONObject()) as JSONObject).joinToString("\n")
-        if ("在线" !in page()) return   // 一起听 0.3.0 起
+        if ("在线" !in page()) return   // 一起听 0.4.0 起
         suspend fun light(tone: String) = withTimeout(15_000) { while (QueueSlots.state.value.info[room]?.status?.tone != tone) delay(30) }
         suspend fun wake() = s.call("onLifecycle", JSONObject().put("type", "network").put("online", true).put("kind", "wifi"))
         light("ok")

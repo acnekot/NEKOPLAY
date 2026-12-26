@@ -212,6 +212,7 @@ const r = await nk.messages.compose({ source: 'netease', title: '私信邀请', 
 // { ok: true, name: '对方的名字' } 或 { ok: false, reason, message }
 ```
 
+- `card`（可选，对象，最多 2000 字）和 `cardText`：想发成平台自己的卡片时带上，例如 `{ card: { type: 'together', roomId }, cardText: '卡片上的字' }`。音源插件实现了 `sendCard(uid, card)` 时，弹窗里多一个「发卡片 / 发文字」的选择，默认发卡片；没实现就只发 `text`。卡片没发出去不会自己换成文字再发，由用户改选。返回里的 `as` 是 `card` 或 `text`。
 - `source` 是用哪个音源插件的账号发（要实现 `sendMessage`）。弹窗写明来自哪个插件、要发的全文，列出最近联系的人和关注的人，能按名字找；用户挑一个人、点了「发送」才发，一次一个人。
 - 插件拿不到名单，也不能自己发：只知道发没发成、对方叫什么。和「私信」这个尝鲜开关开没开无关。
 - `reason`：`cancelled` 用户取消；`not_found` 没有这个音源插件；`unsupported` 它还不能发私信；`login_required` 没登录；`unknown` 弹窗在发送途中关掉了，可能已经发出去。
@@ -226,6 +227,7 @@ nk.registerFeature({
 ```
 
 - 私信里画成一张卡片，用户点了按钮才调 `onAction(open.action, { value: open.value })`，返回值和平常的 `onAction` 一样。没声明过的动作不会被调。
+- `open.cover` 是卡片左边的小图；`open.value` 是空的表示认出了是什么、但打不开，卡片上写「到官方 App 里点开」，不给按钮。这条消息的 `text` 照常显示，里面的链接会去掉。
 - 插件没装、关着、`visibleWhen` 没满足时，卡片上写清楚差哪一步，按钮带用户过去，不替用户安装或打开。
 
 ## 播放接力：`player.handoff`

@@ -52,7 +52,7 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
             Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 620.dp).background(p.sheet).nb(1.dp, p.k).topLine()
                 .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp)) {
-                T("${tr("来自插件")} · ${r.from}", 12, p.s, mono = true, lines = 1)
+                T(if (r.own) r.from else "${tr("来自插件")} · ${r.from}", 12, p.s, mono = true, lines = 1)
                 T(r.title.ifEmpty { tr("插件请求") }, 18, w = 800, lines = 3, modifier = Modifier.padding(top = 6.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 10.dp)) {
                     if (r.text.isNotEmpty()) T(r.text, 13, p.s, lines = 20, lh = 1.45f)
@@ -103,7 +103,7 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                 Row(Modifier.fillMaxWidth().press(.98f) { texts[f.key] = id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(14.dp).nb(1.dp, p.k).background(if (on) p.p else Color.Transparent))
                     Spacer(Modifier.width(10.dp))
-                    T(label, 14, if (on) p.k else p.s, if (on) 700 else 400, lines = 2)
+                    T(label, 14, if (on) p.k else p.s, if (on) 700 else 400, lines = 6)
                 }
             }
         }

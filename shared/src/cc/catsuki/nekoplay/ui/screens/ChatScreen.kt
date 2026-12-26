@@ -9,6 +9,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -18,6 +21,7 @@ import kotlinx.coroutines.launch
 private const val CHAT_POLL_MS = 15_000L
 /** 两条隔了这么久，中间写一行时间 */
 private const val CHAT_GAP_MS = 5 * 60_000L
+private val LINK = Regex("""https?://\S+""")
 
 /** 没发出去的草稿，按人存在内存里 */
 private val drafts = HashMap<String, String>()
@@ -105,6 +109,29 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
         }
     }
 
+    /** 把正在播放的歌发过去，输入框里写了字就一起带上；点了菜单里的发送才发 */
+    fun sendSong(t: Track) {
+        if (sending) return
+        sending = true
+        val v = text.trim()
+        scope.launch {
+            try {
+                Messages.share(uid, "song", t.id, v)
+                if (text.trim() == v) { text = ""; drafts.remove(uid) }
+                nav.toast = tr("已发送")
+                sending = false
+                runCatching { pull() }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { nav.toast = tr("发送失败") + "：${e.message}" }
+            sending = false
+        }
+    }
+    fun askSong(t: Track) {
+        nav.sheet = SheetSpec(t.title, t.artist, listOf(SheetItem(if (text.isBlank()) "发送这首歌" else "连同写的话一起发送", icon = NIcons.send) { sendSong(t) }))
+    }
+    val now by Now.state.collectAsState()
+    val nowPlaying = now.current?.takeIf { !it.local && Plugins.pidOf(it.id) == Plugins.pidOf(uid) && Messages.canShare(it.id) }
+
     val all = sent.map { it.msg } + msgs
     val ls = rememberLazyListState()
     LaunchedEffect(all.firstOrNull()?.id) { if (all.isNotEmpty() && ls.firstVisibleItemIndex <= 2) ls.scrollToItem(0) }
@@ -126,9 +153,9 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
                 Column(Modifier.fillMaxWidth()) {
                     val prev = all.getOrNull(i + 1)
                     if (m.time > 0 && (prev == null || m.time - prev.time > CHAT_GAP_MS)) Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-                        T(trKnown(timeAgo(m.time)), 11, c.s, mono = true)
+                        T(chatTime(m.time), 11, c.s, mono = true)
                     }
-                    Bubble(m)
+                    Bubble(m, uid)
                 }
             }
             item {
@@ -138,52 +165,91 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             }
         }
         Box(Modifier.padding(horizontal = (room.page - 10.dp).coerceAtLeast(0.dp))) {
-            CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false) { send() }
+            val lead: (@Composable () -> Unit)? = nowPlaying?.let { t -> { NowBtn { askSong(t) } } }
+            CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false, lead = lead) { send() }
         }
+    }
+}
+
+/** 输入框左边：分享正在播放的歌 */
+@Composable private fun NowBtn(onClick: () -> Unit) {
+    val what = tr("分享正在播放的歌")
+    Box(Modifier.size(44.dp).semantics { contentDescription = what }.press(.92f, true, onClick = onClick).background(c.k.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+        NIcon(NIcons.lyric, 20.dp)
     }
 }
 
 /** 一条消息：自己的靠右、主色底，对方的靠左、浅底。长按（电脑右键）复制 */
-@Composable private fun Bubble(m: DmMsg) {
+@Composable private fun Bubble(m: DmMsg, uid: String) {
+    val nav = LocalNav.current
     val p = c
     // 和按钮、输入框同一层浅底，深浅色都和页面分得开
     val soft = p.k.copy(alpha = .07f)
     val copy = rememberCopy()
+    // 认不出或者可能显示得不对的消息，多给一项只有字段名的排查信息
+    val long: () -> Unit = {
+        if (m.debug.isEmpty()) copy(m.text, "消息")
+        else nav.sheet = SheetSpec("消息", null, listOfNotNull(
+            SheetItem("复制", icon = NIcons.doc) { copy(m.text, "消息") }.takeIf { m.text.isNotBlank() },
+            SheetItem("复制排查信息", icon = NIcons.code) { copy(m.debug, "排查信息") },
+        ))
+    }
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(.82f), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
-            // 邀请这类卡片的文字里是一长串链接，画成卡片就不再重复一遍
-            if (m.text.isNotBlank() && m.card !is DmCard.Open) Box(
-                Modifier.press(onLong = { copy(m.text, "消息") }, hover = Hov.OFF) {}.background(if (m.mine) p.p else soft).padding(horizontal = 12.dp, vertical = 9.dp),
+            // 邀请这类卡片：文字里那一长串链接已经在卡片里了，不再写一遍
+            val text = if (m.card is DmCard.Open) m.text.replace(LINK, "").trim().trimEnd('：', ':', '，', ',') else m.text
+            val said = text.isNotBlank()
+            if (said) Box(
+                Modifier.press(onLong = long, hover = Hov.OFF) {}.background(if (m.mine) p.p else soft).padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                T(m.text, 15, if (m.mine) p.onP else p.k, lines = 60, lh = 1.5f)
+                ChatText(text, m.emojis, if (m.mine) p.onP else p.k)
             }
             m.card?.let { card ->
-                if (m.text.isNotBlank() && card !is DmCard.Open) Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth().background(soft)) { CardBody(card, m) }
+                if (said) Spacer(Modifier.height(4.dp))
+                when (card) {
+                    is DmCard.Pic -> ChatPicture(card.pic, card.sticker, long) { nav.push(Page.ChatPic(card.pic)) }
+                    is DmCard.Video -> ChatVideo(card, long) { nav.push(Page.ChatVideo(uid, card)) }
+                    else -> Box(Modifier.fillMaxWidth().background(soft)) { CardBody(card, m, long) }
+                }
             }
         }
     }
 }
 
-@Composable private fun CardBody(card: DmCard, m: DmMsg) {
+@Composable private fun CardBody(card: DmCard, m: DmMsg, onLong: () -> Unit) {
     val nav = LocalNav.current
+    val uri = LocalUriHandler.current
+    @Composable fun inApp(cover: String?, title: String, kind: String, by: String, page: Page) =
+        MediaCard(cover, title, if (by.isEmpty()) tr(kind) else "${tr(kind)} · $by", NIcons.chevronRight, onLong) { nav.push(page) }
     when (card) {
         is DmCard.Song -> {
             val t = card.track
             MediaCard(t.cover, t.title, t.artist, NIcons.play, onLong = { trackActions(nav, t) }) { Ctl.tapList(listOf(t), 0) }
         }
-        is DmCard.Pl -> card.pl.let { MediaCard(it.cover, it.name, tr("歌单"), NIcons.chevronRight) { nav.push(Page.Detail("pl", it.id, it.name, it.cover)) } }
-        is DmCard.Al -> card.album.let { MediaCard(it.pic, it.name, it.artist.ifEmpty { tr("专辑") }, NIcons.chevronRight) { nav.push(Page.Album(it.id, it.name, it.pic)) } }
+        is DmCard.Pl -> card.pl.let { inApp(it.cover, it.name, "歌单", it.creator, Page.Detail("pl", it.id, it.name, it.cover)) }
+        is DmCard.Al -> card.album.let { inApp(it.pic, it.name, "专辑", it.artist, Page.Album(it.id, it.name, it.pic)) }
+        is DmCard.Who -> card.artist.let { inApp(it.pic, it.name, "歌手", "", Page.Artist(it.id, it.name)) }
+        is DmCard.Station -> card.radio.let { inApp(it.pic, it.name, "电台", it.desc, Page.Detail("radio", it.id, it.name, it.pic)) }
+        is DmCard.Clip -> card.mv.let { inApp(it.cover, it.name, "MV", it.artist, Page.Mv(it.id, it.name, it.artist)) }
+        // 活动这类网页：点了才用系统浏览器打开，写明是哪个网站
+        is DmCard.Link -> {
+            val sub = card.sub.ifEmpty { PluginNet.hostOf(card.url) }.ifEmpty { tr("到官方 App 里看") }
+            MediaCard(card.cover, card.title, sub, if (card.url.isEmpty()) null else NIcons.globe, onLong) {
+                if (card.url.isEmpty()) nav.toast = tr("这条要到官方 App 里看")
+                else runCatching { uri.openUri(card.url) }.onFailure { nav.toast = tr("打不开，到官方 App 里看") }
+            }
+        }
         is DmCard.Open -> OpenCard(card, m)
+        is DmCard.Pic, is DmCard.Video -> Unit
     }
 }
 
-@Composable private fun MediaCard(cover: String?, title: String, sub: String, icon: String, onLong: (() -> Unit)? = null, onClick: () -> Unit) =
+@Composable private fun MediaCard(cover: String?, title: String, sub: String, icon: String?, onLong: (() -> Unit)? = null, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().press(onLong = onLong, hover = Hov.FILL, onClick = onClick).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(cover, 48.dp, title)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) { T(title, 15, w = 700, lh = 1.35f); T(sub, 12, c.s) }
-        NIcon(icon, 18.dp)
+        if (icon != null) NIcon(icon, 18.dp)
         Spacer(Modifier.width(6.dp))
     }
 
@@ -196,9 +262,11 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     Row(Modifier.fillMaxWidth().press(onLong = { copy(m.text, "消息") }, hover = Hov.OFF) {}.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val state = PluginOpens.state(card)
+        if (card.cover != null) { Cover(card.cover, 48.dp, card.title); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             T(trKnown(card.title), 15, w = 700, lh = 1.35f)
-            if (!m.mine) when (state) {
+            if (card.value.isEmpty()) T(tr("没认出来，到官方 App 里点开"), 12, c.s, lines = 2)
+            else if (!m.mine) when (state) {
                 PluginOpens.State.READY -> Unit
                 PluginOpens.State.MISSING -> T(tr("要先安装插件") + "：${card.name}", 12, c.s, lines = 2)
                 PluginOpens.State.OFF -> T(tr("插件关着，或者要更新") + "：${card.name}", 12, c.s, lines = 2)
@@ -206,7 +274,7 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             }
         }
         // 自己发出去的不用再打开
-        if (m.mine) return@Row
+        if (m.mine || card.value.isEmpty()) return@Row
         Spacer(Modifier.width(8.dp))
         when (state) {
             PluginOpens.State.READY -> FillBtn(if (busy) "…" else card.button) {
