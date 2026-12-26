@@ -46,7 +46,7 @@ internal fun kindIcon(kind: String): String = when (kind.lowercase()) { "motion"
     val scope = rememberCoroutineScope()
     val list by Plugins.list.collectAsState()
     LaunchedEffect(Unit) { if (PluginSubs.subs.isEmpty()) runCatching { PluginSubs.refresh() } }
-    val avail = remember(PluginSubs.subs, list) { PluginSubs.subs.values.flatMap { it.items }.distinctBy { it.id }.filter { i -> list.none { it.id == i.id } } }
+    val avail = remember(PluginSubs.subs, list) { PluginSubs.offered.filter { i -> list.none { it.id == i.id } } }
     val ups = PluginSubs.updates
     var updating by remember { mutableStateOf(false) }
     LazyColumn(Modifier.widthIn(max = 860.dp).fillMaxSize(), contentPadding = pagePadding(bottom = 32.dp)) {

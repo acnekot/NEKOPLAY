@@ -34,6 +34,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 // @hosts api.example.com, cdn.example.com   // 可选：只访问这些域名（及子域名），安装确认框会显示
 // @search track,album,artist,playlist,user,lyric   // 仅 source 插件：支持的搜索类型
 // @requires storage.secure, player.execute@2      // 可选：离了就没法用的本体能力（可带等级），缺了不让装
+// @replaces demo_beta                       // 可选：已经并进这个音源的旧音源 id，见下
 ```
 
 **多语言名字和简介（`meta.i18n`）**：`@name`、`@desc`、`@details` 后面可以加语言，界面按用户选的语言显示，依次找完整语言（`zh-TW`）→ 主语言（`zh`）→ 不带语言的原文。`@details` 是多行的，当前语言有就只用那一组。
@@ -51,6 +52,13 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 - 语言写法：`en`、`ja`、`zh`、`zh-TW`（大小写不限）。本体目前的界面语言是 `zh-CN`、`zh-TW`、`en`、`ja`。
 - 旧版本体不认带冒号的键，会忽略这些行，照旧显示不带语言的原文；所以加上不会影响旧版本。
 - 用 `nk.host.has('meta.i18n')` 可以判断本体是否支持（一般不需要：这是给界面看的）。
+
+**接手旧插件（`plugins.replaces`）**：一个音源并进另一个时，新的写上 `// @replaces 旧插件id`（多个用逗号隔开）。
+
+- 旧插件**没装或关着**时，用它存过的歌、歌单（`@旧插件id:编号`）改由新插件播放和取详情，编号原样传给新插件，所以两边要用同一套编号；首页来源选的是旧插件时也换成新的。旧插件还开着就照旧用它。
+- 只管曲目归谁，不搬登录和设置。要搬的话由旧插件的最后一版在用户点了按钮后用 `nk.bus.send` 交过去，新插件核对 `from`。
+- 订阅里的旧插件不再出现在「发现」和新手向导里，装着的照样能更新、有详情。`index.json` 的 `replaces` 由 `gen-index.py` 生成。
+- 用 `nk.host.has('plugins.replaces')` 判断本体有没有这个能力；旧本体忽略这一行。
 
 ### 安全模型（v3 冻结）
 
@@ -125,7 +133,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.queues`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`、`player.remote`、`player.cast`、`accounts.migrate`、`storage.secure`（有系统密钥库时），见 [插件底座接口](plugin-api-base.md) |
 | 事件 | `events.track`、`events.play`、`events.like` |
 | 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks` |
-| 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query` |
+| 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query`、`plugins.replaces` |
 
 ### 能力等级与 `@requires`（`features.levels`）
 
