@@ -112,6 +112,8 @@ for f in plugins/*.js; do node --check "$f"; done
 
 Canary 的包都放在同一个 Release（标签 `canary`）里，只留最近 8 版，应用读里面的 `canary.json`。**不要给它单独建 `v…-canary.…` 标签，也不要把这个 Release 改成 Pre-release 或 Latest**：老版本的应用把所有预发布都当 Nightly，把 Latest 当 Beta，会收到没测过的包。细节见 `.github/scripts/canary.py` 开头。
 
+Canary 同样不等 Apple 芯片 Mac 的包：其他平台先发，打好后补进同一版。没排上机器时自动再排，最多 2 次；还是没有时，在 Actions 里打开那次「打包全部版本」，点「Re-run failed jobs」就会补进原来那一版，不会多发一版。
+
 nightly 不等 Apple 芯片 Mac 的包（GitHub 的机器常常排不到）：
 
 1. 其他平台打好就发布
