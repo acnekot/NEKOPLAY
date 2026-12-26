@@ -112,7 +112,7 @@ object AppUsageScan {
         "bg.jpg" to AppPart.SKIN,
         "crash" to AppPart.LOG,
     )
-    private val cacheParts = mapOf("audio" to AppPart.AUDIO, "img" to AppPart.IMAGE)
+    private val cacheParts = mapOf("audio" to AppPart.AUDIO, "img" to AppPart.IMAGE, "motion" to AppPart.IMAGE)
 
     /**
      * [extras] 是平台放在 files/cache 之外的设置、数据库文件（计入「设置与其他数据」）；

@@ -351,6 +351,11 @@ object SourceApi {
             if (a < 0) null else ChorusSpan(a, maxOf(a, o.optLong("end")))
         }.sortedBy { it.start }.take(8)
     }
+    /** 动态封面的视频地址；这首歌没有、音源不支持时是 null */
+    suspend fun dynamicCover(id: String): String? {
+        val o = Plugins.callFor(id, "dynamicCover", Plugins.raw(id)) as? JSONObject ?: return null
+        return o.optString("url").takeIf { it.startsWith("https://", ignoreCase = true) }
+    }
     /** 云盘：自己上传的歌 */
     suspend fun cloud(): List<Track> { val m = Plugins.main() ?: return emptyList(); return tracks(m.id, mainCall("cloud")) }
 
