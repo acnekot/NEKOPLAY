@@ -336,6 +336,14 @@ object SourceApi {
     suspend fun scrobbleStart(id: String) = runCatching { Plugins.callFor(id, "scrobbleStart", Plugins.raw(id)) }
     suspend fun scrobble(id: String, seconds: Long) = runCatching { Plugins.callFor(id, "scrobble", Plugins.raw(id), seconds) }
     /** 云盘：自己上传的歌 */
+    /** 账号里的最近播放（手机、电脑、网页上听过的都算），新的在前；[pid] 是音源插件 id */
+    suspend fun recentPlays(pid: String, limit: Int = 300): List<RecentEntry> {
+        val s = Plugins.get(pid)?.takeIf { Plugins.on(pid) && it.start() && it.has("recentPlays") } ?: throw SourceError("这个音源没有最近播放", ErrCode.UNSUPPORTED)
+        return arr(s.call("recentPlays", limit)).map { o ->
+            // day 由 [accountRecent] 按本机时区补上，这里不碰 Store
+            RecentEntry(Plugins.track(pid, o), o.optLong("playedAt"), device = o.optString("device").takeIf { it != "null" }.orEmpty().take(20))
+        }.sortedByDescending { it.playedAt }
+    }
     suspend fun cloud(): List<Track> { val m = Plugins.main() ?: return emptyList(); return tracks(m.id, mainCall("cloud")) }
 
     // ---------- MV / 电台 ----------

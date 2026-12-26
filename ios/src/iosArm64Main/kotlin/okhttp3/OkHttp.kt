@@ -18,7 +18,15 @@ class MediaType internal constructor(val text: String) {
 }
 
 open class RequestBody internal constructor(internal val bytes: ByteArray, internal val type: MediaType?) {
+    internal open fun data(): NSData = bytes.toNSData()
     companion object {
+        /** 文件内容映射进来，不整个读进内存 */
+        fun java.io.File.asRequestBody(t: MediaType? = null): RequestBody {
+            val path = this.path
+            return object : RequestBody(ByteArray(0), t) {
+                override fun data(): NSData = NSData.dataWithContentsOfFile(path, NSDataReadingMappedIfSafe, null) ?: throw IOException("读不到文件：$path")
+            }
+        }
         fun String.toRequestBody(t: MediaType? = null) = RequestBody(encodeToByteArray(), t)
         fun ByteArray.toRequestBody(t: MediaType? = null) = RequestBody(this, t)
     }
@@ -136,7 +144,7 @@ class OkHttpClient private constructor(private val connectMs: Long, private val 
             req.setTimeoutInterval((connectMs + readMs) / 1000.0)
             for ((k, v) in r.headers.list) req.addValue(v, forHTTPHeaderField = k)
             r.body?.let { b ->
-                req.HTTPBody = b.bytes.toNSData()
+                req.HTTPBody = b.data()
                 if (r.headers["Content-Type"] == null) b.type?.let { req.setValue(it.text, forHTTPHeaderField = "Content-Type") }
             }
             val sem = dispatch_semaphore_create(0)

@@ -228,11 +228,17 @@ import kotlin.math.roundToInt
     var editing by remember(p.id) { mutableStateOf(false) }
     LaunchedEffect(p.id) { if (PlaylistEdit.pending == p.id) { PlaylistEdit.pending = null; if (PlaylistEdit.canEdit(p.kind, p.id)) editing = true } }
     var tries by remember(p.id) { mutableIntStateOf(0) }
+    // 最近播放看的是哪个账号的；null 是本机记录
+    val recentPid = p.id.takeIf { p.kind == "recent" && it != "recent" }
+    var accountPlays by remember(p.id) { mutableStateOf<List<RecentEntry>?>(null) }
     val tracks by produceState<List<Track>?>(null, p, ver, tries) {
         err = null
         when (p.kind) {
             "daily" -> Store.daily.collect { value = it }
-            "recent" -> value = emptyList()
+            "recent" -> {
+                value = emptyList()
+                if (recentPid != null) try { accountPlays = RecentPages.of(accountRecent(recentPid)) } catch (e: Exception) { err = e.message }
+            }
             "llike" -> LocalLib.liked.collect { value = it }
             "lpl" -> LocalLib.lists.collect { l -> value = l.firstOrNull { it.id == p.id }?.tracks ?: emptyList() }
             "simi" -> try { value = SourceApi.simiSongs(p.id) } catch (e: Exception) { err = e.message }
@@ -247,7 +253,8 @@ import kotlin.math.roundToInt
         }
     }
     val isRecent = p.kind == "recent"
-    val history by Store.recentEntries.collectAsState()
+    val localPlays by Store.recentEntries.collectAsState()
+    val history = if (recentPid != null) accountPlays.orEmpty() else localPlays
     var visible by remember(p.id) { mutableIntStateOf(RecentPages.PAGE_SIZE) }
     val searchAll = nav.pageFilterOn && nav.pageFilterQuery.isNotBlank()
     val recentEntries by produceState<List<RecentEntry>>(emptyList(), isRecent, history, visible to searchAll) {
@@ -289,6 +296,7 @@ import kotlin.math.roundToInt
         item {
             Column {
                 if (p.kind == "daily") { DailyTabs(nav, 0); Spacer(Modifier.height(18.dp)) }
+                if (isRecent) RecentTabs(nav, p.id, Modifier.padding(bottom = 18.dp))
                 Tag(when (p.kind) { "daily" -> "DAILY MIX"; "pl" -> "PLAYLIST"; "recent" -> "RECENT HISTORY"; "simi" -> "SIMILAR"; "newsong" -> "NEW SONGS"; "hist" -> "DAILY MIX"; "cloud" -> "CLOUD"; "radio" -> "PODCAST"; else -> "COLLECTION" })
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.height(112.dp)) {
@@ -312,7 +320,7 @@ import kotlin.math.roundToInt
                         // 每日推荐：说明文字紧跟在曲目数下面，底部放「历史日推」入口，和封面底边对齐，不再单独掉一行
                         val dailyHist = p.kind == "daily" && dailyHistoryOn()
                         if (dailyHist) Spacer(Modifier.height(4.dp)) else Spacer(Modifier.weight(1f))
-                        T(trKnown(when (p.kind) { "daily" -> "每日更新"; "recent" -> "本机记录 · 按天划分"; "simi" -> "相似推荐"; "newsong" -> "新歌速递"; "hist" -> "历史日推"; "cloud" -> "音乐云盘"; "radio" -> "播客电台"; "llike", "lpl" -> "本机"; else -> Plugins.sourceName(p.id) ?: "在线歌单" }), 13, c.s)
+                        T(trKnown(when (p.kind) { "daily" -> "每日更新"; "recent" -> if (recentPid != null) "账号记录 · 按天划分" else "本机记录 · 按天划分"; "simi" -> "相似推荐"; "newsong" -> "新歌速递"; "hist" -> "历史日推"; "cloud" -> "音乐云盘"; "radio" -> "播客电台"; "llike", "lpl" -> "本机"; else -> Plugins.sourceName(p.id) ?: "在线歌单" }), 13, c.s)
                         if (dailyHist) { Spacer(Modifier.weight(1f)); DailyHistoryBtn(nav) }
                     }
                 }
@@ -329,6 +337,7 @@ import kotlin.math.roundToInt
                         }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.download, 20.dp) }
                     }
                     if (canEdit) { Spacer(Modifier.width(10.dp)); PlaylistEditBtn { editing = true } }
+                    if (p.kind == "cloud" && CloudUpload.targets().isNotEmpty()) { Spacer(Modifier.width(10.dp)); OutlineBtn("上传") { nav.push(Page.CloudUp) } }
                     // 别人的歌单：所在音源已登录且支持收藏能力时显示收藏按钮
                     val plSrc = if (p.kind == "pl") Plugins.get(Plugins.pidOf(p.id)) else null
                     val plLoggedIn = plSrc != null &&
@@ -346,7 +355,7 @@ import kotlin.math.roundToInt
                 Spacer(Modifier.height(room.s(12.dp))); Rule()
                 val gap = Modifier.padding(vertical = 28.dp)
                 if (err != null) LoadFail(err, gap) { tries++ }
-                else if (!isRecent && tracks == null) StatusText("LOADING", gap)
+                else if (if (recentPid != null) accountPlays == null else !isRecent && tracks == null) StatusText("LOADING", gap)
                 else if (list.isEmpty()) StatusText("NO TRACKS", gap)
                 else if (hitIdx?.isEmpty() == true) StatusText("NO MATCH", gap)
             }
@@ -371,7 +380,7 @@ import kotlin.math.roundToInt
                         key = { (i, e) -> "rec_${grp.day}_${i}_${e.track.id}_${e.playedAt}" },
                         contentType = { "track" },
                     ) { (i, e) ->
-                        TrackRow(e.track, st.current?.id == e.track.id, label = Store.timeLabel(e.playedAt), scrollState = dls, onLong = { trackActions(nav, e.track) }) {
+                        TrackRow(e.track, st.current?.id == e.track.id, label = recentLabel(e), scrollState = dls, onLong = { trackActions(nav, e.track) }) {
                             playHistory(grp.day, i)
                         }
                     }

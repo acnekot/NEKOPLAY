@@ -77,6 +77,7 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
         add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
         add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
         if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
+        if (CloudUpload.canUpload(t)) add("cloudUpload", SheetItem("上传到云盘", icon = NIcons.cloud) { pickCloud(nav) { CloudUpload.add(it, t); nav.toast = "开始上传「${t.title}」" } })
         if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.share = t })
         if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移", icon = NIcons.shift) { offsetSheet(nav, t) })
         if (SourceApi.available) add("lyricSource", SheetItem(lyricSourceLabel(t), icon = NIcons.lyric) { lyricSourceSheet(nav, t) })

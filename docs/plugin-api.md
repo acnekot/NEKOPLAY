@@ -204,7 +204,7 @@ nk.registerFeature({
 | `sleep` | 定时关闭（只在播放页「更多」） | `playSettings` | 播放设置（只在播放页「更多」） |
 | `mix` | 混音过渡（只在播放页「更多」，有下一首且设备支持时） | `pinTop` | 置顶（只在歌单里长按） |
 | `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | `lyricSource` | 歌词来源（有音源插件时） |
-| `usbExclusive` | 独占 USB 通道（只在播放页「更多」，安卓） | | |
+| `usbExclusive` | 独占 USB 通道（只在播放页「更多」，安卓） | `cloudUpload` | 上传到云盘（本机扫描到的歌，尝鲜功能打开时） |
 
 播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `next` `queue` `artist` `album` `similar` `quality` `usbExclusive` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。
 
@@ -281,6 +281,8 @@ nk.registerFeature({
 | `songWiki(id)` | 歌曲百科（可选）：返回 `{items: [{title, values?: [string], text?}], url?}`。`values` 是短值（曲风、语种、BPM…），`text` 是长文字（简介）；`url` 是完整百科网页。实现了就会在歌曲菜单里出现「音乐百科」 |
 | `playlistInfo(id)` / `updatePlaylist(id, {name, desc})` / `playlistCover(id, jpegBase64)` / `reorderPlaylist(id, ids)` | 编辑自己建的歌单（可选，宿主 `playlist.edit`）：`playlistInfo` 返回 `{name, cover?, desc}`；`updatePlaylist` 改名称和简介；`playlistCover` 收到长边不超过 800 的 jpg（base64），自己上传并设成封面；`reorderPlaylist` 收到完整的新曲目顺序。实现了哪项，歌单编辑页就显示哪项；删歌和删除歌单仍用 `editPlaylist(id, 'del', ids)` / `deletePlaylist(id)` |
 | `profileInfo()` / `updateProfile(change)` / `avatarUpload(jpegBase64)` / `regions()` | 编辑自己的资料（可选，宿主 `profile.edit`）：`profileInfo` 返回登录账号的 `{name, avatar?, signature, gender}`，`gender` 是 0 保密 / 1 男 / 2 女；还可以带 `uid`（显示成用户 ID）、`birthday`（毫秒，0 是没填）、`province` / `city`（地区代码）和 `region`（地区名）、`createTime`（注册时间，显示成村龄）、`level`（等级）、`ipLocation`（IP 属地），以及 `fields`：能改的那几项（`name` / `signature` / `gender` / `birthday` / `region`，不给时是前三项）。编辑页一行一项，能改的带箭头，点进去改这一项；`updateProfile` 只收到这次改的键（`name`、`signature`、`gender`、`birthday`，或 `province` + `city`），没传的要照原样保留；`regions()` 返回地区选择器的 `[{code, name, cities: [{code, name}]}]`；`avatarUpload` 收到边长不超过 640 的正方形 jpg（base64），自己上传并设成头像。实现了 `updateProfile` 或 `avatarUpload`，「我的主页」和「我的歌单」就出现「编辑资料」 |
+| `recentPlays(limit)` | 账号里的最近播放（可选，宿主 `account.recentPlays`）：返回 `[Track]`，每首另带 `playedAt`（毫秒）和 `device`（在哪台设备上听的，可空，显示前 20 个字）。登录着、并且用户在 设置 → 尝鲜功能 打开了「账号最近播放」时，「最近播放」页顶上多一个切到这个账号的标签 |
+| `cloudUpload(file)` | 把一首本机的歌传到账号的云盘（可选，宿主 `cloud.upload`）。`file` 是 `{handle, name, ext, mime, size, md5, title, artist, album, duration}`：文件内容用 `nk.http({ …, bodyFile: file.handle })` 发出，脚本拿不到内容和路径。成功返回 `{id?, existed?}`，`existed: true` 表示服务器上已经有这个文件、没有真的传；失败抛错，错误文字直接给用户看。最长 30 分钟。只在用户打开了 设置 → 尝鲜功能 →「云盘上传」、并且自己点了「上传」时才调，一次一首 |
 | `vipInfo()` | 登录账号的会员（可选）：返回 `{name, level?, expireAt?}`，`name` 是会员名（如「黑胶 VIP」），`level` 是会员等级，`expireAt` 是到期时间（毫秒）；不是会员返回 `null`。实现了，曲库顶上的个人资料会显示会员标识。`user(uid)` 返回里可以带 `createDays`（注册天数），显示成「村龄」；`listened` 不是听歌首数时用 `listenedLabel` / `listenedUnit` 改格子的名字和单位（如「投稿」「个」） |
 | `userFollows(uid, offset, limit, cursor)` / `userFans(uid, offset, limit, cursor)` | 用户的关注 / 粉丝列表（可选）：返回 `{items, more, cursor?}`，`items` 里每项是 `{uid, name, avatar?, signature?}`；是歌手的写 `{kind: 'artist', id, name, cover?}`，点了进歌手页。`offset` 是已经拿到的条数；接口按游标翻页的，把下一页的游标放进 `cursor`，本体下次原样传回来。实现了，用户主页上的「关注」「粉丝」就能点进去 |
 | `account()` / `user(uid)` / `myPlaylists()` / `like(id, on)` / `signin()` | 账号、主页、收藏与签到。`account()` 返回 `{uid, name, avatar}` 表示登录着，返回 `null` 表示**没登录**；**抛错**表示这次没查成（网络、风控），宿主会继续显示上次的账号和歌单并自动重试，所以登录失效要返回 `null`，不要抛错 |
@@ -409,8 +411,9 @@ nk.registerMeters({
 ## 宿主 API（`nk`）
 
 ```js
-const r = await nk.http({ url, method, headers, json, form, body, bodyBase64, redirect, binary, timeout });
+const r = await nk.http({ url, method, headers, json, form, body, bodyBase64, bodyFile, redirect, binary, timeout });
 // bodyBase64：二进制请求体（上传图片这类），宿主解码后原样发出，Content-Type 默认 application/octet-stream（net.bodyBase64）
+// bodyFile：把宿主给的文件原样发出（net.bodyFile），值是宿主交来的句柄（见 cloudUpload），内容从磁盘流式发，不经过脚本；句柄只有这个插件能用，这次调用结束就作废
 // r = { status, url, headers: { [lowerName]: string[] }, body | bodyBase64 }
 // 便捷方法：r.header('content-type') / r.cookies() / r.json()
 

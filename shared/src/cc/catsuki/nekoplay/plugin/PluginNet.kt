@@ -10,6 +10,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,15 +89,20 @@ object PluginNet {
         }
     }
 
-    /** {url, method, headers{}, body(字符串), bodyBase64(二进制请求体), form{}, json(对象), redirect:false, binary:true, timeout(秒)} → {status, url, headers{小写名:[值]}, body | bodyBase64} */
+    /**
+     * {url, method, headers{}, body(字符串), bodyBase64(二进制请求体), bodyFile(宿主给的文件句柄，见 [PluginFiles]), form{}, json(对象), redirect:false, binary:true, timeout(秒)}
+     * → {status, url, headers{小写名:[值]}, body | bodyBase64}
+     */
     @OptIn(ExperimentalEncodingApi::class)
     suspend fun http(s: JsSource, o: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         var url = o.getString("url")
         check(s, url)
         val hs = o.optJSONObject("headers") ?: JSONObject()
         val ctype = hs.optString("Content-Type").ifEmpty { hs.optString("content-type") }
-        var method = o.optString("method", "").uppercase().ifEmpty { if (o.has("body") || o.has("bodyBase64") || o.has("form") || o.has("json")) "POST" else "GET" }
+        var method = o.optString("method", "").uppercase().ifEmpty { if (o.has("body") || o.has("bodyBase64") || o.has("bodyFile") || o.has("form") || o.has("json")) "POST" else "GET" }
+        val handle = o.optString("bodyFile")
         var body: RequestBody? = when {
+            handle.isNotEmpty() -> PluginFiles.open(s, handle).asRequestBody((ctype.ifEmpty { "application/octet-stream" }).toMediaType())
             o.has("form") -> FormBody.Builder().apply { val f = o.getJSONObject("form"); f.keys().forEach { k -> add(k, f.optString(k)) } }.build()
             o.has("json") -> o.get("json").toString().toRequestBody("application/json".toMediaType())
             o.has("body") -> o.getString("body").toRequestBody((ctype.ifEmpty { "text/plain" }).toMediaType())
@@ -124,6 +130,8 @@ object PluginNet {
             if (!hasUa) b.header("User-Agent", UA)
             try { b.method(method, body) } catch (e: IllegalArgumentException) { throw SourceError("请求方法 $method 用法不对：${e.message}", ErrCode.INVALID) }
             val call = client.newCall(b.build())
+            // 传文件要很久：用户取消时宿主收回句柄，正在传的连接一起断
+            if (handle.isNotEmpty()) PluginFiles.onRevoke(handle) { call.cancel() }
             // 调用方取消（比如退出登录页）时把连接也断掉，不让长轮询挂着
             val r = try { coroutineScope { val job = async { call.execute() }; try { job.await() } catch (e: kotlinx.coroutines.CancellationException) { call.cancel(); throw e } } }
                 catch (e: java.net.SocketTimeoutException) { throw SourceError("网络超时：${e.message}", ErrCode.TIMEOUT) }
