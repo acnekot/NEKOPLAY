@@ -19,13 +19,14 @@ object HostAsk {
     const val MAX_TITLE = 80
     const val MAX_TEXT = 1000
     const val MAX_ITEMS = 50
+    private const val MAX_CARD = 2000
 
     /** kind：text 文字、password 密码、check 开关、choice 单选（[options] 为可选项，value 为选中的 id）、people 挑一个人（hint 为音源插件 id） */
     class Field(val key: String, val kind: String, val label: String = "", val sub: String = "", val value: String = "", val on: Boolean = false,
         val options: List<Pair<String, String>> = emptyList(), val hint: String = "")
 
     class Req(val pid: String, val title: String, val text: String, val fields: List<Field>, val ok: String, val cancel: String, val danger: Boolean,
-        val check: (suspend (JSONObject) -> String?)?) {
+        val check: (suspend (JSONObject) -> String?)?, val own: Boolean = false) {
         internal val done = CompletableDeferred<JSONObject?>()
         /** check 返回的错误（比如密码不对），显示在弹窗里让用户再试 */
         var error by mutableStateOf<String?>(null)
@@ -35,12 +36,12 @@ object HostAsk {
 
     val queue = mutableStateListOf<Req>()
 
-    /** 弹窗并等用户回答：取消或超时返回 null；确定返回各字段的值（check 为布尔，其余为字符串） */
+    /** 弹窗并等用户回答（[own] 表示是用户自己在本体里点出来的，标题上只写音源名）：取消或超时返回 null；确定返回各字段的值（check 为布尔，其余为字符串） */
     suspend fun ask(pid: String, title: String, text: String = "", fields: List<Field> = emptyList(), ok: String = "确定", cancel: String = "取消",
-        danger: Boolean = false, check: (suspend (JSONObject) -> String?)? = null): JSONObject? {
+        danger: Boolean = false, own: Boolean = false, check: (suspend (JSONObject) -> String?)? = null): JSONObject? {
         val r = synchronized(this) {
             if (queue.any { it.pid == pid }) throw SourceError("插件「${Plugins.get(pid)?.name ?: pid}」已经有一个弹窗在等回答", ErrCode.BUSY)
-            Req(pid, title.take(MAX_TITLE), text.take(MAX_TEXT), fields.take(MAX_ITEMS), ok, cancel, danger, check).also { queue += it }
+            Req(pid, title.take(MAX_TITLE), text.take(MAX_TEXT), fields.take(MAX_ITEMS), ok, cancel, danger, check, own).also { queue += it }
         }
         try { return withTimeoutOrNull(TIMEOUT_MS) { r.done.await() } }
         finally { synchronized(this) { queue.remove(r) } }
@@ -88,7 +89,11 @@ object HostAsk {
         }?.optString("v")?.trim()?.take(MAX_QR)
 
     // ---------- 私信（messages.compose） ----------
-    /** 把 [o] 的 text 用 source 这个音源的账号发给用户挑的人：名单和发送都在本体里，插件只知道发没发成、对方叫什么 */
+    /**
+     * 把 [o] 的 text 用 source 这个音源的账号发给用户挑的人。带了 card、音源又会发卡片时默认发卡片，用户能改成发文字；
+     * 卡片没发出去不会自己换成文字再发。
+     * 名单和发送都在本体里，插件只知道发没发成、对方叫什么
+     */
     suspend fun compose(pid: String, o: JSONObject): JSONObject {
         fun fail(reason: String, msg: String) = JSONObject().put("ok", false).put("reason", reason).put("message", msg)
         val text = o.optString("text").trim().ifEmpty { throw SourceError("compose 缺少 text", ErrCode.INVALID) }
@@ -97,15 +102,29 @@ object HostAsk {
         if (!src.start() || !src.has("sendMessage")) return fail("unsupported", "「${src.name}」还不能发私信，先更新这个插件")
         if (src.id !in PluginStore.accounts.value) return fail("login_required", "先登录「${src.name}」")
         var sending = false
-        val r = ask(pid, o.optString("title").ifEmpty { tr("发私信") }, text, listOf(Field("to", "people", hint = src.id)), ok = "发送") { v ->
+        val card = o.optJSONObject("card")?.takeIf { src.has("sendCard") && it.toString().length <= MAX_CARD }
+        val ways = listOf("card" to "${tr("发卡片")}：${o.optString("cardText").take(MAX_TITLE)}", "text" to "${tr("发文字")}：$text")
+        val how = if (card == null) emptyList() else listOf(Field("as", "choice", value = "card", options = ways))
+        val r = ask(pid, o.optString("title").ifEmpty { tr("发私信") }, if (card == null) text else "", how + Field("to", "people", hint = src.id), ok = "发送") { v ->
             val to = v.optString("to")
             if (to.isEmpty()) return@ask tr("先选一个人")
             sending = true
-            try { Messages.send(to, text); null } catch (e: SourceError) { sending = false; e.message ?: tr("发送失败") }
+            try { if (card != null && v.optString("as") == "card") Messages.sendCard(to, card) else Messages.send(to, text); null }
+            catch (e: SourceError) { sending = false; e.message ?: tr("发送失败") }
         }
         // 正在发的时候关掉弹窗：发没发成说不准
         if (r == null) return if (sending) fail("unknown", "可能已经发出去了，看看和对方的对话") else fail("cancelled", "")
-        return JSONObject().put("ok", true).put("name", r.optString("toName"))
+        return JSONObject().put("ok", true).put("name", r.optString("toName")).put("as", if (card == null) "text" else r.optString("as"))
+    }
+
+    /** 用户点了「私信给好友」：挑一个人、可以附一句话，点发送才发。返回对方的名字，取消是 null */
+    suspend fun share(kind: String, id: String, title: String): String? {
+        val fields = listOf(Field("to", "people", hint = Plugins.pidOf(id)), Field("msg", "text", hint = tr("附一句话，可以不写")))
+        return ask(Plugins.pidOf(id), tr("私信给好友"), title, fields, ok = "发送", own = true) { v ->
+            val to = v.optString("to")
+            if (to.isEmpty()) return@ask tr("先选一个人")
+            try { Messages.share(to, kind, id, v.optString("msg")); null } catch (e: SourceError) { e.message ?: tr("发送失败") }
+        }?.optString("toName")
     }
 
     suspend fun choose(pid: String, o: JSONObject): Any? {

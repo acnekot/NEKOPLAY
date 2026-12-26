@@ -50,6 +50,7 @@ fun playlistActions(nav: Nav, pl: Playlist, name: String = pl.name) {
         // 排行榜这类天天变的要拿最新的；断网时退回上次存下的
         runCatching { Store.tracksOf(pl.id, refresh = true) }.getOrElse { e -> Store.cachedTracks(pl.id) ?: throw e }
     } + buildList {
+        if (Messages.canShare(pl.id)) add(SheetItem("私信给好友", icon = NIcons.send) { dmShare(nav, "playlist", pl.id, name) })
         when {
             known?.liked == true -> Unit
             known?.mine == true -> {
