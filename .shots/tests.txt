@@ -1,0 +1,1 @@
+--tests *LabsTest --tests *PluginFeaturesTest --tests *PluginApiV3Test --tests *SettingsDedupeTest

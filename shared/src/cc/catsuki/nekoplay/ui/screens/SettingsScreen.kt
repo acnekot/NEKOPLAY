@@ -95,6 +95,11 @@ import kotlinx.coroutines.withContext
             val on = Features.list.count { Features.on(it.id) } + extAll.count { Plugins.on(it.id) }
             NavRow("功能管理", null, "$on/${Features.list.size + extAll.size}", icon = NIcons.sliders) { nav.push(Page.Feats) }
         }
+        item {
+            // 插件装上、更新后可能多出或少掉条目
+            Plugins.rev
+            labsCount()?.let { (on, all) -> NavRow("尝鲜功能", null, "$on/$all", icon = NIcons.flask) { nav.push(Page.SetSub("labs")) } }
+        }
         item { Group("SYSTEM") }
         if (Plat.isDesktop) item { SecRow("桌面", NIcons.monitor) { nav.push(Page.SetSub("desktop")) } }
         item { SecRow("数据与同步", NIcons.database) { nav.push(Page.SetSub("data")) } }
@@ -216,6 +221,7 @@ import kotlinx.coroutines.withContext
         item { NavRow("跨端续播", "在不同设备间同步播放进度并一键续播", if (CrossResume.configured) "已配置" else null) { nav.push(Page.CrossResume) } }
         if (Features.on("stats")) item { NavRow("听歌统计", "本机的播放次数和时长", null) { nav.push(Page.Stats) } }
        }
+       "labs" -> settingsLabsSection(nav)
        "adv" -> settingsAdvSection(nav, p, prefs, scope, mem, analysis) { analysis = it }
        "about" -> settingsAboutSection(nav, p)
        "update" -> settingsUpdateSection(nav, scope)

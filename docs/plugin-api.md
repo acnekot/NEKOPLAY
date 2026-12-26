@@ -183,6 +183,7 @@ nk.registerFeature({
 | `actions[].after` / `before` | 插到某个内置项后面 / 前面（id 见下表）；锚点不存在（被隐藏了、这首歌没有这一项）或不写时放到菜单最后。多个插件动作挂同一个锚点时按声明顺序排 |
 | `actions[].sources` | 只对这些来源的歌显示：音源插件 id（如 `netease`），本地 / WebDAV 的歌是 `local`；不写都显示 |
 | `actions[].danger` | `true` 时红字显示（删除类操作） |
+| `entries[].visibleWhen` / `actions[].visibleWhen` | 条件成立才显示，写法和设置项的一样，比如 `'$store.together'`：插件自己的开关打开时才露出入口（宿主有 `entries.when`；旧本体忽略这一项，一直显示） |
 | `menu.hide` | 要隐藏的内置项 id 列表；插件详情页会列出来，关掉插件就恢复 |
 
 音源插件和功能插件都可以声明 `actions` / `menu`，点了都调插件自己的 `onAction(id, { track })`。
