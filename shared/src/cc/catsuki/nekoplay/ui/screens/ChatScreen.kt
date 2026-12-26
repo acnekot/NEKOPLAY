@@ -146,18 +146,20 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
 /** 一条消息：自己的靠右、主色底，对方的靠左、浅底。长按（电脑右键）复制 */
 @Composable private fun Bubble(m: DmMsg) {
     val p = c
+    // 和按钮、输入框同一层浅底，深浅色都和页面分得开
+    val soft = p.k.copy(alpha = .07f)
     val copy = rememberCopy()
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(.82f), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
             // 邀请这类卡片的文字里是一长串链接，画成卡片就不再重复一遍
             if (m.text.isNotBlank() && m.card !is DmCard.Open) Box(
-                Modifier.press(onLong = { copy(m.text, "消息") }, hover = Hov.OFF) {}.background(if (m.mine) p.p else p.l1).padding(horizontal = 12.dp, vertical = 9.dp),
+                Modifier.press(onLong = { copy(m.text, "消息") }, hover = Hov.OFF) {}.background(if (m.mine) p.p else soft).padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
                 T(m.text, 15, if (m.mine) p.onP else p.k, lines = 60, lh = 1.5f)
             }
             m.card?.let { card ->
                 if (m.text.isNotBlank() && card !is DmCard.Open) Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth().background(p.l1)) { CardBody(card, m) }
+                Box(Modifier.fillMaxWidth().background(soft)) { CardBody(card, m) }
             }
         }
     }
