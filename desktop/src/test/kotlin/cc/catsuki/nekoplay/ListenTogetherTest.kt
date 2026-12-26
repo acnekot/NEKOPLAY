@@ -104,7 +104,7 @@ class ListenTogetherTest {
     @Test fun hostAndJoinInRealRuntime() = runBlocking<Unit> {
         val dir = pluginDir()?.takeIf { File(it, "listen_together.js").isFile } ?: run { println("ListenTogetherTest：插件目录里没有 listen_together.js，跳过"); return@runBlocking }
         val base = "http://127.0.0.1:${serve()}"
-        val ncm = File(dir, "netease.js").readText().replace("https://interfacepc.music.163.com", base).replace("`https://music.163.com", "`$base").replace("@permissions network, storage", "@permissions network, storage, lan")
+        val ncm = File(dir, "netease.js").readText().replace("https://interface.music.163.com", base).replace("`https://music.163.com", "`$base").replace("@permissions network, storage", "@permissions network, storage, lan")
         // 还没装：尝鲜功能那一页列着，点了去安装；装上以后换成开关
         PluginSubs.load(); PluginSubs.add("$base/index.json"); PluginSubs.refresh()
         assertEquals(0 to 1, labsCount())
