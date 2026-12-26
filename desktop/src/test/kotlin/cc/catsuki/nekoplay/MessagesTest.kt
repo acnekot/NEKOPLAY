@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertCountIs
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
@@ -244,7 +244,7 @@ class MessagesTest {
         sees("第二页的人"); shot("dm-inbox")
         onNodeWithText("小林").performClick()
         sees("最早的一条"); sees("进房"); shot("dm-chat")
-        onAllNodesWithText("来和我一起听歌", true).assertCountIs(0)
+        onAllNodesWithText("来和我一起听歌", true).assertCountEquals(0)
         onNodeWithText("进房").performClick()
         waitUntil(timeoutMillis = 5_000) { "room=R1" in feat.storeRaw("joined").orEmpty() }
         waitUntil(timeoutMillis = 5_000) { nav.toast == "已经进房" }
@@ -254,7 +254,7 @@ class MessagesTest {
         onNodeWithContentDescription("发送").performClick()
         waitUntil(timeoutMillis = 5_000) { sentTo() == listOf("2" to "我来啦") }
         sees("我来啦"); waitForIdle()
-        onAllNodesWithText("我来啦").assertCountIs(1)
+        onAllNodesWithText("我来啦").assertCountEquals(1)
         nav.pop(); waitForIdle(); sees("南岸")
         assertEquals(1, Messages.unread[src.id])
     }
@@ -280,11 +280,11 @@ class MessagesTest {
         val nav = Nav()
         show(nav, dark = true) { HostAskDialog() }
         val out = feat.act("invite")
-        sees("山茶"); onAllNodesWithText("我").assertCountIs(0)
-        onAllNodesWithText("小林").assertCountIs(1)
+        sees("山茶"); onAllNodesWithText("我").assertCountEquals(0)
+        onAllNodesWithText("小林").assertCountEquals(1)
         shot("dm-invite-pick")
         onNode(hasSetTextAction()).performTextInput("白"); waitForIdle()
-        onAllNodesWithText("小林").assertCountIs(0)
+        onAllNodesWithText("小林").assertCountEquals(0)
         onNodeWithText("白鹭现场").performClick(); waitForIdle(); shot("dm-invite-picked")
         assertEquals(0, tries(), "选了人还没发")
         onNodeWithText("发送").performClick()
