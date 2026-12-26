@@ -171,7 +171,7 @@ private fun go(nav: Nav, page: Page) { Onboard.away(nav.stack.size + 1, page); n
     val accounts by PluginStore.accounts.collectAsState()
     var busy by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { if (PluginSubs.subs.isEmpty() && !PluginSubs.loading) runCatching { PluginSubs.refresh() } }
-    val items = PluginSubs.subs.values.flatMap { it.items }.filter { !it.isFeature }.distinctBy { it.id }
+    val items = PluginSubs.offered.filter { !it.isFeature }
     val picker = Plat.impl.filePicker { bytes -> importScript(nav, bytes.decodeToString(), "file") { b -> busy = if (b) "file" else null } }
     val sub = if (Edition.store) "商店版不带插件订阅：有订阅地址可以在这里添加，也能导入插件脚本文件"
     else "在线的歌靠音源插件提供，装好后在首页切换来源"

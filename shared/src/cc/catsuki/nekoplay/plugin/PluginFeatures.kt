@@ -47,6 +47,8 @@ object PluginFeatures {
         "account.messages",
         // nk.messages.compose：本体弹窗让用户挑一个人、点发送才发；注册对象的 opens：私信里的卡片交给插件打开
         "messages.compose", "opens",
+        // 头注释 @replaces：旧插件停用或删掉后，用它存过的曲目改由新插件接手
+        "plugins.replaces",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

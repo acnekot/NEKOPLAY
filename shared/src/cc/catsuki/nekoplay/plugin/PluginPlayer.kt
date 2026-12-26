@@ -144,7 +144,7 @@ object TrackRefs {
     }
 
     private suspend fun resolvePlugin(ref: JSONObject): JSONObject {
-        val pid = ref.optString("plugin"); val raw = ref.optString("id")
+        val pid = Plugins.heirOf(ref.optString("plugin")); val raw = ref.optString("id")
         if (pid.isEmpty() || raw.isEmpty()) return fail("invalid_ref", "引用缺少 plugin 或 id")
         val s = Plugins.get(pid) ?: return fail("plugin_missing", "没有安装「${Plugins.nameOf(pid)}」插件")
         if (!Plugins.on(pid)) return fail("plugin_off", "「${s.name}」插件关着")
