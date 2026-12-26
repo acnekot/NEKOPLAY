@@ -42,6 +42,9 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     var tries by remember(uid) { mutableIntStateOf(0) }
     var text by remember(uid) { mutableStateOf(drafts[uid].orEmpty()) }
     var sending by remember(uid) { mutableStateOf(false) }
+    /** 这次打开以后问过一次了 */
+    var asked by remember(uid) { mutableStateOf(false) }
+    var had by remember(uid) { mutableIntStateOf(pg.had) }
     val scope = rememberCoroutineScope()
     val fr = remember { FocusRequester() }
     val front by AppLife.foreground.collectAsState()
@@ -52,12 +55,16 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
         sent.removeAll { s -> msgs.any { it.mine && it.id !in s.known && it.text == s.msg.text } }
     }
     suspend fun pull() {
-        val first = !ready
         val r = Messages.history(uid)
+        // 和手上的接不上（隔了太久，中间缺一段）：从这一页重新开始
+        val gap = r.more && r.items.none { x -> msgs.any { it.id == x.id } }
+        if (gap) msgs = emptyList()
         take(r.items)
-        if (first || msgs.size <= r.items.size) more = r.more
-        ready = true; err = null
-        Messages.markSeen(uid, maxOf(pg.at, msgs.firstOrNull()?.time ?: 0L), pg.had)
+        if (!asked || gap) more = r.more
+        asked = true; ready = true; err = null
+        // 进来前标着的条数只减一次
+        Messages.markSeen(uid, maxOf(pg.at, msgs.firstOrNull()?.time ?: 0L), had)
+        had = 0
     }
     fun older() {
         val last = msgs.lastOrNull() ?: return
@@ -65,10 +72,10 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
         busy = true
         scope.launch {
             try {
-                val had = msgs.size
+                val before = msgs.size
                 val r = Messages.history(uid, last.time)
                 take(r.items)
-                more = r.more && msgs.size > had
+                more = r.more && msgs.size > before
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { more = false; nav.toast = tr("更早的没读到：") + e.message }
             busy = false
