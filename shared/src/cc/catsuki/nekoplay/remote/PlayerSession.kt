@@ -84,24 +84,37 @@ object PlayerCommands {
 
     suspend fun execute(s: JsSource, c: JSONObject): JSONObject {
         val op = c.optString("op")
-        val r = withContext(Dispatchers.Main) { apply(s, op, c) }
-        if (!r.optBoolean("ok")) return r.put("snapshot", PlayerSnapshot.json(queue = false))
-        val loads = op in setOf("next", "prev", "playItem", "replace") && Engine.state.value.let { it.loading || it.want }
+        // slot：只对插件自己开的那份队列（PluginQueues）；正用着就照常执行，停着只改停着的数据
+        val slot = c.optString("slot").let { if (it.isEmpty()) null else QueueSlots.keyOf(s.id, it) }
+        fun snapshot() = if (slot == null) PlayerSnapshot.json(queue = false) else PluginQueues.snapshot(slot, queue = false)
+        var live = true
+        // 看用没用着和执行在主线程上一气做完，中间插不进用户的切换
+        val r = withContext(Dispatchers.Main) {
+            if (slot == null) return@withContext apply(s, op, c)
+            if (PluginQueues.of(s).none { it.key == slot }) return@withContext fail("invalid", "注册对象的 queues 里没有这份队列")
+            live = false
+            PluginQueues.manage(slot, op, c)?.let { return@withContext it }
+            if (QueueSlots.active != slot) return@withContext PluginQueues.command(slot, op, c, tracks(s, c.optJSONArray("tracks")))
+            live = true
+            QueueSlots.inside { apply(s, op, c) }
+        }
+        if (!r.optBoolean("ok")) return r.put("snapshot", snapshot())
+        val loads = live && op in setOf("next", "prev", "playItem", "replace") && Engine.state.value.let { it.loading || it.want }
         if (loads && c.optBoolean("wait")) {
             val t0 = System.currentTimeMillis(); val target = Engine.state.value.current?.id
             while (System.currentTimeMillis() - t0 < Handoff.READY_TIMEOUT_MS) {
                 delay(100)
                 val st = Engine.state.value
-                if (st.current?.id != target) return fail("superseded", "执行期间又换了歌").put("snapshot", PlayerSnapshot.json(queue = false))
+                if (st.current?.id != target || (slot != null && QueueSlots.active != slot)) return fail("superseded", "执行期间又换了歌").put("snapshot", snapshot())
                 if (!st.loading) {
-                    if (Engine.error.value != null && !Engine.ready) return fail("load_failed", Engine.error.value ?: "打不开这首歌").put("snapshot", PlayerSnapshot.json(queue = false))
+                    if (Engine.error.value != null && !Engine.ready) return fail("load_failed", Engine.error.value ?: "打不开这首歌").put("snapshot", snapshot())
                     break
                 }
             }
         }
-        val snap = PlayerSnapshot.json(queue = false)
-        return JSONObject().put("ok", true).put("settled", !loads || c.optBoolean("wait")).put("rev", snap.getLong("rev"))
-            .put("queueRev", snap.getLong("queueRev")).put("snapshot", snap)
+        val snap = snapshot()
+        return JSONObject().put("ok", true).put("settled", !loads || c.optBoolean("wait")).put("rev", snap.optLong("rev"))
+            .put("queueRev", snap.optLong("queueRev")).put("snapshot", snap)
     }
 
     /** 在主线程里：先核对期望（队列修订号、当前项），再执行 */

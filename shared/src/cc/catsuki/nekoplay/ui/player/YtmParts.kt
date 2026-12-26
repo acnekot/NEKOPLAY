@@ -182,13 +182,17 @@ internal val CHIP_GAP = 8.dp
     val ls = rememberLazyListState((st.index - 1).coerceAtLeast(0))
     val kit = rememberQueueKit(st, ls)
     val named = !Screen.wide || playerSource(st) != null // 宽屏的标签上已经写着「接下来播放」，没有来源名时不再写一遍
+    val tabs = rememberQueueTabs()
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 宽屏看插件的队列时这一行没有东西可放
+        if (tabs.plain || onClose != null) Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             T(if (named) name else "", 20, p.k, 800, modifier = Modifier.weight(1f))
-            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.padding(end = 4.dp))
+            if (tabs.plain) T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.padding(end = 4.dp))
             QueueHeadTools(kit, st, name, 22.dp)
             if (onClose != null) CloseBtn(onClick = onClose)
         }
+        QueueSwitch(tabs, st, 20.dp)
+        if (!tabs.plain) { QueueSlotView(tabs, st, p.page, Modifier.weight(1f).navigationBarsPadding(), 20.dp, round = true); return@Column }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(bottom = LOCATE_CLEARANCE)) {
                 sortItems(kit.sort, kit.keys, contentType = "ytmq", bg = p.page) { _, i ->

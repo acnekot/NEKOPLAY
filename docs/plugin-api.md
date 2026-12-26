@@ -121,7 +121,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | 界面 | `ui.toast`、`ui.open`、`ui.openUrl`、`ui.refresh`、`page.route` |
 | 挂载点 | `entries.nav`、`entries.home`、`actions.track`、`menu.track`（菜单项定位 / 按来源显示 / 隐藏内置项） |
 | 局域网 | `lan.serve`、`lan.discover`（只有桌面端有，见「局域网投放」） |
-| 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`、`player.remote`、`player.cast`、`accounts.migrate`、`storage.secure`（有系统密钥库时），见 [插件底座接口](plugin-api-base.md) |
+| 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.queues`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`、`player.remote`、`player.cast`、`accounts.migrate`、`storage.secure`（有系统密钥库时），见 [插件底座接口](plugin-api-base.md) |
 | 事件 | `events.track`、`events.play`、`events.like` |
 | 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks` |
 | 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query` |
@@ -510,4 +510,4 @@ try {
 }
 ```
 
-`requires` 可选，抄头注释的 `@requires`，本体在详情页提前判断能不能装。`i18n` 可选，键是语言（同上），值里可以有 `name`、`desc`、`details`；没写的字段用外面的原文。官方仓库的 `gen-index.py` 会按脚本头注释里的 `@name:语言` 等自动生成。
+`requires` 可选，抄头注释的 `@requires`，本体在详情页提前判断能不能装。`labs: true` 可选，抄头注释的 `@labs true`：开关写在 `labs` 分区的插件用，没装时 设置 → 尝鲜功能 里也会列出来，点了进详情页安装。`i18n` 可选，键是语言（同上），值里可以有 `name`、`desc`、`details`；没写的字段用外面的原文。官方仓库的 `gen-index.py` 会按脚本头注释里的 `@name:语言` 等自动生成。

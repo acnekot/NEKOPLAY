@@ -41,6 +41,8 @@ object PluginFeatures {
         "cloud.upload", "net.bodyFile",
         // 尝鲜功能：副歌标记（宿主会调 songChorus）、动态封面（宿主会调 dynamicCover）
         "song.chorus", "song.dynamicCover",
+        // 插件自己的播放队列：注册对象的 queues，execute / snapshot 的 slot
+        "player.queues",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

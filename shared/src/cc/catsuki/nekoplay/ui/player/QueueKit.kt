@@ -28,13 +28,13 @@ internal class QueueKit(
     fun locate(i: Int) = if (sort.dragging) -1 else i
 }
 
-/** [from]：从第几首开始列出来（Spotify 只列后面的歌），前面的不能拖过去 */
-@Composable internal fun rememberQueueKit(st: PlayState, ls: LazyListState, from: Int = 0): QueueKit {
+/** [from]：从第几首开始列出来（Spotify 只列后面的歌），前面的不能拖过去。[edit] 为 false 时只能看（停着的、插件锁住的队列） */
+@Composable internal fun rememberQueueKit(st: PlayState, ls: LazyListState, from: Int = 0, edit: Boolean = true): QueueKit {
     val remote by Remote.active.collectAsState()
     val q = st.queue
     val items = remote?.items
     val keys = remember(q, items) { queueKeys(q, items) }
-    fun can(op: String) = remote?.let { op in it.ops } ?: true
+    fun can(op: String) = edit && remote?.let { op in it.ops } ?: true
     val sort = rememberDragSort(ls, keys, if (can("move")) from..q.lastIndex else IntRange.EMPTY) { a, b -> Ctl.moveAt(q, a, b) }
     return QueueKit(keys, sort, can("remove"), can("clearUpcoming") && q.size > 1)
 }
@@ -80,6 +80,7 @@ internal fun queueTrackMenu(nav: Nav, i: Int, t: Track, current: Boolean, k: Que
 /** 标题行上的两个图标：存为歌单、清空待播 */
 @Composable internal fun QueueHeadTools(k: QueueKit, st: PlayState, name: String, size: Dp = 20.dp, color: Color = c.k) {
     val nav = LocalNav.current
+    if (!rememberQueueTabs().plain) return
     if (st.queue.isNotEmpty()) IconHit(NIcons.plus, size, color) { saveAsPlaylist(nav, st.queue, name) }
     if (k.canClear) IconHit(NIcons.queueClear, size, color) { clearUpcoming(nav) }
 }

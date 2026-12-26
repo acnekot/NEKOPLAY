@@ -77,7 +77,7 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
                     else nav.input = InputSpec(inp.optString("title", "输入"), inp.optString("hint")) { v -> dispatch(a, withValue(payload, v)) }
                 }
             }.then(if (primary) Modifier.background(p.p) else Modifier.nbf(1.dp, p.k)).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                T(node.optString("text", "按钮"), 12, if (primary) Color.White else p.k, 700, lines = 2, lh = 1.3f)
+                T(node.optString("text", "按钮"), 12, if (primary) p.onP else p.k, 700, lines = 2, lh = 1.3f)
             }
         }
         "cover" -> {
