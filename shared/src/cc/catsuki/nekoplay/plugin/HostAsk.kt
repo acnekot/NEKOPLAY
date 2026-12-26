@@ -103,8 +103,8 @@ object HostAsk {
         if (src.id !in PluginStore.accounts.value) return fail("login_required", "先登录「${src.name}」")
         var sending = false
         val card = o.optJSONObject("card")?.takeIf { src.has("sendCard") && it.toString().length <= MAX_CARD }
-        val how = if (card == null) emptyList() else listOf(Field("as", "choice", value = "card", options = listOf(
-            "card" to "${tr("发卡片")}：${o.optString("cardText").take(MAX_TITLE)}", "text" to "${tr("发文字")}：$text")))
+        val ways = listOf("card" to "${tr("发卡片")}：${o.optString("cardText").take(MAX_TITLE)}", "text" to "${tr("发文字")}：$text")
+        val how = if (card == null) emptyList() else listOf(Field("as", "choice", value = "card", options = ways))
         val r = ask(pid, o.optString("title").ifEmpty { tr("发私信") }, if (card == null) text else "", how + Field("to", "people", hint = src.id), ok = "发送") { v ->
             val to = v.optString("to")
             if (to.isEmpty()) return@ask tr("先选一个人")

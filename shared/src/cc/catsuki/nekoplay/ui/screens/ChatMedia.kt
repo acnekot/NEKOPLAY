@@ -51,10 +51,11 @@ internal fun chatTime(ms: Long, now: Long = System.currentTimeMillis()): String 
     val t = Calendar.getInstance().apply { timeInMillis = ms }
     fun sameDay(c: Calendar) = c.get(Calendar.YEAR) == t.get(Calendar.YEAR) && c.get(Calendar.DAY_OF_YEAR) == t.get(Calendar.DAY_OF_YEAR)
     val today = Calendar.getInstance().apply { timeInMillis = now }
+    val yesterday = Calendar.getInstance().apply { timeInMillis = now; add(Calendar.DAY_OF_YEAR, -1) }
     val sameYear = today.get(Calendar.YEAR) == t.get(Calendar.YEAR)
     fun at(f: String) = SimpleDateFormat(f, Locale.CHINA).format(Date(ms))
     return if (sameDay(today)) "${tr("今天")} ${at("HH:mm")}"
-    else if (sameDay((today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) })) "${tr("昨天")} ${at("HH:mm")}"
+    else if (sameDay(yesterday)) "${tr("昨天")} ${at("HH:mm")}"
     else at(if (sameYear) "MM-dd HH:mm" else "yyyy-MM-dd HH:mm")
 }
 
