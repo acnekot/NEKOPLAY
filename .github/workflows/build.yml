@@ -243,7 +243,8 @@ jobs:
       - name: 更新 Canary 的清单和说明
         run: gh workflow run canary-check.yml -R "$GITHUB_REPOSITORY" --ref main || python3 .github/scripts/canary.py sync
 
-  # Apple 芯片 Mac 的机器常排不到，排到了再补进同一版；没排到这一版就没有
+  # Apple 芯片 Mac 的机器常排不到（等约 15 分钟就结束，结果不是 failure），排到了再补进同一版。
+  # 没排上就再排，一共 3 次，和 mac-arm.yml 一样；还是没有，这一版就没有
   canary-mac:
     needs: [plan, canary]
     if: ${{ !cancelled() && needs.canary.result == 'success' && needs.plan.outputs.mac_late == 'true' }}
@@ -251,9 +252,23 @@ jobs:
     with:
       os: macos-latest
 
+  canary-mac-2:
+    needs: canary-mac
+    if: ${{ !cancelled() && !contains(fromJSON('["success", "failure", "skipped"]'), needs.canary-mac.result) }}
+    uses: ./.github/workflows/desktop.yml
+    with:
+      os: macos-latest
+
+  canary-mac-3:
+    needs: canary-mac-2
+    if: ${{ !cancelled() && !contains(fromJSON('["success", "failure", "skipped"]'), needs.canary-mac-2.result) }}
+    uses: ./.github/workflows/desktop.yml
+    with:
+      os: macos-latest
+
   canary-mac-add:
-    needs: [canary, canary-mac]
-    if: ${{ !cancelled() && needs.canary-mac.result == 'success' }}
+    needs: [canary, canary-mac, canary-mac-2, canary-mac-3]
+    if: ${{ !cancelled() && (needs.canary-mac.result == 'success' || needs.canary-mac-2.result == 'success' || needs.canary-mac-3.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
