@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -65,11 +66,11 @@ internal val Pal.onP: Color get() = if (p.luminance() > .7f) Color.Black else Co
         .padding(horizontal = sz.pad), contentAlignment = Alignment.Center) { T(trKnown(label), sz.font, if (danger) Color.White else sb.fg, 700) }
 }
 
-/** 弹窗底部「取消 / 确认」一行：两个 M 档按钮各占一半 */
-@Composable fun DialogBtns(cancel: String, ok: String, danger: Boolean = false, onCancel: () -> Unit, onOk: () -> Unit) =
+/** 弹窗底部「取消 / 确认」一行：两个 M 档按钮各占一半。[ready] 为 false 时确认变淡、点不了 */
+@Composable fun DialogBtns(cancel: String, ok: String, danger: Boolean = false, ready: Boolean = true, onCancel: () -> Unit, onOk: () -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Sz.GAP)) {
         if (cancel.isNotEmpty()) OutlineBtn(cancel, Btn.M, modifier = Modifier.weight(1f), onClick = onCancel)
-        FillBtn(ok, Modifier.weight(1f), danger = danger, onClick = onOk)
+        Box(Modifier.weight(1f).alpha(if (ready) 1f else .35f)) { FillBtn(ok, Modifier.fillMaxWidth(), danger = danger) { if (ready) onOk() } }
     }
 
 /**

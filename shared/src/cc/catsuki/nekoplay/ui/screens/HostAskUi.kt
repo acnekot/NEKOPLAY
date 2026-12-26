@@ -60,7 +60,8 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                     r.error?.let { T(it, 12, p.bad, lines = 3, modifier = Modifier.padding(top = 10.dp)) }
                 }
                 Spacer(Modifier.height(16.dp))
-                DialogBtns(r.cancel, if (r.busy) "…" else r.ok, danger = r.danger, onCancel = { HostAsk.cancel(r) }) { submit() }
+                val picked = r.fields.none { it.kind == "people" && texts[it.key].isNullOrEmpty() }
+                DialogBtns(r.cancel, if (r.busy) "…" else r.ok, danger = r.danger, ready = picked, onCancel = { HostAsk.cancel(r) }) { submit() }
             }
         }
     }

@@ -283,6 +283,8 @@ class MessagesTest {
         sees("山茶"); onAllNodesWithText("我").assertCountEquals(0)
         onAllNodesWithText("小林").assertCountEquals(1)
         shot("dm-invite-pick")
+        onNodeWithText("发送").performClick(); waitForIdle()
+        assertEquals(null, HostAsk.queue.single().error); assertEquals(0, tries(), "没选人时发送点不了")
         onNode(hasSetTextAction()).performTextInput("白"); waitForIdle()
         onAllNodesWithText("小林").assertCountEquals(0)
         onNodeWithText("白鹭现场").performClick(); waitForIdle(); shot("dm-invite-picked")
