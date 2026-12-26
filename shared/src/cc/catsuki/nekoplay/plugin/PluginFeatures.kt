@@ -43,6 +43,10 @@ object PluginFeatures {
         "song.chorus", "song.dynamicCover",
         // 插件自己的播放队列：注册对象的 queues，execute / snapshot 的 slot
         "player.queues",
+        // 尝鲜功能：私信（宿主会调 messageThreads / messages / sendMessage / messageContacts）
+        "account.messages",
+        // nk.messages.compose：本体弹窗让用户挑一个人、点发送才发；注册对象的 opens：私信里的卡片交给插件打开
+        "messages.compose", "opens",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

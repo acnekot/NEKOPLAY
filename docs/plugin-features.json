@@ -91,7 +91,10 @@
     "net.bodyFile",
     "song.chorus",
     "song.dynamicCover",
-    "player.queues"
+    "player.queues",
+    "account.messages",
+    "messages.compose",
+    "opens"
   ],
   "conditional": [
     {"name": "storage.secure", "platforms": ["desktop","android","ios"], "note": "有系统密钥库（Linux 要装 secret-tool）"},

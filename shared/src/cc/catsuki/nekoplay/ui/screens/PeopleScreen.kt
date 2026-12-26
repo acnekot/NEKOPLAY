@@ -264,6 +264,7 @@ import kotlinx.coroutines.launch
                 Column(Modifier.offset(y = (-32).dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         T(u?.name ?: pg.name, Fs.HERO, w = 800, lh = 1.2f, modifier = Modifier.weight(1f))
+                        if (!isMe) WriteBtn(pg.uid, u?.name ?: pg.name, u?.avatar)
                         if (SourceApi.loggedIn && u != null && !isMe && canFollow) FollowBtn(u!!.followed, "关注", "已关注") { on -> SourceApi.followUser(pg.uid, on) }
                         if (canEditMe) ProfileEditBtn { editing = true }
                     }

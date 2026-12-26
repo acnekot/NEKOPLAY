@@ -1,0 +1,221 @@
+package cc.catsuki.nekoplay
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** 对话开着时多久看一次有没有新消息；切到后台、出过错就停 */
+private const val CHAT_POLL_MS = 15_000L
+/** 两条隔了这么久，中间写一行时间 */
+private const val CHAT_GAP_MS = 5 * 60_000L
+
+/** 没发出去的草稿，按人存在内存里 */
+private val drafts = HashMap<String, String>()
+
+/** 已经点了发送、平台列表里还没出现的一条；[known] 是当时已有的消息，用来认出哪条是它 */
+private class Sent(val msg: DmMsg, val known: Set<String>)
+
+/** 新的在前，同一条只留一份 */
+internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add + old).distinctBy { it.id }.sortedByDescending { it.time }
+
+/** 和一个人的对话。只有点了发送按钮才发；内容不落盘 */
+@Composable fun ChatPage(pg: Page.Chat) {
+    val nav = LocalNav.current
+    val uid = pg.peer.uid
+    val key = "chat:$uid"
+    var msgs by remember(uid) { mutableStateOf(PageMemo.peek<List<DmMsg>>(key) ?: emptyList()) }
+    val sent = remember(uid) { mutableStateListOf<Sent>() }
+    var more by remember(uid) { mutableStateOf(false) }
+    var busy by remember(uid) { mutableStateOf(false) }
+    var ready by remember(uid) { mutableStateOf(msgs.isNotEmpty()) }
+    var err by remember(uid) { mutableStateOf<String?>(null) }
+    var tries by remember(uid) { mutableIntStateOf(0) }
+    var text by remember(uid) { mutableStateOf(drafts[uid].orEmpty()) }
+    var sending by remember(uid) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val fr = remember { FocusRequester() }
+    val front by AppLife.foreground.collectAsState()
+
+    fun take(l: List<DmMsg>) {
+        msgs = mergeChat(msgs, l)
+        PageMemo.put(key, msgs.take(60))
+        sent.removeAll { s -> msgs.any { it.mine && it.id !in s.known && it.text == s.msg.text } }
+    }
+    suspend fun pull() {
+        val first = !ready
+        val r = Messages.history(uid)
+        take(r.items)
+        if (first || msgs.size <= r.items.size) more = r.more
+        ready = true; err = null
+        Messages.markSeen(uid, maxOf(pg.at, msgs.firstOrNull()?.time ?: 0L), pg.had)
+    }
+    fun older() {
+        val last = msgs.lastOrNull() ?: return
+        if (busy || !more) return
+        busy = true
+        scope.launch {
+            try {
+                val had = msgs.size
+                val r = Messages.history(uid, last.time)
+                take(r.items)
+                more = r.more && msgs.size > had
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { more = false; nav.toast = tr("更早的没读到：") + e.message }
+            busy = false
+        }
+    }
+    LaunchedEffect(uid, front, tries) {
+        while (front) {
+            try { pull() } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.message ?: ""; break }
+            delay(CHAT_POLL_MS)
+        }
+    }
+    fun send() {
+        val v = text.trim()
+        if (v.isEmpty() || sending) return
+        sending = true
+        scope.launch {
+            try {
+                val known = msgs.mapTo(HashSet()) { it.id }
+                Messages.send(uid, v)
+                sent.add(0, Sent(DmMsg("sent:${System.nanoTime()}", true, v, System.currentTimeMillis()), known))
+                if (text.trim() == v) { text = ""; drafts.remove(uid) }
+                sending = false
+                runCatching { pull() }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { nav.toast = tr("发送失败") + "：${e.message}" }
+            sending = false
+        }
+    }
+
+    val all = sent.map { it.msg } + msgs
+    val ls = rememberLazyListState()
+    LaunchedEffect(all.firstOrNull()?.id) { if (all.isNotEmpty() && ls.firstVisibleItemIndex <= 2) ls.scrollToItem(0) }
+    val end = ls.nearEnd()
+    LaunchedEffect(end, msgs.size) { if (end && msgs.isNotEmpty()) older() }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = room.page).height(60.dp).press { nav.push(Page.User(uid, pg.peer.name)) }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+            Cover(pg.peer.avatar, 36.dp, pg.peer.name)
+            Spacer(Modifier.width(12.dp))
+            T(pg.peer.name, 18, w = 800, modifier = Modifier.weight(1f))
+            NIcon(NIcons.chevronRight, 16.dp, c.s)
+        }
+        // 倒着排：最新的贴着输入框，往上翻是更早的
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), ls, reverseLayout = true, contentPadding = PaddingValues(horizontal = room.page, vertical = 12.dp)) {
+            itemsIndexed(all, key = { _, m -> m.id }) { i, m ->
+                Column(Modifier.fillMaxWidth()) {
+                    val prev = all.getOrNull(i + 1)
+                    if (m.time > 0 && (prev == null || m.time - prev.time > CHAT_GAP_MS)) Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
+                        T(trKnown(timeAgo(m.time)), 11, c.s, mono = true)
+                    }
+                    Bubble(m)
+                }
+            }
+            item {
+                if (err != null) LoadFail(err, Modifier.padding(vertical = 12.dp)) { err = null; tries++ }
+                else if (!ready || busy) StatusText("LOADING", Modifier.padding(vertical = 12.dp))
+                else if (all.isEmpty()) StatusText("NO MESSAGES", Modifier.padding(vertical = 12.dp))
+            }
+        }
+        Box(Modifier.padding(horizontal = (room.page - 10.dp).coerceAtLeast(0.dp))) {
+            CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false) { send() }
+        }
+    }
+}
+
+/** 一条消息：自己的靠右、主色底，对方的靠左、浅底。长按（电脑右键）复制 */
+@Composable private fun Bubble(m: DmMsg) {
+    val p = c
+    val copy = rememberCopy()
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
+        Column(Modifier.fillMaxWidth(.82f), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
+            // 邀请这类卡片的文字里是一长串链接，画成卡片就不再重复一遍
+            if (m.text.isNotBlank() && m.card !is DmCard.Open) Box(
+                Modifier.press(onLong = { copy(m.text, "消息") }, hover = Hov.OFF) {}.background(if (m.mine) p.p else p.sheet).padding(horizontal = 12.dp, vertical = 9.dp),
+            ) {
+                T(m.text, 15, if (m.mine) p.onP else p.k, lines = 60, lh = 1.5f)
+            }
+            m.card?.let { card ->
+                if (m.text.isNotBlank() && card !is DmCard.Open) Spacer(Modifier.height(4.dp))
+                Box(Modifier.fillMaxWidth().background(p.sheet)) { CardBody(card, m) }
+            }
+        }
+    }
+}
+
+@Composable private fun CardBody(card: DmCard, m: DmMsg) {
+    val nav = LocalNav.current
+    when (card) {
+        is DmCard.Song -> {
+            val t = card.track
+            MediaCard(t.cover, t.title, t.artist, NIcons.play, onLong = { trackActions(nav, t) }) { Ctl.tapList(listOf(t), 0) }
+        }
+        is DmCard.Pl -> card.pl.let { MediaCard(it.cover, it.name, tr("歌单"), NIcons.chevronRight) { nav.push(Page.Detail("pl", it.id, it.name, it.cover)) } }
+        is DmCard.Al -> card.album.let { MediaCard(it.pic, it.name, it.artist.ifEmpty { tr("专辑") }, NIcons.chevronRight) { nav.push(Page.Album(it.id, it.name, it.pic)) } }
+        is DmCard.Open -> OpenCard(card, m)
+    }
+}
+
+@Composable private fun MediaCard(cover: String?, title: String, sub: String, icon: String, onLong: (() -> Unit)? = null, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().press(onLong = onLong, hover = Hov.FILL, onClick = onClick).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(cover, 48.dp, title)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) { T(title, 15, w = 700, lh = 1.35f); T(sub, 12, c.s) }
+        NIcon(icon, 18.dp)
+        Spacer(Modifier.width(6.dp))
+    }
+
+/** 要交给别的插件打开的卡片：能打开就给按钮，差一步时说清楚差哪步、带用户过去 */
+@Composable private fun OpenCard(card: DmCard.Open, m: DmMsg) {
+    val nav = LocalNav.current
+    val copy = rememberCopy()
+    val scope = rememberCoroutineScope()
+    var busy by remember(m.id) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().press(onLong = { copy(m.text, "消息") }, hover = Hov.OFF) {}.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        val state = PluginOpens.state(card)
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            T(trKnown(card.title), 15, w = 700, lh = 1.35f)
+            if (!m.mine) when (state) {
+                PluginOpens.State.READY -> Unit
+                PluginOpens.State.MISSING -> T(tr("要先安装插件") + "：${card.name}", 12, c.s, lines = 2)
+                PluginOpens.State.OFF -> T(tr("插件关着，或者要更新") + "：${card.name}", 12, c.s, lines = 2)
+                PluginOpens.State.SWITCH -> T(tr("要先在设置里打开") + "：${card.name}", 12, c.s, lines = 2)
+            }
+        }
+        // 自己发出去的不用再打开
+        if (m.mine) return@Row
+        Spacer(Modifier.width(8.dp))
+        when (state) {
+            PluginOpens.State.READY -> FillBtn(if (busy) "…" else card.button) {
+                if (busy) return@FillBtn
+                busy = true
+                scope.launch {
+                    try { applyPluginResult(nav, PluginOpens.run(card), card.plugin); Plugins.bump() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { nav.toast = e.message }
+                    busy = false
+                }
+            }
+            PluginOpens.State.SWITCH -> OutlineBtn("去打开", Btn.M) { nav.push(PluginOpens.switchSection(card)?.let { Page.SetSub(it) } ?: Page.PluginDetail(card.plugin)) }
+            PluginOpens.State.OFF -> OutlineBtn("去看看", Btn.M) { nav.push(Page.PluginDetail(card.plugin)) }
+            PluginOpens.State.MISSING -> OutlineBtn("去安装", Btn.M) {
+                scope.launch {
+                    // 没进过插件中心时订阅还没读，详情页会是空的
+                    if (PluginSubs.subs.isEmpty()) runCatching { PluginSubs.refresh() }
+                    nav.push(if (PluginSubs.subs.values.any { s -> s.items.any { it.id == card.plugin } }) Page.PluginDetail(card.plugin) else Page.PluginMgr)
+                }
+            }
+        }
+    }
+}

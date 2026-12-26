@@ -109,6 +109,10 @@ sealed interface Page {
     data object SkinStudio : Page
     data class PluginPage(val id: String, val route: String = "") : Page
     data class PluginDetail(val id: String) : Page
+    /** 音源账号的私信：[pid] 是音源插件 id */
+    data class Inbox(val pid: String) : Page
+    /** 和一个人的对话；从会话列表进来时 [at] 是最后一条的时间、[had] 是标着几条没看 */
+    data class Chat(val peer: DmPeer, val at: Long = 0, val had: Int = 0) : Page
 }
 
 /** 全局界面状态 */

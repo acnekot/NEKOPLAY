@@ -43,6 +43,7 @@ internal object PluginOps {
         "choose" to op { s, o -> HostAsk.choose(s.id, o)?.let { if (it is String) quote(it) else it.toString() } ?: "null" },
         "qrShow" to op { s, o -> HostAsk.qrShow(s.id, o) },
         "qrRead" to op { s, o -> quote(HostAsk.qrRead(s.id, o)) },
+        "dmCompose" to op { s, o -> HostAsk.compose(s.id, o) },
         // 配对、插件间消息
         "pair" to op { s, o -> PluginSessions.pair(s, o.optString("url")) },
         "busSend" to op { s, o -> PluginBus.send(s, o) },

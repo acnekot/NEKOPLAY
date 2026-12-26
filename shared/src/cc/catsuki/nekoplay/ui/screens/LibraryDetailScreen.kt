@@ -92,6 +92,7 @@ import kotlin.math.roundToInt
         if (Features.on("dl") || Features.on("local")) item { ListRow({ LocalMusicCover(56.dp) }, "本地音乐", localMeta()) { nav.push(Page.Local) } }
         if (Features.on("stats")) item { ListRow({ IconCover(NIcons.chart, 56.dp) }, "听歌统计", statsMeta()) { nav.push(Page.Stats) } }
         if (Features.on("recog")) item { ListRow({ IconCover(NIcons.mic, 56.dp) }, "听歌识曲", recogMeta()) { nav.push(Page.Recognize) } }
+        if (Labs.on(Messages.LAB)) item(key = "inbox") { InboxRow() }
         PluginBridge.entries("nav").forEach { e ->
             item(key = "pe_${e.pid}_${e.id}") { ListRow({ IconCover(pluginIcon(e.icon), 56.dp) }, e.title, Plugins.nameOf(e.pid)) { nav.push(Page.PluginPage(e.pid, e.route)) } }
         }

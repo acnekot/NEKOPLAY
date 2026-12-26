@@ -20,7 +20,7 @@ object HostAsk {
     const val MAX_TEXT = 1000
     const val MAX_ITEMS = 50
 
-    /** kind：text 文字、password 密码、check 开关、choice 单选（[options] 为可选项，value 为选中的 id） */
+    /** kind：text 文字、password 密码、check 开关、choice 单选（[options] 为可选项，value 为选中的 id）、people 挑一个人（hint 为音源插件 id） */
     class Field(val key: String, val kind: String, val label: String = "", val sub: String = "", val value: String = "", val on: Boolean = false,
         val options: List<Pair<String, String>> = emptyList(), val hint: String = "")
 
@@ -86,6 +86,27 @@ object HostAsk {
             listOf(Field("v", "qrread", hint = o.optString("hint").ifEmpty { tr("配对码或二维码里的内容") }.take(MAX_TITLE))), ok = "确定") { v ->
             if (v.optString("v").isBlank()) tr("请输入配对码，或从图片识别二维码") else null
         }?.optString("v")?.trim()?.take(MAX_QR)
+
+    // ---------- 私信（messages.compose） ----------
+    /** 把 [o] 的 text 用 source 这个音源的账号发给用户挑的人：名单和发送都在本体里，插件只知道发没发成、对方叫什么 */
+    suspend fun compose(pid: String, o: JSONObject): JSONObject {
+        fun fail(reason: String, msg: String) = JSONObject().put("ok", false).put("reason", reason).put("message", msg)
+        val text = o.optString("text").trim().ifEmpty { throw SourceError("compose 缺少 text", ErrCode.INVALID) }
+        if (text.length > Messages.MAX_TEXT) throw SourceError("私信太长（最多 ${Messages.MAX_TEXT} 个字）", ErrCode.LIMIT)
+        val src = Plugins.enabledSources.firstOrNull { it.id == o.optString("source") } ?: return fail("not_found", "没有这个音源插件，或者没启用")
+        if (!src.start() || !src.has("sendMessage")) return fail("unsupported", "「${src.name}」还不能发私信，先更新这个插件")
+        if (src.id !in PluginStore.accounts.value) return fail("login_required", "先登录「${src.name}」")
+        var sending = false
+        val r = ask(pid, o.optString("title").ifEmpty { tr("发私信") }, text, listOf(Field("to", "people", hint = src.id)), ok = "发送") { v ->
+            val to = v.optString("to")
+            if (to.isEmpty()) return@ask tr("先选一个人")
+            sending = true
+            try { Messages.send(to, text); null } catch (e: SourceError) { sending = false; e.message ?: tr("发送失败") }
+        }
+        // 正在发的时候关掉弹窗：发没发成说不准
+        if (r == null) return if (sending) fail("unknown", "可能已经发出去了，看看和对方的对话") else fail("cancelled", "")
+        return JSONObject().put("ok", true).put("name", r.optString("toName"))
+    }
 
     suspend fun choose(pid: String, o: JSONObject): Any? {
         val items = o.optJSONArray("items") ?: JSONArray()

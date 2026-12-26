@@ -245,7 +245,8 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
             if (!isolated && Debug.on) Debug.log("js:$id.$fn", 0, System.currentTimeMillis() - t0, "error", Debug.redact(msg))
             throw SourceError(msg)
         }
-        if (!isolated && Debug.on) Debug.log("js:$id.$fn", 200, System.currentTimeMillis() - t0, "application/json", Debug.redact(out ?: "null"))
+        // 私信只记「调过」，不记内容
+        if (!isolated && Debug.on) Debug.log("js:$id.$fn", 200, System.currentTimeMillis() - t0, "application/json", if (fn in Messages.PRIVATE_FNS) "（私信内容不记录）" else Debug.redact(out ?: "null"))
         if (out == null || out == "null") return null
         return when (out.firstOrNull()) { '{' -> JSONObject(out); '[' -> JSONArray(out); else -> JSONArray("[$out]").opt(0) }
     }

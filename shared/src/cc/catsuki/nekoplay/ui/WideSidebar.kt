@@ -117,6 +117,15 @@ import kotlinx.coroutines.launch
                     if (Features.on("local") || Features.on("dl")) item {
                         SideList(tr("本地音乐"), top == Page.Local || top == Page.DlList, { IconCover(NIcons.disc, 32.dp, iconSize = 16.dp) }) { nav.stack.clear(); nav.push(Page.Local) }
                     }
+                    if (Labs.on(Messages.LAB)) item(key = "inbox") {
+                        rememberUnread()?.let { (src, n) ->
+                            SideList(
+                                tr("私信") + if (n > 0) " · $n" else "",
+                                top is Page.Inbox || top is Page.Chat,
+                                { IconCover(NIcons.comment, 32.dp, iconSize = 16.dp) },
+                            ) { nav.stack.clear(); openInbox(nav, src) }
+                        }
+                    }
                     // 电脑有光驱时才有 CD 入口；放进音乐 CD 后显示专辑封面
                     if (CdLib.available) item {
                         val cdDrives by CdLib.drives.collectAsState()

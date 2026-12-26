@@ -293,7 +293,7 @@ object PluginBridge {
             return JSON.stringify({ entries: arr(s.entries), actions: arr(s.actions), menu: obj(s.menu),
               meters: arr(s.meters), presets: arr(s.presets),
               overlays: ovs, settings: arr(s.settings), tray: arr(s.tray),
-              commands: arr(s.commands), slots: arr(s.slots), queues: arr(s.queues), layoutTokens: obj(s.layoutTokens) }); };
+              commands: arr(s.commands), slots: arr(s.slots), queues: arr(s.queues), opens: arr(s.opens), layoutTokens: obj(s.layoutTokens) }); };
         })();
     """.trimIndent()
 

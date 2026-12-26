@@ -137,6 +137,8 @@ object PluginBase {
           nk.ui.prompt = (title, o) => A('prompt', Object.assign({}, o, { title }));
           nk.ui.choose = (title, items, o) => A('choose', Object.assign({}, o, { title,
             items: (items || []).map(i => typeof i === 'object' && i ? i : { id: String(i), label: String(i) }) }));
+          // 私信（messages.compose）：本体弹窗让用户挑一个人，点了发送才发，一次一个人；{ ok, name } 或 { ok:false, reason, message }
+          nk.messages = { compose: (o) => A('dmCompose', o || {}) };
           // 长连接（net.session）：只能连 nk.net.pair 配对过的服务器；断线自动重连，切后台会挂起
           const S = {};
           globalThis.__sessEvt = (sid) => {
