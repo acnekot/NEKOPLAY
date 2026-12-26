@@ -166,6 +166,10 @@ interface PlatImpl {
     @Composable fun BackHandler(enabled: Boolean, onBack: () -> Unit)
     /** MV 播放区域 */
     @Composable fun VideoPlayer(url: String?, modifier: Modifier, onState: (playing: Boolean, pos: Long, dur: Long, err: String?) -> Unit, control: VideoControl)
+    /** 能不能在封面上循环放没声音的视频（动态封面）；电脑版带的播放内核只有音频，放不了 */
+    val supportsLoopVideo: Boolean get() = false
+    /** 循环放一个本机视频，铺满裁切、不出声、不接触摸；[onReady] 在第一帧出来后调一次 */
+    @Composable fun LoopVideo(file: File, modifier: Modifier, playing: Boolean, onReady: () -> Unit) {}
     /** 能动的图片（动态头像 GIF 等），不支持就按静态图显示 */
     @Composable fun AnimatedImage(url: String, modifier: Modifier)
     /** 内嵌网页（插件网页登录用）。intercept 返回 true 表示拦下这次跳转；cookieUrl 不为空时自动监听并回传对应域名 Cookie */

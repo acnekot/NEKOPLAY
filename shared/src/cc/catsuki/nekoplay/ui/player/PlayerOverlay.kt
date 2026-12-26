@@ -288,7 +288,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         }
                     }.then(Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { nav.lyrics = !nav.lyrics })) {
                         if (discAngle != null) DiscCover(t, coverDp, discAngle)
-                        else CoverRevealSwitch(t.cover, coverDp, t.title, revealKey = t.id)
+                        else { CoverRevealSwitch(t.cover, coverDp, t.title, revealKey = t.id); MotionCover(t.id) }
                     }
                     // 标题：两套各在自己的位置淡入淡出
                     // 信息块：和封面左边对齐，宽度等于封面；爱心在歌名同一行最右，对齐封面右边缘

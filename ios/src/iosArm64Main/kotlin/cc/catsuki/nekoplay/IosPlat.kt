@@ -203,6 +203,38 @@ class IosPlat : PlatImpl {
         UIKitViewController(factory = { AVPlayerViewController().apply { this.player = player; showsPlaybackControls = false; videoGravity = AVLayerVideoGravityResizeAspect } }, modifier = modifier)
     }
 
+    override val supportsLoopVideo get() = true
+
+    /** 动态封面：静音循环，不接触摸，也不改锁屏上的正在播放 */
+    @Composable override fun LoopVideo(file: File, modifier: Modifier, playing: Boolean, onReady: () -> Unit) {
+        val ready by rememberUpdatedState(onReady)
+        val on by rememberUpdatedState(playing)
+        val player = remember { AVPlayer().apply { muted = true; preventsDisplaySleepDuringVideoPlayback = false } }
+        DisposableEffect(file) {
+            val item = AVPlayerItem(uRL = NSURL.fileURLWithPath(file.path))
+            val end = NSNotificationCenter.defaultCenter.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, item, NSOperationQueue.mainQueue) { _ ->
+                player.seekToTime(CMTimeMakeWithSeconds(0.0, 1000)); if (on) player.play()
+            }
+            player.replaceCurrentItemWithPlayerItem(item)
+            onDispose { NSNotificationCenter.defaultCenter.removeObserver(end); player.pause(); player.replaceCurrentItemWithPlayerItem(null) }
+        }
+        LaunchedEffect(playing) { if (playing) player.play() else player.pause() }
+        LaunchedEffect(file) {
+            while (player.currentItem?.status != AVPlayerItemStatusReadyToPlay) { if (player.currentItem?.status == AVPlayerItemStatusFailed) return@LaunchedEffect; delay(50) }
+            ready()
+        }
+        UIKitViewController(
+            factory = {
+                AVPlayerViewController().apply {
+                    this.player = player; showsPlaybackControls = false; videoGravity = AVLayerVideoGravityResizeAspectFill; updatesNowPlayingInfoCenter = false
+                    view.userInteractionEnabled = false
+                }
+            },
+            modifier = modifier,
+            properties = androidx.compose.ui.viewinterop.UIKitInteropProperties(interactionMode = null),
+        )
+    }
+
     override val hasWebView get() = true
     override val hasIsolatedWebView get() = true
     override val sourceSessionVault: SourceSessionVault get() = IosSourceSessionVault

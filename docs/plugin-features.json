@@ -89,6 +89,8 @@
     "account.recentPlays",
     "cloud.upload",
     "net.bodyFile",
+    "song.chorus",
+    "song.dynamicCover",
     "player.queues"
   ],
   "conditional": [

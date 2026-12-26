@@ -105,6 +105,7 @@ internal fun spLeft(w: Dp, h: Dp, pct: Int) = wideLeft(w, h, pct, side = 32.dp, 
     Box(Modifier.size(size).graphicsLayer { shape = RoundedCornerShape(corner); clip = true }
         .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = style)) {
         CompositionLocalProvider(LocalPal provides c.copy(k = Color.Transparent)) { CoverRevealSwitch(t.cover, size, t.title, revealKey = t.id) }
+        MotionCover(t.id)
     }
 }
 
@@ -142,7 +143,10 @@ private val CTRL_MAX = 680.dp
             Box(Modifier.width(size).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 Box(Modifier.requiredSize(size)
                     .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Immersive)
-                    .drawWithContent { drawContent(); fade.forEach { drawRect(it) } }) { Cover(t.cover, size, t.title, border = false, useThumbnail = true) }
+                    .drawWithContent { drawContent(); fade.forEach { drawRect(it) } }) {
+                    Cover(t.cover, size, t.title, border = false, useThumbnail = true)
+                    MotionCover(t.id)
+                }
             }
             // 右边就是手机的歌词页：上面歌词，下面歌名和控制键
             Column(Modifier.weight(1f).fillMaxHeight().padding(end = 24.dp)) {

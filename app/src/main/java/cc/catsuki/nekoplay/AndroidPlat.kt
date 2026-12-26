@@ -505,6 +505,41 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         androidx.compose.ui.viewinterop.AndroidView({ android.view.SurfaceView(it).also { v -> player.setVideoSurfaceView(v) } }, modifier)
     }
 
+    override val supportsLoopVideo get() = true
+
+    /** 动态封面：用 TextureView，跟着封面一起裁圆角、缩放、淡入，SurfaceView 做不到 */
+    @Composable override fun LoopVideo(file: File, modifier: Modifier, playing: Boolean, onReady: () -> Unit) {
+        val c = LocalContext.current
+        val ready by rememberUpdatedState(onReady)
+        val view = remember { android.view.TextureView(c).apply { isOpaque = false } }
+        val player = remember {
+            ExoPlayer.Builder(c).build().apply {
+                volume = 0f; repeatMode = Player.REPEAT_MODE_ONE
+                trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build()
+            }
+        }
+        DisposableEffect(Unit) {
+            var vw = 0f; var vh = 0f
+            // TextureView 默认把画面拉满，不是正方形的视频会变形：按铺满裁切摆正
+            fun fit() {
+                val w = view.width.toFloat(); val h = view.height.toFloat()
+                if (w <= 0f || h <= 0f || vw <= 0f || vh <= 0f) return
+                val s = maxOf(w / vw, h / vh)
+                view.setTransform(android.graphics.Matrix().apply { setScale(vw * s / w, vh * s / h, w / 2f, h / 2f) })
+            }
+            val onLayout = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fit() }
+            val l = object : Player.Listener {
+                override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) { vw = v.width * v.pixelWidthHeightRatio; vh = v.height.toFloat(); fit() }
+                override fun onRenderedFirstFrame() { ready() }
+            }
+            view.addOnLayoutChangeListener(onLayout); player.addListener(l); player.setVideoTextureView(view)
+            onDispose { view.removeOnLayoutChangeListener(onLayout); player.removeListener(l); player.release() }
+        }
+        LaunchedEffect(file) { player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(file))); player.prepare() }
+        LaunchedEffect(playing) { player.playWhenReady = playing }
+        androidx.compose.ui.viewinterop.AndroidView({ view }, modifier)
+    }
+
     /** 实占内存（PSS，和系统设置里一致）+ 分项 */
     override fun memInfo(): String = try {
         val m = HashMap<String, Long>()
