@@ -53,8 +53,11 @@ class ListenTogetherTest {
         keep = Engine.state.value; wide = Screen.wide; style = PlayerLayout.style
         lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
+        // 只数插件带来的条目，本体自己有几个尝鲜功能不影响
+        Labs.testList = emptyList()
     }
     @AfterTest fun tearDown() {
+        Labs.testList = null
         Plugins.delete("listen_together"); Plugins.delete("netease"); PluginSubs.urls.filter { "127.0.0.1" in it }.forEach { PluginSubs.remove(it) }; server?.stop(0)
         QueueSlots.reset(); Engine.state.value = keep; Engine.error.value = null; Screen.wide = wide; PlayerLayout.setStyle(style); I18n.set(lang)
     }
