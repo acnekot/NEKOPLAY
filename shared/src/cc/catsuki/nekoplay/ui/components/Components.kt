@@ -284,6 +284,8 @@ object NIcons {
     // 本地音乐：手机 / 硬盘里放着一个音符
     const val localPhone = "s|M7 2.5h10v19H7zM10.5 18.5h3M13 7v5.6M13 7l2.5 1.2M13 12.6a1.6 1.6 0 1 1 -3.2 0a1.6 1.6 0 1 1 3.2 0"
     const val localDisk = "s|M3 13.5l3-8.5h12l3 8.5V19H3zM3 13.5h18M16 16.3h2M12 5.8v4.4M12 5.8l2.2 1M12 10.2a1.4 1.4 0 1 1 -2.8 0a1.4 1.4 0 1 1 2.8 0"
+    // 尝鲜功能：烧瓶
+    const val flask = "s|M8 3h8M10 3v6L4.5 18.5V21h15v-2.5L14 9V3M7.5 15h9"
     const val check = "s|M4 12.5l5.5 5.5L20 7"
     const val info = "s|M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v6M12 7v1"
 }

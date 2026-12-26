@@ -59,6 +59,13 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 4. **外观与动效**：自定义背景 / 动态取色 / 动效与曲线
 5. **数据与扩展**：听歌统计 / WebDAV 备份 / 侧拉模式（桌面） / Discord 状态（桌面）
 
+## 尝鲜功能（`Labs`）
+
+设置 → 尝鲜功能 放还在试的功能，每个单独开关，默认全关，关着时不露出任何入口；一项都没有时设置首页不显示这一行。
+
+- 本体的功能：在 `core/Labs.kt` 的 `ALL` 加一行（靠音源插件的写上 `cap`），用到的地方判断 `Labs.on(id)`，名字的英日译文放 `i18n/I18nLabsDict.kt`。
+- 插件的功能：在注册对象里写 `settings: [{ section: 'labs', key, type: 'switch', title, default: false }]`，开关自动出现，不用改本体。
+
 ## 数据与可靠性
 
 - 所有高频 JSON 状态文件（`stats.json`、`locallib.json`、`store` 缓存、插件脚本）统一使用 `File.writeTextAtomic()`（同目录 `.tmp` + 原子替换）防止强杀损坏。

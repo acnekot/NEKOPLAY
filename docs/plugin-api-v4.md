@@ -6,7 +6,7 @@ Plugin API v4 在 v3（QuickJS 沙箱 + 细粒度权限 + 能力探测）基础�
 
 1. **原生高频数据绑定（`lyric.binding`）**：插件只声明数据路径与条件表达式，60fps 歌词与卡拉 OK 进度由本体原生渲染直驱，JS 零帧循环。
 2. **通用声明式浮窗引擎（`overlay.window`）**：内置透明置顶、点击穿透、拖拽、八向缩放、多屏边界记忆、一键回正、播放自动唤出、鼠标移开全透明隐去工具栏与底板。
-3. **声明式设置分区挂载（`settings.section`）**：插件可直接将 `switch / slider / select / action` 挂载到本体任意设置分区（`look / home / layout / lyric / desklyric / play / storage / desktop / data / adv`），直连插件隔离存储 `nk.store`。
+3. **声明式设置分区挂载（`settings.section`）**：插件可直接将 `switch / slider / select / action` 挂载到本体任意设置分区（`look / home / layout / lyric / desklyric / play / storage / desktop / data / adv / labs`），直连插件隔离存储 `nk.store`。
 4. **声明式托盘菜单（`tray.menu`）**：插件可注册托盘项，并可直接复用内置命令（`player.*` / `overlay.*` / `lyric.offset:<ms>`）。
    > `commands`（命令与默认快捷键）已经接上：获授 `hotkeys` 权限的插件，`commands[].defaultHotkey` 会注册成系统全局快捷键（目前只在 Windows 生效，见第 3 节「命令与全局快捷键」）。`slots`（界面插槽）仍然只解析声明，`nk.host.has('ui.slots')` 返回 false。
 5. **命名布局参数覆写（`layout.tokens`）**：允许授权插件覆写播放页等界面的命名布局参数（如 `player.lyrics.topMinDp`），不再为个人排版偏好硬编码魔数。
@@ -288,6 +288,7 @@ sweep: { line: 12, fill: { gradient: 'vertical', colors: ['#7CFFB2', '#2BD47D'] 
 
 | 分区 `layout` / `home` | 设置里原来的「布局」拆成了「播放页」和「首页与曲库」：`layout` 对应「播放页」，写在 `layout` 的设置项和 `settings:layout` 跳转都不用改；`home` 对应「首页与曲库」，拆开之前的版本没有这一页，写在 `home` 的设置在旧版里不显示 |
 | 分区 `desklyric` | 设置 → 歌词 → 桌面歌词设置子页（打开桌面歌词后才有入口）。提供了 `desklyric` 样式的插件，设置项只在选中它的样式时显示；写在 `lyric` 的设置也归到这一页（这个分区出现前的写法，新旧本体都能用）。没有提供样式的插件写在 `desklyric` 的设置照常显示。用 `settings.desklyric` 探测 |
+| 分区 `labs` | 设置 → 尝鲜功能：还在试的功能放这里，用 `switch`，`default` 写 `false`；音源插件和功能插件都能写。一项都没有时这个入口不显示。脚本用 `nk.store.get(key) === true` 判断开没开；要露出的入口和菜单动作配上 `visibleWhen: '$store.<key>'`。用 `settings.labs` 探测，旧本体没有这一页，写在 `labs` 的设置不显示 |
 
 设置项的值进 `ctx.settings`（`action` 没有值，不出现；滑块值是数字，和设置里显示的一致），改动后按 5.2 的 `settings` 时机重算 `layout`。
 
@@ -335,6 +336,8 @@ data class OverlayTreeState(
 | `settings.text` | 5.7 的 `text` |
 | `settings.button` | 5.7 的 `action` 行内按钮和 `button` |
 | `settings.desklyric` | 5.7 的 `desklyric` 分区 |
+| `settings.labs` | 5.7 的 `labs` 分区 |
+| `entries.when` | `entries` / `actions` 的 `visibleWhen` |
 
 ### 5.10 示例：类 QQ 双行交错歌词
 
