@@ -214,6 +214,7 @@ private class YtmQueuePull(
                     ))
                 }) {
                 CompositionLocalProvider(LocalPal provides p.copy(k = Color.Transparent)) { CoverRevealSwitch(t.cover, coverMaxDp, t.title, revealKey = t.id) }
+                MotionCover(t.id)
             }
 
             // 顶栏：半开时压在封面上，拉到顶时淡出

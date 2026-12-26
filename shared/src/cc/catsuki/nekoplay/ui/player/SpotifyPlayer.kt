@@ -161,6 +161,7 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
                         .heroAnchor("now:${t.id}", t.cover, t.title, border = false, isTarget = true, coverStyle = HeroCoverStyle.Spotify)
                         .clickable(remember { MutableInteractionSource() }, null) { nav.lyrics = true }) {
                         CompositionLocalProvider(LocalPal provides p.copy(k = Color.Transparent)) { CoverRevealSwitch(t.cover, size, t.title, revealKey = t.id) }
+                        MotionCover(t.id)
                     }
                 }
                 SpNowLine(sung, index)

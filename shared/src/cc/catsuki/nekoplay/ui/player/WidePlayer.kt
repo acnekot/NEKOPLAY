@@ -107,6 +107,7 @@ internal fun Nav.wideLyrics(): Boolean = when {
                     .heroAnchor("now:${t.id}", t.cover, t.title, isTarget = true, coverStyle = if (disc) HeroCoverStyle.Disc else HeroCoverStyle.Plain, discAngle = discAngle)) {
                     if (discAngle != null) DiscCover(t, cover, discAngle)
                     else CoverRevealSwitch(t.cover, cover, t.title, decodeSize = 560.dp, revealKey = t.id)
+                    if (!disc) MotionCover(t.id)
                 }
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.width(maxOf(cover, 200.dp)).skinNode("player.title"), verticalAlignment = Alignment.Top) {

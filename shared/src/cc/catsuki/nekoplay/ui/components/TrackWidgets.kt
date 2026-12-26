@@ -194,6 +194,8 @@ const val SCRUB_TRAIL_MS = 150
             Engine.buffered.collect { b -> bufFrac.floatValue = nextLine(bufFrac.floatValue, (b.toFloat() / dur).coerceIn(0f, 1f), lineW[0]) }
         }
     }
+    // 副歌标记（尝鲜功能，默认关）：只画在能拖的进度条上
+    val chorus = if (interactive && !still) rememberChorusMarks(durMs) else emptyList()
     val p = c
     Box(Modifier.fillMaxWidth().height(hit).then(if (!interactive) Modifier else Modifier.pointerInput(dur) {
         awaitPointerEventScope {
@@ -222,7 +224,9 @@ const val SCRUB_TRAIL_MS = 150
         val fv = fill.value
         drawRect(p.l3, Offset(0f, y - hp / 2f), Size(size.width, hp))
         if (UiPref.showBuffer && interactive) drawRect(p.k.copy(alpha = .22f), Offset(0f, y - hp / 2f), Size(size.width * bufFrac.floatValue, hp))
+        chorusTint(chorus, p.p, y, hp)
         drawRect(p.p, Offset(0f, y - hp / 2f), Size(size.width * fv, hp))
+        chorusTicks(chorus, p.p, y, hp)
         if (da > 0.005f) {
             val s = 12.dp.toPx() * (0.4f + 0.6f * da)
             val thumbAt = dragState.value ?: fv

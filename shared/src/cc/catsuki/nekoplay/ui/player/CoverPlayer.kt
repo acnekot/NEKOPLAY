@@ -273,6 +273,7 @@ internal fun coverDockFx(v: Float, from: Offset, side: Float, to: Rect): CoverDo
                     if (m > 0f) immersiveCoverFade(p.page, wide = false).forEach { drawRect(it, alpha = m) }
                 }) {
                 Cover(t.cover, side, t.title, border = false, useThumbnail = true)
+                MotionCover(t.id)
             }
             // 封面状态下保留上划热区，淡出结束后卸载歌词
             Box(Modifier.fillMaxSize().clipToBounds().graphicsLayer { val (a, rest) = lyricsFx(lt()); alpha = a; translationY = 24.dp.toPx() * rest }
