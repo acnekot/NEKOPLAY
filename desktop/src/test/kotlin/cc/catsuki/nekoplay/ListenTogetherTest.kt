@@ -3,6 +3,7 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
@@ -42,7 +43,7 @@ class ListenTogetherTest {
 
     @BeforeTest fun setUp() { TestEnv.init(); Store.init(); keep = Engine.state.value }
     @AfterTest fun tearDown() {
-        Plugins.delete("listen_together"); Plugins.delete("netease"); server?.stop(0); Engine.state.value = keep; Engine.error.value = null
+        Plugins.delete("listen_together"); Plugins.delete("netease"); PluginSubs.urls.filter { "127.0.0.1" in it }.forEach { PluginSubs.remove(it) }; server?.stop(0); Engine.state.value = keep; Engine.error.value = null
     }
 
     private fun eapi(params: String): Pair<String, JSONObject> {
@@ -72,6 +73,7 @@ class ListenTogetherTest {
             val url = ex.requestURI.path
             val out = when {
                 url.startsWith("/eapi/") -> eapi(form.getValue("params")).let { (p, b) -> assertEquals("/api/" + url.removePrefix("/eapi/"), p); calls += p to b; answer(p, b) }
+                url == "/index.json" -> JSONObject().put("name", "测试").put("plugins", JSONArray(listOf(JSONObject().put("id", "listen_together").put("name", "一起听").put("type", "feature").put("version", "0.1.0").put("url", "x.js").put("labs", true))))
                 "nuser/account" in url -> JSONObject().put("code", 200).put("profile", user(1001, "好奇猫"))
                 "song/detail" in url -> JSONObject().put("code", 200).put("songs", JSONArray(songs.map { t ->
                     JSONObject().put("id", t.id.toInt()).put("name", t.title).put("dt", t.durationMs).put("ar", JSONArray(listOf(JSONObject().put("id", 1).put("name", t.artist)))).put("al", JSONObject().put("id", 1).put("name", t.album)) }))
@@ -87,9 +89,9 @@ class ListenTogetherTest {
     private fun texts(n: JSONObject): List<String> = listOf("text", "title", "label").mapNotNull { n.optString(it).ifEmpty { null } } +
         (n.optJSONArray("children")?.let { a -> (0 until a.length()).flatMap { texts(a.getJSONObject(it)) } } ?: emptyList())
 
-    private fun shot(name: String, w: Int, h: Int) {
+    private fun shot(name: String, w: Int, h: Int, page: @Composable () -> Unit = { PluginPageScreen("listen_together") }) {
         val s = UiScene(w * 2, h * 2, Density(2f)) {
-            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides Nav()) { Box(Modifier.fillMaxSize().background(Dark.page)) { PluginPageScreen("listen_together") } }
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides Nav()) { Box(Modifier.fillMaxSize().background(Dark.page)) { page() } }
         }
         s.use {
             for (i in 0..120) { it.render(i * 16L).close(); Thread.sleep(8) }
@@ -103,8 +105,16 @@ class ListenTogetherTest {
         val dir = pluginDir()?.takeIf { File(it, "listen_together.js").isFile } ?: run { println("ListenTogetherTest：插件目录里没有 listen_together.js，跳过"); return@runBlocking }
         val base = "http://127.0.0.1:${serve()}"
         val ncm = File(dir, "netease.js").readText().replace("https://interfacepc.music.163.com", base).replace("`https://music.163.com", "`$base").replace("@permissions network, storage", "@permissions network, storage, lan")
+        // 还没装：尝鲜功能那一页列着，点了去安装；装上以后换成开关
+        PluginSubs.load(); PluginSubs.add("$base/index.json"); PluginSubs.refresh()
+        assertEquals(0 to 1, labsCount())
+        shot("together-labs-install", 412, 400) { SettingsPage("labs") }
         val source = Plugins.importAll(ncm)
         val s = Plugins.importAll(File(dir, "listen_together.js").readText())
+        assertEquals(0 to 1, labsCount())
+        PluginExtV4.writeStore(s.id, "together", true)
+        assertEquals(1 to 1, labsCount()); assertEquals(listOf("together"), PluginBridge.entries("nav").filter { it.pid == s.id }.map { it.id })
+        shot("together-labs-on", 412, 400) { SettingsPage("labs") }
         suspend fun act(a: String, v: String? = null) = (s.call("onAction", a, JSONObject().put("value", v ?: JSONObject.NULL)) as? JSONObject)?.optString("toast").orEmpty()
         suspend fun page() = texts(s.call("render", JSONObject()) as JSONObject).joinToString("\n")
 

@@ -14,8 +14,8 @@ jobs:
       - working-directory: desktop
         env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins", SHOT_DIR: "${{ github.workspace }}/shots" }
         run: |
-          chmod +x gradlew
-          ./gradlew test --tests '*ListenTogetherTest*' --tests '*PluginRepoTest*' --no-daemon || { find build/test-results -name '*ListenTogether*.xml' -exec cat {} + | head -c 9000; touch failed; }
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null 2>&1; chmod +x gradlew
+          ./gradlew test --tests '*ListenTogetherTest*' --tests '*PluginRepoTest*' --tests '*LabsTest*' --tests '*I18n*' --no-daemon || { find build/test-results -name '*.xml' -exec grep -l '<failure' {} + | xargs cat | head -c 9000; touch failed; }
           ./gradlew archCheck ktlintCheck --no-daemon || touch failed
           for f in ../shots/*.png; do echo "PNG $(basename $f)"; base64 -w0 $f; echo; done
           [ ! -e failed ]
