@@ -35,16 +35,19 @@ import kotlin.test.assertTrue
 class LabsTest {
     private val lang get() = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
     private var oldLang = I18n.AUTO
+    private var oldSubs = emptyList<String>()
 
     @BeforeTest fun init() {
         TestEnv.init(); oldLang = lang; I18n.set(I18n.ZH_CN)
         Labs.testList = listOf(Labs.Lab("_a", "最近播放"), Labs.Lab("_b", "云盘上传", cap = "_noSuchCap"), Labs.Lab("_c", "这台设备没有") { false })
         Labs.load()
+        // 尝鲜功能那一页会去拉官方订阅，里面也有尝鲜插件，拉没拉到会让条数时多时少：测试里先不订阅
+        PluginSubs.load(); oldSubs = PluginSubs.urls; oldSubs.forEach(PluginSubs::remove)
     }
 
     @AfterTest fun reset() {
         listOf("_a", "_b", "_c").forEach { Labs.set(it, false) }
-        Labs.testList = null; I18n.set(oldLang)
+        Labs.testList = null; I18n.set(oldLang); oldSubs.forEach(PluginSubs::add)
     }
 
     private fun plugin() = """

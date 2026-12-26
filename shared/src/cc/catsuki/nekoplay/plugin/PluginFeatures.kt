@@ -45,6 +45,8 @@ object PluginFeatures {
         "player.queues",
         // 尝鲜功能：私信（宿主会调 messageThreads / messages / sendMessage / messageContacts）
         "account.messages",
+        // 页面控件 status：状态灯加短字
+        "nodes.status",
         // nk.messages.compose：本体弹窗让用户挑一个人、点发送才发；注册对象的 opens：私信里的卡片交给插件打开
         "messages.compose", "opens",
         // 头注释 @replaces：旧插件停用或删掉后，用它存过的曲目改由新插件接手
@@ -92,6 +94,8 @@ object PluginFeatures {
         "player.remote" to 3,
         // 2：nk.lan.serve 认曲目引用（投放时远端命令里的 tracks）、选项 accept；nk.lan.stats 看设备来取过几次
         "lan.serve" to 2,
+        // 2：命令 queueStatus（标签上的状态灯；live 时后台保持同步）
+        "player.queues" to 2,
     )
     /** 测试用：临时换一套等级 */
     @kotlin.concurrent.Volatile internal var levelsOverride: Map<String, Int>? = null

@@ -3,6 +3,7 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -100,7 +101,21 @@ internal val Pal.onP: Color get() = if (p.luminance() > .7f) Color.Black else Co
  * 单选的一组里再点已选的不该有变化，由调用处判断（多选的地方要靠再点一次取消）。
  * [haptic]：切换状态会震一下，点了只是进别的页面的传 false。[pad] 是左右内边距；[fit] 时（等宽格子里）字放不下先缩字号，不截成省略号
  */
-@Composable fun ChipBtn(label: String, on: Boolean, modifier: Modifier = Modifier, border: Boolean = true, pad: Dp = Sz.CHIP_PAD, fit: Boolean = false, haptic: Boolean = true, onClick: () -> Unit) {
+/** 状态灯的颜色：ok 绿、busy 黄、bad 红；[dark] 是灯底下是不是深色 */
+fun toneColor(tone: String, dark: Boolean): Color = when (tone) {
+    "ok" -> if (dark) Color(0xFF3FB950) else Color(0xFF1A7F37)
+    "busy" -> if (dark) Color(0xFFE3B341) else Color(0xFFB07D00)
+    else -> if (dark) Dark.bad else Light.bad
+}
+
+/** 状态灯：一个小圆点。只有颜色分不清，旁边要配字 */
+@Composable fun StatusDot(tone: String, dark: Boolean = c.dark, size: Dp = 8.dp) = Box(Modifier.size(size).background(toneColor(tone, dark), CircleShape))
+
+/** [tone]：文字前面加一个状态灯，空的不加 */
+@Composable fun ChipBtn(
+    label: String, on: Boolean, modifier: Modifier = Modifier, border: Boolean = true, pad: Dp = Sz.CHIP_PAD, fit: Boolean = false, haptic: Boolean = true,
+    tone: String = "", onClick: () -> Unit,
+) {
     val p = c
     val pill = AppTheme.custom && border
     val spotify = pill && AppTheme.spotify
@@ -116,7 +131,8 @@ internal val Pal.onP: Color get() = if (p.luminance() > .7f) Color.Black else Co
         .then(if (border && !pill) Modifier.nbf(1.dp, p.k) else Modifier)
         .padding(horizontal = pad), contentAlignment = Alignment.Center) {
         Box(Modifier.graphicsLayer { val sc = 1f + .05f * selA.value; scaleX = sc; scaleY = sc }) {
-            T(trKnown(label), Fs.SUB, fg, if (pill) 600 else 700, lines = 1, fitMin = if (fit) Fs.TAG - 1 else null)
+            val text = @Composable { T(trKnown(label), Fs.SUB, fg, if (pill) 600 else 700, lines = 1, fitMin = if (fit) Fs.TAG - 1 else null) }
+            if (tone.isEmpty()) text() else Row(verticalAlignment = Alignment.CenterVertically) { StatusDot(tone, dark = fg.luminance() > .5f); Spacer(Modifier.width(6.dp)); text() }
         }
     }
 }

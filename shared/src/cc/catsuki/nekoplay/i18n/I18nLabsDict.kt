@@ -14,7 +14,7 @@ internal object I18nLabsDict {
         "我关注的人" to "Following", "按名字找" to "Find by name", "先选一个人" to "Pick someone first", "更早的没读到：" to "Couldn't load earlier messages: ",
         "发送失败" to "Couldn't send", "要先安装插件" to "Install the plugin first", "插件关着，或者要更新" to "The plugin is off or needs an update", "要先在设置里打开" to "Turn it on in Settings first",
         "去打开" to "Turn on", "去看看" to "View", "去安装" to "Install", "一起听邀请" to "Listen Together invite",
-        "进房" to "Join",
+        "进房" to "Join", "后台同步" to "Background sync",
     )
     val ja: Map<String, String> = mapOf(
         "尝鲜功能" to "お試し機能", "一起听" to "一緒に聴く",
@@ -28,6 +28,6 @@ internal object I18nLabsDict {
         "我关注的人" to "フォロー中", "按名字找" to "名前で探す", "先选一个人" to "相手を選んでください", "更早的没读到：" to "以前のメッセージを読み込めませんでした：",
         "发送失败" to "送信できませんでした", "要先安装插件" to "先にプラグインを入れてください", "插件关着，或者要更新" to "プラグインがオフか、更新が必要です", "要先在设置里打开" to "先に設定でオンにしてください",
         "去打开" to "オンにする", "去看看" to "見る", "去安装" to "インストール", "一起听邀请" to "「一緒に聴く」への招待",
-        "进房" to "参加",
+        "进房" to "参加", "后台同步" to "バックグラウンド同期",
     )
 }

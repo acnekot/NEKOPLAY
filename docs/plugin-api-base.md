@@ -188,9 +188,16 @@ const s = nk.player.snapshot({ slot: 'room' });   // 多带 open（开没开）�
 |---|---|
 | `openQueue` | 开一份。`from: 'current'` 照着正在放的开；不写就是空的。`use: false` 先不用上；`locked: true` 时用户不能改里面的歌，点了别的歌就回到自己的列表 |
 | `useQueue` / `leaveQueue` | 换上这份 / 换回用户自己的，`play: true` 时换过去就放 |
+| `queueStatus` | 报这份队列的状态：`tone`（`ok` 绿 / `busy` 黄 / `bad` 红，空的不显示）、`text`（灯旁边的短字，最多 8 个字）、`live`（要不要在后台保持同步）。每次整个换掉。`player.queues@2` 起 |
 | `closeQueue` | 关掉。正用着时回到用户自己的列表和位置；`from: 'current'` 开的、这首也在自己列表里时接着放不断 |
 
 - 其余命令和平常的 `nk.player.execute` 一样，只是带上 `slot`。用户切走以后这份停着：没有声音，正在放的话进度按时间走、到头进下一首，命令只改这份的数据，用户在听的一点不动；切回来从走到的地方接着出声。停着时放不放得了要等切回来才知道。
+- `queueStatus` 的灯画在播放列表的标签上，用户在看别的列表时也看得到；页面里自己再放一个 `status` 节点。
+- `live: true` 表示这份要一直和别处同步：应用在后台时本体尽量不让系统断网、停计时。在放歌时一直保持；没在放歌时最多 30 分钟，之后停下，回到前台再接上。用完要报 `live: false` 或关掉队列。各平台不一样：
+  - 安卓：开着时有一条常驻通知，写着队列名和 `text`；厂商自己的省电限制仍然可能停掉应用。
+  - iOS：只有正在出声时系统才让应用在后台运行，停着时几秒后就会断，没有办法保持。
+  - 桌面：窗口关到托盘、最小化都不影响；电脑睡眠时会断。
+- 不管哪个平台都要当作随时会断来写：听 `onLifecycle` 的 `network`（`online: true`）和 `foreground`，来了就立刻重连，别等退避。
 - 停着的那份 `items` 是临时编号，列表一变就失效，用之前重新取快照。
 - 切换时会收到 `onPlayerChange`，再用 `snapshot({ slot }).active` 判断用户在听哪份。
 - 用户的列表和进度一直单独保存，重启应用后恢复的是用户自己的；插件停用、更新或卸载时它开的队列一起关掉。
@@ -343,7 +350,8 @@ if (nk.host.has('storage.secure')) {
 ```js
 nk.on('onLifecycle', (e) => {
   // e.type: 'foreground' | 'background' | 'network' | 'disable' | 'uninstall'
-  // network 时还有 e.online、e.kind（'wifi' / 'cellular' / 'ethernet' / 'other' / 'none'）
+  // network 时还有 e.online、e.kind（'wifi' / 'cellular' / 'ethernet' / 'other' / 'none'）、
+  // e.blocked（网络是好的，但系统不让应用在后台用；只有安卓会有）
 });
 ```
 
