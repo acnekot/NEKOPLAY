@@ -124,6 +124,24 @@ class LabsTest {
         assertEquals("要先更新音源插件才能用", nav.toast)
     }
 
+    @Test fun optionsShowOnlyWhileTheFeatureIsOn() = runComposeUiTest {
+        Labs.testList = null
+        try {
+            val nav = Nav()
+            page(nav, "labs")
+            val before = labsCount()!!
+            onNodeWithText("只显示起点").assertDoesNotExist()
+            onNodeWithText("副歌标记").performClick(); waitForIdle()
+            assertFalse(Labs.on(Chorus.START_ONLY), "默认关")
+            onNodeWithText("只显示起点").performClick(); waitForIdle()
+            assertTrue(Labs.on(Chorus.START_ONLY)); shot("labs-chorus")
+            assertEquals(before.first + 1 to before.second, labsCount(), "小选项不算一个功能")
+            onNodeWithText("副歌标记").performClick(); waitForIdle()
+            assertFalse(Labs.on(Chorus.START_ONLY))
+            onNodeWithText("只显示起点").assertDoesNotExist()
+        } finally { Labs.set(Chorus.LAB, false); Labs.set(Chorus.START_ONLY, false) }
+    }
+
     @Test fun hiddenWhenEmpty() = runComposeUiTest {
         Labs.testList = emptyList()
         page(Nav(), null)

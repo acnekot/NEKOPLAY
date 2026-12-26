@@ -21,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -55,7 +56,7 @@ class ChorusTest {
     }
 
     @AfterTest fun reset() {
-        Labs.set(Chorus.LAB, false); Chorus.clear(); PlayerLayout.setStyle(0)
+        Labs.set(Chorus.LAB, false); Labs.set(Chorus.START_ONLY, false); Chorus.clear(); PlayerLayout.setStyle(0)
         Engine.state.value = keep; Engine.position.value = keepPos
         runBlocking { Plugins.delete(src.id) }
     }
@@ -68,6 +69,8 @@ class ChorusTest {
         assertEquals(listOf(.5f to 1f), Chorus.marks(listOf(ChorusSpan(100, 900), ChorusSpan(300, 400)), 200), "超出歌长的截掉或不画")
         assertEquals(listOf(.5f to .5f), Chorus.marks(listOf(ChorusSpan(100, 0)), 200), "只有起点")
         assertTrue(Chorus.marks(listOf(ChorusSpan(0, 10)), 0).isEmpty(), "不知道歌长")
+        assertEquals(listOf(.25f to .25f), Chorus.marks(listOf(ChorusSpan(50, 100)), 200, startOnly = true))
+        assertEquals(listOf(.25f), chorusStops(listOf(.25f to .25f)), "吸附也只剩起点")
     }
 
     @Test fun asksOncePerSongAndSurvivesErrors() = runBlocking {
@@ -103,6 +106,16 @@ class ChorusTest {
         }
         assertNotEquals(off.getColor(320, 8), on.getColor(320, 8), "还没播到的副歌有底色")
         assertEquals(off.getColor(260, 8), on.getColor(260, 8), "两段副歌之间不变")
+    }
+
+    @Test fun startOnlyDropsTheEndAndTheTint() {
+        val off = bar(false)
+        Labs.set(Chorus.START_ONLY, true)
+        assertFalse(Labs.on(Chorus.START_ONLY), "副歌标记关着时这个选项不起作用")
+        val on = bar(true)
+        for (x in listOf(120, 300)) assertNotEquals(off.getColor(x, 4), on.getColor(x, 4), "起点还在 x=$x")
+        for (x in listOf(180, 340)) assertEquals(off.getColor(x, 4), on.getColor(x, 4), "终点没有了 x=$x")
+        assertEquals(off.getColor(320, 8), on.getColor(320, 8), "中间没有底色")
     }
 
     @Test fun snapsCloseByAndLetsGo() {
@@ -149,8 +162,8 @@ class ChorusTest {
         val dir = System.getenv("SHOT_DIR")?.let { File(it).apply { mkdirs() } } ?: return
         Engine.state.value = PlayState(queue = listOf(Track(id("a"), "雨后的街角", "林间", "专辑", 214_000L, null)), index = 0, playing = false, format = "flac")
         Engine.position.value = 75_000L
-        for ((style, name) in listOf(0 to "classic", 1 to "cover", 3 to "ytm", 4 to "spotify")) {
-            PlayerLayout.setStyle(style)
+        for ((style, name) in listOf(0 to "classic", 1 to "cover", 3 to "ytm", 4 to "spotify", 0 to "classic-start", 1 to "cover-start")) {
+            PlayerLayout.setStyle(style); Labs.set(Chorus.START_ONLY, name.endsWith("start"))
             val nav = Nav().apply { player = true }
             val s = ImageComposeScene(824, 1784, Density(2f)) {
                 CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) { Box(Modifier.fillMaxSize().background(Dark.page)) { PlayerOverlay() } }
