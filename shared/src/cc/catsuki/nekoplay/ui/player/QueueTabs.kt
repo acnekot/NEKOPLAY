@@ -73,10 +73,12 @@ internal class QueueTabs(val decls: List<PluginQueues.Decl>, val slots: QueueSlo
     val head = listOf(pane != null, back).count { it }
     val ls = rememberLazyListState(if (pane != null) 0 else (q.index - 2).coerceAtLeast(0))
     val kit = rememberQueueKit(q, ls, edit = live && !locked)
+    // 行尾有移除、拖动按钮时它们自己带着留白，只能看的列表和左边一样宽
+    val tailPad = if (live && !locked) 6.dp else start
     Box(modifier.fillMaxWidth()) {
-        LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(start = start, end = 6.dp, bottom = LOCATE_CLEARANCE)) {
+        LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(start = start, end = tailPad, bottom = LOCATE_CLEARANCE)) {
             if (pane != null) item(key = "slotPane") {
-                Box(Modifier.fillMaxWidth().padding(end = start - 6.dp, top = 4.dp, bottom = 12.dp)) {
+                Box(Modifier.fillMaxWidth().padding(end = start - tailPad, top = 4.dp, bottom = 12.dp)) {
                     val tree = pane.tree
                     if (tree != null) PluginNodeView(tree, decl.pid, pane.dispatch) else pane.err?.let { T(it, Fs.SUB, c.bad, lines = 4) }
                 }

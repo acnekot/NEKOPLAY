@@ -375,7 +375,7 @@ val LocalCompactAction = compositionLocalOf { false }
             Box(Modifier.graphicsLayer {
                 translationX = (3f + 20f * frac.value).dp.toPx()
                 translationY = 3.dp.toPx()
-            }.size(16.dp).then(if (swShape != null) Modifier.clip(swShape) else Modifier).background(if (on) Color.White else p.k))
+            }.size(16.dp).then(if (swShape != null) Modifier.clip(swShape) else Modifier).background(if (on) p.onP else p.k))
         }
     }
 }

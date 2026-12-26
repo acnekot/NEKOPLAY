@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -52,10 +53,13 @@ enum class Btn(val h: Dp, val font: Int, val pad: Dp) {
 /** 列表页统一的内容边距 */
 @Composable fun pagePadding(bottom: Dp = Sz.PAGE_BOTTOM, top: Dp = room.top) = PaddingValues(start = room.page, end = room.page, top = top, bottom = bottom)
 
+/** 压在主色上的字和图标：平常是白的；Spotify、YT Music 样式的播放页拿白色当主色，那时用黑的 */
+internal val Pal.onP: Color get() = if (p.luminance() > .7f) Color.Black else Color.White
+
 /** 实心按钮（弹窗里的确认、允许这类）：主色底白字，危险操作用报错色 */
 @Composable fun FillBtn(label: String, modifier: Modifier = Modifier, sz: Btn = Btn.M, danger: Boolean = false, onClick: () -> Unit) {
     val bg = if (danger) c.bad else c.p
-    val sb = rememberSkinButton("btn.primary", "primary", defaultBg = bg, defaultFg = Color.White)
+    val sb = rememberSkinButton("btn.primary", "primary", defaultBg = bg, defaultFg = c.onP)
     val hasSkin = SkinStore.active() != null
     Box(modifier.press(.96f, true, onClick = onClick).height(sz.h).then(if (hasSkin && !danger) sb.modifier else Modifier.background(bg))
         .padding(horizontal = sz.pad), contentAlignment = Alignment.Center) { T(trKnown(label), sz.font, if (danger) Color.White else sb.fg, 700) }
