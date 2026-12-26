@@ -171,8 +171,11 @@ const val STYLE_MAX_TAGS = 5
  */
 fun Page?.isDailyTab() = this == Page.DailyStyle || (this is Page.Detail && kind == "daily")
 
-/** 两页之间是不是「默认推荐 ↔ 风格推荐」切换（只淡入淡出，不横滑） */
-fun dailyTabSwap(from: Page?, to: Page?) = from != to && from.isDailyTab() && to.isDailyTab()
+/** 两页之间是不是同一页里换标签（默认推荐 ↔ 风格推荐、本机 ↔ 账号最近播放）：只淡入淡出，不横滑 */
+fun dailyTabSwap(from: Page?, to: Page?) = from != to && ((from.isDailyTab() && to.isDailyTab()) || (from.isRecentTab() && to.isRecentTab()))
+
+/** 「最近播放」的本机 / 账号两份也是同一页的标签 */
+private fun Page?.isRecentTab() = this is Page.Detail && kind == "recent"
 
 /** 每日推荐页能不能进「历史日推」（音源支持、已登录时才有） */
 fun dailyHistoryOn() = SourceApi.loggedIn && HomeSrc.has("historyDates")

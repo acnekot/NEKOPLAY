@@ -17,6 +17,8 @@ data class RecentEntry(
     val track: Track,
     val playedAt: Long = 0L,
     val day: String = "",
+    /** 在哪台设备上听的；只有账号记录有，不存盘 */
+    val device: String = "",
 ) {
     fun toJson(): JSONObject = track.toJson().apply {
         if (playedAt > 0L) put("at", playedAt)

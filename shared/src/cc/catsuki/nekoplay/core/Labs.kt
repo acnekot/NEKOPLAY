@@ -21,7 +21,9 @@ object Labs {
      */
     class Lab(val id: String, val name: String, val cap: String = "", val supported: () -> Boolean = { true })
 
-    private val ALL = listOf<Lab>()
+    private val ALL = listOf(
+        Lab("recent", "账号最近播放", cap = "recentPlays"),
+    )
 
     /** 测试用：临时换一套条目 */
     internal var testList by mutableStateOf<List<Lab>?>(null)

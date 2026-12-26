@@ -35,6 +35,8 @@ object PluginFeatures {
         "profile.edit",
         // 设置 → 尝鲜功能（settings 的 labs 分区）；entries / actions 的 visibleWhen
         "settings.labs", "entries.when",
+        // 尝鲜功能：账号最近播放（宿主会调 recentPlays）
+        "account.recentPlays",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */
