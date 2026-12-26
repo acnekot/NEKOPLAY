@@ -212,7 +212,7 @@ object Store {
         return refreshAllNow()
     }
 
-    /** 改完资料后重新拿一次账号（头像、昵称），顶栏和账号菜单跟着变 */
+    /** 改完资料后重新拿一次账号（头像、昵称），顶栏和设置里的账号跟着变 */
     suspend fun refreshProfile() {
         runCatching { SourceApi.profile() }.getOrNull()?.let { p ->
             profile.value = p

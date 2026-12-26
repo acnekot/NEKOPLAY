@@ -197,7 +197,7 @@ import kotlin.math.roundToInt
             }
         }
         pluginLibrary(nav, except = main?.id)
-        // 手机在 设置 → 首页与曲库 里关掉了顶栏：顶栏上的搜索和头像菜单（设置）挪到曲库最底下，免得找不到设置
+        // 手机在 设置 → 首页与曲库 里关掉了顶栏：顶栏上的搜索和设置挪到曲库最底下，免得找不到设置
         if (!Plat.isDesktop && !Screen.wide && !UiPref.showTopBar) item(key = "topbar_off_entries") {
             Column(Modifier.padding(top = room.s(26.dp))) {
                 Column(Modifier.padding(bottom = 8.dp)) { Tag("MORE") }

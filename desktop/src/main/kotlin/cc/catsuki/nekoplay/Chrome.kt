@@ -39,7 +39,7 @@ import java.awt.MouseInfo
 
 /**
  * 自绘标题栏（参考 Hydrogen 的样式）：和窗口同底色、不画分隔线；
- * 左边粗体 NEKOPLAY，右边头像（账号菜单：主页 / 设置 / 登录）和细线条的 最小化 / 最大化 / 关闭。
+ * 左边粗体 NEKOPLAY，右边头像（点了进设置）和细线条的 最小化 / 最大化 / 关闭。
  * 空白处可以拖动窗口，双击最大化 / 还原。
  */
 @Composable fun FrameWindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {

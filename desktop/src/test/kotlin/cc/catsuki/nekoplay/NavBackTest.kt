@@ -49,7 +49,6 @@ class NavBackTest {
         if (n.input != null) add("输入框")
         if (n.devices) add("播放设备")
         if (n.sheet != null) add("菜单")
-        if (n.menu) add("账号菜单")
         if (n.comments != null) add("评论")
         if (n.queue) add("队列面板")
         if (n.lyrics) add("歌词")
@@ -82,18 +81,18 @@ class NavBackTest {
         layers += NavLayer(stack.last(), true) { layers.clear() }
         player = true
         sheet = SheetSpec("菜单", null, emptyList()); input = InputSpec("输入", "") { }
-        devices = true; share = song; menu = true; comments = song
+        devices = true; share = song; comments = song
     }
 
     @Test fun phoneClosesOneLayerAtATime() {
         val nav = Nav().fill().apply { queue = true; lyrics = true }
-        assertEquals(listOf("输入框", "播放设备", "菜单", "分享面板", "账号菜单", "评论", "队列面板", "歌词", "播放页", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
+        assertEquals(listOf("输入框", "播放设备", "菜单", "分享面板", "评论", "队列面板", "歌词", "播放页", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
     }
 
     @Test fun wideClosesOneLayerAtATime() {
         Screen.wide = true
         val nav = Nav().fill().apply { side = 1 }
-        assertEquals(listOf("输入框", "播放设备", "菜单", "分享面板", "账号菜单", "评论", "播放页", "侧栏", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
+        assertEquals(listOf("输入框", "播放设备", "菜单", "分享面板", "评论", "播放页", "侧栏", "多选", "页内搜索", "第 2 页", "第 1 页", "曲库"), closing(nav))
         // 播放页里的队列是单独一栏，先关它；之后回到底下时侧栏也已经关了
         nav.player = true; nav.side = 2
         assertEquals(listOf("侧栏", "播放页"), closing(nav))

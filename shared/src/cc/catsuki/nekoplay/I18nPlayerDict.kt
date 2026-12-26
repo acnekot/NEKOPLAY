@@ -33,7 +33,7 @@ internal object I18nPlayerDict {
         "当前设备或系统版本不支持画中画" to "Picture in Picture is not supported on this device or iOS version",
         "通过系统画中画浮窗显示歌词，切到主屏幕或其他应用后继续更新" to "Show lyrics in a Picture in Picture window while using other apps",
         "桌面歌词 · 已开启" to "Desktop Lyrics · On",
-        // 歌词偏移面板、头像菜单、曲库本地音乐 / 统计 / 识曲小字
+        // 歌词偏移面板、账号、曲库本地音乐 / 统计 / 识曲小字
         "歌词偏移" to "Lyrics offset", "歌词提前" to "Lyrics earlier", "歌词推后" to "Lyrics later", "未偏移" to "No offset",
         "提前" to "Earlier", "推后" to "Later", "拖动刻度" to "Drag the ruler",
         "只记这首歌；歌词比歌慢就提前，比歌快就推后" to "Saved for this song only. Lyrics behind the music: earlier; ahead: later",

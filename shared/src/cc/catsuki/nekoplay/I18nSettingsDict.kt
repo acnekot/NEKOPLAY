@@ -271,8 +271,8 @@ internal object I18nSettingsDict {
         "小封面" to "Small Cover", "像素大图" to "Large Pixel Cover",
         "个人封面" to "Profile Cover", "渐变区域" to "Fade Area", "横幅高度" to "Banner Height", "图片缩放" to "Image Zoom",
         "水平位置" to "Horizontal Position", "垂直位置" to "Vertical Position", "模糊" to "Blur", "主页图" to "Profile Page Image", "清除" to "Clear",
-        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
-            "The NEKOPLAY bar at the top of the phone screen (search and the profile menu). When it's off, Settings and Search are at the bottom of the Library",
+        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和设置）；关掉后到曲库最下面进设置和搜索" to
+            "The NEKOPLAY bar at the top of the phone screen (search and settings). When it's off, Settings and Search are at the bottom of the Library",
         "顶栏关着时从这里搜歌" to "Search for music here while the top bar is off",
         "顶栏可以在 设置 → 首页与曲库 里打开" to "Turn the top bar back on in Settings → Home & Library",
         // 设置各页里的分组小标题
@@ -568,8 +568,8 @@ internal object I18nSettingsDict {
         "小封面" to "小さいカバー", "像素大图" to "大きいピクセルカバー",
         "个人封面" to "プロフィールカバー", "渐变区域" to "グラデーション範囲", "横幅高度" to "バナーの高さ", "图片缩放" to "画像の拡大",
         "水平位置" to "横位置", "垂直位置" to "縦位置", "模糊" to "ぼかし", "主页图" to "プロフィール画像", "清除" to "クリア",
-        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和头像菜单）；关掉后到曲库最下面进设置和搜索" to
-            "スマホ画面の一番上にある NEKOPLAY のバー（検索とプロフィールメニュー）。オフにすると、設定と検索はライブラリの一番下から開けます",
+        "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和设置）；关掉后到曲库最下面进设置和搜索" to
+            "スマホ画面の一番上にある NEKOPLAY のバー（検索と設定）。オフにすると、設定と検索はライブラリの一番下から開けます",
         "顶栏关着时从这里搜歌" to "トップバーがオフの間はここから検索します",
         "顶栏可以在 设置 → 首页与曲库 里打开" to "トップバーは 設定 → ホームとライブラリ で元に戻せます",
         // 设置各页里的分组小标题
