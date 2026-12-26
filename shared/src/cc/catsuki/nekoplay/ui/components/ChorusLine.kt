@@ -32,10 +32,14 @@ internal fun DrawScope.chorusTint(marks: List<Pair<Float, Float>>, color: Color,
     drawRect(color.copy(alpha = color.alpha * .4f), Offset(size.width * a, y - h / 2f), Size(size.width * (b - a), h))
 }
 
-/** 副歌起止各一道竖线，比进度线高一点，播过去之后也看得到 */
-internal fun DrawScope.chorusTicks(marks: List<Pair<Float, Float>>, color: Color, y: Float, h: Float) {
-    val w = 2.dp.toPx(); val tall = h + 6.dp.toPx()
-    marks.forEach { (a, b) ->
-        for (f in if (b > a) listOf(a, b) else listOf(a)) drawRect(color, Offset((size.width * f - w / 2f).coerceIn(0f, (size.width - w).coerceAtLeast(0f)), y - tall / 2f), Size(w, tall))
-    }
+/** 标记点比进度线高出多少（上下合计） */
+private val CHORUS_DOT_OVER = 4.dp
+
+/** 副歌起止各一个方形小点，贴着进度线，播过去之后也看得到 */
+internal fun DrawScope.chorusDots(marks: List<Pair<Float, Float>>, color: Color, y: Float, h: Float) {
+    val s = h + CHORUS_DOT_OVER.toPx()
+    chorusStops(marks).forEach { f -> drawRect(color, Offset((size.width * f - s / 2f).coerceIn(0f, (size.width - s).coerceAtLeast(0f)), y - s / 2f), Size(s, s)) }
 }
+
+/** 所有起点和终点；拖进度条时吸附的也是这些位置 */
+internal fun chorusStops(marks: List<Pair<Float, Float>>): List<Float> = marks.flatMap { (a, b) -> if (b > a) listOf(a, b) else listOf(a) }
