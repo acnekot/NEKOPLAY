@@ -47,7 +47,10 @@ internal class QueueTabs(val decls: List<PluginQueues.Decl>, val slots: QueueSlo
     DisposableEffect(Unit) { onDispose { QueueView.reset() } }
     for (key in listOf(QueueSlots.OWN) + t.decls.map { it.key }) {
         val n = t.size(key, st)
-        ChipBtn(t.title(key) + if (n > 0) " $n" else "", on && t.view == key) { QueueView.show(key, t.slots.active); onPick() }
+        val status = t.slots.info[key]?.status?.takeIf { it.tone.isNotEmpty() }
+        // 正常时灯旁边写歌数；不正常时换成状态的字，光看颜色分不清也知道怎么了
+        val tail = status?.text?.takeIf { status.tone != "ok" && it.isNotEmpty() } ?: if (n > 0) "$n" else ""
+        ChipBtn("${t.title(key)} $tail".trim(), on && t.view == key, tone = status?.tone.orEmpty()) { QueueView.show(key, t.slots.active); onPick() }
     }
 }
 

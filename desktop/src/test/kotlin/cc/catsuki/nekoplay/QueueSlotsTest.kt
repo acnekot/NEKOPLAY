@@ -123,4 +123,31 @@ class QueueSlotsTest {
         s.run("closeQueue"); assertEquals(mine to 1, Engine.state.value.let { it.queue to it.index })
         assertEquals("invalid", (s.call("onAction", "run", JSONObject().put("op", "play").put("slot", "other")) as JSONObject).getString("reason"))
     }
+
+    @Test fun statusLightAndBackgroundHold() = runBlocking<Unit> {
+        val front = AppLife.foreground.value; val idle = SyncHold.idleMs
+        suspend fun hold(want: SyncHold.Hold?) = kotlinx.coroutines.withTimeout(5_000) { while (SyncHold.state.value != want) kotlinx.coroutines.delay(20) }
+        try {
+            val p = plugin()
+            assertEquals("closed", p.run("queueStatus", "tone" to "ok", "text" to "在线", "live" to true).getString("reason"), "没开队列不能报")
+            Engine.state.value = PlayState(mine, 0, playing = false)
+            p.run("openQueue", "from" to "current")
+            assertEquals("invalid", p.run("queueStatus", "tone" to "purple").getString("reason"))
+            hold(null)
+            assertTrue(p.run("queueStatus", "tone" to "ok", "text" to "在线", "live" to true).getBoolean("ok"))
+            assertEquals(QueueSlots.Status("ok", "在线", true), QueueSlots.state.value.info[key]?.status)
+            hold(SyncHold.Hold("房间", "在线"))
+            // 切回自己的列表，状态还在
+            QueueSlots.use(QueueSlots.OWN); p.run("queueStatus", "tone" to "bad", "text" to "掉线", "live" to true)
+            hold(SyncHold.Hold("房间", "掉线"))
+            // 在后台又没在放：到时间就放开；开始放歌或回到前台再保持
+            SyncHold.idleMs = 150; AppLife.foreground.value = false
+            hold(null)
+            Engine.state.value = Engine.state.value.copy(playing = true); hold(SyncHold.Hold("房间", "掉线"))
+            kotlinx.coroutines.delay(400); assertEquals("掉线", SyncHold.state.value?.text, "在放歌就不限时间")
+            Engine.state.value = Engine.state.value.copy(playing = false); hold(null)
+            AppLife.foreground.value = true; hold(SyncHold.Hold("房间", "掉线"))
+            p.run("closeQueue"); hold(null)
+        } finally { AppLife.foreground.value = front; SyncHold.idleMs = idle }
+    }
 }

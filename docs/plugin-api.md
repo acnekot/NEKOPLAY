@@ -132,7 +132,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | 私信 | `account.messages`（音源插件实现，见「私信」那一行）、`messages.compose`、`opens`，见 [插件底座接口](plugin-api-base.md) |
 | 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.queues`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`、`player.remote`、`player.cast`、`accounts.migrate`、`storage.secure`（有系统密钥库时），见 [插件底座接口](plugin-api-base.md) |
 | 事件 | `events.track`、`events.play`、`events.like` |
-| 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks` |
+| 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks`、`nodes.status` |
 | 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query`、`plugins.replaces` |
 
 ### 能力等级与 `@requires`（`features.levels`）
@@ -358,6 +358,7 @@ nk.register({
 | `image` | `url`, `aspect?`（宽 / 高，默认 1.6）, `alt?`, `action?` | — |
 | `item` | `title`, `sub?`, `cover?` 或 `icon?`, `trailing?`, `action?` | — |
 | `progress` | `label?`, `value`（0–1） | — |
+| `status` | `tone`（`ok` 绿 / `busy` 黄 / `bad` 红）, `text`（灯旁边的短字，要写，别只靠颜色） | — |
 | `tracks` | `tracks: [曲目]`, `action?` | 没有 `action` 时点一首直接从它开始播放整列；有 `action` 时派发，`value` 是序号。长按出曲目菜单 |
 
 - `onAction(action, payload)` 返回 `{ toast?, open?, refresh?, reloadLyrics? }`（`refresh` 默认 `true`，触发重新渲染并刷新 `config()`/`profile()`）。

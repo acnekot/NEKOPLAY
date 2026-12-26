@@ -7,6 +7,7 @@ import org.json.JSONObject
  * 插件开的播放队列（player.queues）：注册对象里写 queues: [{ id, title, route, visibleWhen }]，播放列表顶上就多一个切换；
  * 切过去是插件画的一小块（render，ctx.route 是这里的 route）和那份列表。命令和快照带 queue: id 时只管那一份：
  * 用户切回自己的列表后，命令只改停着的数据，不出声也不动用户在听的。
+ * queueStatus 报这份队列的状态（标签上的小灯），live 为 true 时后台也保持同步（[SyncHold]）。
  */
 object PluginQueues {
     class Decl(val pid: String, val id: String, val title: String, val route: String, val visibleWhen: String) { val key get() = QueueSlots.keyOf(pid, id) }
@@ -50,6 +51,12 @@ object PluginQueues {
             "useQueue" -> { if (!QueueSlots.state.value.has(key)) return closed(); QueueSlots.use(key, c.optBoolean("play")) }
             "leaveQueue" -> if (QueueSlots.active == key) QueueSlots.use(QueueSlots.OWN, c.optBoolean("play"))
             "closeQueue" -> QueueSlots.close(key)
+            "queueStatus" -> {
+                val tone = c.optString("tone")
+                if (tone.isNotEmpty() && tone !in QueueSlots.Status.TONES) return fail("invalid", "tone 只能是 ok / busy / bad")
+                val st = QueueSlots.Status(tone, c.optString("text").take(8), c.optBoolean("live"))
+                if (!QueueSlots.status(key, st.takeIf { tone.isNotEmpty() || it.live })) return closed()
+            }
             else -> return null
         }
         return ok

@@ -73,7 +73,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         // 独占 USB 通道（安卓 14+）：接了 USB 声卡时绕过系统混音和重采样
         AndroidUsbExclusive.start(ctx, { lead.exo }, exoAudio.exo, exoAux.exo) }
 
-    /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络 */
+    /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络、系统在后台不让联网 */
     private fun watchNetwork() = runCatching {
         val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
         fun kind(c: android.net.NetworkCapabilities?) = when {
@@ -84,8 +84,13 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
             else -> "other"
         }
         cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: android.net.Network) { PluginLife.onNetwork(true, kind(cm.getNetworkCapabilities(network)), network.toString()) }
-            override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) { PluginLife.onNetwork(true, kind(c), network.toString()) }
+            // 网络是好的，但系统不让本应用用（安卓 15 起应用进后台会这样，省电、流量限制也会）
+            private var blocked = false
+            private fun report(network: android.net.Network, c: android.net.NetworkCapabilities?) =
+                if (blocked) PluginLife.onNetwork(false, "none", blocked = true) else PluginLife.onNetwork(true, kind(c), network.toString())
+            override fun onAvailable(network: android.net.Network) { report(network, cm.getNetworkCapabilities(network)) }
+            override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) { report(network, c) }
+            override fun onBlockedStatusChanged(network: android.net.Network, blocked: Boolean) { this.blocked = blocked; report(network, cm.getNetworkCapabilities(network)) }
             override fun onLost(network: android.net.Network) { PluginLife.onNetwork(false, "none") }
         })
     }

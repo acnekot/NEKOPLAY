@@ -52,7 +52,15 @@ object QueueSlots {
     const val OWN = ""
 
     /** [locked]：里面放什么由插件定，用户不能改；用户点了别的歌就回到自己的队列。[seeded]：开的时候是照着自己的队列来的 */
-    data class Info(val locked: Boolean, val seeded: Boolean)
+    data class Info(val locked: Boolean, val seeded: Boolean, val status: Status? = null)
+
+    /**
+     * 插件报的状态：[tone] 是灯的颜色（ok 绿、busy 黄、bad 红），[text] 是灯旁边的短字。
+     * [live]：这份队列要一直和别处保持同步，应用在后台时也别断（[SyncHold]）
+     */
+    data class Status(val tone: String, val text: String, val live: Boolean) {
+        companion object { val TONES = setOf("ok", "busy", "bad") }
+    }
     data class Slots(val active: String = OWN, val parked: Map<String, ParkedQueue> = emptyMap(), val info: Map<String, Info> = emptyMap()) {
         fun has(key: String) = key == active || key in parked
         fun locked(key: String) = info[key]?.locked == true
@@ -93,8 +101,16 @@ object QueueSlots {
     /** 开一份插件队列并停着（空的）；已经开着就只改 [locked] */
     internal fun open(key: String, locked: Boolean) = synchronized(this) {
         val s = state.value
-        val info = s.info + (key to Info(locked, s.info[key]?.seeded == true))
+        val info = s.info + (key to (s.info[key] ?: Info(locked, seeded = false)).copy(locked = locked))
         state.value = if (s.has(key)) s.copy(info = info) else s.copy(info = info, parked = s.parked + (key to ParkedQueue(gen = newGen())))
+    }
+
+    /** 换掉这份的状态；没开着时返回 false */
+    internal fun status(key: String, st: Status?): Boolean = synchronized(this) {
+        val s = state.value
+        val i = s.info[key] ?: return false
+        if (i.status != st) state.value = s.copy(info = s.info + (key to i.copy(status = st)))
+        true
     }
 
     /** 照着现在放的开一份，马上用它：声音不断，自己的那份原样存好 */
@@ -108,7 +124,7 @@ object QueueSlots {
         val gen = parked(key)?.gen ?: newGen()
         synchronized(this) {
             val s = state.value
-            state.value = s.copy(active = key, parked = s.parked - key + (from to before), info = s.info + (key to Info(locked, seeded = from == OWN)))
+            state.value = s.copy(active = key, parked = s.parked - key + (from to before), info = s.info + (key to s.info.getValue(key).copy(seeded = from == OWN)))
         }
         Engine.state.value = st.copy(queueGen = gen, fm = false)
     }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -39,6 +40,10 @@ class ListenTogetherTest {
     private var keep = PlayState()
     private var list = JSONArray()
     private var command: JSONObject? = null
+    /** 假装断网：不回话，直接断开 */
+    @Volatile private var down = false
+    /** 过多久才回 */
+    @Volatile private var slow = 0L
     private val songs = listOf("夜航船" to "白鹭", "雨后的街角" to "林间", "风停在海边" to "南岸乐队").mapIndexed { i, (n, a) -> Track("${100 + i}", n, a, "专辑", 200_000L, null) }
 
     private fun pluginDir(): File? = System.getenv("NEKOPLAY_PLUGINS_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
@@ -85,6 +90,8 @@ class ListenTogetherTest {
     private fun serve(): Int {
         val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0); server = s
         s.createContext("/") { ex ->
+            Thread.sleep(slow)
+            if (down) { ex.close(); return@createContext }
             val form = ex.requestBody.readBytes().decodeToString().split('&').associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
             val url = ex.requestURI.path
             val out = when {
@@ -98,6 +105,7 @@ class ListenTogetherTest {
             }.toString().toByteArray()
             ex.sendResponseHeaders(200, out.size.toLong()); ex.responseBody.use { it.write(out) }
         }
+        s.executor = java.util.concurrent.Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
         s.start()
         return s.address.port
     }
@@ -118,13 +126,13 @@ class ListenTogetherTest {
     }
 
     /** 播放列表面板：[style] 是播放页样式（0 经典、3 YT Music、4 Spotify），w 大于 900 是电脑的宽屏 */
-    private fun panel(name: String, style: Int = 0, w: Int = 412, h: Int = 860, view: String? = null) {
+    private fun panel(name: String, style: Int = 0, w: Int = 412, h: Int = 860, view: String? = null, pal: Pal = Dark) {
         PlayerLayout.setStyle(style); Screen.wide = w > 900
         val player = w > 900 || style != 0
         val nav = Nav().apply { this.player = player }
         val s = UiScene(w * 2, h * 2, Density(2f)) {
-            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
-                Box(Modifier.fillMaxSize().background(Dark.page)) { if (player) PlayerOverlay(); if (w <= 900) QueueSheet() }
+            CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav) {
+                Box(Modifier.fillMaxSize().background(pal.page)) { if (player) PlayerOverlay(); if (w <= 900) QueueSheet() }
             }
         }
         s.use {
@@ -172,6 +180,7 @@ class ListenTogetherTest {
         Engine.state.value = Engine.state.value.copy(playing = true, want = true, loading = false)
         panel("together-host"); panel("together-host-ytm", style = 3); panel("together-host-spotify", style = 4)
         for ((n, st) in listOf("" to 0, "-cover" to 1, "-disc" to 2, "-ytm" to 3, "-spotify" to 4)) panel("together-wide$n", style = st, w = 1280, h = 760)
+        lights(s, room)
         // 私信邀请（一起听 0.2.0、网易云 1.11.0 起）：人由用户在本体弹窗里挑，点了发送才发
         if ("私信邀请" in page()) {
             PluginStore.refresh().join()
@@ -206,5 +215,28 @@ class ListenTogetherTest {
         page().let { assertTrue("「风停在海边」本机放不了" in it, it) }
         panel("together-guest")
         assertEquals("已退出房间", act("leave"))
+    }
+
+    /** 三种同步状态：绿在线、黄连接中、红掉线带原因；掉线时歌接着放，网络回来马上接上 */
+    private suspend fun lights(s: JsSource, room: String) {
+        suspend fun page() = texts(s.call("render", JSONObject()) as JSONObject).joinToString("\n")
+        if ("在线" !in page()) return   // 一起听 0.4.0 起
+        suspend fun light(tone: String) = withTimeout(15_000) { while (QueueSlots.state.value.info[room]?.status?.tone != tone) delay(30) }
+        suspend fun wake() = s.call("onLifecycle", JSONObject().put("type", "network").put("online", true).put("kind", "wifi"))
+        light("ok")
+        withTimeout(5_000) { while (SyncHold.state.value != SyncHold.Hold("一起听", "在线")) delay(20) }
+        panel("sync-1-green"); panel("sync-1-green-light", pal = Light)
+        down = true; light("bad")
+        page().let { assertTrue("连不上网易云，请检查网络或 VPN" in it && "歌照常放" in it, it) }
+        assertTrue(Engine.state.value.playing, "掉线不停")
+        panel("sync-3-red"); panel("sync-3-red-light", pal = Light)
+        for ((n, st) in listOf("ytm" to 3, "spotify" to 4)) panel("sync-3-red-$n", style = st)
+        panel("sync-3-red-wide", w = 1280, h = 760)
+        panel("sync-3-red-mine", view = QueueSlots.OWN)
+        down = false; slow = 6_000
+        val back = CoroutineScope(Dispatchers.Default).async { wake() }
+        light("busy"); panel("sync-2-yellow", w = 412); slow = 0
+        back.await(); light("ok")
+        assertTrue(Engine.state.value.playing)
     }
 }

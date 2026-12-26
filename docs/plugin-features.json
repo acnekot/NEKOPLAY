@@ -93,6 +93,7 @@
     "song.dynamicCover",
     "player.queues",
     "account.messages",
+    "nodes.status",
     "messages.compose",
     "opens",
     "plugins.replaces"
@@ -108,7 +109,7 @@
     {"name": "lan.serveOnline", "platforms": ["desktop"], "note": "桌面端"},
     {"name": "lan.transcode", "platforms": ["desktop"], "note": "桌面端，播放内核可用"}
   ],
-  "levels": {"lan.serve": 2, "player.remote": 3},
+  "levels": {"lan.serve": 2, "player.queues": 2, "player.remote": 3},
   "snapshots": {
     "v4-first": [
       "player.read",
