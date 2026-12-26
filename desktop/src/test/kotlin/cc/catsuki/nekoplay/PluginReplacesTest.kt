@@ -112,6 +112,8 @@ class PluginReplacesTest {
         // 都换成连不上的地址：这里只看本机这一段，不真的联网
         fun offline(s: String) = s.replace("https://interface", "https://127.0.0.1:1/interface").replace("https://music.163.com", "https://127.0.0.1:1")
         val main = Plugins.importAll(offline(text))
+        // 删插件不清它存的东西，别的测试登录过的要先去掉
+        listOf("cookie", "transport", "allowTrial", "route", "routeNow").forEach { main.writeStoreRaw(it, null) }
         val beta = Plugins.importAll(offline(File(dir, "netease_beta.js").readText()))
         assertEquals("netease_beta", Plugins.pidOf("@netease_beta:5"))
         beta.writeStoreRaw("cookie", "\"MUSIC_U=abc; __csrf=def\"")
