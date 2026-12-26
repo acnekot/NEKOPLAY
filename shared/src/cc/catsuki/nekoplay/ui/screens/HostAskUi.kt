@@ -52,7 +52,7 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
             Column(Modifier.padding(horizontal = 24.dp).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = 620.dp).background(p.sheet).nb(1.dp, p.k).topLine()
                 .pointerInput(Unit) { detectTapGestures { } }.padding(18.dp)) {
-                T("${tr("来自插件")} · ${r.from}", 12, p.s, mono = true, lines = 1)
+                T(if (r.own) r.from else "${tr("来自插件")} · ${r.from}", 12, p.s, mono = true, lines = 1)
                 T(r.title.ifEmpty { tr("插件请求") }, 18, w = 800, lines = 3, modifier = Modifier.padding(top = 6.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 10.dp)) {
                     if (r.text.isNotEmpty()) T(r.text, 13, p.s, lines = 20, lh = 1.45f)

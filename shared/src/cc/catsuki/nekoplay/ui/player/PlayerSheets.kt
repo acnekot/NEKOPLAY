@@ -148,10 +148,10 @@ import kotlinx.coroutines.launch
     }
 }
 
-/** 聊天式输入栏：贴在键盘上，回复某条时上面带一行引用。评论区和楼层回复面板共用；[insets] 为 false 时键盘和导航栏由外层让开 */
+/** 聊天式输入栏：贴在键盘上，回复某条时上面带一行引用。评论区和楼层回复面板共用；[insets] 为 false 时键盘和导航栏由外层让开；[lead] 是输入框左边的按钮 */
 @Composable internal fun CommentInputBar(
     text: String, onText: (String) -> Unit, canType: Boolean, hint: String, quote: Comment?, onUnquote: () -> Unit, sending: Boolean,
-    fr: androidx.compose.ui.focus.FocusRequester, bg: Color, insets: Boolean = true, onFocus: () -> Unit = {}, onSend: () -> Unit,
+    fr: androidx.compose.ui.focus.FocusRequester, bg: Color, insets: Boolean = true, onFocus: () -> Unit = {}, lead: (@Composable () -> Unit)? = null, onSend: () -> Unit,
 ) {
     val p = c
     Column(Modifier.fillMaxWidth().background(bg).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 2.dp.toPx())) }) {
@@ -163,6 +163,7 @@ import kotlinx.coroutines.launch
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
+            lead?.let { it(); Spacer(Modifier.width(8.dp)) }
             Box(Modifier.weight(1f).heightIn(min = 44.dp).nbf(1.dp, p.k).background(p.page).padding(horizontal = 12.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) {
                 if (text.isEmpty()) T(if (canType) hint else "登录后才能评论", 15, p.s)
                 androidx.compose.foundation.text.BasicTextField(text, onText, Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { if (it.isFocused) onFocus() },

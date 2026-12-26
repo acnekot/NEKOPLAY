@@ -25,7 +25,7 @@ object HostAsk {
         val options: List<Pair<String, String>> = emptyList(), val hint: String = "")
 
     class Req(val pid: String, val title: String, val text: String, val fields: List<Field>, val ok: String, val cancel: String, val danger: Boolean,
-        val check: (suspend (JSONObject) -> String?)?) {
+        val check: (suspend (JSONObject) -> String?)?, val own: Boolean = false) {
         internal val done = CompletableDeferred<JSONObject?>()
         /** check 返回的错误（比如密码不对），显示在弹窗里让用户再试 */
         var error by mutableStateOf<String?>(null)
@@ -35,12 +35,12 @@ object HostAsk {
 
     val queue = mutableStateListOf<Req>()
 
-    /** 弹窗并等用户回答：取消或超时返回 null；确定返回各字段的值（check 为布尔，其余为字符串） */
+    /** 弹窗并等用户回答（[own] 表示是用户自己在本体里点出来的，标题上只写音源名）：取消或超时返回 null；确定返回各字段的值（check 为布尔，其余为字符串） */
     suspend fun ask(pid: String, title: String, text: String = "", fields: List<Field> = emptyList(), ok: String = "确定", cancel: String = "取消",
-        danger: Boolean = false, check: (suspend (JSONObject) -> String?)? = null): JSONObject? {
+        danger: Boolean = false, own: Boolean = false, check: (suspend (JSONObject) -> String?)? = null): JSONObject? {
         val r = synchronized(this) {
             if (queue.any { it.pid == pid }) throw SourceError("插件「${Plugins.get(pid)?.name ?: pid}」已经有一个弹窗在等回答", ErrCode.BUSY)
-            Req(pid, title.take(MAX_TITLE), text.take(MAX_TEXT), fields.take(MAX_ITEMS), ok, cancel, danger, check).also { queue += it }
+            Req(pid, title.take(MAX_TITLE), text.take(MAX_TEXT), fields.take(MAX_ITEMS), ok, cancel, danger, check, own).also { queue += it }
         }
         try { return withTimeoutOrNull(TIMEOUT_MS) { r.done.await() } }
         finally { synchronized(this) { queue.remove(r) } }
@@ -106,6 +106,16 @@ object HostAsk {
         // 正在发的时候关掉弹窗：发没发成说不准
         if (r == null) return if (sending) fail("unknown", "可能已经发出去了，看看和对方的对话") else fail("cancelled", "")
         return JSONObject().put("ok", true).put("name", r.optString("toName"))
+    }
+
+    /** 用户点了「私信给好友」：挑一个人、可以附一句话，点发送才发。返回对方的名字，取消是 null */
+    suspend fun share(kind: String, id: String, title: String): String? {
+        val fields = listOf(Field("to", "people", hint = Plugins.pidOf(id)), Field("msg", "text", hint = tr("附一句话，可以不写")))
+        return ask(Plugins.pidOf(id), tr("私信给好友"), title, fields, ok = "发送", own = true) { v ->
+            val to = v.optString("to")
+            if (to.isEmpty()) return@ask tr("先选一个人")
+            try { Messages.share(to, kind, id, v.optString("msg")); null } catch (e: SourceError) { e.message ?: tr("发送失败") }
+        }?.optString("toName")
     }
 
     suspend fun choose(pid: String, o: JSONObject): Any? {

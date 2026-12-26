@@ -113,6 +113,10 @@ sealed interface Page {
     data class Inbox(val pid: String) : Page
     /** 和一个人的对话；从会话列表进来时 [at] 是最后一条的时间、[had] 是标着几条没看 */
     data class Chat(val peer: DmPeer, val at: Long = 0, val had: Int = 0) : Page
+    /** 私信里的一张图，能放大 */
+    data class ChatPic(val pic: DmPic) : Page
+    /** 私信里 [uid] 那段对话的一个视频 */
+    data class ChatVideo(val uid: String, val video: DmCard.Video) : Page
 }
 
 /** 全局界面状态 */

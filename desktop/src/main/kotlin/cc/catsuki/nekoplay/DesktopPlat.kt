@@ -19,6 +19,9 @@ import java.io.File
 import java.util.Properties
 
 /** 桌面平台实现（Windows / macOS / Linux） */
+/** 一张动图解出来的帧最多占多少内存 */
+private const val GIF_BYTES = 24 * 1024 * 1024
+
 class DesktopPlat : PlatImpl {
     init { atomicReplace = AtomicMove::replace }
     companion object {
@@ -228,19 +231,35 @@ class DesktopPlat : PlatImpl {
     private val animCache = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, List<Pair<ImageBitmap, Int>>>(16, .75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, List<Pair<ImageBitmap, Int>>>?) = size > 8
     })
-    private fun decodeFrames(url: String): List<Pair<ImageBitmap, Int>> {
+
+    /** 私信里的动图：帧只在显示着的时候留在内存里，不进缓存 */
+    @Composable override fun GifFrames(url: String, px: Int, modifier: Modifier) {
+        if (UiPref.lowMem) return
+        val f by androidx.compose.runtime.produceState<List<Pair<ImageBitmap, Int>>?>(null, url, px) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { decodeFrames(url, px) }.getOrNull() }?.takeIf { it.size > 1 }
+        }
+        val l = f ?: return
+        var i by remember(l) { mutableIntStateOf(0) }
+        LaunchedEffect(l) { while (true) { delay(l[i].second.coerceAtLeast(20).toLong()); i = (i + 1) % l.size } }
+        androidx.compose.foundation.Image(l[i % l.size].first, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+    }
+    private fun decodeFrames(url: String, px: Int = 160): List<Pair<ImageBitmap, Int>> {
         val req = okhttp3.Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").apply { MediaHeaders.forUrl(url).forEach { (k, v) -> header(k, v) } }.build()
-        val bytes = SourceApi.http.newCall(req).execute().use { it.body!!.bytes() }
+        return framesOf(SourceApi.http.newCall(req).execute().use { it.body!!.bytes() }, px)
+    }
+    /** 把动图解成一帧一帧，最长边不超过 [px]；帧多时再缩小，一张图的所有帧最多占 [GIF_BYTES] */
+    internal fun framesOf(bytes: ByteArray, px: Int): List<Pair<ImageBitmap, Int>> {
         val codec = org.jetbrains.skia.Codec.makeFromData(org.jetbrains.skia.Data.makeFromBytes(bytes))
         val n = codec.frameCount.coerceIn(1, 120)
         val info = codec.framesInfo
         val full = org.jetbrains.skia.Bitmap(); full.allocPixels(codec.imageInfo)
         val m = maxOf(codec.width, codec.height)
-        val tw = (codec.width * 160 / m).coerceAtLeast(1); val th = (codec.height * 160 / m).coerceAtLeast(1)
-        // 逐帧解到同一块缓冲（GIF 帧会叠加在前一帧上），再缩成 160px 的小图存起来
+        val to = minOf(px, kotlin.math.sqrt(GIF_BYTES / (4f * n)).toInt())
+        val tw = (codec.width * to / m).coerceAtLeast(1); val th = (codec.height * to / m).coerceAtLeast(1)
+        // 逐帧解到同一块缓冲（GIF 帧会叠加在前一帧上），再缩成小图存起来
         return (0 until n).map { k ->
             codec.readPixels(full, k)
-            val small = if (m <= 160) full.makeClone() else {
+            val small = if (m <= to) full.makeClone() else {
                 val surf = org.jetbrains.skia.Surface.makeRasterN32Premul(tw, th)
                 surf.canvas.drawImageRect(org.jetbrains.skia.Image.makeFromBitmap(full), org.jetbrains.skia.Rect.makeWH(codec.width.toFloat(), codec.height.toFloat()),
                     org.jetbrains.skia.Rect.makeWH(tw.toFloat(), th.toFloat()), org.jetbrains.skia.SamplingMode.LINEAR, null, true)

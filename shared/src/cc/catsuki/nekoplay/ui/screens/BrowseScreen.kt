@@ -24,9 +24,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.settings.downloadSheet
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 // ======================= 操作菜单（底部弹出） =======================
@@ -288,8 +291,14 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     }
 }
 
-/** MV 播放页：视频交给平台播放器（安卓 ExoPlayer / 桌面 mpv），进来时把音乐暂停 */
-@Composable fun MvPage(pg: Page.Mv) {
+/** MV 播放页 */
+@Composable fun MvPage(pg: Page.Mv) = VideoPage(pg.id, "MV", pg.name, pg.artist) { SourceApi.mvUrl(pg.id) }
+
+/**
+ * 放一个视频：交给平台播放器（安卓 ExoPlayer / 桌面 mpv），进来时把音乐暂停。
+ * [ratio] 是画面宽高比，竖着的最高占屏幕六成；[resume] 为 true 时离开后接着放原来的音乐
+ */
+@Composable internal fun VideoPage(id: String, tag: String, name: String, sub: String, ratio: Float = 16 / 9f, resume: Boolean = false, load: suspend () -> String?) {
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf<String?>(null) }
@@ -299,15 +308,20 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     var drag by remember { mutableStateOf<Float?>(null) }
     val shown = drag?.let { (it * dur).toLong() } ?: pos
     var tries by remember { mutableIntStateOf(0) }
-    val ctl = remember { VideoControl() }
-    LaunchedEffect(pg.id, tries) {
+    var shape by remember { mutableFloatStateOf(ratio) }
+    val ctl = remember { VideoControl().apply { onSize = { w, h -> if (resume) shape = (w.toFloat() / h).coerceIn(.4f, 3f) } } }
+    val was = remember { Engine.isPlaying }
+    LaunchedEffect(id, tries) {
         if (Engine.isPlaying) Engine.pause()
         err = null
-        try { url = SourceApi.mvUrl(pg.id) } catch (e: Exception) { err = e.message }
+        try { url = load() } catch (e: CancellationException) { throw e } catch (e: Exception) { err = e.message }
     }
+    if (resume) DisposableEffect(Unit) { onDispose { if (was && !Engine.state.value.loading) Engine.fadePlay() } }
+    val top = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .6f
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16 / 9f).background(Color.Black).press { ctl.toggle() }, contentAlignment = Alignment.Center) {
-            Plat.impl.VideoPlayer(url, Modifier.matchParentSize(), { pl, ps, d, e -> playing = pl; pos = ps; dur = d; if (e != null) err = e }, ctl)
+        Box(Modifier.fillMaxWidth().background(Color.Black).press { ctl.toggle() }, contentAlignment = Alignment.Center) {
+            val fit = if (resume) Modifier.heightIn(max = top).aspectRatio(shape) else Modifier.fillMaxWidth().aspectRatio(16 / 9f)
+            Box(fit) { Plat.impl.VideoPlayer(url, Modifier.matchParentSize(), { pl, ps, d, e -> playing = pl; pos = ps; dur = d; if (e != null) err = e }, ctl) }
             if (err != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(err!!, 13, Color.White, lines = 3, modifier = Modifier.padding(18.dp))
                 SmallBtn("重试", color = Color.White) { url = null; tries++ }
@@ -344,8 +358,9 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         })
         Column(Modifier.padding(horizontal = 18.dp)) {
             Row { T(fmt(shown), 12, p.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(dur), 12, p.s, mono = true) }
-            Spacer(Modifier.height(14.dp)); Tag("MV"); Spacer(Modifier.height(8.dp))
-            T(pg.name, Fs.PAGE, w = 800, lines = 3, lh = 1.25f); T(pg.artist, 15, p.s)
+            Spacer(Modifier.height(14.dp)); Tag(tag); Spacer(Modifier.height(8.dp))
+            if (name.isNotEmpty()) T(name, Fs.PAGE, w = 800, lines = 3, lh = 1.25f)
+            if (sub.isNotEmpty()) T(sub, 15, p.s)
             Spacer(Modifier.height(16.dp))
             Row { PrimaryBar(if (playing) "暂停" else "播放", if (playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) { ctl.toggle() } }
         }
