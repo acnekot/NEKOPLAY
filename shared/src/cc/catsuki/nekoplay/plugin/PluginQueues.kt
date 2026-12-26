@@ -11,7 +11,7 @@ import org.json.JSONObject
 object PluginQueues {
     class Decl(val pid: String, val id: String, val title: String, val route: String, val visibleWhen: String) { val key get() = QueueSlots.keyOf(pid, id) }
 
-    fun of(s: JsSource): List<Decl> = s.contrib.optJSONArray("queues").objs().mapNotNull { o ->
+    fun of(s: JsSource): List<Decl> = (s.contrib.optJSONArray("queues") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.mapNotNull { o ->
         val id = o.optString("id").ifEmpty { return@mapNotNull null }
         Decl(s.id, id, o.optString("title").ifEmpty { s.name }.take(20), o.optString("route", id), o.optString("visibleWhen"))
     }

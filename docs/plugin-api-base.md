@@ -18,6 +18,7 @@
 | `backup.transport` | `await nk.backup.bind / upload`、`nk.backup.state()`、`nk.backup.unbind()` | `backup`（新，中风险），服务器已配对 |
 | `credentials.sync` | `await nk.credentials.export()`、`await nk.credentials.import(envelope)` | `credentials.sync`（新，高风险） |
 | `player.items`、`player.execute` | 快照里的 `sessionId` / `itemId` / `items`，`await nk.player.execute(命令)` | `player.read` / `player.control` |
+| `player.queues` | 注册对象的 `queues`，`snapshot` / `execute` 的 `slot`（见「自己的播放队列」） | `player.control` |
 | `player.handoffTx`、`player.localRefs` | `nk.player.handoff.prepareTx / freeze / commit / abort / status / takeover`，本地曲目引用 | `player.control`（`status` 只要 `player.read`） |
 | `backup.snapshot` | `await nk.backup.create / inspect / restore` | `backup.snapshot`（新，中风险）；`inspect` 不需要 |
 | `ui.qr` | `await nk.ui.qr.show(text, o)`、`await nk.ui.qr.read(o)`、`nk.ui.qr.close()` | 不需要 |
@@ -164,6 +165,35 @@ else nk.ui.toast(r.message);             // r.reason 见下表
 没实现 `track` 时，本体用引用里的歌名等信息直接拼出曲目，`verified` 为 `false`。
 
 ---
+
+## 自己的播放队列（`player.queues`）
+
+插件可以在播放列表里开自己的一份队列，和用户的列表并排，来回切换，互不影响。适合「列表由别处决定、但用户还想随时听自己的」这类功能。
+
+```js
+nk.registerFeature({
+  // 播放列表顶上多一个切换；visibleWhen 和 entries 的写法一样，route 默认等于 id
+  queues: [{ id: 'room', title: '一起听', visibleWhen: '$store.on' }],
+  // 切过去以后，列表上方画的是 render(ctx)，ctx.route 是上面的 route
+  render(ctx) { return { type: 'text', text: '…' }; },
+});
+
+await nk.player.execute({ slot: 'room', op: 'openQueue', from: 'current' }); // 照着正在放的开一份并用上，声音不断
+await nk.player.execute({ slot: 'room', op: 'replace', tracks, index: 0, position: 12000 });
+const s = nk.player.snapshot({ slot: 'room' });   // 多带 open（开没开）和 active（是不是正用着）
+```
+
+| 命令（都要带 `slot`） | 作用 |
+|---|---|
+| `openQueue` | 开一份。`from: 'current'` 照着正在放的开；不写就是空的。`use: false` 先不用上；`locked: true` 时用户不能改里面的歌，点了别的歌就回到自己的列表 |
+| `useQueue` / `leaveQueue` | 换上这份 / 换回用户自己的，`play: true` 时换过去就放 |
+| `closeQueue` | 关掉。正用着时回到用户自己的列表和位置；`from: 'current'` 开的、这首也在自己列表里时接着放不断 |
+
+- 其余命令和平常的 `nk.player.execute` 一样，只是带上 `slot`。用户切走以后这份停着：没有声音，正在放的话进度按时间走、到头进下一首，命令只改这份的数据，用户在听的一点不动；切回来从走到的地方接着出声。停着时放不放得了要等切回来才知道。
+- 停着的那份 `items` 是临时编号，列表一变就失效，用之前重新取快照。
+- 切换时会收到 `onPlayerChange`，再用 `snapshot({ slot }).active` 判断用户在听哪份。
+- 用户的列表和进度一直单独保存，重启应用后恢复的是用户自己的；插件停用、更新或卸载时它开的队列一起关掉。
+- 控制别的设备时不显示插件的队列。
 
 ## 播放接力：`player.handoff`
 

@@ -330,7 +330,10 @@ object Engine {
     // ---------- 私人 FM ----------
     fun startFm(onError: (String) -> Unit = {}) = EngineFm.start(
         scope,
-        setState = { l -> QueueSlots.claim(always = true); EngineHistory.clear(); Heartbeat.stop(restore = false); state.value = state.value.copy(queue = l, index = 0, fm = true, mode = Mode.LOOP_ALL) },
+        setState = { l ->
+            QueueSlots.claim(always = true) // 电台不进插件的队列
+            EngineHistory.clear(); Heartbeat.stop(restore = false); state.value = state.value.copy(queue = l, index = 0, fm = true, mode = Mode.LOOP_ALL)
+        },
         onReady = { load(0, true) },
         onError = onError,
     )
