@@ -27,14 +27,14 @@ object PluginBridge {
     fun hookAllowed(s: JsSource, fn: String) = HOOK_PERMS[fn]?.let { s.allowed(it) } ?: true
 
     /** 插件挂到界面上的入口（侧栏 / 曲库列表、主页快捷入口），点了打开插件页面并带上 route */
-    class Entry(val pid: String, val id: String, val title: String, val icon: String, val where: Set<String>, val route: String)
+    class Entry(val pid: String, val id: String, val title: String, val icon: String, val where: Set<String>, val route: String, val visibleWhen: String = "")
     /**
      * 插件挂到曲目菜单里的动作（列表长按、播放页「更多」），点了调插件 onAction(id, {track})。
      * after / before：插到某个内置项（见 [TRACK_MENU_IDS]）后面 / 前面，不写放最后；
      * sources：只对这些来源的歌显示（插件 id，本地歌是 "local"），不写都显示；danger：红字
      */
     class Action(val pid: String, val id: String, val title: String, val where: Set<String>,
-        val after: String = "", val before: String = "", val sources: Set<String> = emptySet(), val danger: Boolean = false) {
+        val after: String = "", val before: String = "", val sources: Set<String> = emptySet(), val danger: Boolean = false, val visibleWhen: String = "") {
         fun showsFor(t: Track) = sources.isEmpty() || sourceOf(t) in sources
     }
     /** 曲目菜单内置项的 id（插件用 after / before 定位，用 menu.hide 隐藏）；只增不减 */
@@ -49,12 +49,12 @@ object PluginBridge {
 
     fun entriesOf(s: JsSource): List<Entry> = s.contrib.optJSONArray("entries").objs().mapNotNull { o ->
         val id = o.optString("id").ifEmpty { return@mapNotNull null }
-        Entry(s.id, id, o.optString("title").ifEmpty { s.name }, o.optString("icon"), o.optJSONArray("where").strs().ifEmpty { setOf("nav") }, o.optString("route", id))
+        Entry(s.id, id, o.optString("title").ifEmpty { s.name }, o.optString("icon"), o.optJSONArray("where").strs().ifEmpty { setOf("nav") }, o.optString("route", id), o.optString("visibleWhen"))
     }
     fun actionsOf(s: JsSource): List<Action> = s.contrib.optJSONArray("actions").objs().mapNotNull { o ->
         val id = o.optString("id").ifEmpty { return@mapNotNull null }
         Action(s.id, id, o.optString("title").ifEmpty { id }.take(40), o.optJSONArray("where").strs().ifEmpty { setOf("track") },
-            o.optString("after"), o.optString("before"), o.optJSONArray("sources").strs(), o.optBoolean("danger"))
+            o.optString("after"), o.optString("before"), o.optJSONArray("sources").strs(), o.optBoolean("danger"), o.optString("visibleWhen"))
     }
     /** 插件要隐藏的内置菜单项：menu: { hide: ['vst', …] }（只认 TRACK_MENU_IDS 里的） */
     fun menuHiddenOf(s: JsSource): Set<String> {
@@ -64,8 +64,11 @@ object PluginBridge {
     }
     fun menuHidden(): Set<String> = Plugins.enabled.flatMapTo(mutableSetOf()) { menuHiddenOf(it) }
     /** 已启用插件在某个位置的入口 / 动作（界面直接读，Plugins.rev 变了会重组） */
-    fun entries(where: String) = Plugins.enabled.filter { it.isFeature || SourceSessions.slot(it) != null }.flatMap { entriesOf(it) }.filter { where in it.where }
-    fun actions(where: String) = Plugins.enabled.flatMap { actionsOf(it) }.filter { where in it.where }
+    fun entries(where: String) = Plugins.enabled.filter { it.isFeature || SourceSessions.slot(it) != null }
+        .flatMap { entriesOf(it) }.filter { where in it.where && shown(it.pid, it.visibleWhen) }
+    fun actions(where: String) = Plugins.enabled.flatMap { actionsOf(it) }.filter { where in it.where && shown(it.pid, it.visibleWhen) }
+    /** 入口和菜单动作的 visibleWhen：跟插件自己的开关走（$store.xxx），比如尝鲜功能关着时不露出入口 */
+    private fun shown(pid: String, expr: String) = expr.isEmpty() || PluginBindings.evalBool(expr, PluginBindings.Ctx(pid = pid))
 
     fun trackJson(t: Track): JSONObject = JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album)
         .put("duration", t.durationMs).put("cover", t.cover ?: "").put("source", if (Plugins.isPlugin(t.id)) Plugins.pidOf(t.id) else if (t.local) "local" else "")
