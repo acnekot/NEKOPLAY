@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class SettingsDedupeTest {
     private val src = File("../shared/src/cc/catsuki/nekoplay")
     private val pages = listOf("ui/screens/SettingsScreen.kt", "ui/screens/SettingsSections.kt", "ui/screens/SettingsLayout.kt",
-        "ui/screens/NotifyButtonsSetting.kt", "DeskLyric.kt")
+        "ui/screens/NotifyButtonsSetting.kt", "ui/DeskLyric.kt")
 
     @Test fun eachSettingTitleAppearsOnce() {
         val re = Regex("""(SetLine|NavRow|SwitchRow)\(\s*"([^"]+)"""")

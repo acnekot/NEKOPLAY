@@ -22,7 +22,7 @@ class DailyTabSwapTest {
     }
 
     @Test fun bothPageHostsUseTheSwap() {
-        listOf("../shared/src/cc/catsuki/nekoplay/ui/RootNav.kt", "../shared/src/cc/catsuki/nekoplay/Wide.kt").forEach {
+        listOf("../shared/src/cc/catsuki/nekoplay/ui/RootNav.kt", "../shared/src/cc/catsuki/nekoplay/ui/Wide.kt").forEach {
             assertTrue("dailyTabSwap(initialState, targetState)" in File(it).readText(), "$it 应当对两个每日推荐标签页单独处理")
         }
     }

@@ -296,7 +296,7 @@ sweep: { line: 12, fill: { gradient: 'vertical', colors: ['#7CFFB2', '#2BD47D'] 
 JS 运行时和渲染器之间只通过一个状态流交接，渲染器不关心节点树来自静态 JSON 还是 `layout(ctx)`：
 
 ```kotlin
-// shared/src/cc/catsuki/nekoplay/PluginOverlayRuntime.kt
+// shared/src/cc/catsuki/nekoplay/plugin/PluginOverlayRuntime.kt
 data class OverlayTreeState(
     val tree: JSONObject? = null,   // 当前有效节点树：静态 JSON，或 layout(ctx) 最近一次成功的结果
     val fallback: Boolean = false,  // true = 已降级，窗口宿主切回经典样式

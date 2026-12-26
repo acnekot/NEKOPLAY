@@ -5,10 +5,10 @@
 NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（Desktop / Android / iOS）：
 
 ```
-            ┌──────────────── shared/src（共用代码，建议单文件 ≤ 400 行）────────┐
-            │  ui ──► player ──► data ──► core                              │
-            │  （页面）  （播放）   （数据 / 插件）  （平台接口与守门）          │
-            └───────────────────────────▲───────────────────────────────────┘
+            ┌─────────── shared/src（共用代码，建议单文件 ≤ 400 行）───────┐
+            │  根布局 Root.kt    服务组装 AppGraph.kt    平台接口 Plat.kt  │
+            │  核心依赖    Engine ──► Store ──► SourceApi ──► Plugins      │
+            └───────────────────────────▲──────────────────────────────────┘
                                         │ PlatImpl
             ┌───────────────┬───────────┴───────┬──────────────────────────┐
             │ app（安卓）     │ desktop（桌面）     │ ios（iOS）               │
@@ -21,12 +21,23 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 
 ## 分层职责
 
-| 层 | 核心模块 | 依赖方向 |
+`shared/src/cc/catsuki/nekoplay/` 按职责分目录。移入子目录的文件保留 `package cc.catsuki.nekoplay`，三端继续用原来的包名引用它们。
+
+| 目录 | 职责 | 代表文件或子目录 |
 |---|---|---|
-| `core` | `Plat` / `PlatImpl`、`AppGraph`、`Version`、`Hash`（MD5 + 原子写盘）、`Features`（5 大关联功能集群）、`Backup`（可选 AES-256 加密）、`Updater`、`Perf`、`Debug` | 无 |
-| `data` | `SourceApi`（音源统一调用层，原 `Ncm`）、`Plugin` / `Plugins` / `PluginSubs` / `PluginBridge`（QuickJS 插件接口 v3）、`Store`、`LocalLib`、`LocalMusic`、`Dav`、`Download`、`Stats`（异步防抖原子落盘） | `core` |
-| `player` | `Engine` / `EngineQueue`（随机历史栈、FM、缓存检索）、`EngineScrub`（`@feature scrub` 插件槽位）、`Fx`、`Sleep`、`Lrc`、`DeskLyric` | `core`、`data` |
-| `ui` | `ui/Motion` / `ui/MotionEasings`（简单/高级分层 + `@type motion` 剥离）、`ui/InputBus`、`ui/RootNav`、`ui/components/`、`ui/player/`、`ui/screens/`、`ui/settings/` | 全部 |
+| 根目录 | 版本号、根布局、服务组装、平台接口 | `Version.kt`、`Root.kt`、`AppGraph.kt`、`Plat.kt` |
+| `core/` | 通用工具、功能开关、更新与诊断 | `Hash.kt`、`Features.kt`、`Updater.kt`、`Perf.kt`、`Debug.kt` |
+| `i18n/` | 多语言支持和翻译词典 | `I18n.kt`、`I18nDict.kt` |
+| `data/` | 音源调用、数据存储、本地库、WebDAV、下载、统计与备份 | `SourceApi.kt`、`Store.kt`、`LocalLib.kt`、`Dav.kt`、`Download.kt`、`Stats.kt`、`Backup.kt` |
+| `player/` | 播放引擎、队列、效果器、定时关闭与歌词处理 | `Engine.kt`、`EngineQueue.kt`、`Fx.kt`、`Sleep.kt`、`Lrc.kt` |
+| `plugin/` | QuickJS 插件引擎、宿主接口、权限与订阅 | `Plugin.kt`、`Plugins.kt`、`PluginBridge.kt`、`PluginPerms.kt`、`PluginSubs.kt` |
+| `remote/` | 投放、远程控制与跨设备接力 | `LanCast.kt`、`RemoteSession.kt`、`HandoffTx.kt` |
+| `meters/` | 音频信号处理和仪表显示 | `MeterDsp.kt`、`MeterViews.kt` |
+| `mix/` | 节拍分析和混音 | `BeatGrid.kt`、`MixPlanner.kt`、`MixDsp.kt` |
+| `skin/` | 皮肤存储和编辑 | `SkinStore.kt`、`SkinStudioScreen.kt` |
+| `ui/` | 导航、动效、播放界面、桌面歌词和各页面 | `RootNav.kt`、`Motion.kt`、`EngineScrub.kt`、`DeskLyric.kt`、`components/`、`player/`、`screens/`、`settings/` |
+
+`desktop/build.gradle.kts` 中的 `archCheck` 检查核心单例的单向依赖。需要反向通知时，`AppGraph.wireCore()` 负责接好回调。界面层包括 `ui/`、`skin/`、根目录的 `Plat.kt` 和 `Root.kt`，以及 `meters/` 里在 `uiFiles` 登记的四个界面文件。其余共用文件默认接受界面依赖检查。
 
 ## 插件体系（Plugin API v3）
 

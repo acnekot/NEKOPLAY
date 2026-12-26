@@ -41,7 +41,7 @@ class LyricCardEmptyTest {
             val one = face(lines.take(1), style, null)
             assertTrue(empty > 0 && one - empty > 2 * 40, "配色 $style：没选歌词的卡片要比带一句歌词的矮一截（$empty vs $one）")
         }
-        val src = File(TestEnv.repo, "shared/src/cc/catsuki/nekoplay/LyricCard.kt")
+        val src = File(TestEnv.repo, "shared/src/cc/catsuki/nekoplay/ui/LyricCard.kt")
         if (src.exists()) assertTrue("还没选歌词" !in src.readText(), "占位文字已去掉")
     }
 
