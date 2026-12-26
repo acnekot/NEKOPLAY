@@ -24,7 +24,8 @@ object PluginBase {
                 val op = args[0] as String
                 val a = args.getOrNull(1) as? String
                 when (op) {
-                    "snapshot" -> { need(s, "player.read", "player.control"); 
+                    "snapshot" -> {
+                        need(s, "player.read", "player.control")
                         val o = obj(a)
                         val id = o.optString("slot")
                         val full = o.optBoolean("queue", true)

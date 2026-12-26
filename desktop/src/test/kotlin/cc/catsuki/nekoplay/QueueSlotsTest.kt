@@ -75,6 +75,7 @@ class QueueSlotsTest {
         assertEquals(room to 0, Engine.state.value.let { it.queue to it.index }); assertTrue(Engine.state.value.want, "对方在放，切过来就出声")
         assertTrue(Engine.position.value in 5_000..8_000)
         assertFalse(QueueHistory.owns(Engine.state.value))
+        Engine.state.value = Engine.state.value.copy(playing = true) // 测试机上放不出声，当作已经在放
         QueueSlots.use(QueueSlots.OWN)
         Engine.state.value.let { assertEquals(mine to 1, it.queue to it.index); assertEquals(Mode.LOOP_ONE, it.mode); assertEquals(3, it.queueGen); assertFalse(it.want) }
         assertEquals(12_000, Engine.position.value)
@@ -112,7 +113,7 @@ class QueueSlotsTest {
         val items = snap.getJSONArray("items")
         assertTrue(s.run("add", "tracks" to json(tracks("z", 1)), "after" to "current").getBoolean("ok"))
         assertEquals("not_found", s.run("playItem", "item" to items.getString(0)).getString("reason"), "列表变了，旧的项编号认不出来")
-        assertTrue(s.run("playItem", "item" to s.snap().getJSONArray("items").getString(3)).getBoolean("ok")); s.run("seek", "position" to 9_000); s.run("pause")
+        assertTrue(s.run("playItem", "item" to s.snap().getJSONArray("items").getString(3)).getBoolean("ok")); s.run("pause"); s.run("seek", "position" to 9_000)
         QueueSlots.parked(key)!!.let { assertEquals(listOf("r1", "r2", "z1", "r3"), it.tracks.map { t -> t.id }); assertEquals(3, it.index); assertEquals(9_000, it.position); assertFalse(it.playing) }
         assertEquals("empty", ParkedQueue().let { QueueSlots.edit(key) { _ -> it }; s.run("play").getString("reason") })
         assertEquals(own, Engine.state.value, "自己在听的一点没动")
