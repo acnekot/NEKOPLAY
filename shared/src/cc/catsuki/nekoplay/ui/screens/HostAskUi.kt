@@ -103,7 +103,7 @@ private val askScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                 Row(Modifier.fillMaxWidth().press(.98f) { texts[f.key] = id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(14.dp).nb(1.dp, p.k).background(if (on) p.p else Color.Transparent))
                     Spacer(Modifier.width(10.dp))
-                    T(label, 14, if (on) p.k else p.s, if (on) 700 else 400, lines = 2)
+                    T(label, 14, if (on) p.k else p.s, if (on) 700 else 400, lines = 6)
                 }
             }
         }

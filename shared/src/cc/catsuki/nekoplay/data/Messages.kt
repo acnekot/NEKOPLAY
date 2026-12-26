@@ -29,8 +29,8 @@ sealed interface DmCard {
     /** 网页（活动通知这类）：点了用系统浏览器打开；[url] 为空时只显示，打不开 */
     data class Link(val title: String, val sub: String, val cover: String?, val url: String) : DmCard
 
-    /** 点了交给插件 [plugin] 的 [action]（要在它的 opens 里声明过），[value] 原样传过去；[name] 是没装时给用户看的插件名 */
-    data class Open(val plugin: String, val action: String, val name: String, val title: String, val button: String, val value: String) : DmCard
+    /** 点了交给插件 [plugin] 的 [action]（要在它的 opens 里声明过），[value] 原样传过去，空的表示认不出、打不开；[name] 是没装时给用户看的插件名 */
+    data class Open(val plugin: String, val action: String, val name: String, val title: String, val button: String, val value: String, val cover: String? = null) : DmCard
 }
 
 /** [emojis] 是正文里要换成图的表情：「[大笑]」→ 图片地址；[debug] 只有消息类型和字段名，没有内容 */
@@ -42,7 +42,7 @@ class DmPage<T>(val items: List<T>, val more: Boolean)
 /**
  * 音源账号的私信（设置 → 尝鲜功能 → 私信）。本体不认识任何平台的格式，都由音源插件实现：
  * messageThreads(offset, limit)、messages(uid, before, limit)、sendMessage(uid, text)，
- * 可选 messageContacts()、shareMessage(uid, kind, id, text)、messageVideo(id)。
+ * 可选 messageContacts()、shareMessage(uid, kind, id, text)、messageVideo(id)、sendCard(uid, card)。
  *
  * 图片、视频和网页只认音源插件在 media 里声明过的域名。只有用户在界面上点了发送才会调 [send] 和 [share]，一次只发给一个人，失败不自动重发；内容只在内存里，不落盘、不进调试记录（见 [PRIVATE_FNS]）。
  */
@@ -50,7 +50,7 @@ object Messages {
     const val LAB = "messages"
 
     /** 参数或返回值里有私信内容的插件方法：调试模式也不记正文 */
-    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts", "shareMessage", "messageVideo")
+    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts", "shareMessage", "messageVideo", "sendCard")
     const val MAX_TEXT = 1000
     private const val REFRESH_MS = 3 * 60_000L
 
@@ -114,7 +114,7 @@ object Messages {
             ?: mediaOf(pid, o)
             ?: open?.takeIf { it.str("plugin").isNotEmpty() && it.str("action").isNotEmpty() }?.let {
                 DmCard.Open(it.str("plugin"), it.str("action"), it.str("name").ifEmpty { it.str("plugin") }.take(20), it.str("title").take(40),
-                    it.str("button").ifEmpty { "打开" }.take(12), it.str("value").take(2000))
+                    it.str("button").ifEmpty { "打开" }.take(12), it.str("value").take(2000), safeUrl(pid, it.str("cover")))
             }
         val time = o.optLong("time")
         return DmMsg(o.str("id").ifEmpty { "$time:${o.str("text").hashCode()}" }, o.optBoolean("mine"), o.str("text"), time, card,
@@ -151,6 +151,9 @@ object Messages {
         if (Plugins.pidOf(id) != pid) throw SourceError("只能发同一个音源的歌和歌单", ErrCode.INVALID)
         once { call(pid, "shareMessage", Plugins.raw(uid), kind, Plugins.raw(id), text.trim().take(MAX_TEXT)) }
     }
+
+    /** 插件请用户发的卡片（一起听邀请这类）：[card] 是什么、怎么发由音源插件认 */
+    suspend fun sendCard(uid: String, card: JSONObject) = once { call(Plugins.pidOf(uid), "sendCard", Plugins.raw(uid), card) }
 
     /** 只试一次；没等到回应时不知道发没发成，照实说 */
     private suspend fun once(block: suspend () -> Unit) {

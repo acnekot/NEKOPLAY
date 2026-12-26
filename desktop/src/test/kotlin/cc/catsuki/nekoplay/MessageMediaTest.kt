@@ -100,11 +100,17 @@ class MessageMediaTest {
           { id: 'c3', mine: false, time: day(2020, 10, 24, 0, 5), text: '「南岸」编辑了共享歌单，快去看看', playlist: { id: '9', name: '一起存歌', cover: I('c4'), creator: '南岸' } },
           { id: 'c4', mine: false, time: day(2020, 10, 23, 12, 0), text: '[这条要到官方 App 里看]', debug: 'type=99 {foo:string}' },
         ];
+        const join = (id, mine, h, value) => ({ id, mine, time: now - h * H, text: '我的耳机分你一半，和我一起听歌吧~',
+          open: { plugin: '_dmm_feat', action: 'join', name: '一起听', title: '加入一起听', button: '进房', value, cover: I(mine ? 'c1' : 'c4') } });
+        const invites = [
+          Object.assign(join('d1', true, 1, 'x'), { text: '来和我一起听歌，点开就能进房：https://example.com/?room=R1', open: Object.assign(join('', true, 1, 'x').open, { title: '一起听邀请', cover: '' }) }),
+          join('d2', false, 2, 'https://example.com/?room=R1'), join('d3', true, 3, 'x'), join('d4', false, 4, ''),
+        ];
         nk.register({
           media: [{ hosts: ['example.com'], headers: { Referer: 'https://www.example.com/' } }],
           async account() { return { uid: '1', name: '我' }; },
           async messageThreads() { return { items: [], more: false }; },
-          async messages(uid) { return { items: uid === '2' ? friend : uid === '3' ? cards : uid === '4' ? official : [], more: false }; },
+          async messages(uid) { return { items: uid === '2' ? friend : uid === '3' ? cards : uid === '4' ? official : uid === '5' ? invites : [], more: false }; },
           async sendMessage() { return true; },
           async shareMessage(uid, kind, id, text) {
             nk.store.set('tries', (nk.store.get('tries') || 0) + 1);
@@ -316,6 +322,22 @@ class MessageMediaTest {
         assertEquals(1, opened.size, "不认识的网站不打开"); assertTrue("官方 App" in nav.toast.orEmpty())
         onNodeWithText("一起存歌").performClick(); waitForIdle()
         assertEquals("@_dmm_src:9", (nav.stack.last() as Page.Detail).id)
+    }
+
+    @Test fun invitesLookLikeCards() = runComposeUiTest {
+        val feat = runBlocking {
+            Plugins.importAll("// @id _dmm_feat\n// @name 一起听\n// @type feature\n// @version 1.0.0\n// @api 4\nnk.registerFeature({ opens: [{ id: 'join' }], async onAction(a, p) { return { toast: p.value }; } });")
+        }
+        try {
+            val nav = chat("5", "小林")
+            show(nav) { Top(nav) }
+            sees("没认出来，到官方 App 里点开"); waitForIdle(); shot("dm-invites")
+            onAllNodesWithText("加入一起听").assertCountEquals(3)
+            onAllNodesWithText("example.com", true).assertCountEquals(0)
+            onAllNodesWithText("进房").assertCountEquals(1)
+            onNodeWithText("进房").performClick()
+            waitUntil(timeoutMillis = 5_000) { "room=R1" in nav.toast.orEmpty() }
+        } finally { Plugins.delete(feat.id) }
     }
 
     @Test fun shareASongFromTheMenu() = runComposeUiTest {

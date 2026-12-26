@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 private const val CHAT_POLL_MS = 15_000L
 /** 两条隔了这么久，中间写一行时间 */
 private const val CHAT_GAP_MS = 5 * 60_000L
+private val LINK = Regex("""https?://\S+""")
 
 /** 没发出去的草稿，按人存在内存里 */
 private val drafts = HashMap<String, String>()
@@ -195,12 +196,13 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     }
     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(.82f), horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
-            // 邀请这类卡片的文字里是一长串链接，画成卡片就不再重复一遍
-            val said = m.text.isNotBlank() && m.card !is DmCard.Open
+            // 邀请这类卡片：文字里那一长串链接已经在卡片里了，不再写一遍
+            val text = if (m.card is DmCard.Open) m.text.replace(LINK, "").trim().trimEnd('：', ':', '，', ',') else m.text
+            val said = text.isNotBlank()
             if (said) Box(
                 Modifier.press(onLong = long, hover = Hov.OFF) {}.background(if (m.mine) p.p else soft).padding(horizontal = 12.dp, vertical = 9.dp),
             ) {
-                ChatText(m.text, m.emojis, if (m.mine) p.onP else p.k)
+                ChatText(text, m.emojis, if (m.mine) p.onP else p.k)
             }
             m.card?.let { card ->
                 if (said) Spacer(Modifier.height(4.dp))
@@ -260,9 +262,11 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     Row(Modifier.fillMaxWidth().press(onLong = { copy(m.text, "消息") }, hover = Hov.OFF) {}.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val state = PluginOpens.state(card)
+        if (card.cover != null) { Cover(card.cover, 48.dp, card.title); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             T(trKnown(card.title), 15, w = 700, lh = 1.35f)
-            if (!m.mine) when (state) {
+            if (card.value.isEmpty()) T(tr("没认出来，到官方 App 里点开"), 12, c.s, lines = 2)
+            else if (!m.mine) when (state) {
                 PluginOpens.State.READY -> Unit
                 PluginOpens.State.MISSING -> T(tr("要先安装插件") + "：${card.name}", 12, c.s, lines = 2)
                 PluginOpens.State.OFF -> T(tr("插件关着，或者要更新") + "：${card.name}", 12, c.s, lines = 2)
@@ -270,7 +274,7 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             }
         }
         // 自己发出去的不用再打开
-        if (m.mine) return@Row
+        if (m.mine || card.value.isEmpty()) return@Row
         Spacer(Modifier.width(8.dp))
         when (state) {
             PluginOpens.State.READY -> FillBtn(if (busy) "…" else card.button) {

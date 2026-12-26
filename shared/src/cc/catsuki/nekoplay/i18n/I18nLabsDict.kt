@@ -20,6 +20,7 @@ internal object I18nLabsDict {
         "连同写的话一起发送" to "Send with your text", "分享正在播放的歌" to "Share the current song", "到官方 App 里看" to "View in the official app", "这条要到官方 App 里看" to "Open the official app to view this",
         "打不开，到官方 App 里看" to "Couldn't open. View it in the official app", "没加载出来，点一下重试" to "Couldn't load. Tap to retry",
         "这个视频放不了，到官方 App 里看" to "This video can't play here. View it in the official app",
+        "发卡片" to "Send as card", "发文字" to "Send as text", "没认出来，到官方 App 里点开" to "Not recognized. Open it in the official app", "加入一起听" to "Join Listen Together",
     )
     val ja: Map<String, String> = mapOf(
         "尝鲜功能" to "お試し機能", "一起听" to "一緒に聴く",
@@ -37,5 +38,6 @@ internal object I18nLabsDict {
         "图片" to "画像", "表情" to "スタンプ", "视频" to "動画", "电台" to "ポッドキャスト", "消息" to "メッセージ", "已发送" to "送信しました", "昨天" to "昨日", "排查信息" to "診断情報", "复制排查信息" to "診断情報をコピー", "私信给好友" to "友だちに送る",
         "附一句话，可以不写" to "ひとこと（省略可）", "已发给" to "送信先：", "发送这首歌" to "この曲を送る", "连同写的话一起发送" to "入力した文と一緒に送る", "分享正在播放的歌" to "再生中の曲を共有", "到官方 App 里看" to "公式アプリで見る",
         "这条要到官方 App 里看" to "公式アプリで開いてください", "打不开，到官方 App 里看" to "開けませんでした。公式アプリで見てください", "没加载出来，点一下重试" to "読み込めませんでした。タップで再試行", "这个视频放不了，到官方 App 里看" to "この動画は再生できません。公式アプリで見てください",
+        "发卡片" to "カードで送る", "发文字" to "テキストで送る", "没认出来，到官方 App 里点开" to "認識できません。公式アプリで開いてください", "加入一起听" to "「一緒に聴く」に参加",
     )
 }
