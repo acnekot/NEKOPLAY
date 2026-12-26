@@ -12,9 +12,34 @@ object Hash {
         val msg = ByteArray(input.size + 1 + padLen + 8)
         input.copyInto(msg); msg[input.size] = 0x80.toByte()
         for (i in 0 until 8) msg[msg.size - 8 + i] = (bitLen ushr (8 * i)).toByte()
-        var a0 = 0x67452301; var b0 = 0xefcdab89.toInt(); var c0 = 0x98badcfe.toInt(); var d0 = 0x10325476
-        val m = IntArray(16)
-        for (off in msg.indices step 64) {
+        return State().apply { blocks(msg, msg.size) }.hex()
+    }
+
+    /** 整个文件的 MD5：一块一块读，不把文件放进内存 */
+    fun md5(file: java.io.File): String {
+        val st = State(); val buf = ByteArray(64 * 1024); var total = 0L; var have = 0
+        file.inputStream().use { ins ->
+            while (true) {
+                val n = ins.read(buf, have, buf.size - have); if (n < 0) break
+                have += n; total += n
+                val full = have / 64 * 64
+                st.blocks(buf, full)
+                buf.copyInto(buf, 0, full, have); have -= full
+            }
+        }
+        // 结尾：1 位 + 补零 + 总位数，凑成 64 的倍数
+        val tail = ByteArray(if (have < 56) 64 else 128)
+        buf.copyInto(tail, 0, 0, have); tail[have] = 0x80.toByte()
+        for (i in 0 until 8) tail[tail.size - 8 + i] = ((total * 8) ushr (8 * i)).toByte()
+        return st.apply { blocks(tail, tail.size) }.hex()
+    }
+
+    private class State {
+      private var a0 = 0x67452301; private var b0 = 0xefcdab89.toInt(); private var c0 = 0x98badcfe.toInt(); private var d0 = 0x10325476
+      private val m = IntArray(16)
+      /** 吃掉 msg 开头 [size] 个字节，要是 64 的倍数 */
+      fun blocks(msg: ByteArray, size: Int) {
+        for (off in 0 until size step 64) {
             for (i in 0 until 16) m[i] = (msg[off + i * 4].toInt() and 0xff) or ((msg[off + i * 4 + 1].toInt() and 0xff) shl 8) or ((msg[off + i * 4 + 2].toInt() and 0xff) shl 16) or ((msg[off + i * 4 + 3].toInt() and 0xff) shl 24)
             var a = a0; var b = b0; var c = c0; var d = d0
             for (i in 0 until 64) {
@@ -31,7 +56,8 @@ object Hash {
             }
             a0 += a; b0 += b; c0 += c; d0 += d
         }
-        return buildString { for (v in intArrayOf(a0, b0, c0, d0)) for (i in 0 until 4) { val x = (v ushr (8 * i)) and 0xff; append("0123456789abcdef"[x shr 4]); append("0123456789abcdef"[x and 15]) } }
+      }
+      fun hex(): String = buildString { for (v in intArrayOf(a0, b0, c0, d0)) for (i in 0 until 4) { val x = (v ushr (8 * i)) and 0xff; append("0123456789abcdef"[x shr 4]); append("0123456789abcdef"[x and 15]) } }
     }
 }
 

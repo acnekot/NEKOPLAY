@@ -75,6 +75,8 @@ sealed interface Page {
     data object StorageMgr : Page
     data object ListenSave : Page
     data object Local : Page
+    /** 把本机的歌传到音源账号的云盘 */
+    data object CloudUp : Page
     data object Dav : Page
     /** 电脑版：光驱里的音乐 CD */
     data object Cd : Page

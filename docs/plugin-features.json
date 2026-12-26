@@ -86,6 +86,9 @@
     "profile.edit",
     "settings.labs",
     "entries.when",
+    "account.recentPlays",
+    "cloud.upload",
+    "net.bodyFile",
     "player.queues"
   ],
   "conditional": [

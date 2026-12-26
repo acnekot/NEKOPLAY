@@ -326,6 +326,7 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
         @Volatile var timeoutOverride: ((String) -> Long)? = null
         fun defaultTimeout(fn: String): Long = when {
             fn.startsWith("login") -> 180_000L
+            fn == "cloudUpload" -> 30 * 60_000L
             fn == "myPlaylists" || fn == "playlist" || fn == "cloud" || fn == "transformLyric" -> 120_000L
             else -> 60_000L
         }
