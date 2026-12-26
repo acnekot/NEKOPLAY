@@ -1,0 +1,21 @@
+name: tmp-together
+on:
+  push:
+    branches: [claude/project-thread-0dh871]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: actions/checkout@v5
+        with: { repository: acnekot/NEKOPLAY_PLUGINS, path: _plugins, ref: claude/project-thread-0dh871 }
+      - working-directory: desktop
+        env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins", SHOT_DIR: "${{ github.workspace }}/shots" }
+        run: |
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null 2>&1; chmod +x gradlew
+          ./gradlew test --tests '*ListenTogetherTest*' --tests '*PluginRepoTest*' --tests '*LabsTest*' --tests '*Queue*' --tests '*PanelShot*' --tests '*PluginFeature*' --tests '*PluginPlayer*' --tests '*RemoteSession*' --tests '*Undo*' --tests '*PlayerSheet*' --tests '*I18n*' --no-daemon || { find build/test-results -name '*.xml' -exec grep -l '<failure' {} + | xargs cat | head -c 9000; touch failed; }
+          ./gradlew archCheck ktlintCheck --no-daemon || touch failed
+          for f in ../shots/*.png; do echo "PNG $(basename $f)"; base64 -w0 $f; echo; done
+          [ ! -e failed ]

@@ -117,7 +117,7 @@ object Engine {
         if (s.want && SourceApi.loggedIn && !t.local) scope.launch { SourceApi.scrobbleStart(t.id) }
         VolumeNorm.onTrackLoaded(t, media.url, media.key)
         media.trial?.let { error.value = it }
-        Store.addRecent(t); Store.saveQueue(s.queue, s.index, at)
+        Store.addRecent(t); if (QueueSlots.own) Store.saveQueue(s.queue, s.index, at)
         Plugins.emitEvent("onTrackChange", PluginBridge.trackJson(t))
         prefetchNext()
     }
@@ -196,6 +196,7 @@ object Engine {
 
     fun playList(list: List<Track>, start: Int, shuffle: Boolean = false) {
         if (list.isEmpty()) return
+        QueueSlots.claim()
         errStreak = 0
         EngineHistory.clear(); Heartbeat.stop(restore = false)
         val q = if (shuffle) list.shuffled() else list
@@ -302,15 +303,34 @@ object Engine {
     /** 接力用（#55）：换好队列、进度和模式但不出声，打开后 [ready] 变成 true */
     fun prepare(list: List<Track>, start: Int, startMs: Long, mode: Mode? = null) {
         if (list.isEmpty()) return
+        QueueSlots.claim()
         errStreak = 0; EngineHistory.clear(); dropNext(); error.value = null; Heartbeat.stop(restore = false)
         state.value = state.value.copy(fm = false, queue = list, queueGen = state.value.queueGen + 1, index = start.coerceIn(0, list.lastIndex), mode = (mode ?: state.value.mode).takeIf { it != Mode.HEARTBEAT } ?: Mode.LOOP_ALL)
         load(state.value.index, false, startMs)
     }
 
+    // ---------- 换成另一份队列（QueueSlots） ----------
+    /** 整份换上来，从它记着的位置接着；空的那份就停下 */
+    internal fun adopt(q: ParkedQueue, play: Boolean) {
+        errStreak = 0; error.value = null
+        swapQueue(q)
+        if (q.current != null) { load(q.index, play, q.position); return }
+        loadJob?.cancel(); loadJob = null
+        reportPrev()
+        if (borrowed != null) audio.clearOnline() else audio.pause()
+        borrowed = null; opened = false; position.value = 0L
+        state.value = state.value.copy(playing = false, loading = false, want = false)
+    }
+    /** 只换队列，正在放的这首不打断（它在新队列的 [ParkedQueue.index] 处） */
+    internal fun swapQueue(q: ParkedQueue) {
+        dropNext(); EngineHistory.clear()
+        state.value = state.value.copy(queue = q.tracks, index = q.index, mode = q.mode, fm = q.fm, queueGen = q.gen)
+    }
+
     // ---------- 私人 FM ----------
     fun startFm(onError: (String) -> Unit = {}) = EngineFm.start(
         scope,
-        setState = { l -> EngineHistory.clear(); Heartbeat.stop(restore = false); state.value = state.value.copy(queue = l, index = 0, fm = true, mode = Mode.LOOP_ALL) },
+        setState = { l -> QueueSlots.claim(always = true); EngineHistory.clear(); Heartbeat.stop(restore = false); state.value = state.value.copy(queue = l, index = 0, fm = true, mode = Mode.LOOP_ALL) },
         onReady = { load(0, true) },
         onError = onError,
     )
@@ -398,6 +418,7 @@ object Engine {
     }
 
     fun enqueueNext(t: Track) {
+        if (QueueSlots.addToOwn { if (it.queue.isEmpty()) it.copy(queue = listOf(t), index = 0) else EngineQueueOps.enqueueNext(it, t) }) return
         dropNext()
         val s = state.value
         if (s.queue.isEmpty()) { playList(listOf(t), 0); return }
@@ -408,6 +429,7 @@ object Engine {
     fun enqueueAll(l: List<Track>) {
         val s = state.value
         if (l.isEmpty()) return
+        if (QueueSlots.addToOwn { it.copy(queue = it.queue + l, index = it.index.coerceAtLeast(0)) }) return
         if (s.queue.isEmpty()) { playList(l, 0); return }
         // 正在放最后一首时，已排好的「下一首」是绕回开头的那首，加歌后要改排新加的这首
         if (s.index == s.queue.lastIndex) dropNext()
@@ -455,19 +477,20 @@ object Engine {
         editQueue(q, (at + now.index).coerceIn(0, q.lastIndex), now.fm)
     }
     internal fun migrateLocalIds(ids: LocalIds) {
+        QueueSlots.migrateLocalIds(ids)
         val s = state.value
         val queue = s.queue.map(ids::track)
         if (queue == s.queue) return
         dropNext()
         reportTrack = reportTrack?.let(ids::track)
         state.value = s.copy(queue = queue)
-        Store.saveQueue(queue, s.index, position.value)
+        if (QueueSlots.own) Store.saveQueue(queue, s.index, position.value)
     }
 
     fun savePosition() {
         QueueHistory.flushSync()
         Store.flushRecentsSync()
         val s = state.value
-        if (s.index >= 0) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value)
+        if (s.index >= 0 && QueueSlots.own) Store.saveQueue(s.queue, s.index, if (opened) audio.position else position.value)
     }
 }

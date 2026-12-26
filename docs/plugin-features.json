@@ -85,7 +85,8 @@
     "playlist.edit",
     "profile.edit",
     "settings.labs",
-    "entries.when"
+    "entries.when",
+    "player.queues"
   ],
   "conditional": [
     {"name": "storage.secure", "platforms": ["desktop","android","ios"], "note": "有系统密钥库（Linux 要装 secret-tool）"},

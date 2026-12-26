@@ -136,6 +136,9 @@ import cc.catsuki.nekoplay.ui.player.sleepSheet
     val cur = st.current
     val start = (st.index + 1).coerceIn(0, st.queue.size)
     val bg = spCard(LocalSp.current)
+    val tabs = rememberQueueTabs()
+    QueueSwitch(tabs, st, 20.dp)
+    if (!tabs.plain) { QueueSlotView(tabs, st, bg, Modifier.weight(1f), 20.dp, round = true); return }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(bottom = LOCATE_CLEARANCE)) {
             if (cur != null) {

@@ -24,7 +24,12 @@ object PluginBase {
                 val op = args[0] as String
                 val a = args.getOrNull(1) as? String
                 when (op) {
-                    "snapshot" -> { need(s, "player.read", "player.control"); PlayerSnapshot.json(obj(a).optBoolean("queue", true)).toString() }
+                    "snapshot" -> { need(s, "player.read", "player.control"); 
+                        val o = obj(a)
+                        val id = o.optString("slot")
+                        val full = o.optBoolean("queue", true)
+                        (if (id.isEmpty()) PlayerSnapshot.json(full) else PluginQueues.snapshot(QueueSlots.keyOf(s.id, id), full)).toString()
+                    }
                     "refOf" -> { need(s, "player.read", "player.control"); TrackRefs.refOf(PluginBridge.trackFrom(s, obj(a)))?.toString() ?: "null" }
                     "setMode" -> {
                         need(s, "player.control")
@@ -96,6 +101,7 @@ object PluginBase {
           const P = (op, a) => { const r = __nk5.player(op, a == null ? null : JSON.stringify(a)); return r == null ? null : JSON.parse(r); };
           // 播放快照（#55）：{ rev, queueRev, at, playing, loading, ready, index, mode, position, duration, track, queueSize, queue }
           nk.player.snapshot = (o) => P('snapshot', o || {});
+          // slot：只看自己开的那份播放队列（player.queues），多带 open（开没开）和 active（是不是正用着）
           nk.player.setMode = (m) => P('setMode', String(m));
           // 带回执的命令（#57）：{ op, expect?: { queueRev?, item? }, wait?, ... } → { ok, settled, rev, queueRev, snapshot } 或 { ok:false, reason }
           nk.player.execute = (cmd) => A('execute', cmd || {});

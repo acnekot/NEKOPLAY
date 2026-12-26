@@ -29,18 +29,20 @@ import androidx.compose.ui.unit.dp
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             val st by Now.state.collectAsState()
             var tab by remember { mutableIntStateOf(startTab) }
+            val tabs = rememberQueueTabs()
             val pull = rememberPanelPull(Unit, nav.queue) { nav.queue = false }
             Column(Modifier.fillMaxWidth().fillMaxHeight(.75f).panelPull(pull).background(p.sheet).drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }
                 .pointerInput(Unit) { detectTapGestures { } }) {
                 PanelGrip()
                 Row(Modifier.fillMaxWidth().padding(start = Sz.PAGE, end = 8.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChipBtn(tr("当前播放") + " ${st.queue.size}", tab == 0) { tab = 0 }
+                    if (tabs.decls.isEmpty()) ChipBtn(tr("当前播放") + " ${st.queue.size}", tab == 0) { tab = 0 }
+                    else QueueChips(tabs, st, tab == 0) { tab = 0 }
                     ChipBtn("历史播放", tab == 1) { tab = 1 }
                     Spacer(Modifier.weight(1f))
                     CloseBtn { nav.queue = false }
                 }
-                if (tab == 0) CurrentQueue(st) else HistoryQueue { tab = 0 }
+                if (tab == 0 && !tabs.plain) QueueSlotView(tabs, st, p.sheet, Modifier.weight(1f)) else if (tab == 0) CurrentQueue(st) else HistoryQueue { tab = 0 }
                 Spacer(Modifier.navigationBarsPadding())
             }
         }

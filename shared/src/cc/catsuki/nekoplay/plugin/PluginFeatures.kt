@@ -35,6 +35,8 @@ object PluginFeatures {
         "profile.edit",
         // 设置 → 尝鲜功能（settings 的 labs 分区）；entries / actions 的 visibleWhen
         "settings.labs", "entries.when",
+        // 插件自己的播放队列：注册对象的 queues，execute / snapshot 的 slot
+        "player.queues",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

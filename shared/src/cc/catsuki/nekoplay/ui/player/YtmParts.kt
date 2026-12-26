@@ -185,10 +185,13 @@ internal val CHIP_GAP = 8.dp
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             T(if (named) name else "", 20, p.k, 800, modifier = Modifier.weight(1f))
-            T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.padding(end = 4.dp))
+            if (rememberQueueTabs().plain) T(tr("${st.queue.size} 首"), 12, p.s, mono = true, modifier = Modifier.padding(end = 4.dp))
             QueueHeadTools(kit, st, name, 22.dp)
             if (onClose != null) CloseBtn(onClick = onClose)
         }
+        val tabs = rememberQueueTabs()
+        QueueSwitch(tabs, st, 20.dp)
+        if (!tabs.plain) { QueueSlotView(tabs, st, p.page, Modifier.weight(1f).navigationBarsPadding(), 20.dp, round = true); return@Column }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(bottom = LOCATE_CLEARANCE)) {
                 sortItems(kit.sort, kit.keys, contentType = "ytmq", bg = p.page) { _, i ->

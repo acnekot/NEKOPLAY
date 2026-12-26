@@ -41,9 +41,19 @@ class ListenTogetherTest {
     private fun pluginDir(): File? = System.getenv("NEKOPLAY_PLUGINS_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
         ?: listOf("NEKOPLAY_PLUGINS", "nekoplay_plugins").map { File(TestEnv.repo.parentFile, it) }.firstOrNull { File(it, "index.json").isFile }
 
-    @BeforeTest fun setUp() { TestEnv.init(); Store.init(); keep = Engine.state.value }
+    private var lang = ""
+    private var wide = false
+    private var style = 0
+
+    @BeforeTest fun setUp() {
+        TestEnv.init(); Store.init(); Remote.reset(); QueueSlots.reset()
+        keep = Engine.state.value; wide = Screen.wide; style = PlayerLayout.style
+        lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
+    }
     @AfterTest fun tearDown() {
-        Plugins.delete("listen_together"); Plugins.delete("netease"); PluginSubs.urls.filter { "127.0.0.1" in it }.forEach { PluginSubs.remove(it) }; server?.stop(0); Engine.state.value = keep; Engine.error.value = null
+        Plugins.delete("listen_together"); Plugins.delete("netease"); PluginSubs.urls.filter { "127.0.0.1" in it }.forEach { PluginSubs.remove(it) }; server?.stop(0)
+        QueueSlots.reset(); Engine.state.value = keep; Engine.error.value = null; Screen.wide = wide; PlayerLayout.setStyle(style); I18n.set(lang)
     }
 
     private fun eapi(params: String): Pair<String, JSONObject> {
@@ -89,7 +99,7 @@ class ListenTogetherTest {
     private fun texts(n: JSONObject): List<String> = listOf("text", "title", "label").mapNotNull { n.optString(it).ifEmpty { null } } +
         (n.optJSONArray("children")?.let { a -> (0 until a.length()).flatMap { texts(a.getJSONObject(it)) } } ?: emptyList())
 
-    private fun shot(name: String, w: Int, h: Int, page: @Composable () -> Unit = { PluginPageScreen("listen_together") }) {
+    private fun shot(name: String, w: Int, h: Int, page: @Composable () -> Unit) {
         val s = UiScene(w * 2, h * 2, Density(2f)) {
             CompositionLocalProvider(LocalPal provides Dark, LocalNav provides Nav()) { Box(Modifier.fillMaxSize().background(Dark.page)) { page() } }
         }
@@ -99,6 +109,28 @@ class ListenTogetherTest {
             assertTrue(png.size > 1_000)
             System.getenv("SHOT_DIR")?.let { d -> File(d).mkdirs(); File(d, "$name.png").writeBytes(png) }
         }
+    }
+
+    /** 播放列表面板：[style] 是播放页样式（0 经典、3 YT Music、4 Spotify），w 大于 900 是电脑的宽屏 */
+    private fun panel(name: String, style: Int = 0, w: Int = 412, h: Int = 860, view: String? = null) {
+        PlayerLayout.setStyle(style); Screen.wide = w > 900
+        val player = w > 900 || style != 0
+        val nav = Nav().apply { this.player = player }
+        val s = UiScene(w * 2, h * 2, Density(2f)) {
+            CompositionLocalProvider(LocalPal provides Dark, LocalNav provides nav) {
+                Box(Modifier.fillMaxSize().background(Dark.page)) { if (player) PlayerOverlay(); if (w <= 900) QueueSheet() }
+            }
+        }
+        s.use {
+            var t = 0L
+            fun pump(ms: Long) { val end = t + ms; while (t < end) { it.render(t).close(); Thread.sleep(6); t += 16 } }
+            pump(500)
+            when { w > 900 -> nav.side = 2; style == 4 -> SpPanel.queue = true; style == 3 -> YtmPanel.open = true; else -> nav.queue = true }
+            pump(1_000); if (view != null) QueueView.show(view, QueueSlots.active); pump(1_200)
+            val png = it.render(t).use { img -> img.encodeToData(EncodedImageFormat.PNG)!!.bytes }
+            System.getenv("SHOT_DIR")?.let { d -> File(d).mkdirs(); File(d, "$name.png").writeBytes(png) }
+        }
+        SpPanel.dismiss(); YtmPanel.open = false
     }
 
     @Test fun hostAndJoinInRealRuntime() = runBlocking<Unit> {
@@ -113,32 +145,48 @@ class ListenTogetherTest {
         val s = Plugins.importAll(File(dir, "listen_together.js").readText())
         assertEquals(0 to 1, labsCount())
         PluginExtV4.writeStore(s.id, "together", true)
-        assertEquals(1 to 1, labsCount()); assertEquals(listOf("together"), PluginBridge.entries("nav").filter { it.pid == s.id }.map { it.id })
+        assertEquals(1 to 1, labsCount())
+        val room = QueueSlots.keyOf(s.id, "room")
+        assertEquals(listOf(room), PluginQueues.shown().map { it.key })
         shot("together-labs-on", 412, 400) { SettingsPage("labs") }
         suspend fun act(a: String, v: String? = null) = (s.call("onAction", a, JSONObject().put("value", v ?: JSONObject.NULL)) as? JSONObject)?.optString("toast").orEmpty()
         suspend fun page() = texts(s.call("render", JSONObject()) as JSONObject).joinToString("\n")
 
         Engine.state.value = PlayState(songs, 1, playing = false, queueGen = -9)
         assertTrue("登录" in act("create"))
-        shot("together-idle", 412, 520)
+        panel("together-idle", view = room)
         source.call("setCookie", "MUSIC_U=abc; __csrf=def")
         assertEquals("房间开好了，把邀请发给朋友", act("create"))
+        assertEquals(room, QueueSlots.active); assertEquals("101", Engine.state.value.current?.id)
         assertEquals(listOf("100", "101", "102"), (0 until list.length()).map { list.getString(it) })
         val cmd = JSONObject(calls.first { "play/command" in it.first }.second.getString("commandInfo"))
         assertEquals("GOTO" to 101, cmd.getString("commandType") to cmd.getInt("targetSongId"))
         delay(1_500)
         page().let { assertTrue("房间开着" in it && "朋友也能控制" in it, it) }
-        shot("together-host", 412, 760)
-        assertEquals("房间已结束", act("leave"))
+        Engine.state.value = Engine.state.value.copy(playing = true, want = true, loading = false)
+        panel("together-host"); panel("together-host-ytm", style = 3); panel("together-host-spotify", style = 4)
+        for ((n, st) in listOf("" to 0, "-cover" to 1, "-disc" to 2, "-ytm" to 3, "-spotify" to 4)) panel("together-wide$n", style = st, w = 1280, h = 760)
+        // 切回自己的列表：房间那份停着往下走，自己换了列表也不进房间
+        val sent = calls.size
+        act("mine")
+        assertTrue(QueueSlots.own); assertTrue(QueueSlots.parked(room)!!.playing)
+        Engine.state.value = Engine.state.value.copy(queue = songs.reversed(), index = 0, loading = false, playing = false, want = false)
+        delay(1_500)
+        page().let { assertTrue("你在听自己的列表" in it, it) }
+        assertEquals(listOf("100", "101", "102"), (0 until list.length()).map { list.getString(it) })
+        assertTrue(calls.drop(sent).none { "list/command/report" in it.first }, calls.drop(sent).joinToString { it.first })
+        panel("together-away-mine"); panel("together-away-room", view = room); panel("together-away-wide", w = 1280, h = 760, view = room)
+        assertEquals("房间已结束", act("leave")); delay(300)
+        assertTrue(QueueSlots.own); assertEquals("102", Engine.state.value.current?.id); assertEquals(null, QueueSlots.parked(room))
 
         // 跟听：房间里放着第三首；测试机没有播放内核，正好看「本机放不了」怎么说
         calls.clear()
         command = JSONObject().put("commandInfo", JSONObject().put("commandType", "GOTO").put("playStatus", "PLAY").put("progress", 5_000).put("targetSongId", 102).put("clientSeq", 3))
             .put("userId", 2002).put("serverSeq", System.currentTimeMillis())
         assertEquals("已经进房", act("join", "https://st.music.163.com/listen-together/share/?songId=1&roomId=room_test_1&inviterId=2002"))
-        assertEquals("102", Engine.state.value.current?.id)
+        assertEquals("102", Engine.state.value.current?.id); assertEquals(room, QueueSlots.active)
         page().let { assertTrue("「风停在海边」本机放不了" in it, it) }
-        shot("together-guest", 412, 760)
+        panel("together-guest")
         assertEquals("已退出房间", act("leave"))
     }
 }

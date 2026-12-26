@@ -68,7 +68,7 @@ object PluginBridge {
         .flatMap { entriesOf(it) }.filter { where in it.where && shown(it.pid, it.visibleWhen) }
     fun actions(where: String) = Plugins.enabled.flatMap { actionsOf(it) }.filter { where in it.where && shown(it.pid, it.visibleWhen) }
     /** 入口和菜单动作的 visibleWhen：跟插件自己的开关走（$store.xxx），比如尝鲜功能关着时不露出入口 */
-    private fun shown(pid: String, expr: String) = expr.isEmpty() || PluginBindings.evalBool(expr, PluginBindings.Ctx(pid = pid))
+    internal fun shown(pid: String, expr: String) = expr.isEmpty() || PluginBindings.evalBool(expr, PluginBindings.Ctx(pid = pid))
 
     fun trackJson(t: Track): JSONObject = JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album)
         .put("duration", t.durationMs).put("cover", t.cover ?: "").put("source", if (Plugins.isPlugin(t.id)) Plugins.pidOf(t.id) else if (t.local) "local" else "")
@@ -292,7 +292,7 @@ object PluginBridge {
             return JSON.stringify({ entries: arr(s.entries), actions: arr(s.actions), menu: obj(s.menu),
               meters: arr(s.meters), presets: arr(s.presets),
               overlays: ovs, settings: arr(s.settings), tray: arr(s.tray),
-              commands: arr(s.commands), slots: arr(s.slots), layoutTokens: obj(s.layoutTokens) }); };
+              commands: arr(s.commands), slots: arr(s.slots), queues: arr(s.queues), layoutTokens: obj(s.layoutTokens) }); };
         })();
     """.trimIndent()
 

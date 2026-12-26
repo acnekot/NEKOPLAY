@@ -321,8 +321,11 @@ object Ctl {
     fun playList(list: List<Track>, start: Int, shuffle: Boolean = false, src: QueueSrc? = null) {
         if (list.isEmpty()) return
         cur()?.let { Remote.replace(it, list, start, shuffle); return }
+        QueueSlots.claim()
         val prev = Engine.state.value.index
         Engine.playList(list, start, shuffle)
+        // 换的是插件开的那份队列：不记进历史播放，自己的来源也不动
+        if (!QueueSlots.own) return
         val st = Engine.state.value
         QueueHistory.record(src ?: QueueSrc.fromPage(QueueHistory.nav?.stack?.lastOrNull()), st.queue, st.index, prev, gen = st.queueGen)
     }

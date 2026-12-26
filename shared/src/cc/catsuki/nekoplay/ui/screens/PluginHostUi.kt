@@ -87,6 +87,9 @@ fun withPluginMenu(nav: Nav, t: Track, builtin: List<Pair<String, SheetItem>>, w
     return out.map { it.second } + tail
 }
 
+/** 用户正看着这个插件画的东西：它的页面，或者播放列表里它那份队列 */
+private fun watching(nav: Nav, pid: String) = QueueView.pane == pid || ((nav.stack.lastOrNull() as? Page.PluginPage)?.id == pid && !nav.player)
+
 /** 收集插件发来的界面请求（放在 Root 里，整个 App 只有一个） */
 @Composable fun PluginUiBus(nav: Nav) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -97,10 +100,10 @@ fun withPluginMenu(nav: Nav, t: Track, builtin: List<Pair<String, SheetItem>>, w
             when (r.kind) {
                 "toast" -> nav.toast = r.value.take(200)
                 // 后台插件不能随便把用户带走：只有用户正在看这个插件的页面时才跳转
-                "open" -> if ((nav.stack.lastOrNull() as? Page.PluginPage)?.id == r.pid && !nav.player) openPluginTarget(nav, r.value)
+                "open" -> if (watching(nav, r.pid)) openPluginTarget(nav, r.value)
                 "refresh" -> pluginRefresh[r.pid] = (pluginRefresh[r.pid] ?: 0) + 1
                 // 写剪贴板同样只在用户看着这个插件页面时允许（防止后台偷偷替换剪贴板内容）
-                "copy" -> if ((nav.stack.lastOrNull() as? Page.PluginPage)?.id == r.pid && !nav.player) {
+                "copy" -> if (watching(nav, r.pid)) {
                     clip.setText(androidx.compose.ui.text.AnnotatedString(r.value)); nav.toast = "已复制"
                 }
                 // 打开外部网址一定先问用户，插件不能自己跳走

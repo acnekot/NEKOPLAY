@@ -254,7 +254,10 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
     if (!rowsReady) LaunchedEffect(Unit) { withFrameNanos { rowsReady = true } }
     val nav = LocalNav.current
     val p = c
+    val tabs = rememberQueueTabs()
     Column(Modifier.fillMaxSize()) {
+        QueueSwitch(tabs, st, 18.dp)
+        if (!tabs.plain) { QueueSlotView(tabs, st, p.page, Modifier.weight(1f), 18.dp); return@Column }
         val ls = rememberLazyListState((st.index - 2).coerceAtLeast(0))
         val kit = rememberQueueKit(st, ls)
         val name = playerSource(st)?.name ?: tr("播放列表")
