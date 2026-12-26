@@ -23,6 +23,7 @@ object Labs {
 
     private val ALL = listOf(
         Lab("recent", "账号最近播放", cap = "recentPlays"),
+        Lab("cloudUp", "云盘上传", cap = "cloudUpload"),
     )
 
     /** 测试用：临时换一套条目 */

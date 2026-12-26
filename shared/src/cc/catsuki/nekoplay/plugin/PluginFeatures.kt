@@ -37,6 +37,8 @@ object PluginFeatures {
         "settings.labs", "entries.when",
         // 尝鲜功能：账号最近播放（宿主会调 recentPlays）
         "account.recentPlays",
+        // 尝鲜功能：云盘上传（宿主会调 cloudUpload）；nk.http 的 bodyFile：按宿主给的句柄流式发文件
+        "cloud.upload", "net.bodyFile",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */

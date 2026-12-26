@@ -337,6 +337,7 @@ import kotlin.math.roundToInt
                         }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.download, 20.dp) }
                     }
                     if (canEdit) { Spacer(Modifier.width(10.dp)); PlaylistEditBtn { editing = true } }
+                    if (p.kind == "cloud" && CloudUpload.targets().isNotEmpty()) { Spacer(Modifier.width(10.dp)); OutlineBtn("上传") { nav.push(Page.CloudUp) } }
                     // 别人的歌单：所在音源已登录且支持收藏能力时显示收藏按钮
                     val plSrc = if (p.kind == "pl") Plugins.get(Plugins.pidOf(p.id)) else null
                     val plLoggedIn = plSrc != null &&
