@@ -67,6 +67,20 @@ internal object SourceSessions {
         changes.value++
     }
 
+    /** 独立会话是哪个账号：在隔离的脚本里调音源的 sessionProfile(ctx)，只把名字和头像地址交回去；没登录、没拿到都是 null */
+    suspend fun profile(source: JsSource, slot: String): JSONObject? {
+        if (!source.has("sessionProfile")) return null
+        val session = snapshot(source, slot)
+        val credential = session.credential ?: return null
+        val isolated = source.isolatedCopy()
+        val r = try { isolated.call("sessionProfile", JSONObject().put("slot", slot).put("credential", credential)) as? JSONObject } finally { isolated.close() }
+        if (r == null || !current(source, slot, session.lease)) return null
+        if (r.optString("status") == "relogin") { expire(source, slot, session.lease); return null }
+        val name = r.optString("name").trim().take(60).ifEmpty { return null }
+        val avatar = r.optString("avatar").takeIf { it.startsWith("https://", ignoreCase = true) && it.length <= 500 }
+        return JSONObject().put("name", name).put("avatar", avatar ?: "")
+    }
+
     suspend fun completeLogin(source: JsSource, slot: String, lease: Lease, result: Any?): Boolean {
         val response = result as? JSONObject
         val credential = response?.takeIf { it.optString("state") == "done" }?.opt("credential")
