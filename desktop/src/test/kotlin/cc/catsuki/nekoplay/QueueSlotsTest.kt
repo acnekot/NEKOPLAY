@@ -149,7 +149,7 @@ class QueueSlotsTest {
         Engine.seek(0); assertFalse(s.snap().getBoolean("ended"))
         // 放不了也停住，不跳下一首
         Engine.state.value = Engine.state.value.copy(want = true); audio.listener!!.onError("坏了")
-        assertEquals(3, Engine.state.value.index); assertFalse(Engine.state.value.want)
+        assertEquals(3, Engine.state.value.index); assertFalse(Engine.state.value.want); assertTrue(s.snap().getBoolean("failed"))
         // 加到队列：进这份；在别处点一张列表：回到自己的，这份不被换掉
         Ctl.enqueue(tracks("z", 1)[0]); assertEquals("z1", Engine.state.value.queue.last().id)
         Ctl.playList(tracks("n", 2), 1)

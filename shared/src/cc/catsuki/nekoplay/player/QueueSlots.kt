@@ -78,6 +78,8 @@ object QueueSlots {
     val stepped: Boolean get() = state.value.let { it.info[it.active]?.stepped == true }
     /** [stepped] 的队列里这首自己放完了，停在末尾等插件（和用户按暂停分开） */
     @kotlin.concurrent.Volatile internal var ended = false
+    /** [stepped] 的队列里这首放到一半出错停了（和用户按暂停分开） */
+    @kotlin.concurrent.Volatile internal var failed = false
     fun keyOf(pid: String, id: String) = "$pid/$id"
 
     private const val GEN_STEP = 1_000_000
@@ -209,5 +211,5 @@ object QueueSlots {
     }
 
     /** 测试用 */
-    internal fun reset() { state.value = Slots(); ended = false }
+    internal fun reset() { state.value = Slots(); ended = false; failed = false }
 }

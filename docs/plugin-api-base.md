@@ -53,6 +53,7 @@ const lite = nk.player.snapshot({ queue: false });
 | `playing` / `loading` | 正在出声 / 正在缓冲 |
 | `want` | 用户想不想放（`player.snapshot@2`）：在应用里按了暂停是 `false`；来电、拔耳机、定时关闭这类打断时仍是 `true` |
 | `ended` | 这首自己放完、停在末尾（`player.snapshot@2`，只有 `advance: 'plugin'` 的队列会这样） |
+| `failed` | 放到一半出错停住了（`player.snapshot@2`，同上）；这时 `want` 也是 `false`，靠它和用户按暂停分开 |
 | `ready` | 当前这首已经打开、不在缓冲（接力时用来确认「准备好了」） |
 | `index` / `track` | 当前索引和曲目（曲目对象见插件接口文档） |
 | `mode` | `loop_all` / `loop_one` / `shuffle` / `heartbeat`（心动模式） |

@@ -101,7 +101,7 @@ object PluginFeatures {
         // 2：命令 queueStatus（标签上的状态灯；live 时后台保持同步）
         // 3：openQueue 的 apart、advance；命令 swap；snapshot 的 slot: '@own'
         "player.queues" to 3,
-        // 2：want（用户想不想放）、ended（放完停在末尾）
+        // 2：want（用户想不想放）、ended（放完停在末尾）、failed（放到一半出错）
         "player.snapshot" to 2,
         // 2：自己的播放队列报了 live 时，应用在后台也不断开
         "net.session" to 2,

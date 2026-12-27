@@ -156,6 +156,7 @@ object Engine {
                 state.value.current?.let { Plugins.forgetStream(it.id) }
                 if (!state.value.want || QueueSlots.stepped || ++errStreak >= 3) {
                     loadJob?.cancel(); loadJob = null
+                    QueueSlots.failed = QueueSlots.stepped && state.value.want
                     state.value = state.value.copy(loading = false, want = false)
                     error.value = if (errStreak >= 3) "连续播放失败已暂停：$msg" else "播放失败：$msg"
                 } else { error.value = "播放失败：$msg"; nextInternal() }
@@ -235,7 +236,7 @@ object Engine {
         ScrubController.stop()
         reportPrev()
         dropNext()
-        QueueSlots.ended = false
+        QueueSlots.ended = false; QueueSlots.failed = false
         val safeStart = startMs.coerceAtLeast(0L)
         if (borrowed != null) audio.clearOnline() else audio.pause()
         borrowed = null; retryOnline = false
@@ -283,7 +284,7 @@ object Engine {
     }
 
     fun toggle() {
-        val s = state.value; errStreak = 0
+        val s = state.value; errStreak = 0; QueueSlots.failed = false
         if (s.loading) {
             if (s.want) { loadJob?.cancel(); loadJob = null; state.value = s.copy(loading = false, want = false); audio.pause(); fade.cancelImmediate() }
             else { state.value = s.copy(want = true); if (opened) fadePlay() else load(s.index, true, position.value) }
