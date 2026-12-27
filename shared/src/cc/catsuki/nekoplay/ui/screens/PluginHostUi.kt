@@ -14,10 +14,21 @@ private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 /**
  * 打开插件指定的目标：
  * plugin:<id>[/<route>]、plugins（插件中心）、settings、coverflow、player（播放页）、search（搜索页）
+ * [replace]：换掉现在这一页（比如离开房间后回到列表），不能再按返回回来
  */
-fun openPluginTarget(nav: Nav, target: String) {
+fun openPluginTarget(nav: Nav, target: String, replace: Boolean = false) {
     when {
-        target.startsWith("plugin:") -> target.removePrefix("plugin:").let { nav.player = false; nav.push(Page.PluginPage(it.substringBefore('/'), it.substringAfter('/', ""))) }
+        target.startsWith("plugin:") -> {
+            val pg = target.removePrefix("plugin:").let { Page.PluginPage(it.substringBefore('/'), it.substringAfter('/', "")) }
+            nav.player = false
+            when {
+                nav.stack.lastOrNull() == pg -> Unit
+                // 前面开过这一页就退回去，不叠一层新的
+                replace && pg in nav.stack -> { nav.clearPageFilter(); while (nav.stack.last() != pg) nav.stack.removeAt(nav.stack.lastIndex) }
+                replace && nav.stack.isNotEmpty() -> { nav.clearPageFilter(); nav.stack[nav.stack.lastIndex] = pg }
+                else -> nav.push(pg)
+            }
+        }
         target == "plugins" -> { nav.player = false; nav.push(Page.PluginMgr) }
         target.startsWith("settings:") -> { nav.player = false; nav.push(Page.SetSub(target.removePrefix("settings:"))) }
         target == "settings" -> { nav.player = false; nav.push(Page.Settings) }
@@ -27,12 +38,12 @@ fun openPluginTarget(nav: Nav, target: String) {
     }
 }
 
-/** 插件 onAction / action 的返回值：{ toast?, open?, reloadLyrics? } */
+/** 插件 onAction / action 的返回值：{ toast?, open?, replace?, reloadLyrics? } */
 fun applyPluginResult(nav: Nav, r: JSONObject?, pid: String? = null) {
     if (r == null) return
     r.optString("toast").ifEmpty { r.optString("message") }.takeIf { it.isNotEmpty() }?.let { nav.toast = it }
     if (r.optBoolean("reloadLyrics")) LyricCache.clear()
-    r.optString("open").takeIf { it.isNotEmpty() }?.let { openPluginTarget(nav, it) }
+    r.optString("open").takeIf { it.isNotEmpty() }?.let { openPluginTarget(nav, it, r.optBoolean("replace")) }
     val auth = r.optJSONObject("auth") ?: return
     val source = pid?.let { Plugins.get(it) }?.takeIf { Plugins.on(it.id) } ?: return
     val slot = SourceSessions.slot(source)?.takeIf { it == auth.optString("slot") } ?: return

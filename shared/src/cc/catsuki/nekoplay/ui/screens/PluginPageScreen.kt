@@ -79,6 +79,7 @@ internal class PluginPane(val tree: JSONObject?, val err: String?, val dispatch:
     when {
         pane.err != null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { T(pane.err, 13, p.bad, lines = 4) }
         tree == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { T("LOADING PLUGIN UI…", 12, p.s, mono = true) }
+        tree.optString("type") == "page" -> PluginFrame(tree, pid, pane.dispatch)
         else -> LazyColumn(Modifier.fillMaxSize().widthIn(max = 900.dp), contentPadding = PaddingValues(18.dp)) {
             item { PluginNodeView(tree, pid, pane.dispatch) }
         }

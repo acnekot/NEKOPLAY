@@ -197,7 +197,8 @@ if (r.level === 'same' || r.level === 'sure') play(r.track);   // r.via 是音�
 
 ```js
 nk.registerFeature({
-  // 播放列表顶上多一个切换；visibleWhen 和 entries 的写法一样，route 默认等于 id
+  // 播放列表顶上多一个切换；visibleWhen 和 entries 的写法一样，route 默认等于 id；
+  // route 写成 '' 时列表上面不画插件那块，只有歌（player.queues@4）
   queues: [{ id: 'room', title: '一起听', visibleWhen: '$store.on' }],
   // 切过去以后，列表上方画的是 render(ctx)，ctx.route 是上面的 route
   render(ctx) { return { type: 'text', text: '…' }; },
