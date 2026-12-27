@@ -26,6 +26,8 @@
 - 私信点了发送马上显示在对话里，再在后台按顺序发，不用等上一条发完；文字、图片、歌、歌单和一起听邀请都一样。左边的钟表示正在发；没发成的标红留在原处并写明原因，点一下可以重发或删掉，不会自己重发。离开对话再回来还在，退出应用就没了。
 - 音源插件接口 `uploadImage`、`sendImage`（宿主能力 `messages.image`），私信发图片用（见 docs/plugin-api.md）。
 - 插件接口 `messages.compose`（请用户挑人发一条私信）和 `opens`（私信里的卡片交给插件打开），音源插件可以实现私信（见 docs/plugin-api.md、docs/plugin-api-base.md）。
+- 插件接口 `player.matchTrack`：给出歌名、歌手、时长，在这台设备的本地音乐和各音源里找能放整首的同一版；伴奏、Live、翻唱这些不会当成原版（见 docs/plugin-api-base.md）。
+- 插件接口 `player.queues@3`：插件的队列可以自己决定什么时候放下一首（`advance: 'plugin'`）、在别处点歌时不被换掉（`apart`），`swap` 换列表不打断正在放的；`player.snapshot@2` 多了 `want`、`ended`、`failed`；`net.session@2` 在队列要求后台同步时不断开。
 - 插件接口 `player.queues@2`：命令 `queueStatus`，给队列标上状态灯，需要时在后台保持同步；页面控件 `status`；`onLifecycle` 的网络变化带 `blocked`（见 docs/plugin-api-base.md）。
 - 插件接口 `player.queues`：插件能在播放列表里开自己的一份队列，和用户的列表分开存、来回切（见 docs/plugin-api-base.md）。
 - 挑样式改成看图：设置 → 播放页 →「播放页样式」点进去是一页预览卡片，每张都是缩小的播放页，用正在播放的歌、封面和颜色，也跟着你自己的按钮布局走；在用的那张标着「使用中」，点一下就换上，长按（电脑右键）或点右下角的图标看大图，左右滑着比。宽屏画宽屏的版面。「播放控件样式」同样换成能看到那三个键的卡片，歌词滚动样式是能横着滑的一排，新手引导用同一套。预览是静止的，不跟着播放走。

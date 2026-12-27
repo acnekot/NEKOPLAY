@@ -29,7 +29,11 @@ object PluginBase {
                         val o = obj(a)
                         val id = o.optString("slot")
                         val full = o.optBoolean("queue", true)
-                        (if (id.isEmpty()) PlayerSnapshot.json(full) else PluginQueues.snapshot(QueueSlots.keyOf(s.id, id), full)).toString()
+                        when (id) {
+                            "" -> PlayerSnapshot.json(full)
+                            "@own" -> PluginQueues.snapshot(QueueSlots.OWN, full) // 用户自己的列表，正在听插件那份时也读得到
+                            else -> PluginQueues.snapshot(QueueSlots.keyOf(s.id, id), full)
+                        }.toString()
                     }
                     "refOf" -> { need(s, "player.read", "player.control"); TrackRefs.refOf(PluginBridge.trackFrom(s, obj(a)))?.toString() ?: "null" }
                     "setMode" -> {
@@ -113,6 +117,8 @@ object PluginBase {
           // 跨设备曲目引用：refOf(曲目) → 引用；resolveTrack(引用) → { ok, track, verified } 或 { ok:false, reason, message }
           nk.player.refOf = (t) => P('refOf', t || {});
           nk.player.resolveTrack = (ref) => A('resolve', ref);
+          // 在这台设备上找能放的同一首：{ ok, level: 'same' | 'sure' | 'maybe' | 'none', track, via, candidates, reason, message }
+          nk.player.matchTrack = (ref) => A('match', ref);
           // 播放接力：prepare 准备好但不出声，release 暂停并返回最终进度，start 从指定进度开始
           nk.player.handoff = { prepare: (o) => A('prepare', o), release: () => A('release', {}), start: (o) => A('start', o),
             // 接力事务（#57）：目标 prepareTx → 原设备 freeze → 目标 commit；两边都能 abort / status

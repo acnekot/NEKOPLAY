@@ -68,7 +68,7 @@ object Engine {
     /** 快播完时（剩 12 秒）把下一首排到播放器里（internal 只为让属性测试直接触发） */
     internal fun maybeQueueNext() {
         val s = state.value
-        if ((!gapless && !Mix.active) || queuedIndex >= 0 || queuing || !audio.isPlaying || s.queue.size < 2 || s.mode == Mode.LOOP_ONE || Sleep.holdNext) return
+        if ((!gapless && !Mix.active) || queuedIndex >= 0 || queuing || !audio.isPlaying || s.queue.size < 2 || s.mode == Mode.LOOP_ONE || Sleep.holdNext || QueueSlots.stepped) return
         val cur = s.current ?: return
         if (cur.durationMs <= 0 || cur.durationMs - audio.position > Mix.leadMs(cur, audio.duration)) return
         if (s.fm && s.index + 1 >= s.queue.size) return
@@ -154,8 +154,9 @@ object Engine {
             override fun onAdvanced() = this@Engine.onAdvanced()
             override fun onError(msg: String) {
                 state.value.current?.let { Plugins.forgetStream(it.id) }
-                if (!state.value.want || ++errStreak >= 3) {
+                if (!state.value.want || QueueSlots.stepped || ++errStreak >= 3) {
                     loadJob?.cancel(); loadJob = null
+                    QueueSlots.failed = QueueSlots.stepped && state.value.want
                     state.value = state.value.copy(loading = false, want = false)
                     error.value = if (errStreak >= 3) "连续播放失败已暂停：$msg" else "播放失败：$msg"
                 } else { error.value = "播放失败：$msg"; nextInternal() }
@@ -235,6 +236,7 @@ object Engine {
         ScrubController.stop()
         reportPrev()
         dropNext()
+        QueueSlots.ended = false; QueueSlots.failed = false
         val safeStart = startMs.coerceAtLeast(0L)
         if (borrowed != null) audio.clearOnline() else audio.pause()
         borrowed = null; retryOnline = false
@@ -282,7 +284,7 @@ object Engine {
     }
 
     fun toggle() {
-        val s = state.value; errStreak = 0
+        val s = state.value; errStreak = 0; QueueSlots.failed = false
         if (s.loading) {
             if (s.want) { loadJob?.cancel(); loadJob = null; state.value = s.copy(loading = false, want = false); audio.pause(); fade.cancelImmediate() }
             else { state.value = s.copy(want = true); if (opened) fadePlay() else load(s.index, true, position.value) }
@@ -294,6 +296,7 @@ object Engine {
     }
     fun seek(ms: Long) {
         val t = ms.coerceAtLeast(0)
+        QueueSlots.ended = false
         if (!opened) pendingStartMs = t
         else if (!audio.idle) audio.seek(t)
         position.value = t
@@ -373,6 +376,8 @@ object Engine {
     }
 
     private fun onEnded() {
+        // 下一首由插件定的队列：停在这里等它；定时关闭到点了就不算放完，插件不会接着放
+        if (QueueSlots.stepped) { QueueSlots.ended = !Sleep.stopAtEnd(); state.value = state.value.copy(playing = false); return }
         // 定时关闭：停在这里，顺手把下一首准备好（不自动播）
         if (Sleep.stopAtEnd()) { val s = state.value; if (s.mode != Mode.LOOP_ONE && s.queue.size > 1 && !s.fm) load((s.index + 1) % s.queue.size, false) else seek(0); return }
         if (state.value.mode != Mode.LOOP_ONE) next()

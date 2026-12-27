@@ -51,8 +51,12 @@ data class ParkedQueue(
 object QueueSlots {
     const val OWN = ""
 
-    /** [locked]：里面放什么由插件定，用户不能改；用户点了别的歌就回到自己的队列。[seeded]：开的时候是照着自己的队列来的 */
-    data class Info(val locked: Boolean, val seeded: Boolean, val status: Status? = null)
+    /**
+     * [locked]：里面放什么由插件定，用户不能改；用户点了别的歌就回到自己的队列。[seeded]：开的时候是照着自己的队列来的。
+     * [apart]：里面照样能改、能切，但在别处点了一张列表时回到自己的队列，不把这份整个换掉。
+     * [stepped]：放完、放不了时停住，下一首什么时候放由插件定
+     */
+    data class Info(val locked: Boolean, val seeded: Boolean, val status: Status? = null, val apart: Boolean = false, val stepped: Boolean = false)
 
     /**
      * 插件报的状态：[tone] 是灯的颜色（ok 绿、busy 黄、bad 红），[text] 是灯旁边的短字。
@@ -64,11 +68,18 @@ object QueueSlots {
     data class Slots(val active: String = OWN, val parked: Map<String, ParkedQueue> = emptyMap(), val info: Map<String, Info> = emptyMap()) {
         fun has(key: String) = key == active || key in parked
         fun locked(key: String) = info[key]?.locked == true
+        fun apart(key: String) = locked(key) || info[key]?.apart == true
     }
 
     val state = MutableStateFlow(Slots())
     val active: String get() = state.value.active
     val own: Boolean get() = active == OWN
+    /** 正用着的这份，下一首由插件定 */
+    val stepped: Boolean get() = state.value.let { it.info[it.active]?.stepped == true }
+    /** [stepped] 的队列里这首自己放完了，停在末尾等插件（和用户按暂停分开） */
+    @kotlin.concurrent.Volatile internal var ended = false
+    /** [stepped] 的队列里这首放到一半出错停了（和用户按暂停分开） */
+    @kotlin.concurrent.Volatile internal var failed = false
     fun keyOf(pid: String, id: String) = "$pid/$id"
 
     private const val GEN_STEP = 1_000_000
@@ -98,10 +109,10 @@ object QueueSlots {
         true
     }
 
-    /** 开一份插件队列并停着（空的）；已经开着就只改 [locked] */
-    internal fun open(key: String, locked: Boolean) = synchronized(this) {
+    /** 开一份插件队列并停着（空的）；已经开着就只改 [locked]、[apart]、[stepped] */
+    internal fun open(key: String, locked: Boolean, apart: Boolean = false, stepped: Boolean = false) = synchronized(this) {
         val s = state.value
-        val info = s.info + (key to (s.info[key] ?: Info(locked, seeded = false)).copy(locked = locked))
+        val info = s.info + (key to (s.info[key] ?: Info(locked, seeded = false)).copy(locked = locked, apart = apart, stepped = stepped))
         state.value = if (s.has(key)) s.copy(info = info) else s.copy(info = info, parked = s.parked + (key to ParkedQueue(gen = newGen())))
     }
 
@@ -114,8 +125,8 @@ object QueueSlots {
     }
 
     /** 照着现在放的开一份，马上用它：声音不断，自己的那份原样存好 */
-    internal fun openFromCurrent(key: String, locked: Boolean) {
-        open(key, locked)
+    internal fun openFromCurrent(key: String, locked: Boolean, apart: Boolean = false, stepped: Boolean = false) {
+        open(key, locked, apart, stepped)
         if (active == key || Engine.state.value.current == null) return
         settle()
         val from = active
@@ -127,6 +138,7 @@ object QueueSlots {
             state.value = s.copy(active = key, parked = s.parked - key + (from to before), info = s.info + (key to s.info.getValue(key).copy(seeded = from == OWN)))
         }
         Engine.state.value = st.copy(queueGen = gen, fm = false)
+        if (stepped) Engine.editQueue(st.queue, st.index) // 已经排好的下一首撤掉，不然会自己接上
     }
 
     /** 换成 [key] 那份：停着时还在走的（或者 [play] 为 true）接着出声，停着的只换上来。[index] 从第几首开始 */
@@ -166,7 +178,7 @@ object QueueSlots {
     /** 用户点了别的歌：正用着锁住的队列时先回到自己的（接下来整队会被换掉，不用加载原来那首） */
     internal fun claim(always: Boolean = false) {
         val s = state.value
-        if (inside || s.active == OWN || !(always || s.locked(s.active))) return
+        if (inside || s.active == OWN || !(always || s.apart(s.active))) return
         val st = Engine.state.value
         val mine = s.parked[OWN] ?: ParkedQueue()
         val before = capture(playing = st.want && (st.playing || st.loading))
@@ -199,5 +211,5 @@ object QueueSlots {
     }
 
     /** 测试用 */
-    internal fun reset() { state.value = Slots() }
+    internal fun reset() { state.value = Slots(); ended = false; failed = false }
 }

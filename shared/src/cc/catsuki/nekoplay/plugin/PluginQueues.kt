@@ -27,7 +27,7 @@ object PluginQueues {
     private fun rev(q: ParkedQueue): Long = -(q.tracks.fold(q.tracks.size.toLong()) { a, t -> (a * 31 + t.id.hashCode()) and 0xFFFFFFFFFFFL } + 1)
     private fun itemId(rev: Long, i: Int) = "p${-rev}-$i"
 
-    /** 某一份插件队列的快照：正用着就是播放器的快照；停着时进度按时间算。open 是开没开，active 是不是正用着 */
+    /** 某一份队列的快照（[QueueSlots.OWN] 是用户自己的）：正用着就是播放器的快照；停着时进度按时间算。open 是开没开，active 是不是正用着 */
     fun snapshot(key: String, queue: Boolean): JSONObject {
         if (QueueSlots.active == key) return PlayerSnapshot.json(queue).put("open", true).put("active", true)
         val q = QueueSlots.parked(key) ?: return JSONObject().put("open", false).put("active", false).put("queueSize", 0).put("track", JSONObject.NULL)
@@ -44,10 +44,10 @@ object PluginQueues {
 
     /** 队列本身的开、换、关；别的命令返回 null */
     fun manage(key: String, op: String, c: JSONObject): JSONObject? {
-        val locked = c.optBoolean("locked")
+        val locked = c.optBoolean("locked"); val apart = c.optBoolean("apart"); val stepped = c.optString("advance") == "plugin"
         when (op) {
-            "openQueue" -> if (c.optString("from") == "current") QueueSlots.openFromCurrent(key, locked)
-                else { QueueSlots.open(key, locked); if (c.optBoolean("use", true)) QueueSlots.use(key) }
+            "openQueue" -> if (c.optString("from") == "current") QueueSlots.openFromCurrent(key, locked, apart, stepped)
+                else { QueueSlots.open(key, locked, apart, stepped); if (c.optBoolean("use", true)) QueueSlots.use(key) }
             "useQueue" -> { if (!QueueSlots.state.value.has(key)) return closed(); QueueSlots.use(key, c.optBoolean("play")) }
             "leaveQueue" -> if (QueueSlots.active == key) QueueSlots.use(QueueSlots.OWN, c.optBoolean("play"))
             "closeQueue" -> QueueSlots.close(key)
@@ -90,6 +90,10 @@ object PluginQueues {
                 val mode = c.optString("mode").takeIf { it.isNotEmpty() }?.let { PlayerSnapshot.modeOf(it) ?: return fail("invalid", "不认识的播放模式：$it") }
                 return put(q.copy(tracks = tracks, mode = mode ?: q.mode).jump(i, pos, now, c.optBoolean("play", true)))
             }
+        }
+        if (op == "swap") {
+            val i = c.optInt("index", 0).takeIf { it in tracks.indices } ?: return fail("invalid", "index 超出范围")
+            return if (q.current?.id == tracks[i].id) put(q.edit(tracks, i)) else fail("conflict", "正在放的已经不是这首")
         }
         if (q.current == null) return fail("empty", "队列是空的")
         return when (op) {

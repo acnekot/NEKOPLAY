@@ -80,7 +80,7 @@ object PlayerSnapshot {
         val items = QueueItems.of(st.queue)
         JSONObject().put("sessionId", QueueItems.sessionId).put("rev", rev).put("queueRev", queueRev).put("at", System.currentTimeMillis())
             .put("itemId", items.getOrNull(st.index) ?: JSONObject.NULL)
-            .put("playing", st.playing).put("loading", st.loading).put("ready", t != null && Engine.ready)
+            .put("playing", st.playing).put("loading", st.loading).put("ready", t != null && Engine.ready).put("want", st.want).put("ended", QueueSlots.ended).put("failed", QueueSlots.failed)
             .put("index", st.index).put("mode", modeName(st.mode)).put("fm", st.fm)
             .put("position", Engine.position.value).put("duration", t?.durationMs ?: 0L)
             .put("track", t?.let { PluginBridge.trackJson(it) } ?: JSONObject.NULL).put("queueSize", st.queue.size)

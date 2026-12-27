@@ -10,6 +10,7 @@
 | `events.player` | `onPlayerChange` 事件 | `player.read` |
 | `player.mode` | `nk.player.setMode(mode)` | `player.control` |
 | `player.resolveTrack` | `nk.player.refOf(track)`、`await nk.player.resolveTrack(ref)` | `player.read` |
+| `player.matchTrack` | `await nk.player.matchTrack(ref)` | `player.read` |
 | `player.handoff` | `await nk.player.handoff.prepare / release / start` | `player.control` |
 | `events.on` | `nk.on(事件, 函数)`、`nk.off(事件, 函数)` | 和事件本身相同 |
 | `ui.confirm`、`ui.prompt`、`ui.choose` | `await nk.ui.confirm / prompt / choose` | 不需要 |
@@ -50,6 +51,9 @@ const lite = nk.player.snapshot({ queue: false });
 | `queueRev` | 队列修订号。队列内容（增删、换列表、私人 FM 开关）变了才加一 |
 | `at` | 读这份快照时本机的时间（毫秒）。播放中的远端位置可以按 `position + (现在 - at)` 估算 |
 | `playing` / `loading` | 正在出声 / 正在缓冲 |
+| `want` | 用户想不想放（`player.snapshot@2`）：在应用里按了暂停是 `false`；来电、拔耳机、定时关闭这类打断时仍是 `true` |
+| `ended` | 这首自己放完、停在末尾（`player.snapshot@2`，只有 `advance: 'plugin'` 的队列会这样） |
+| `failed` | 放到一半出错停住了（`player.snapshot@2`，同上）；这时 `want` 也是 `false`，靠它和用户按暂停分开 |
 | `ready` | 当前这首已经打开、不在缓冲（接力时用来确认「准备好了」） |
 | `index` / `track` | 当前索引和曲目（曲目对象见插件接口文档） |
 | `mode` | `loop_all` / `loop_one` / `shuffle` / `heartbeat`（心动模式） |
@@ -165,6 +169,26 @@ else nk.ui.toast(r.message);             // r.reason 见下表
 
 没实现 `track` 时，本体用引用里的歌名等信息直接拼出曲目，`verified` 为 `false`。
 
+### 在这台设备上找能放的同一首：`player.matchTrack`
+
+`resolveTrack` 只认原来的音源；对方用的音源本机没有时，用这个在本地音乐和别的音源里找。
+
+```js
+const r = await nk.player.matchTrack({ kind: 'plugin', plugin: 'netease', id: '123', title, artist, album, duration });
+// kind / plugin / id 可以不给，只给歌名、歌手、专辑、时长
+if (r.level === 'same' || r.level === 'sure') play(r.track);   // r.via 是音源名，本地音乐是空的
+```
+
+| `level` | 含义 |
+|---|---|
+| `same` | 原来的音源、原来的编号，本机能放整首 |
+| `sure` | 本地音乐或别的音源里的同一版：歌名、歌手、版本标记一致，时长差 3 秒以内，而且能放整首 |
+| `maybe` | 没有把握，`track` 是 `null`，`candidates` 是最像的几首（`{ track, score, why, via }`，`why` 是差在哪：`version` / `duration` / `title` / `artist`），要由用户挑 |
+| `none` | 没找到。`reason` 是原音源放不了的原因（同 `resolveTrack`，另有 `unplayable`）或 `not_found`，`message` 是给人看的说明 |
+
+- 版本标记指 Live、伴奏、翻唱、Remix、加速这些字，歌名和专辑名都看；对不上就不会是 `sure`。
+- 每次会到用户开着的每个音源里各搜一次，还会取一次播放地址。只在快要用到时调，结果自己记着，不要整张列表一起找。
+
 ---
 
 ## 自己的播放队列（`player.queues`）
@@ -186,7 +210,8 @@ const s = nk.player.snapshot({ slot: 'room' });   // 多带 open（开没开）�
 
 | 命令（都要带 `slot`） | 作用 |
 |---|---|
-| `openQueue` | 开一份。`from: 'current'` 照着正在放的开；不写就是空的。`use: false` 先不用上；`locked: true` 时用户不能改里面的歌，点了别的歌就回到自己的列表 |
+| `openQueue` | 开一份。`from: 'current'` 照着正在放的开；不写就是空的。`use: false` 先不用上；`locked: true` 时用户不能改里面的歌，点了别的歌就回到自己的列表。`apart: true`：里面照样能改、能切，在别处点了一张列表时回到自己的列表，不把这份整个换掉。`advance: 'plugin'`：放完或放不了时停住，不自己进下一首（也不提前接、不混音过渡），由插件切。后两个 `player.queues@3` 起 |
+| `swap` | 换掉列表但不打断正在放的：`tracks`、`index`，`index` 那首必须就是正在放的，不是就返回 `conflict`。`player.queues@3` 起 |
 | `useQueue` / `leaveQueue` | 换上这份 / 换回用户自己的，`play: true` 时换过去就放 |
 | `queueStatus` | 报这份队列的状态：`tone`（`ok` 绿 / `busy` 黄 / `bad` 红，空的不显示）、`text`（灯旁边的短字，最多 8 个字）、`live`（要不要在后台保持同步）。每次整个换掉。`player.queues@2` 起 |
 | `closeQueue` | 关掉。正用着时回到用户自己的列表和位置；`from: 'current'` 开的、这首也在自己列表里时接着放不断 |
@@ -200,6 +225,7 @@ const s = nk.player.snapshot({ slot: 'room' });   // 多带 open（开没开）�
 - 不管哪个平台都要当作随时会断来写：听 `onLifecycle` 的 `network`（`online: true`）和 `foreground`，来了就立刻重连，别等退避。
 - 停着的那份 `items` 是临时编号，列表一变就失效，用之前重新取快照。
 - 切换时会收到 `onPlayerChange`，再用 `snapshot({ slot }).active` 判断用户在听哪份。
+- `snapshot({ slot: '@own' })` 是用户自己的列表，正在用插件那份时也读得到；只能读。`player.queues@3` 起。
 - 用户的列表和进度一直单独保存，重启应用后恢复的是用户自己的；插件停用、更新或卸载时它开的队列一起关掉。
 - 控制别的设备时不显示插件的队列。
 
@@ -383,7 +409,7 @@ ws.close();                       // 插件主动关闭后不再重连
 
 **重连**：断线后按 1、2、4……最长 60 秒（带一点随机）退避重连，连上后计数清零。服务器用 **4000–4999** 关闭表示「别再连」（比如令牌失效）；`reconnect: false` 时也不重连。插件收到 `onClose` 时看 `willRetry` 就知道会不会再连。
 
-**前后台**：App 在前台、或正在放歌时保持连接；手机切到后台且没在放歌，30 秒后本体主动以 1001 断开（服务器上显示离线），状态变成 `suspended`，回到前台或开始放歌时自动重连。桌面端一直算前台。
+**前后台**：App 在前台、或正在放歌时保持连接；手机切到后台且没在放歌，30 秒后本体主动以 1001 断开（服务器上显示离线），状态变成 `suspended`，回到前台或开始放歌时自动重连。插件自己的播放队列报了 `live: true` 而且还在后台保持时（见「自己的播放队列」）不断开（`net.session@2`）。桌面端一直算前台。
 
 **断开时机**：插件被停用、删除、因空闲被回收（有长连接的插件不做空闲回收）、收回 `network` 或 `lan` 权限、解除配对。
 
