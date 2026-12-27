@@ -22,13 +22,13 @@ import kotlin.test.assertTrue
 
 /** 一个音源并进另一个（头注释 @replaces）：旧插件停用或删掉后，用它存过的歌由新插件接手 */
 class PluginReplacesTest {
-    private val real = Plat.impl
+    private val real by lazy { TestEnv.init(); Plat.impl }
     private var lang = ""
     private var server: HttpServer? = null
     private val ids = listOf("_src_old", "_src_new", "netease", "netease_beta")
 
     @BeforeTest fun setUp() {
-        TestEnv.init(); Store.init()
+        TestEnv.init(); check(real === Plat.impl); Store.init()
         lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
     }
