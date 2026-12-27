@@ -45,7 +45,9 @@ fun playerMore(nav: Nav, t: Track) {
         if ("addToPlaylist" !in hidden) add(SheetAction("addToPlaylist", "添加到歌单", NIcons.plus) { addToPlaylist(nav, t) })
         if (Downloads.has(t.id)) { if ("deleteDownload" !in hidden) add(SheetAction("download", "已下载", NIcons.download, on = true) { nav.toast = "已下载，可在列表里删除下载" }) }
         else if (!t.local && Features.on("dl") && "download" !in hidden) add(SheetAction("download", "下载", NIcons.download) { downloadSheet(nav, listOf(t)) })
-        add(SheetAction("device", "播放设备", DEVICE_ICON) { deviceSheet(nav) })
+        // 放到别的设备上时直接写那台的名字、标成主色，点进去能切回本机
+        val dev = deviceNow()
+        add(SheetAction("device", dev ?: "播放设备", DEVICE_ICON, on = dev != null) { deviceSheet(nav) })
     }
     // 下载过的歌在列表里留「删除下载」，大按钮只显示状态
     val list = ordered + base.filter { it.first == "deleteDownload" }

@@ -32,7 +32,7 @@ object PlayerLayout {
 
     val PHONE_SLOTS = listOf("top" to "顶栏右侧", "title" to "歌名右侧", "left" to "底栏左边", "right" to "底栏右边", "hide" to "不显示")
     val PC_SLOTS = listOf("side" to "歌词旁竖栏", "info" to "歌名右侧", "bottom" to "控制条下面", "hide" to "不显示")
-    private val PHONE_DEF = mapOf("top" to listOf("device", "tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
+    private val PHONE_DEF = mapOf("top" to listOf("tr"), "title" to listOf("like"), "left" to listOf("mode", "sleep"), "right" to listOf("more", "comment", "queue"))
     private val PC_DEF = mapOf("info" to emptyList(), "side" to listOf("device", "tr", "like", "dl", "mode", "sleep", "comment", "queue", "more"), "bottom" to emptyList())
 
     /** 播放页样式，手机和宽屏共用：0 经典 / 1 封面沉浸 / 2 唱片（转动的黑胶 + 五键控制栏，见 DiscLayout.kt）/ 3 YT Music（见 YtmPlayer.kt）/ 4 Spotify（见 SpotifyPlayer.kt）；宽屏版面见 WidePlayer.kt */
@@ -101,11 +101,15 @@ object PlayerLayout {
         pc = dec(k.getString("lay_pc2", null)) ?: PC_DEF
         styleIdx = k.getInt("player_style", if (k.getBoolean("player_cover", false)) 1 else 0).coerceIn(0, STYLES.lastIndex)
         ctrlIdx = k.getInt("player_ctrl", -1).coerceIn(-1, STYLES.lastIndex)
-        // 0.x 存下的布局里没有设备按钮：放到顶栏 / 竖栏最前面（没有远端会话时不显示）
+        // 0.x 存下的布局里没有设备按钮：放到宽屏竖栏最前面（没有远端会话时不显示）
         if (!k.getBoolean("lay_dev", false)) {
-            if (slotOf(false, "device") == "hide") phone = phone + ("top" to listOf("device") + phone["top"].orEmpty())
             if (slotOf(true, "device") == "hide") pc = pc + ("side" to listOf("device") + pc["side"].orEmpty())
             k.edit().putBoolean("lay_dev", true).apply(); save()
+        }
+        // 手机顶栏不再放设备按钮（在「更多」里）：旧布局里的拿掉一次，之后自己再放回来就留着
+        if (!k.getBoolean("lay_dev_top", false)) {
+            phone = phone + ("top" to phone["top"].orEmpty() - "device")
+            k.edit().putBoolean("lay_dev_top", true).apply(); save()
         }
     }
     private fun save() { Plat.prefs("ui").edit().putString("lay_phone", enc(phone)).putString("lay_pc2", enc(pc)).apply() }

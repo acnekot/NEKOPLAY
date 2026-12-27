@@ -271,6 +271,10 @@ private fun outName(r: AudioOut.Route) = r.name.ifEmpty {
 private fun sessionStatus(a: Remote.Session): String =
     (if (a.cast) tr("正在投放") else tr("正在控制")) + if (!a.posKnown) " · " + tr("设备没有报告进度") else ""
 
+/** 声音现在放到了哪台别的设备上：正在控制的、正在投放的、AirPlay；就在本机放时是 null */
+internal fun deviceNow(): String? = Remote.active.value?.name ?: CastTargets.devices.value.firstOrNull { it.active }?.name
+    ?: AudioOut.route.takeIf { it.airplay }?.name?.ifEmpty { null }
+
 /** 播放设备按钮现在出不出现。iOS 能选 AirPlay，一直在；迷你播放条（[mini]）上只在正在用 AirPlay 时出现，免得挤 */
 @Composable internal fun deviceBtnShown(mini: Boolean = false): Boolean {
     val list by Remote.sessions.collectAsState()

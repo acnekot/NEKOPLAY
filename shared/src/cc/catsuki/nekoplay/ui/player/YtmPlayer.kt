@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // ======================= YT Music 样式播放页（手机竖屏；宽屏版面在 WideStyles.kt，用同一套零件） =======================
-// 播放页盖住整屏（NEKOPLAY 顶栏收起），顶栏：收起 / 「歌曲 | 歌词」胶囊 / 播放设备 / 更多；大圆角方形封面；歌名 › 和歌手；
+// 播放页盖住整屏（NEKOPLAY 顶栏收起），顶栏：收起 / 「歌曲 | 歌词」胶囊 / 更多；大圆角方形封面；歌名 › 和歌手；
 // 一行能横滑的胶囊按钮；细进度条和时间；随机 / 上一首 / 白色圆形播放键 / 下一首 / 循环；
 // 底部抓手往上拉分两段：先半开（封面铺到顶部当背景、歌名压在封面底部，下面露出播放队列），
 // 再往上拉队列顶到最上面，顶上换成一条迷你播放条（封面缩成小图飞进去）；
@@ -225,10 +225,7 @@ private class YtmQueuePull(
                     NIcon(NIcons.chevronDown, 22.dp)
                 }
                 Box(Modifier.align(Alignment.Center)) { YtmSwitch(nav.lyrics) { nav.lyrics = it } }
-                Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-                    DeviceBtn(44.dp)
-                    Box(Modifier.size(44.dp).press(haptic = true) { playerMore(nav, t) }, contentAlignment = Alignment.Center) { NIcon(NIcons.more, 22.dp) }
-                }
+                Box(Modifier.align(Alignment.CenterEnd).size(44.dp).press(haptic = true) { playerMore(nav, t) }, contentAlignment = Alignment.Center) { NIcon(NIcons.more, 22.dp) }
             }
 
             // 歌名 › + 歌手（半开时压在封面底部）
