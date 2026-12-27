@@ -73,7 +73,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         // 独占 USB 通道（安卓 14+）：接了 USB 声卡时绕过系统混音和重采样
         AndroidUsbExclusive.start(ctx, { lead.exo }, exoAudio.exo, exoAux.exo) }
 
-    /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络 */
+    /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络、系统在后台不让联网 */
     private fun watchNetwork() = runCatching {
         val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
         fun kind(c: android.net.NetworkCapabilities?) = when {
@@ -84,8 +84,13 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
             else -> "other"
         }
         cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: android.net.Network) { PluginLife.onNetwork(true, kind(cm.getNetworkCapabilities(network)), network.toString()) }
-            override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) { PluginLife.onNetwork(true, kind(c), network.toString()) }
+            // 网络是好的，但系统不让本应用用（安卓 15 起应用进后台会这样，省电、流量限制也会）
+            private var blocked = false
+            private fun report(network: android.net.Network, c: android.net.NetworkCapabilities?) =
+                if (blocked) PluginLife.onNetwork(false, "none", blocked = true) else PluginLife.onNetwork(true, kind(c), network.toString())
+            override fun onAvailable(network: android.net.Network) { report(network, cm.getNetworkCapabilities(network)) }
+            override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) { report(network, c) }
+            override fun onBlockedStatusChanged(network: android.net.Network, blocked: Boolean) { this.blocked = blocked; report(network, cm.getNetworkCapabilities(network)) }
             override fun onLost(network: android.net.Network) { PluginLife.onNetwork(false, "none") }
         })
     }
@@ -194,7 +199,23 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     override val deskLyric: DeskLyricHost get() = AndroidDeskLyric
 
     override fun decodeImage(path: String, maxSide: Int) = decodeSampled(maxSide) { BitmapFactory.decodeFile(path, it) }
-    override fun decodeImage(bytes: ByteArray, maxSide: Int) = decodeSampled(maxSide) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
+    override fun decodeImage(bytes: ByteArray, maxSide: Int) = upright(bytes, decodeSampled(maxSide) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) })
+    /** 手机竖着拍的照片，像素常是横着存的，方向写在 EXIF 里；系统解码不管它，这里转正 */
+    private fun upright(bytes: ByteArray, img: ImageBitmap?): ImageBitmap? {
+        if (img == null || bytes.size < 4 || bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte()) return img
+        val o = runCatching {
+            android.media.ExifInterface(bytes.inputStream()).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+        }.getOrDefault(1)
+        val m = android.graphics.Matrix()
+        when (o) {
+            2 -> m.setScale(-1f, 1f); 3 -> m.setRotate(180f); 4 -> m.setScale(1f, -1f)
+            5 -> { m.setRotate(90f); m.postScale(-1f, 1f) }; 6 -> m.setRotate(90f)
+            7 -> { m.setRotate(-90f); m.postScale(-1f, 1f) }; 8 -> m.setRotate(-90f)
+            else -> return img
+        }
+        val b = img.asAndroidBitmap()
+        return android.graphics.Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true).asImageBitmap()
+    }
     private inline fun decodeSampled(maxSide: Int, decode: (BitmapFactory.Options) -> android.graphics.Bitmap?): ImageBitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decode(o)
@@ -494,7 +515,10 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         }
         var err by remember { mutableStateOf<String?>(null) }
         DisposableEffect(Unit) {
-            val l = object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = "播放失败：${e.errorCodeName}" } }
+            val l = object : Player.Listener {
+                override fun onPlayerError(e: PlaybackException) { err = "播放失败：${e.errorCodeName}" }
+                override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) { if (v.width > 0 && v.height > 0) control.onSize((v.width * v.pixelWidthHeightRatio).toInt(), v.height) }
+            }
             player.addListener(l)
             control.toggle = { if (player.isPlaying) player.pause() else player.play() }
             control.seek = { player.seekTo(it) }

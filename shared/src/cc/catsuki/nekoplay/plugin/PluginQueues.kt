@@ -7,6 +7,7 @@ import org.json.JSONObject
  * 插件开的播放队列（player.queues）：注册对象里写 queues: [{ id, title, route, visibleWhen }]，播放列表顶上就多一个切换；
  * 切过去是插件画的一小块（render，ctx.route 是这里的 route）和那份列表。命令和快照带 queue: id 时只管那一份：
  * 用户切回自己的列表后，命令只改停着的数据，不出声也不动用户在听的。
+ * queueStatus 报这份队列的状态（标签上的小灯），live 为 true 时后台也保持同步（[SyncHold]）。
  */
 object PluginQueues {
     class Decl(val pid: String, val id: String, val title: String, val route: String, val visibleWhen: String) { val key get() = QueueSlots.keyOf(pid, id) }
@@ -26,7 +27,7 @@ object PluginQueues {
     private fun rev(q: ParkedQueue): Long = -(q.tracks.fold(q.tracks.size.toLong()) { a, t -> (a * 31 + t.id.hashCode()) and 0xFFFFFFFFFFFL } + 1)
     private fun itemId(rev: Long, i: Int) = "p${-rev}-$i"
 
-    /** 某一份插件队列的快照：正用着就是播放器的快照；停着时进度按时间算。open 是开没开，active 是不是正用着 */
+    /** 某一份队列的快照（[QueueSlots.OWN] 是用户自己的）：正用着就是播放器的快照；停着时进度按时间算。open 是开没开，active 是不是正用着 */
     fun snapshot(key: String, queue: Boolean): JSONObject {
         if (QueueSlots.active == key) return PlayerSnapshot.json(queue).put("open", true).put("active", true)
         val q = QueueSlots.parked(key) ?: return JSONObject().put("open", false).put("active", false).put("queueSize", 0).put("track", JSONObject.NULL)
@@ -43,13 +44,19 @@ object PluginQueues {
 
     /** 队列本身的开、换、关；别的命令返回 null */
     fun manage(key: String, op: String, c: JSONObject): JSONObject? {
-        val locked = c.optBoolean("locked")
+        val locked = c.optBoolean("locked"); val apart = c.optBoolean("apart"); val stepped = c.optString("advance") == "plugin"
         when (op) {
-            "openQueue" -> if (c.optString("from") == "current") QueueSlots.openFromCurrent(key, locked)
-                else { QueueSlots.open(key, locked); if (c.optBoolean("use", true)) QueueSlots.use(key) }
+            "openQueue" -> if (c.optString("from") == "current") QueueSlots.openFromCurrent(key, locked, apart, stepped)
+                else { QueueSlots.open(key, locked, apart, stepped); if (c.optBoolean("use", true)) QueueSlots.use(key) }
             "useQueue" -> { if (!QueueSlots.state.value.has(key)) return closed(); QueueSlots.use(key, c.optBoolean("play")) }
             "leaveQueue" -> if (QueueSlots.active == key) QueueSlots.use(QueueSlots.OWN, c.optBoolean("play"))
             "closeQueue" -> QueueSlots.close(key)
+            "queueStatus" -> {
+                val tone = c.optString("tone")
+                if (tone.isNotEmpty() && tone !in QueueSlots.Status.TONES) return fail("invalid", "tone 只能是 ok / busy / bad")
+                val st = QueueSlots.Status(tone, c.optString("text").take(8), c.optBoolean("live"))
+                if (!QueueSlots.status(key, st.takeIf { tone.isNotEmpty() || it.live })) return closed()
+            }
             else -> return null
         }
         return ok
@@ -83,6 +90,10 @@ object PluginQueues {
                 val mode = c.optString("mode").takeIf { it.isNotEmpty() }?.let { PlayerSnapshot.modeOf(it) ?: return fail("invalid", "不认识的播放模式：$it") }
                 return put(q.copy(tracks = tracks, mode = mode ?: q.mode).jump(i, pos, now, c.optBoolean("play", true)))
             }
+        }
+        if (op == "swap") {
+            val i = c.optInt("index", 0).takeIf { it in tracks.indices } ?: return fail("invalid", "index 超出范围")
+            return if (q.current?.id == tracks[i].id) put(q.edit(tracks, i)) else fail("conflict", "正在放的已经不是这首")
         }
         if (q.current == null) return fail("empty", "队列是空的")
         return when (op) {

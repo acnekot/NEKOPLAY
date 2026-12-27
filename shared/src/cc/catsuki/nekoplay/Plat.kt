@@ -172,6 +172,8 @@ interface PlatImpl {
     @Composable fun LoopVideo(file: File, modifier: Modifier, playing: Boolean, onReady: () -> Unit) {}
     /** 能动的图片（动态头像 GIF 等），不支持就按静态图显示 */
     @Composable fun AnimatedImage(url: String, modifier: Modifier)
+    /** 自己解动图的平台（电脑版）用这个盖在 Coil 的静态图上，[px] 是显示多大；Coil 本来就会动的平台什么都不画 */
+    @Composable fun GifFrames(url: String, px: Int, modifier: Modifier) {}
     /** 内嵌网页（插件网页登录用）。intercept 返回 true 表示拦下这次跳转；cookieUrl 不为空时自动监听并回传对应域名 Cookie */
     /** stopOn：地址匹配这个正则的页面打开时先停止加载；clearCookie：打开前先清理指定旧 Cookie 键以便切换账号 */
     @Composable fun WebPage(
@@ -319,6 +321,8 @@ data class StorageStats(val totalBytes: Long, val availableBytes: Long)
 class VideoControl {
     var toggle: () -> Unit = {}
     var seek: (Long) -> Unit = {}
+    /** 平台知道了画面多大就告诉界面，好按真正的比例摆 */
+    var onSize: (w: Int, h: Int) -> Unit = { _, _ -> }
 }
 
 /** 别的 App 跳回来的地址（nekoplay://…），QQ 授权后用 */

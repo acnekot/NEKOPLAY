@@ -33,7 +33,7 @@ class QueueSlotsTest {
         nk.registerFeature({
           queues: [{ id: 'room', title: '房间', visibleWhen: '${'$'}store.on' }],
           render(ctx) { return { type: 'text', text: ctx.route }; },
-          onAction(a, p) { return a === 'snap' ? nk.player.snapshot({ slot: 'room' }) : nk.player.execute(Object.assign({ slot: 'room' }, p)); },
+          onAction(a, p) { return a === 'own' ? nk.player.snapshot({ slot: '@own' }) : a === 'snap' ? nk.player.snapshot({ slot: 'room' }) : nk.player.execute(Object.assign({ slot: 'room' }, p)); },
         });
     """.trimIndent())
     private suspend fun JsSource.run(op: String, vararg kv: Pair<String, Any?>) =
@@ -122,5 +122,67 @@ class QueueSlotsTest {
         assertEquals(key, QueueSlots.active, "插件换自己那份里的歌，不算用户点了别的"); assertEquals(room, Engine.state.value.queue)
         s.run("closeQueue"); assertEquals(mine to 1, Engine.state.value.let { it.queue to it.index })
         assertEquals("invalid", (s.call("onAction", "run", JSONObject().put("op", "play").put("slot", "other")) as JSONObject).getString("reason"))
+    }
+
+    @Test fun steppedQueueWaitsForPlugin() = runBlocking<Unit> {
+        val real = Plat.impl
+        val audio = object : Audio by real.audio { override var listener: Audio.Listener? = null }
+        Plat.impl = object : PlatImpl by real { override val audio: Audio = audio }
+        try { Engine.init(); stepped(audio) } finally { Plat.impl = real }
+    }
+    private suspend fun stepped(audio: Audio) {
+        val s = plugin()
+        Engine.state.value = PlayState(mine, 1, playing = true, want = true, queueGen = 2)
+        s.run("openQueue", "from" to "current", "apart" to true, "advance" to "plugin")
+        assertTrue(QueueSlots.stepped); assertTrue(Engine.state.value.playing, "声音不断")
+        // 正在用插件这份时，用户自己的列表也读得到
+        val own = s.call("onAction", "own", JSONObject()) as JSONObject
+        assertEquals(4, own.getJSONArray("queue").length()); assertFalse(own.getBoolean("active"))
+        // 换列表不打断：正在放的那首对得上才换
+        assertEquals("conflict", s.run("swap", "tracks" to json(room), "index" to 0).getString("reason"))
+        val mixed = room + mine[1]
+        assertTrue(s.run("swap", "tracks" to json(mixed), "index" to 3).getBoolean("ok"))
+        assertEquals(mixed.map { it.id } to 3, Engine.state.value.let { it.queue.map { t -> t.id } to it.index }); assertTrue(Engine.state.value.playing)
+        // 放完停住，等插件
+        audio.listener!!.onEnded()
+        assertEquals(3, Engine.state.value.index); s.snap().let { assertTrue(it.getBoolean("ended")); assertFalse(it.getBoolean("playing")); assertTrue(it.getBoolean("want"), "不是用户按的暂停") }
+        Engine.seek(0); assertFalse(s.snap().getBoolean("ended"))
+        // 放不了也停住，不跳下一首
+        Engine.state.value = Engine.state.value.copy(want = true); audio.listener!!.onError("坏了")
+        assertEquals(3, Engine.state.value.index); assertFalse(Engine.state.value.want); assertTrue(s.snap().getBoolean("failed"))
+        // 加到队列：进这份；在别处点一张列表：回到自己的，这份不被换掉
+        Ctl.enqueue(tracks("z", 1)[0]); assertEquals("z1", Engine.state.value.queue.last().id)
+        Ctl.playList(tracks("n", 2), 1)
+        assertTrue(QueueSlots.own); assertFalse(QueueSlots.stepped); assertEquals(5, QueueSlots.parked(key)!!.tracks.size); assertEquals("n2", Engine.state.value.current?.id)
+        // 停着时也能换列表
+        val parked = QueueSlots.parked(key)!!
+        assertTrue(s.run("swap", "tracks" to json(listOf(parked.current!!)), "index" to 0).getBoolean("ok")); assertEquals(1, QueueSlots.parked(key)!!.tracks.size)
+    }
+
+    @Test fun statusLightAndBackgroundHold() = runBlocking<Unit> {
+        val front = AppLife.foreground.value; val idle = SyncHold.idleMs
+        suspend fun hold(want: SyncHold.Hold?) = kotlinx.coroutines.withTimeout(5_000) { while (SyncHold.state.value != want) kotlinx.coroutines.delay(20) }
+        try {
+            val p = plugin()
+            assertEquals("closed", p.run("queueStatus", "tone" to "ok", "text" to "在线", "live" to true).getString("reason"), "没开队列不能报")
+            Engine.state.value = PlayState(mine, 0, playing = false)
+            p.run("openQueue", "from" to "current")
+            assertEquals("invalid", p.run("queueStatus", "tone" to "purple").getString("reason"))
+            hold(null)
+            assertTrue(p.run("queueStatus", "tone" to "ok", "text" to "在线", "live" to true).getBoolean("ok"))
+            assertEquals(QueueSlots.Status("ok", "在线", true), QueueSlots.state.value.info[key]?.status)
+            hold(SyncHold.Hold("房间", "在线"))
+            // 切回自己的列表，状态还在
+            QueueSlots.use(QueueSlots.OWN); p.run("queueStatus", "tone" to "bad", "text" to "掉线", "live" to true)
+            hold(SyncHold.Hold("房间", "掉线"))
+            // 在后台又没在放：到时间就放开；开始放歌或回到前台再保持
+            SyncHold.idleMs = 150; AppLife.foreground.value = false
+            hold(null)
+            Engine.state.value = Engine.state.value.copy(playing = true); hold(SyncHold.Hold("房间", "掉线"))
+            kotlinx.coroutines.delay(400); assertEquals("掉线", SyncHold.state.value?.text, "在放歌就不限时间")
+            Engine.state.value = Engine.state.value.copy(playing = false); hold(null)
+            AppLife.foreground.value = true; hold(SyncHold.Hold("房间", "掉线"))
+            p.run("closeQueue"); hold(null)
+        } finally { AppLife.foreground.value = front; SyncHold.idleMs = idle }
     }
 }

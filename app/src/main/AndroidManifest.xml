@@ -44,6 +44,8 @@
         <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
         </service>
+        <!-- 插件队列要和别处保持同步时（一起听），在后台不断网、不停计时 -->
+        <service android:name=".SyncHoldService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <!-- 应用内更新：把缓存目录 update/ 里的 apk 共享给系统安装界面 -->
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.update"

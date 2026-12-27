@@ -20,6 +20,7 @@ internal object PluginOps {
     val ALL: Map<String, Op> = mapOf(
         // 播放与接力（#55、#57）
         "resolve" to op(READ, CONTROL) { _, o -> TrackRefs.resolve(o) },
+        "match" to op(READ, CONTROL) { _, o -> TrackFinder.find(o) },
         "prepare" to op(CONTROL) { s, o -> Handoff.prepare(s, o) },
         "release" to op(CONTROL) { _, _ -> Handoff.release() },
         "start" to op(CONTROL) { _, o -> Handoff.start(o) },

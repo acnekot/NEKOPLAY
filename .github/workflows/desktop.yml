@@ -13,7 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21, cache: gradle }
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          # 和别的任务的依赖缓存分开，见 check.yml
+          cache-dependency-path: |
+            gradle/libs.versions.toml
+            desktop/*.gradle.kts
+            .github/workflows/desktop.yml
 
       # 把播放内核 libmpv 放进 desktop/resources/<系统>/，安装包和免安装版都会带上
       # 用 media-kit 固定版本的纯音频 libmpv（仅 ~15MB、无视频/LuaJIT/VapourSynth 组件、已有多年全球信誉），

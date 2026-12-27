@@ -64,6 +64,12 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
         "card" -> Column(Modifier.fillMaxWidth().cascadeEnter().background(p.sheet.copy(alpha = 0.85f)).nbf(1.dp, p.l2).then(clickMod).padding(if (pad.value > 0) pad else 14.dp),
             verticalArrangement = Arrangement.spacedBy(gap)) { Children(node, pid, dispatch) }
         "tag" -> Tag(node.optString("text"))
+        "status" -> node.optString("tone").let { tone ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(tone, size = 9.dp); Spacer(Modifier.width(6.dp))
+                T(node.optString("text"), 13, toneColor(tone, p.dark), 700, lines = 1)
+            }
+        }
         "text" -> T(node.optString("text"), node.optInt("size", 14).coerceIn(10, 36),
             when (node.optString("tone")) { "primary" -> p.p; "sub" -> p.s; "bad" -> p.bad; else -> p.k },
             node.optInt("weight", 500).coerceIn(400, 900), lines = node.optInt("lines", 10).coerceAtLeast(1), mono = node.optBoolean("mono", false), lh = 1.45f)

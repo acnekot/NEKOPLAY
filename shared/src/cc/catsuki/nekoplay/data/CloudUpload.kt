@@ -2,6 +2,7 @@ package cc.catsuki.nekoplay
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,8 @@ object CloudUpload {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val one = Mutex()
     private val jobs = HashMap<String, Job>()
+    /** 最后点上传的那首：后点的先等它，几个协程一起抢锁时顺序不会乱 */
+    private var tail: Job? = null
 
     /** 能传到哪些账号：开关打开、插件支持、登录着 */
     fun targets(): List<JsSource> =
@@ -38,13 +41,21 @@ object CloudUpload {
         val busy = items.value[t.id]?.state
         if (busy == State.WAITING || busy == State.UPLOADING) return
         put(Item(t, pid, State.WAITING))
-        val job = scope.launch {
-            try { one.withLock { put(Item(t, pid, State.UPLOADING)); put(Item(t, pid, send(pid, t))) } }
-            catch (e: CancellationException) { throw e }
-            catch (e: Throwable) { put(Item(t, pid, State.FAILED, e.message.orEmpty())) }
-            finally { synchronized(jobs) { jobs.remove(t.id) } }
+        val job = synchronized(jobs) {
+            val before = tail
+            scope.launch(start = CoroutineStart.LAZY) { upload(before, pid, t) }.also { tail = it; jobs[t.id] = it }
         }
-        synchronized(jobs) { if (job.isActive) jobs[t.id] = job }
+        job.start()
+    }
+
+    private suspend fun upload(before: Job?, pid: String, t: Track) {
+        try {
+            // 前一首可能是等着的时候被取消的，更早的还在传，所以等完还要拿锁
+            before?.join()
+            one.withLock { put(Item(t, pid, State.UPLOADING)); put(Item(t, pid, send(pid, t))) }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Throwable) { put(Item(t, pid, State.FAILED, e.message.orEmpty())) }
+        finally { synchronized(jobs) { jobs.remove(t.id) } }
     }
 
     fun cancel(id: String) {

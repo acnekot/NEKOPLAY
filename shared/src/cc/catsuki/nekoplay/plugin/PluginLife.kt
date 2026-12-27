@@ -22,7 +22,8 @@ object PluginLife {
     @kotlin.concurrent.Volatile var farewellMs = 1500L
 
     /** 网络状态：平台在网络变化时调 [onNetwork]；id 用来区分「换了一个网络」 */
-    data class Net(val online: Boolean, val kind: String, val id: String = "")
+    /** [blocked]：网络是好的，但系统不让本应用用（安卓在后台或省电时会这样） */
+    data class Net(val online: Boolean, val kind: String, val id: String = "", val blocked: Boolean = false)
     val network = MutableStateFlow(Net(true, "unknown"))
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -34,12 +35,12 @@ object PluginLife {
     }
 
     /** 平台报告网络状态；第一次报告只作为基准，之后有变化才通知插件 */
-    fun onNetwork(online: Boolean, kind: String, id: String = "") {
-        val n = Net(online, kind, if (online) id else "")
+    fun onNetwork(online: Boolean, kind: String, id: String = "", blocked: Boolean = false) {
+        val n = Net(online, kind, if (online) id else "", blocked && !online)
         val old = synchronized(this) { network.value.also { network.value = n } }
         if (old.kind == "unknown" || old == n) return
         if (online) PluginSessions.kick()
-        emit(JSONObject().put("type", "network").put("online", online).put("kind", kind))
+        emit(JSONObject().put("type", "network").put("online", online).put("kind", kind).put("blocked", n.blocked))
     }
 
     fun emit(payload: JSONObject) = Plugins.emitRunning(EVENT, payload)

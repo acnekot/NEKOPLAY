@@ -34,6 +34,7 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 // @hosts api.example.com, cdn.example.com   // 可选：只访问这些域名（及子域名），安装确认框会显示
 // @search track,album,artist,playlist,user,lyric   // 仅 source 插件：支持的搜索类型
 // @requires storage.secure, player.execute@2      // 可选：离了就没法用的本体能力（可带等级），缺了不让装
+// @replaces demo_beta                       // 可选：已经并进这个音源的旧音源 id，见下
 ```
 
 **多语言名字和简介（`meta.i18n`）**：`@name`、`@desc`、`@details` 后面可以加语言，界面按用户选的语言显示，依次找完整语言（`zh-TW`）→ 主语言（`zh`）→ 不带语言的原文。`@details` 是多行的，当前语言有就只用那一组。
@@ -51,6 +52,13 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 - 语言写法：`en`、`ja`、`zh`、`zh-TW`（大小写不限）。本体目前的界面语言是 `zh-CN`、`zh-TW`、`en`、`ja`。
 - 旧版本体不认带冒号的键，会忽略这些行，照旧显示不带语言的原文；所以加上不会影响旧版本。
 - 用 `nk.host.has('meta.i18n')` 可以判断本体是否支持（一般不需要：这是给界面看的）。
+
+**接手旧插件（`plugins.replaces`）**：一个音源并进另一个时，新的写上 `// @replaces 旧插件id`（多个用逗号隔开）。
+
+- 旧插件**没装或关着**时，用它存过的歌、歌单（`@旧插件id:编号`）改由新插件播放和取详情，编号原样传给新插件，所以两边要用同一套编号；首页来源选的是旧插件时也换成新的。旧插件还开着就照旧用它。
+- 只管曲目归谁，不搬登录和设置。要搬的话由旧插件的最后一版在用户点了按钮后用 `nk.bus.send` 交过去，新插件核对 `from`。
+- 订阅里的旧插件不再出现在「发现」和新手向导里，装着的照样能更新、有详情。`index.json` 的 `replaces` 由 `gen-index.py` 生成。
+- 用 `nk.host.has('plugins.replaces')` 判断本体有没有这个能力；旧本体忽略这一行。
 
 ### 安全模型（v3 冻结）
 
@@ -121,11 +129,11 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 | 界面 | `ui.toast`、`ui.open`、`ui.openUrl`、`ui.refresh`、`page.route` |
 | 挂载点 | `entries.nav`、`entries.home`、`actions.track`、`menu.track`（菜单项定位 / 按来源显示 / 隐藏内置项） |
 | 局域网 | `lan.serve`、`lan.discover`（只有桌面端有，见「局域网投放」） |
-| 私信 | `account.messages`（音源插件实现，见「私信」那一行）、`messages.compose`、`opens`，见 [插件底座接口](plugin-api-base.md) |
+| 私信 | `account.messages`、`messages.image`（音源插件实现，见「私信」那几行）、`messages.compose`、`opens`，见 [插件底座接口](plugin-api-base.md) |
 | 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.queues`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`、`player.remote`、`player.cast`、`accounts.migrate`、`storage.secure`（有系统密钥库时），见 [插件底座接口](plugin-api-base.md) |
 | 事件 | `events.track`、`events.play`、`events.like` |
-| 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks` |
-| 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query` |
+| 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks`、`nodes.status` |
+| 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query`、`plugins.replaces` |
 
 ### 能力等级与 `@requires`（`features.levels`）
 
@@ -206,6 +214,7 @@ nk.registerFeature({
 | `mix` | 混音过渡（只在播放页「更多」，有下一首且设备支持时） | `pinTop` | 置顶（只在歌单里长按） |
 | `manage` | 排序与多选（只在歌单里长按，进入歌单管理模式） | `lyricSource` | 歌词来源（有音源插件时） |
 | `usbExclusive` | 独占 USB 通道（只在播放页「更多」，安卓） | `cloudUpload` | 上传到云盘（本机扫描到的歌，尝鲜功能打开时） |
+| `dmShare` | 私信给好友（音源实现了 `shareMessage`，尝鲜功能里的「私信」打开时） | | |
 
 播放页「更多」是分区面板：`addToPlaylist`、`download` 放在头部大按钮里（隐藏它们也会隐藏对应大按钮），列表里先排 `next` `queue` `artist` `album` `similar` `quality` `usbExclusive` `effects` `style` `mix` `sleep` `playSettings`，其余内置项按上表顺序跟在后面；插件的 `before` / `after` 以这个顺序为准。
 
@@ -286,7 +295,9 @@ nk.registerFeature({
 | `cloudUpload(file)` | 把一首本机的歌传到账号的云盘（可选，宿主 `cloud.upload`）。`file` 是 `{handle, name, ext, mime, size, md5, title, artist, album, duration}`：文件内容用 `nk.http({ …, bodyFile: file.handle })` 发出，脚本拿不到内容和路径。成功返回 `{id?, existed?}`，`existed: true` 表示服务器上已经有这个文件、没有真的传；失败抛错，错误文字直接给用户看。最长 30 分钟。只在用户打开了 设置 → 尝鲜功能 →「云盘上传」、并且自己点了「上传」时才调，一次一首 |
 | `songChorus(id)` | 副歌起止（可选，宿主 `song.chorus`）：返回 `[{start, end}]`，毫秒，没有就返回空数组，最多用前 8 段。用户打开了 设置 → 尝鲜功能 →「副歌标记」时，播到这首歌才调，标在进度条上 |
 | `dynamicCover(id)` | 动态封面（可选，宿主 `song.dynamicCover`）：返回 `{url}`（`https` 的短视频，单个最大 20MB），没有就返回 `null`。用户打开了 设置 → 尝鲜功能 →「动态封面」、播放页露着这首歌的大封面时才调；宿主下到缓存里循环放、不出声，按流量计费的网络上不下。电脑版没有这一项 |
-| `messageThreads(offset, limit)` / `messages(uid, before, limit)` / `sendMessage(uid, text)` / `messageContacts()` | 私信（可选，宿主 `account.messages`）。用户打开了 设置 → 尝鲜功能 →「私信」、并且登录着时才调。`messageThreads` 返回 `{items: [{user: {uid, name, avatar?}, text, time, unread}], more}`，新的在前；`messages` 返回 `{items: [{id, mine, text, time, song?, playlist?, album?, open?}], more}`，`before` 是已经有的最早一条的时间（毫秒，0 从最新的开始），`song` / `playlist` / `album` 是平常的曲目、歌单、专辑对象，带上就能直接点开；`sendMessage` 只在用户点了发送时才调，一次一个人，失败就抛错，插件不要自己重发或换接口再试；`messageContacts` 返回最近联系的人 `[{uid, name, avatar?}]`，没有时用会话列表里的人。`open` 是交给别的插件打开的卡片：`{plugin, action, name, title, button, value}`，见 [插件底座接口](plugin-api-base.md) 的「私信」。内容不写进调试记录，插件也不要用 `nk.log` 打出来；消息里的链接不要自动打开 |
+| `messageThreads(offset, limit)` / `messages(uid, before, limit)` / `sendMessage(uid, text)` / `messageContacts()` | 私信（可选，宿主 `account.messages`）。用户打开了 设置 → 尝鲜功能 →「私信」、并且登录着时才调。`messageThreads` 返回 `{items: [{user: {uid, name, avatar?}, text, time, unread}], more}`，新的在前；`messages` 返回 `{items: [{id, mine, text, time, song?, playlist?, album?, artist?, radio?, mv?, image?, sticker?, video?, link?, open?, emojis?, debug?}], more}`，`before` 是已经有的最早一条的时间（毫秒，0 从最新的开始），前六种是平常的曲目、歌单、专辑、歌手、电台、MV 对象，带上就能直接点开，一条只画一种；图片、视频和卡片的写法见下一行；`sendMessage` 只在用户点了发送时才调，一次一个人，失败就抛错，插件不要自己重发或换接口再试；`messageContacts` 返回最近联系的人 `[{uid, name, avatar?}]`，没有时用会话列表里的人。`open` 是交给别的插件打开的卡片：`{plugin, action, name, title, button, value}`，见 [插件底座接口](plugin-api-base.md) 的「私信」。内容不写进调试记录，插件也不要用 `nk.log` 打出来；消息里的链接不要自动打开 |
+| `shareMessage(uid, kind, id, text)` / `messageVideo(id)` 和 `messages` 里的图片、视频 | 私信的可选部分。`shareMessage` 把一首歌（`kind` 是 `'song'`）或一张歌单（`'playlist'`）发给一个人，`text` 是附的一句话、可以是空的；只在用户点了发送时才调，规矩和 `sendMessage` 一样；实现了，歌曲菜单、歌单菜单、分享面板会多一项「私信给好友」。`image` / `sticker` 是 `{url, w?, h?, gif?}`；`video` 是 `{id, name?, cover?, ms?, w?, h?}`，用户点开时才调 `messageVideo(id)` 拿播放地址；`link` 是网页卡片 `{title, sub?, cover?, url?}`，用户点了才用系统浏览器打开，没有 `url` 时只显示。`emojis` 是 `{'[大笑]': 图片地址}`，正文里的这几个字换成图。`sendCard(uid, card)` 是插件请用户发的卡片，见 [插件底座接口](plugin-api-base.md) 的「私信」。`debug` 只写消息类型和字段名，不能有内容、名字和地址，用户长按这条消息可以自己复制出来。这些地址都要是 `https`，域名要在 `media` 里声明过，不然当没有 |
+| `uploadImage(image)` / `sendImage(uid, ref)` | 私信发图片（可选，两个都有才算支持，宿主能力 `messages.image`）。用户选好图、看过预览、点了发送才调，两步各只试一次。`image` 是 `{base64, w, h}`，内容是 jpg，长边不超过 1600；`uploadImage` 只上传，不能发给任何人，返回的 `ref`（字符串或对象）原样交给 `sendImage`。分成两步是为了没发成时能说清楚是哪一步：上传没成就不会发；传好了没发成时，用户再点发送只会重调 `sendImage` |
 | `vipInfo()` | 登录账号的会员（可选）：返回 `{name, level?, expireAt?}`，`name` 是会员名（如「黑胶 VIP」），`level` 是会员等级，`expireAt` 是到期时间（毫秒）；不是会员返回 `null`。实现了，曲库顶上的个人资料会显示会员标识。`user(uid)` 返回里可以带 `createDays`（注册天数），显示成「村龄」；`listened` 不是听歌首数时用 `listenedLabel` / `listenedUnit` 改格子的名字和单位（如「投稿」「个」） |
 | `userFollows(uid, offset, limit, cursor)` / `userFans(uid, offset, limit, cursor)` | 用户的关注 / 粉丝列表（可选）：返回 `{items, more, cursor?}`，`items` 里每项是 `{uid, name, avatar?, signature?}`；是歌手的写 `{kind: 'artist', id, name, cover?}`，点了进歌手页。`offset` 是已经拿到的条数；接口按游标翻页的，把下一页的游标放进 `cursor`，本体下次原样传回来。实现了，用户主页上的「关注」「粉丝」就能点进去 |
 | `account()` / `user(uid)` / `myPlaylists()` / `like(id, on)` / `signin()` | 账号、主页、收藏与签到。`account()` 返回 `{uid, name, avatar}` 表示登录着，返回 `null` 表示**没登录**；**抛错**表示这次没查成（网络、风控），宿主会继续显示上次的账号和歌单并自动重试，所以登录失效要返回 `null`，不要抛错 |
@@ -348,6 +359,7 @@ nk.register({
 | `image` | `url`, `aspect?`（宽 / 高，默认 1.6）, `alt?`, `action?` | — |
 | `item` | `title`, `sub?`, `cover?` 或 `icon?`, `trailing?`, `action?` | — |
 | `progress` | `label?`, `value`（0–1） | — |
+| `status` | `tone`（`ok` 绿 / `busy` 黄 / `bad` 红）, `text`（灯旁边的短字，要写，别只靠颜色） | — |
 | `tracks` | `tracks: [曲目]`, `action?` | 没有 `action` 时点一首直接从它开始播放整列；有 `action` 时派发，`value` 是序号。长按出曲目菜单 |
 
 - `onAction(action, payload)` 返回 `{ toast?, open?, refresh?, reloadLyrics? }`（`refresh` 默认 `true`，触发重新渲染并刷新 `config()`/`profile()`）。

@@ -10,31 +10,51 @@ data class DmPeer(val uid: String, val name: String, val avatar: String?)
 /** 会话列表的一行 */
 data class DmThread(val peer: DmPeer, val text: String, val time: Long, val unread: Int)
 
-/** 一条私信里带的东西：歌、歌单、专辑，或者要交给别的插件打开的卡片 */
+/** 一张图；[w]、[h] 是平台给的原始大小，不知道是 0 */
+data class DmPic(val url: String, val w: Int = 0, val h: Int = 0, val gif: Boolean = false)
+
+/** 一条私信里带的东西：歌、歌单这些能在应用里打开的，图片、视频，或者要交给别的插件打开的卡片 */
 sealed interface DmCard {
     data class Song(val track: Track) : DmCard
     data class Pl(val pl: Playlist) : DmCard
     data class Al(val album: Album) : DmCard
+    data class Who(val artist: Artist) : DmCard
+    data class Station(val radio: Radio) : DmCard
+    data class Clip(val mv: Mv) : DmCard
+    data class Pic(val pic: DmPic, val sticker: Boolean) : DmCard
 
-    /** 点了交给插件 [plugin] 的 [action]（要在它的 opens 里声明过），[value] 原样传过去；[name] 是没装时给用户看的插件名 */
-    data class Open(val plugin: String, val action: String, val name: String, val title: String, val button: String, val value: String) : DmCard
+    /** 对方发的视频；[id] 点开时才拿去换播放地址，[w]、[h] 不知道是 0 */
+    data class Video(val id: String, val name: String, val cover: String?, val ms: Long, val w: Int, val h: Int) : DmCard
+
+    /** 网页（活动通知这类）：点了用系统浏览器打开；[url] 为空时只显示，打不开 */
+    data class Link(val title: String, val sub: String, val cover: String?, val url: String) : DmCard
+
+    /** 点了交给插件 [plugin] 的 [action]（要在它的 opens 里声明过），[value] 原样传过去，空的表示认不出、打不开；[name] 是没装时给用户看的插件名 */
+    data class Open(val plugin: String, val action: String, val name: String, val title: String, val button: String, val value: String, val cover: String? = null) : DmCard
 }
 
-data class DmMsg(val id: String, val mine: Boolean, val text: String, val time: Long, val card: DmCard? = null)
+/** [emojis] 是正文里要换成图的表情：「[大笑]」→ 图片地址；[debug] 只有消息类型和字段名，没有内容 */
+data class DmMsg(val id: String, val mine: Boolean, val text: String, val time: Long, val card: DmCard? = null,
+    val emojis: Map<String, String> = emptyMap(), val debug: String = "")
+
+/** 传到平台上、还没发给任何人的一张图；[ref] 是插件自己认的东西，原样传回去 */
+class DmUpload(internal val ref: Any)
 
 class DmPage<T>(val items: List<T>, val more: Boolean)
 
 /**
  * 音源账号的私信（设置 → 尝鲜功能 → 私信）。本体不认识任何平台的格式，都由音源插件实现：
- * messageThreads(offset, limit)、messages(uid, before, limit)、sendMessage(uid, text)，可选 messageContacts()。
+ * messageThreads(offset, limit)、messages(uid, before, limit)、sendMessage(uid, text)，
+ * 可选 messageContacts()、shareMessage(uid, kind, id, text)、messageVideo(id)、sendCard(uid, card)，
+ * 以及发图片用的 uploadImage(image)、sendImage(uid, ref)（两个都有才算支持）。
  *
- * 只有用户在界面上点了发送才会调 [send]，一次只发给一个人，失败不自动重发；内容只在内存里，不落盘、不进调试记录（见 [PRIVATE_FNS]）。
+ * 图片、视频和网页只认音源插件在 media 里声明过的域名。只有用户在界面上点了发送才会调 [send]、[share]、[uploadImage] 和 [sendImage]，一次只发给一个人，失败不自动重发；内容只在内存里，不落盘、不进调试记录（见 [PRIVATE_FNS]）。
  */
 object Messages {
     const val LAB = "messages"
 
     /** 参数或返回值里有私信内容的插件方法：调试模式也不记正文 */
-    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts")
+    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts", "shareMessage", "messageVideo", "sendCard", "uploadImage", "sendImage")
     const val MAX_TEXT = 1000
     private const val REFRESH_MS = 3 * 60_000L
 
@@ -45,6 +65,14 @@ object Messages {
     /** 能给这个人发私信吗（用户主页上的按钮） */
     fun canWrite(uid: String, accounts: Map<String, String> = PluginStore.accounts.value) =
         Plugins.isPlugin(uid) && sources(accounts).any { it.id == Plugins.pidOf(uid) && it.has("sendMessage") }
+
+    /** [id] 这首歌或这张歌单能用私信发出去吗：要是登录着的那个音源自己的 */
+    fun canShare(id: String, accounts: Map<String, String> = PluginStore.accounts.value) =
+        Plugins.isPlugin(id) && sources(accounts).any { it.id == Plugins.pidOf(id) && it.has("shareMessage") }
+
+    /** 能给这个人发图片吗 */
+    fun canSendImage(uid: String, accounts: Map<String, String> = PluginStore.accounts.value) =
+        canWrite(uid, accounts) && Plugins.get(Plugins.pidOf(uid))?.let { it.has("uploadImage") && it.has("sendImage") } == true
 
     private fun source(pid: String): JsSource =
         Plugins.get(pid)?.takeIf { Plugins.on(pid) } ?: throw SourceError("需要「${Plugins.nameOf(pid)}」插件：到 设置 → 插件 导入或打开", ErrCode.NOT_FOUND)
@@ -63,17 +91,42 @@ object Messages {
         return DmPeer(uid, o!!.str("name").ifEmpty { Plugins.raw(uid) }, o.str("avatar").ifEmpty { null })
     }
 
+    /** 只留 https、域名在音源插件 media 里声明过的地址；别的当没有 */
+    internal fun safeUrl(pid: String, url: String): String? {
+        if (!url.startsWith("https://", ignoreCase = true) || url.length > 2000) return null
+        val host = PluginNet.hostOf(url).lowercase().ifEmpty { return null }
+        return url.takeIf { Plugins.get(pid)?.media.orEmpty().any { it.matches(host) } }
+    }
+
+    private fun picOf(pid: String, o: JSONObject?): DmPic? = o?.let { safeUrl(pid, it.str("url")) }
+        ?.let { DmPic(it, o.optInt("w").coerceAtLeast(0), o.optInt("h").coerceAtLeast(0), o.optBoolean("gif")) }
+
+    private fun mediaOf(pid: String, o: JSONObject): DmCard? =
+        o.optJSONObject("video")?.takeIf { it.str("id").isNotEmpty() }?.let {
+            DmCard.Video(it.str("id"), it.str("name").take(80), safeUrl(pid, it.str("cover")), it.optLong("ms"), it.optInt("w").coerceAtLeast(0), it.optInt("h").coerceAtLeast(0))
+        }
+            ?: picOf(pid, o.optJSONObject("sticker"))?.let { DmCard.Pic(it, true) }
+            ?: picOf(pid, o.optJSONObject("image"))?.let { DmCard.Pic(it, false) }
+            ?: o.optJSONObject("link")?.takeIf { it.str("title").isNotEmpty() }?.let {
+                DmCard.Link(it.str("title").take(80), it.str("sub").take(80), safeUrl(pid, it.str("cover")), safeUrl(pid, it.str("url")).orEmpty())
+            }
+
     internal fun msgOf(pid: String, o: JSONObject): DmMsg {
         val open = o.optJSONObject("open")
         val card = o.optJSONObject("song")?.let { Plugins.track(pid, it) }?.takeIf { it.id.isNotEmpty() }?.let { DmCard.Song(it) }
             ?: o.optJSONObject("playlist")?.let { Plugins.playlist(pid, it) }?.takeIf { it.id.isNotEmpty() }?.let { DmCard.Pl(it) }
             ?: o.optJSONObject("album")?.let { Plugins.album(pid, it) }?.takeIf { it.id.isNotEmpty() }?.let { DmCard.Al(it) }
+            ?: o.optJSONObject("artist")?.let { Plugins.artistOf(pid, it) }?.takeIf { it.id.isNotEmpty() }?.let { DmCard.Who(it) }
+            ?: o.optJSONObject("radio")?.let { Plugins.radioOf(pid, it) }?.takeIf { it.id.isNotEmpty() }?.let { DmCard.Station(it) }
+            ?: o.optJSONObject("mv")?.let { Plugins.mvOf(pid, it) }?.takeIf { it.id.isNotEmpty() }?.let { DmCard.Clip(it) }
+            ?: mediaOf(pid, o)
             ?: open?.takeIf { it.str("plugin").isNotEmpty() && it.str("action").isNotEmpty() }?.let {
                 DmCard.Open(it.str("plugin"), it.str("action"), it.str("name").ifEmpty { it.str("plugin") }.take(20), it.str("title").take(40),
-                    it.str("button").ifEmpty { "打开" }.take(12), it.str("value").take(2000))
+                    it.str("button").ifEmpty { "打开" }.take(12), it.str("value").take(2000), safeUrl(pid, it.str("cover")))
             }
         val time = o.optLong("time")
-        return DmMsg(o.str("id").ifEmpty { "$time:${o.str("text").hashCode()}" }, o.optBoolean("mine"), o.str("text"), time, card)
+        return DmMsg(o.str("id").ifEmpty { "$time:${o.str("text").hashCode()}" }, o.optBoolean("mine"), o.str("text"), time, card,
+            o.optJSONObject("emojis")?.let { e -> e.keys().asSequence().take(20).mapNotNull { k -> safeUrl(pid, e.str(k))?.let { k to it } }.toMap() }.orEmpty(), o.str("debug").take(2000))
     }
 
     suspend fun threads(pid: String, offset: Int = 0, limit: Int = 30): DmPage<DmThread> {
@@ -97,11 +150,42 @@ object Messages {
     suspend fun send(uid: String, text: String) {
         val t = text.trim().take(MAX_TEXT)
         if (t.isEmpty()) throw SourceError("先写点什么", ErrCode.INVALID)
-        try { call(Plugins.pidOf(uid), "sendMessage", Plugins.raw(uid), t) }
-        catch (e: SourceError) {
+        once { call(Plugins.pidOf(uid), "sendMessage", Plugins.raw(uid), t) }
+    }
+
+    /** 把一首歌（[kind] 是 song）或一张歌单（playlist）分享给一个人，[text] 是附的一句话，可以空 */
+    suspend fun share(uid: String, kind: String, id: String, text: String = "") {
+        val pid = Plugins.pidOf(uid)
+        if (Plugins.pidOf(id) != pid) throw SourceError("只能发同一个音源的歌和歌单", ErrCode.INVALID)
+        once { call(pid, "shareMessage", Plugins.raw(uid), kind, Plugins.raw(id), text.trim().take(MAX_TEXT)) }
+    }
+
+    /** 插件请用户发的卡片（一起听邀请这类）：[card] 是什么、怎么发由音源插件认 */
+    suspend fun sendCard(uid: String, card: JSONObject) = once { call(Plugins.pidOf(uid), "sendCard", Plugins.raw(uid), card) }
+
+    /** 发图片的第一步：把 [jpeg] 传到平台上，这时还没有发给任何人 */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    suspend fun uploadImage(uid: String, jpeg: ByteArray, w: Int, h: Int): DmUpload {
+        val o = JSONObject().put("base64", kotlin.io.encoding.Base64.encode(jpeg)).put("w", w).put("h", h)
+        val ref = call(Plugins.pidOf(uid), "uploadImage", o)?.takeIf { it != JSONObject.NULL } ?: throw SourceError("平台没有收下这张图片")
+        return DmUpload(ref)
+    }
+
+    /** 第二步：把传好的图发给一个人 */
+    suspend fun sendImage(uid: String, up: DmUpload) = once { call(Plugins.pidOf(uid), "sendImage", Plugins.raw(uid), up.ref) }
+
+    /** 只试一次；没等到回应时不知道发没发成，照实说 */
+    private suspend fun once(block: suspend () -> Unit) {
+        try { block() } catch (e: SourceError) {
             val m = e.message.orEmpty()
             throw if ("超时" in m || "网络错误" in m) SourceError("没收到回应，可能已经发出去了，先看看对话再决定要不要重发", ErrCode.TIMEOUT) else e
         }
+    }
+
+    /** 视频消息的播放地址，点开时才问 */
+    suspend fun videoUrl(uid: String, id: String): String {
+        val pid = Plugins.pidOf(uid)
+        return safeUrl(pid, call(pid, "messageVideo", id)?.toString().orEmpty()) ?: throw SourceError("这个视频放不了，到官方 App 里看", ErrCode.NOT_FOUND)
     }
 
     /** 最近联系的人：插件没有单独的接口就用会话列表里的 */
@@ -137,7 +221,7 @@ object Messages {
         runCatching { threads(pid) }.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) { askedAt.remove(pid); throw it } }
     }
 
-    fun reset() { unread.clear(); seen.clear(); askedAt.clear() }
+    fun reset() { Outbox.reset(); unread.clear(); seen.clear(); askedAt.clear() }
 }
 
 /**

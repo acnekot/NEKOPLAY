@@ -43,10 +43,18 @@ object PluginFeatures {
         "song.chorus", "song.dynamicCover",
         // 插件自己的播放队列：注册对象的 queues，execute / snapshot 的 slot
         "player.queues",
+        // nk.player.matchTrack：在这台设备上找能放的同一首歌（本地、别的音源）
+        "player.matchTrack",
         // 尝鲜功能：私信（宿主会调 messageThreads / messages / sendMessage / messageContacts）
         "account.messages",
+        // 私信发图片（宿主会调 uploadImage / sendImage）
+        "messages.image",
+        // 页面控件 status：状态灯加短字
+        "nodes.status",
         // nk.messages.compose：本体弹窗让用户挑一个人、点发送才发；注册对象的 opens：私信里的卡片交给插件打开
         "messages.compose", "opens",
+        // 头注释 @replaces：旧插件停用或删掉后，用它存过的曲目改由新插件接手
+        "plugins.replaces",
     )
 
     /** 平台支持了才有的：[platforms] 是目前会报出它的平台，[note] 写给插件作者看 */
@@ -90,6 +98,13 @@ object PluginFeatures {
         "player.remote" to 3,
         // 2：nk.lan.serve 认曲目引用（投放时远端命令里的 tracks）、选项 accept；nk.lan.stats 看设备来取过几次
         "lan.serve" to 2,
+        // 2：命令 queueStatus（标签上的状态灯；live 时后台保持同步）
+        // 3：openQueue 的 apart、advance；命令 swap；snapshot 的 slot: '@own'
+        "player.queues" to 3,
+        // 2：want（用户想不想放）、ended（放完停在末尾）、failed（放到一半出错）
+        "player.snapshot" to 2,
+        // 2：自己的播放队列报了 live 时，应用在后台也不断开
+        "net.session" to 2,
     )
     /** 测试用：临时换一套等级 */
     @kotlin.concurrent.Volatile internal var levelsOverride: Map<String, Int>? = null

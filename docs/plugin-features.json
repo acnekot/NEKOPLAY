@@ -92,9 +92,13 @@
     "song.chorus",
     "song.dynamicCover",
     "player.queues",
+    "player.matchTrack",
     "account.messages",
+    "messages.image",
+    "nodes.status",
     "messages.compose",
-    "opens"
+    "opens",
+    "plugins.replaces"
   ],
   "conditional": [
     {"name": "storage.secure", "platforms": ["desktop","android","ios"], "note": "有系统密钥库（Linux 要装 secret-tool）"},
@@ -107,7 +111,7 @@
     {"name": "lan.serveOnline", "platforms": ["desktop"], "note": "桌面端"},
     {"name": "lan.transcode", "platforms": ["desktop"], "note": "桌面端，播放内核可用"}
   ],
-  "levels": {"lan.serve": 2, "player.remote": 3},
+  "levels": {"lan.serve": 2, "net.session": 2, "player.queues": 3, "player.remote": 3, "player.snapshot": 2},
   "snapshots": {
     "v4-first": [
       "player.read",
