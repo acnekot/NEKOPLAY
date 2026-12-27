@@ -105,6 +105,8 @@ object PluginFeatures {
         "player.snapshot" to 2,
         // 2：自己的播放队列报了 live 时，应用在后台也不断开
         "net.session" to 2,
+        // 2：stream 给出完整地址、但音质低于要的，可以写 restriction: 'quality'，播放时由独立会话再取一次
+        "source.resolvePlayback" to 2,
     )
     /** 测试用：临时换一套等级 */
     @kotlin.concurrent.Volatile internal var levelsOverride: Map<String, Int>? = null

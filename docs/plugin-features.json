@@ -111,7 +111,7 @@
     {"name": "lan.serveOnline", "platforms": ["desktop"], "note": "桌面端"},
     {"name": "lan.transcode", "platforms": ["desktop"], "note": "桌面端，播放内核可用"}
   ],
-  "levels": {"lan.serve": 2, "net.session": 2, "player.queues": 3, "player.remote": 3, "player.snapshot": 2},
+  "levels": {"lan.serve": 2, "net.session": 2, "player.queues": 3, "player.remote": 3, "player.snapshot": 2, "source.resolvePlayback": 2},
   "snapshots": {
     "v4-first": [
       "player.read",

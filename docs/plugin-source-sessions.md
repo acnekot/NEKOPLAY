@@ -33,7 +33,10 @@ async onAction(action) {
 ## 播放解析
 
 1. `stream(id, quality, { purpose })` 仍使用主账号或游客。`purpose` 为 `playback`、`preload` 或 `download`。旧插件继续以两个参数调用。沿用原有地址对象，在**音源明确表示会员限制**时加 `restriction: 'vip'`：可不返回 `url`，也可返回试听 `url` 并设 `trial: true`。网络错误、版权地区限制和单曲另付费用不使用 `vip`。
-2. 只有在在线播放、主路径报告上述限制且本机有独立会话时，宿主才调用 `resolvePlayback(id, quality, primary, ctx)`。`primary` 是 `stream` 的原始返回值；`ctx` 包含 `{ purpose: 'playback', slot, credential }`。此回调仅向同一音源取流，优先使用音源提供的设备授权或仅播放授权。
-3. 成功返回 `{ status: 'ok', url, ext?, kbps?, level?, badge? }`。`url` 为可在线播放的 HTTP(S) 地址，`badge` 显示在实际使用该地址时。明确失效返回 `{ status: 'relogin' }`，宿主清除凭证并提示重新登录；临时故障返回 `{ status: 'temporaryError' }`，保留会话。返回 `null` 可放弃借用。可用的主账号试听会保留。
+   地址是完整的、但音质低于 `quality`，而独立会话可能给得更好时，照常返回地址并加 `restriction: 'quality'`（`nk.host.has('source.resolvePlayback@2')`；老版本不认，照常播放这份）。用户没选用独立会话、或者这首歌本来就没有更高的音质时不要加。
+2. 只有在在线播放、主路径报告上述限制（`vip` 或 `quality`）且本机有独立会话时，宿主才调用 `resolvePlayback(id, quality, primary, ctx)`。`primary` 是 `stream` 的原始返回值；`ctx` 包含 `{ purpose: 'playback', slot, credential }`。此回调仅向同一音源取流，优先使用音源提供的设备授权或仅播放授权。
+3. 成功返回 `{ status: 'ok', url, ext?, kbps?, level?, badge? }`。`url` 为可在线播放的 HTTP(S) 地址，`badge` 显示在实际使用该地址时。明确失效返回 `{ status: 'relogin' }`，宿主清除凭证并提示重新登录；临时故障返回 `{ status: 'temporaryError' }`，保留会话。返回 `null` 可放弃借用。可用的主账号试听会保留。主路径写了 `quality` 时，拿到的不比 `primary` 好就返回 `null`：任何原因没借到，都照常播放并缓存主路径那份。
+
+`quality` 只影响播放：下载、投放仍用主路径给的地址。
 
 借用地址按需解析，不进入地址缓存、下一首预加载、离线音频缓存、下载或跨设备曲目引用。移除、更换或失效后，旧会话的迟到结果不会交给播放器。曲目 ID、原音源、队列，以及收藏、推荐、FM 和歌单的账号选择都照常。

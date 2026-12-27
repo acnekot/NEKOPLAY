@@ -14,6 +14,7 @@ class SourceSessionsTest {
     private val slot = "vip"
     private val trial = "https://cdn.example.test/trial.mp3"
     private val full = "https://cdn.example.test/borrowed.flac"
+    private val low = "https://cdn.example.test/low.mp3"
 
     private suspend fun fixture(test: suspend (JsSource, Audio) -> Unit) {
         TestEnv.init()
@@ -46,13 +47,16 @@ class SourceSessionsTest {
                 if (id === 'network') throw Error('offline');
                 if (id === 'normal') return { url: 'https://cdn.example.test/' + ctx.purpose + '.mp3' };
                 if (id === 'copyright' || id === 'purchase') return { restriction: id, error: id };
+                if (id.startsWith('low')) return { url: '$low', ext: 'mp3', kbps: 128, level: 'standard', restriction: 'quality' };
                 if (id === 'trial') return { url: '$trial', trial: true };
                 return { url: '$trial', trial: true, restriction: 'vip' };
               },
               resolvePlayback(id, q, primary, ctx) {
                 if (ctx.slot !== 'vip' || ctx.credential.token !== 'test-borrowed-secret' ||
-                    ctx.purpose !== 'playback' || nk.store.get('account') !== null || primary.restriction !== 'vip') throw Error('wrong context');
-                if (id === 'expired') return { status: 'relogin' };
+                    ctx.purpose !== 'playback' || nk.store.get('account') !== null || !['vip', 'quality'].includes(primary.restriction)) throw Error('wrong context');
+                if (id === 'low-same') return null;
+                if (id === 'low-broken') throw Error('boom');
+                if (id === 'expired' || id === 'low-expired') return { status: 'relogin' };
                 if (id === 'temporary') return { status: 'temporaryError' };
                 return { status: 'ok', url: '$full', badge: 'TEST VIP' };
               },
@@ -131,6 +135,28 @@ class SourceSessionsTest {
             assertNull(resolve("copyright", MediaPurpose.PLAYBACK).stream)
             assertNull(resolve("purchase", MediaPurpose.PLAYBACK).stream)
             assertFailsWith<SourceError> { resolve("network", MediaPurpose.PLAYBACK) }
+        }
+    }
+
+    @Test fun lowerQualityUsesTheSessionOnlyWhilePlayingAndFallsBackToTheFullTrack() = runBlocking {
+        fixture { source, realAudio ->
+            suspend fun resolve(id: String, purpose: MediaPurpose) = SourcePlayback.resolve("@${source.id}:$id", 3, purpose)
+            fun plain(r: SourcePlayback.Result) {
+                assertEquals(low, r.stream?.url); assertNull(r.stream?.trial, "完整的不能标成试听"); assertNull(r.borrowed); assertFalse(r.restricted)
+            }
+            // 没登录独立会话：和平常一样
+            plain(resolve("low", MediaPurpose.PLAYBACK)); plain(resolve("low", MediaPurpose.PRELOAD))
+            login(source)
+            val r = resolve("low", MediaPurpose.PLAYBACK)
+            assertEquals(full, r.stream?.url); assertEquals("TEST VIP", r.borrowed?.badge); plain(assertNotNull(r.fallback))
+            val next = resolve("low", MediaPurpose.PRELOAD)
+            assertEquals(low, next.stream?.url); assertTrue(next.restricted); assertNull(EngineOnline.queue(realAudio, null, Track("x", "", "", "", 0, null), next), "先不接，到播放时再取")
+            assertEquals(low, SourceApi.stream("@${source.id}:low", 3).url)
+            // 会话没给出更好的、出错：放手上这份
+            plain(resolve("low-same", MediaPurpose.PLAYBACK)); plain(resolve("low-broken", MediaPurpose.PLAYBACK))
+            plain(resolve("low-expired", MediaPurpose.PLAYBACK))
+            assertEquals("relogin", SourceSessions.snapshot(source, slot).status)
+            plain(resolve("low", MediaPurpose.PLAYBACK)); plain(resolve("low", MediaPurpose.PRELOAD))
         }
     }
 
