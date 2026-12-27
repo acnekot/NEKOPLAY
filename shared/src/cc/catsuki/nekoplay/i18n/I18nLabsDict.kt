@@ -21,6 +21,8 @@ internal object I18nLabsDict {
         "打不开，到官方 App 里看" to "Couldn't open. View it in the official app", "没加载出来，点一下重试" to "Couldn't load. Tap to retry",
         "这个视频放不了，到官方 App 里看" to "This video can't play here. View it in the official app",
         "发卡片" to "Send as card", "发文字" to "Send as text", "没认出来，到官方 App 里点开" to "Not recognized. Open it in the official app", "加入一起听" to "Join Listen Together",
+        "发图片" to "Send an image", "发给" to "Send to ", "图片没传上去，没有发出" to "The image didn't upload, nothing was sent", "图片传上去了，但没有发出" to "The image uploaded but wasn't sent",
+        "动图发出去是静止的" to "Animated images are sent as stills", "正在发送" to "Sending",
     )
     val ja: Map<String, String> = mapOf(
         "尝鲜功能" to "お試し機能", "一起听" to "一緒に聴く",
@@ -39,5 +41,7 @@ internal object I18nLabsDict {
         "附一句话，可以不写" to "ひとこと（省略可）", "已发给" to "送信先：", "发送这首歌" to "この曲を送る", "连同写的话一起发送" to "入力した文と一緒に送る", "分享正在播放的歌" to "再生中の曲を共有", "到官方 App 里看" to "公式アプリで見る",
         "这条要到官方 App 里看" to "公式アプリで開いてください", "打不开，到官方 App 里看" to "開けませんでした。公式アプリで見てください", "没加载出来，点一下重试" to "読み込めませんでした。タップで再試行", "这个视频放不了，到官方 App 里看" to "この動画は再生できません。公式アプリで見てください",
         "发卡片" to "カードで送る", "发文字" to "テキストで送る", "没认出来，到官方 App 里点开" to "認識できません。公式アプリで開いてください", "加入一起听" to "「一緒に聴く」に参加",
+        "发图片" to "画像を送る", "发给" to "送信先：", "图片没传上去，没有发出" to "画像をアップロードできず、送信していません", "图片传上去了，但没有发出" to "画像はアップロードしましたが、送信できませんでした",
+        "动图发出去是静止的" to "動く画像は静止画で送られます", "正在发送" to "送信中",
     )
 }

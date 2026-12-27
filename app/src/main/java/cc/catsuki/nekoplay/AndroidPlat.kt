@@ -199,7 +199,23 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     override val deskLyric: DeskLyricHost get() = AndroidDeskLyric
 
     override fun decodeImage(path: String, maxSide: Int) = decodeSampled(maxSide) { BitmapFactory.decodeFile(path, it) }
-    override fun decodeImage(bytes: ByteArray, maxSide: Int) = decodeSampled(maxSide) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
+    override fun decodeImage(bytes: ByteArray, maxSide: Int) = upright(bytes, decodeSampled(maxSide) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) })
+    /** 手机竖着拍的照片，像素常是横着存的，方向写在 EXIF 里；系统解码不管它，这里转正 */
+    private fun upright(bytes: ByteArray, img: ImageBitmap?): ImageBitmap? {
+        if (img == null || bytes.size < 4 || bytes[0] != 0xFF.toByte() || bytes[1] != 0xD8.toByte()) return img
+        val o = runCatching {
+            android.media.ExifInterface(bytes.inputStream()).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+        }.getOrDefault(1)
+        val m = android.graphics.Matrix()
+        when (o) {
+            2 -> m.setScale(-1f, 1f); 3 -> m.setRotate(180f); 4 -> m.setScale(1f, -1f)
+            5 -> { m.setRotate(90f); m.postScale(-1f, 1f) }; 6 -> m.setRotate(90f)
+            7 -> { m.setRotate(-90f); m.postScale(-1f, 1f) }; 8 -> m.setRotate(-90f)
+            else -> return img
+        }
+        val b = img.asAndroidBitmap()
+        return android.graphics.Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true).asImageBitmap()
+    }
     private inline fun decodeSampled(maxSide: Int, decode: (BitmapFactory.Options) -> android.graphics.Bitmap?): ImageBitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decode(o)

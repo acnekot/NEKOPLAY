@@ -37,20 +37,24 @@ sealed interface DmCard {
 data class DmMsg(val id: String, val mine: Boolean, val text: String, val time: Long, val card: DmCard? = null,
     val emojis: Map<String, String> = emptyMap(), val debug: String = "")
 
+/** 传到平台上、还没发给任何人的一张图；[ref] 是插件自己认的东西，原样传回去 */
+class DmUpload(internal val ref: Any)
+
 class DmPage<T>(val items: List<T>, val more: Boolean)
 
 /**
  * 音源账号的私信（设置 → 尝鲜功能 → 私信）。本体不认识任何平台的格式，都由音源插件实现：
  * messageThreads(offset, limit)、messages(uid, before, limit)、sendMessage(uid, text)，
- * 可选 messageContacts()、shareMessage(uid, kind, id, text)、messageVideo(id)、sendCard(uid, card)。
+ * 可选 messageContacts()、shareMessage(uid, kind, id, text)、messageVideo(id)、sendCard(uid, card)，
+ * 以及发图片用的 uploadImage(image)、sendImage(uid, ref)（两个都有才算支持）。
  *
- * 图片、视频和网页只认音源插件在 media 里声明过的域名。只有用户在界面上点了发送才会调 [send] 和 [share]，一次只发给一个人，失败不自动重发；内容只在内存里，不落盘、不进调试记录（见 [PRIVATE_FNS]）。
+ * 图片、视频和网页只认音源插件在 media 里声明过的域名。只有用户在界面上点了发送才会调 [send]、[share]、[uploadImage] 和 [sendImage]，一次只发给一个人，失败不自动重发；内容只在内存里，不落盘、不进调试记录（见 [PRIVATE_FNS]）。
  */
 object Messages {
     const val LAB = "messages"
 
     /** 参数或返回值里有私信内容的插件方法：调试模式也不记正文 */
-    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts", "shareMessage", "messageVideo", "sendCard")
+    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts", "shareMessage", "messageVideo", "sendCard", "uploadImage", "sendImage")
     const val MAX_TEXT = 1000
     private const val REFRESH_MS = 3 * 60_000L
 
@@ -65,6 +69,10 @@ object Messages {
     /** [id] 这首歌或这张歌单能用私信发出去吗：要是登录着的那个音源自己的 */
     fun canShare(id: String, accounts: Map<String, String> = PluginStore.accounts.value) =
         Plugins.isPlugin(id) && sources(accounts).any { it.id == Plugins.pidOf(id) && it.has("shareMessage") }
+
+    /** 能给这个人发图片吗 */
+    fun canSendImage(uid: String, accounts: Map<String, String> = PluginStore.accounts.value) =
+        canWrite(uid, accounts) && Plugins.get(Plugins.pidOf(uid))?.let { it.has("uploadImage") && it.has("sendImage") } == true
 
     private fun source(pid: String): JsSource =
         Plugins.get(pid)?.takeIf { Plugins.on(pid) } ?: throw SourceError("需要「${Plugins.nameOf(pid)}」插件：到 设置 → 插件 导入或打开", ErrCode.NOT_FOUND)
@@ -154,6 +162,17 @@ object Messages {
 
     /** 插件请用户发的卡片（一起听邀请这类）：[card] 是什么、怎么发由音源插件认 */
     suspend fun sendCard(uid: String, card: JSONObject) = once { call(Plugins.pidOf(uid), "sendCard", Plugins.raw(uid), card) }
+
+    /** 发图片的第一步：把 [jpeg] 传到平台上，这时还没有发给任何人 */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    suspend fun uploadImage(uid: String, jpeg: ByteArray, w: Int, h: Int): DmUpload {
+        val o = JSONObject().put("base64", kotlin.io.encoding.Base64.encode(jpeg)).put("w", w).put("h", h)
+        val ref = call(Plugins.pidOf(uid), "uploadImage", o)?.takeIf { it != JSONObject.NULL } ?: throw SourceError("平台没有收下这张图片")
+        return DmUpload(ref)
+    }
+
+    /** 第二步：把传好的图发给一个人 */
+    suspend fun sendImage(uid: String, up: DmUpload) = once { call(Plugins.pidOf(uid), "sendImage", Plugins.raw(uid), up.ref) }
 
     /** 只试一次；没等到回应时不知道发没发成，照实说 */
     private suspend fun once(block: suspend () -> Unit) {

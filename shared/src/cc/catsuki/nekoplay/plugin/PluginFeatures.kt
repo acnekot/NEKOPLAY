@@ -45,6 +45,8 @@ object PluginFeatures {
         "player.queues",
         // 尝鲜功能：私信（宿主会调 messageThreads / messages / sendMessage / messageContacts）
         "account.messages",
+        // 私信发图片（宿主会调 uploadImage / sendImage）
+        "messages.image",
         // 页面控件 status：状态灯加短字
         "nodes.status",
         // nk.messages.compose：本体弹窗让用户挑一个人、点发送才发；注册对象的 opens：私信里的卡片交给插件打开

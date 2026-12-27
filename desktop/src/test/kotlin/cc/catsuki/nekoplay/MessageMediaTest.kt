@@ -118,6 +118,18 @@ class MessageMediaTest {
             nk.store.set('shared', (nk.store.get('shared') || []).concat([[uid, kind, id, text]]));
             return true;
           },
+          async uploadImage(x) {
+            nk.store.set('uploads', (nk.store.get('uploads') || 0) + 1);
+            if (nk.store.get('slow')) await new Promise(() => {});
+            if (nk.store.get('noUpload')) throw new Error(nk.store.get('noUpload'));
+            return { doc: 'D1', w: x.w, h: x.h, jpg: x.base64.startsWith('/9j/') };
+          },
+          async sendImage(uid, ref) {
+            nk.store.set('imgTries', (nk.store.get('imgTries') || 0) + 1);
+            if (nk.store.get('refuse')) throw new Error(nk.store.get('refuse'));
+            nk.store.set('images', (nk.store.get('images') || []).concat([[uid, ref.doc, ref.w + 'x' + ref.h, String(ref.jpg)]]));
+            return true;
+          },
           async messageVideo(id) { return id === 'video:v1' ? 'https://v.example.com/a.mp4' : id === 'out' ? 'https://evil.test/a.mp4' : null; },
           async messageContacts() { return [P('2', '小林'), P('3', '南岸')]; },
           async userFollows() { return { items: [P('6', '白鹭现场')], more: false }; },
@@ -160,7 +172,7 @@ class MessageMediaTest {
             }.build()
         }
         runBlocking { src = Plugins.importAll(source); PluginStore.refresh().join() }
-        for (k in listOf("shared", "tries", "refuse")) PluginExtV4.writeStore(src.id, k, null)
+        for (k in listOf("shared", "tries", "refuse", "uploads", "noUpload", "slow", "imgTries", "images")) PluginExtV4.writeStore(src.id, k, null)
         Messages.reset(); PageMemo.clear(); Labs.set(Messages.LAB, true)
     }
 
@@ -170,7 +182,9 @@ class MessageMediaTest {
         runBlocking { PluginStore.drop(src.id).join() }
     }
 
-    private fun shared(): List<List<String>> = src.storeRaw("shared")?.takeIf { it != "null" }?.let { JSONArray(it) }?.let { a ->
+    private fun images() = stored("images")
+    private fun shared() = stored("shared")
+    private fun stored(key: String): List<List<String>> = src.storeRaw(key)?.takeIf { it != "null" }?.let { JSONArray(it) }?.let { a ->
         (0 until a.length()).map { a.getJSONArray(it) }.map { x -> (0 until x.length()).map { x.getString(it) } }
     } ?: emptyList()
     private val song = Track("@_dmm_src:7", "夜航船", "白鹭", "专辑", 200_000, null)
@@ -366,5 +380,117 @@ class MessageMediaTest {
         assertTrue(shared().isEmpty(), "先问一下再发")
         nav.sheet!!.items.single { it.label == "发送这首歌" }.run()
         waitUntil(timeoutMillis = 5_000) { shared() == listOf(listOf("2", "song", "7", "")) }
+    }
+
+    // ---------- 发图片 ----------
+    /** 现画一张当作用户选的图；[alpha] 时背景透明 */
+    private fun photo(w: Int, h: Int, alpha: Boolean = false): ByteArray {
+        val b = Bitmap(); b.allocN32Pixels(w, h)
+        val cv = Canvas(b)
+        cv.clear(if (alpha) 0 else colors[0])
+        cv.drawRect(Rect.makeXYWH(0f, h * .62f, w.toFloat(), h * .38f), Paint().apply { color = colors[1] })
+        cv.drawCircle(w * .7f, h * .28f, minOf(w, h) * .13f, Paint().apply { color = colors[3] })
+        b.setImmutable()
+        return Image.makeFromBitmap(b).use { i -> i.encodeToData(EncodedImageFormat.PNG)!!.use { it.bytes } }
+    }
+
+    /** 选图器换成直接给 [bytes] */
+    private fun picking(bytes: () -> ByteArray, body: () -> Unit) {
+        val real = Plat.impl
+        Plat.impl = object : PlatImpl by real { @Composable override fun imagePicker(onPick: (ByteArray) -> Unit): () -> Unit = { onPick(bytes()) } }
+        try { body() } finally { Plat.impl = real }
+    }
+    private fun ComposeUiTest.pickOne() { onNodeWithContentDescription("发图片").performClick(); sees("发给「小林」"); waitForIdle() }
+    private fun ComposeUiTest.sendNow() = onAllNodesWithText("发送").onFirst().performClick()
+
+    @Test fun pictureIsShrunkAndFlattened() {
+        val d = ChatSend.prepare(photo(3200, 2400, alpha = true))!!
+        assertEquals(1600 to 1200, d.img.width to d.img.height); assertFalse(d.gif)
+        val back = Plat.impl.decodeImage(d.jpeg, 4000)!!
+        assertEquals(1600 to 1200, back.width to back.height)
+        assertTrue(back.toPixelMap()[5, 5].let { it.red > .95f && it.green > .95f && it.blue > .95f }, "透明的地方垫白底")
+        assertEquals(300 to 200, ChatSend.prepare(photo(300, 200))!!.img.let { it.width to it.height }, "小图不放大")
+        assertEquals(null, ChatSend.prepare("不是图片".toByteArray()))
+    }
+
+    @Test fun pictureNeedsBothSteps() {
+        assertTrue(Messages.canSendImage("@_dmm_src:2")); assertFalse(Messages.canSendImage("@_dmm_src:2", emptyMap()), "没登录")
+        assertFalse(Messages.canSendImage("@other:2"))
+        assertTrue(Messages.PRIVATE_FNS.containsAll(listOf("uploadImage", "sendImage")), "图片内容不进调试记录")
+    }
+
+    @Test fun sendAPicture() = picking({ photo(900, 1200) }) {
+        runComposeUiTest {
+            val nav = chat("2", "小林")
+            show(nav) { Top(nav) }
+            sees("01:23"); shot("dm-pic-entry"); pickOne(); shot("dm-pic-preview")
+            assertEquals(null, src.storeRaw("uploads"), "没点发送不上传")
+            onNodeWithText("取消").performClick(); waitForIdle()
+            onAllNodesWithText("发给「小林」").assertCountEquals(0); assertEquals(null, src.storeRaw("uploads"))
+            pickOne(); sendNow()
+            waitUntil(timeoutMillis = 8_000) { nav.toast == "已发送" }; waitForIdle()
+            assertEquals(listOf(listOf("2", "D1", "900x1200", "true")), images()); assertEquals("1", src.storeRaw("imgTries"))
+            onAllNodesWithText("发给「小林」").assertCountEquals(0)
+        }
+    }
+
+    @Test fun uploadFailureSendsNothing() = picking({ photo(1200, 800) }) {
+        runComposeUiTest {
+            PluginExtV4.writeStore(src.id, "noUpload", "网络错误：连接断了")
+            val nav = chat("2", "小林")
+            show(nav) { Top(nav) }
+            sees("01:23"); pickOne(); sendNow()
+            sees("图片没传上去，没有发出：", true); waitForIdle(); shot("dm-pic-upload-failed")
+            onAllNodesWithText("可能已经发出去了", true).assertCountEquals(0)
+            assertEquals("1", src.storeRaw("uploads"), "不自动重传"); assertEquals(null, src.storeRaw("imgTries"))
+            PluginExtV4.writeStore(src.id, "noUpload", null)
+            sendNow(); waitUntil(timeoutMillis = 8_000) { nav.toast == "已发送" }
+            assertEquals(1, images().size)
+        }
+    }
+
+    @Test fun sendFailureSaysSoAndKeepsTheUpload() = picking({ photo(1200, 800) }) {
+        runComposeUiTest {
+            PluginExtV4.writeStore(src.id, "refuse", "对方的设置不接收你的私信")
+            val nav = chat("2", "小林")
+            show(nav, 1280, 800, dark = true) { Top(nav) }
+            sees("01:23"); pickOne(); sendNow()
+            sees("图片传上去了，但没有发出：对方的设置不接收你的私信"); waitForIdle(); shot("dm-pic-send-failed-wide")
+            assertEquals("1", src.storeRaw("imgTries"), "不自动重发")
+            PluginExtV4.writeStore(src.id, "refuse", null)
+            sendNow(); waitUntil(timeoutMillis = 8_000) { nav.toast == "已发送" }
+            assertEquals("1", src.storeRaw("uploads"), "传过的不重传"); assertEquals("2", src.storeRaw("imgTries"))
+        }
+    }
+
+    @Test fun unknownResultGoesBackToTheChat() = picking({ photo(1200, 800) }) {
+        runComposeUiTest {
+            PluginExtV4.writeStore(src.id, "refuse", "网络错误：连接断了")
+            val nav = chat("2", "小林")
+            show(nav) { Top(nav) }
+            sees("01:23"); pickOne(); sendNow()
+            waitUntil(timeoutMillis = 8_000) { "可能已经发出去了" in nav.toast.orEmpty() }; waitForIdle()
+            onAllNodesWithText("发给「小林」").assertCountEquals(0); assertEquals("1", src.storeRaw("imgTries"))
+        }
+    }
+
+    @Test fun cancelWhileUploading() = picking({ photo(1200, 800) }) {
+        runComposeUiTest {
+            PluginExtV4.writeStore(src.id, "slow", "1")
+            val nav = chat("2", "小林")
+            show(nav) { Top(nav) }
+            sees("01:23"); pickOne(); sendNow(); sees("正在上传")
+            waitUntil(timeoutMillis = 5_000) { src.storeRaw("uploads") == "1" }; shot("dm-pic-uploading")
+            onNodeWithText("取消").performClick(); waitForIdle()
+            onAllNodesWithText("发给「小林」").assertCountEquals(0); assertEquals(null, src.storeRaw("imgTries"))
+        }
+    }
+
+    @Test fun animatedPictureIsFlagged() = picking({ Base64.getDecoder().decode("R0lGODlhBAACAJEAAP8AAAAA/wAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQEDAAAACwAAAAABAACAAACBQQIECBQACH5BAQMAAAALAAAAAAEAAIAAAIFTJgwYVIAOw==") }) {
+        runComposeUiTest {
+            val nav = chat("2", "小林")
+            show(nav) { Top(nav) }
+            sees("01:23"); pickOne(); sees("动图发出去是静止的")
+        }
     }
 }
