@@ -44,7 +44,7 @@ class DmPage<T>(val items: List<T>, val more: Boolean)
 
 /**
  * 音源账号的私信（设置 → 尝鲜功能 → 私信）。本体不认识任何平台的格式，都由音源插件实现：
- * messageThreads(offset, limit)、messages(uid, before, limit)、sendMessage(uid, text)，
+ * messageThreads(offset, limit)、messages(uid, before, limit)、sendMessage(uid, text)（没有就只能看），
  * 可选 messageContacts()、shareMessage(uid, kind, id, text)、messageVideo(id)、sendCard(uid, card)，
  * 以及发图片用的 uploadImage(image)、sendImage(uid, ref)（两个都有才算支持）。
  *
@@ -65,6 +65,9 @@ object Messages {
     /** 能给这个人发私信吗（用户主页上的按钮） */
     fun canWrite(uid: String, accounts: Map<String, String> = PluginStore.accounts.value) =
         Plugins.isPlugin(uid) && sources(accounts).any { it.id == Plugins.pidOf(uid) && it.has("sendMessage") }
+
+    /** 打开着的对话能不能回复：音源没有 sendMessage 的只能看。插件还没跑起来时当能回，免得输入框闪一下 */
+    fun canReply(uid: String): Boolean = Plugins.get(Plugins.pidOf(uid))?.let { it.caps.isEmpty() || it.has("sendMessage") } ?: true
 
     /** [id] 这首歌或这张歌单能用私信发出去吗：要是登录着的那个音源自己的 */
     fun canShare(id: String, accounts: Map<String, String> = PluginStore.accounts.value) =

@@ -163,7 +163,9 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
                     else if (all.isEmpty()) StatusText("NO MESSAGES", Modifier.padding(vertical = 12.dp))
                 }
             }
-            Box(Modifier.padding(horizontal = (room.page - 10.dp).coerceAtLeast(0.dp))) {
+            // 音源没有 sendMessage：只能看，不给输入框
+            if (!Messages.canReply(uid)) Box(Modifier.fillMaxWidth().topLine().padding(horizontal = room.page, vertical = 16.dp)) { T(tr("只能看，回复到官方 App"), 13, c.s) }
+            else Box(Modifier.padding(horizontal = (room.page - 10.dp).coerceAtLeast(0.dp))) {
                 val pics = Messages.canSendImage(uid)
                 val lead: (@Composable () -> Unit)? = if (!pics && nowPlaying == null) null else {
                     {
