@@ -14,6 +14,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -84,7 +85,8 @@ class MessagesTest {
           },
           async sendMessage(uid, text) {
             nk.store.set('tries', (nk.store.get('tries') || 0) + 1);
-            if (nk.store.get('refuse')) throw new Error(nk.store.get('refuse'));
+            while (nk.store.get('hold')) await new Promise((r) => setTimeout(r, 30));
+            if (nk.store.get('refuse') && text !== '第二条') throw new Error(nk.store.get('refuse'));
             nk.store.set('sent', sent().concat({ uid, text, time: Date.now() }));
             return true;
           },
@@ -113,7 +115,7 @@ class MessagesTest {
             if (a === 'join') { nk.store.set('joined', p.value); return { toast: '已经进房' }; }
             if (a === 'invite') return nk.messages.compose({ source: '_dm_src', title: '私信邀请', text: '来和我一起听歌，点开就能进房：https://example.com/?room=R1' });
             if (a === 'card') return nk.messages.compose({ source: '_dm_src', title: '私信邀请', text: '来和我一起听歌，点开就能进房：https://example.com/?room=R1',
-              card: { type: 'together', roomId: 'R1' }, cardText: '我的耳机分你一半，和我一起听歌吧~' });
+              card: { type: 'together', roomId: 'R1' }, cardTitle: '加入一起听', cardText: '我的耳机分你一半，和我一起听歌吧~' });
             if (a === 'bad') return nk.messages.compose({ source: p.value, text: 'x' });
             return {};
           },
@@ -124,7 +126,7 @@ class MessagesTest {
         TestEnv.init(); wide = Screen.wide
         lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO; I18n.set(I18n.ZH_CN)
         runBlocking { src = Plugins.importAll(source); feat = Plugins.importAll(feature); PluginStore.refresh().join() }
-        for (k in listOf("sent", "cards", "tries", "refuse", "fail")) PluginExtV4.writeStore(src.id, k, null)
+        for (k in listOf("sent", "cards", "tries", "refuse", "fail", "hold")) PluginExtV4.writeStore(src.id, k, null)
         Messages.reset(); PageMemo.clear(); Labs.set(Messages.LAB, true)
     }
 
@@ -190,6 +192,8 @@ class MessagesTest {
     private fun JsSource.act(a: String, v: String? = null) = CoroutineScope(Dispatchers.Default).async { call("onAction", a, JSONObject().put("value", v ?: JSONObject.NULL)) as? JSONObject }
 
     @Test fun composeWaitsForTheUser() = runBlocking {
+        // 私信开关没开：用户看不到对话，弹窗等到有结果才关，原因写在弹窗里
+        Labs.set(Messages.LAB, false)
         fun ask(): HostAsk.Req { while (true) { HostAsk.queue.firstOrNull { it.pid == feat.id }?.let { return it }; Thread.sleep(20) } }
         val a = feat.act("invite"); val r = ask()
         assertEquals("people" to src.id, r.fields.single().let { it.kind to it.hint })
@@ -299,6 +303,7 @@ class MessagesTest {
         onNodeWithText("白鹭现场").performClick(); waitForIdle(); shot("dm-invite-picked")
         assertEquals(0, tries(), "选了人还没发")
         onNodeWithText("发送").performClick()
+        waitUntil(timeoutMillis = 5_000) { HostAsk.queue.isEmpty() }
         waitUntil(timeoutMillis = 5_000) { sentTo().map { it.first } == listOf("6") }
         assertEquals("白鹭现场", runBlocking { out.await() }!!.optString("name"))
     }
@@ -310,13 +315,15 @@ class MessagesTest {
         sees("山茶"); sees("发卡片：我的耳机分你一半，和我一起听歌吧~")
         onNodeWithText("南岸").performClick(); waitForIdle(); shot("dm-invite-card")
         PluginExtV4.writeStore(src.id, "refuse", "对方的设置不接收你的私信")
-        onNodeWithText("发送").performClick(); sees("对方的设置不接收你的私信")
+        onNodeWithText("发送").performClick()
+        val no = runBlocking { out.await() }!!
+        assertEquals("failed", no.optString("reason")); assertTrue("不接收" in no.optString("message")); assertTrue(HostAsk.queue.isEmpty(), "点了发送弹窗就收起")
         assertEquals(1, tries()); assertTrue(sentTo().isEmpty(), "卡片没发出去，不会自己换成文字")
         PluginExtV4.writeStore(src.id, "refuse", null)
-        onNodeWithText("发送").performClick()
-        val r = runBlocking { out.await() }!!
-        assertEquals(Triple(true, "南岸", "card"), Triple(r.optBoolean("ok"), r.optString("name"), r.optString("as")))
-        assertEquals("""[["3","together","R1"]]""", stored("cards")); assertTrue(sentTo().isEmpty())
+        val left = Outbox.boxes.getValue("@_dm_src:3").items.single()
+        assertEquals("我的耳机分你一半，和我一起听歌吧~" to "加入一起听", left.msg.text to (left.msg.card as DmCard.Open).title)
+        Outbox.retry(left)
+        waitUntil(timeoutMillis = 5_000) { stored("cards") == """[["3","together","R1"]]""" }; assertTrue(sentTo().isEmpty()); assertEquals(2, tries())
         val again = feat.act("card")
         sees("山茶"); onNodeWithText("发文字：", true).performClick(); onNodeWithText("小林").performClick(); onNodeWithText("发送").performClick()
         assertEquals("text", runBlocking { again.await() }!!.optString("as")); assertEquals(1, sentTo().size)
@@ -335,5 +342,71 @@ class MessagesTest {
         sees("私信"); sees("3"); shot("dm-library-row")
         onNodeWithText("私信").performClick()
         assertEquals(Page.Inbox(src.id), nav.stack.last())
+    }
+
+    // ---------- 先显示，再发 ----------
+    private fun ComposeUiTest.write(t: String) { onNode(hasSetTextAction()).performTextInput(t); waitForIdle(); onNodeWithContentDescription("发送").performClick(); waitForIdle() }
+    private fun ComposeUiTest.order(vararg t: String) = t.map { x -> onAllNodesWithText(x).fetchSemanticsNodes().single().boundsInRoot.top }.let { assertEquals(it.sorted(), it, "从上到下应该是 ${t.toList()}") }
+
+    @Test fun showsFirstAndSendsInOrder() = runComposeUiTest {
+        PluginExtV4.writeStore(src.id, "hold", true)
+        val nav = Nav().apply { push(Page.Inbox(src.id)); push(Page.Chat(DmPeer("@_dm_src:2", "小林", null))) }
+        show(nav) { Top(nav) }
+        sees("在吗"); write("第一条"); write("第二条"); write("第三条")
+        order("第一条", "第二条", "第三条"); onAllNodesWithContentDescription("正在发送").assertCountEquals(3)
+        waitUntil(timeoutMillis = 5_000) { tries() == 1 }; assertTrue(sentTo().isEmpty()); shot("dm-out-sending")
+        // 离开再回来还在
+        nav.pop(); waitForIdle(); nav.push(Page.Chat(DmPeer("@_dm_src:2", "小林", null))); waitForIdle()
+        sees("在吗"); order("第一条", "第二条", "第三条")
+        PluginExtV4.writeStore(src.id, "hold", null)
+        waitUntil(timeoutMillis = 8_000) { sentTo().map { it.second } == listOf("第一条", "第二条", "第三条") }
+        waitUntil(timeoutMillis = 8_000) { Outbox.boxes.getValue("@_dm_src:2").items.isEmpty() }; waitForIdle()
+        order("第一条", "第二条", "第三条"); onAllNodesWithContentDescription("正在发送").assertCountEquals(0)
+        assertEquals(3, tries()); shot("dm-out-sent")
+    }
+
+    @Test fun failedOneStaysAndWaitsForTheUser() = runComposeUiTest {
+        PluginExtV4.writeStore(src.id, "refuse", "对方的设置不接收你的私信")
+        val nav = Nav().apply { push(Page.Inbox(src.id)); push(Page.Chat(DmPeer("@_dm_src:2", "小林", null))) }
+        show(nav) { Top(nav) }
+        sees("在吗"); write("第一条"); sees("没有发出：对方的设置不接收你的私信"); write("第二条")
+        waitUntil(timeoutMillis = 8_000) { Outbox.boxes.getValue("@_dm_src:2").items.size == 1 }; waitForIdle()
+        order("第一条", "第二条"); assertEquals(2, tries()); shot("dm-out-failed")
+        nav.pop(); sees("有消息没发出去"); shot("dm-out-inbox")
+        nav.push(Page.Chat(DmPeer("@_dm_src:2", "小林", null))); sees("没有发出：对方的设置不接收你的私信")
+        onNodeWithText("第一条").performClick(); waitForIdle()
+        assertEquals(listOf("重新发送", "复制", "删除"), nav.sheet!!.items.map { it.label }); assertEquals(2, tries(), "点开菜单不会重发")
+        PluginExtV4.writeStore(src.id, "refuse", null)
+        nav.sheet!!.items.first().run()
+        waitUntil(timeoutMillis = 8_000) { sentTo().map { it.second } == listOf("第二条", "第一条") }
+        waitUntil(timeoutMillis = 8_000) { Outbox.boxes.getValue("@_dm_src:2").items.isEmpty() }; waitForIdle()
+        onAllNodesWithText("第一条").assertCountEquals(1); order("第二条", "第一条")
+    }
+
+    @Test fun sameWordsTwiceAreTwoMessages() {
+        fun srv(id: String, time: Long, text: String = "哈") = DmMsg(id, true, text, time)
+        val u = "@_dm_src:2"
+        val now = System.currentTimeMillis()
+        PluginExtV4.writeStore(src.id, "refuse", "网络错误：断了")
+        val old = srv("old", now - 1000)
+        repeat(2) { Outbox.add(u, DmWhat.Text("哈"), "哈", known = setOf("old")) }
+        val end = System.currentTimeMillis() + 5_000
+        while (Outbox.boxes.getValue(u).items.any { it.step != DmOut.Step.UNKNOWN }) { assertTrue(System.currentTimeMillis() < end); Thread.sleep(20) }
+        Outbox.settle(u, listOf(old), now); assertEquals(2, Outbox.boxes.getValue(u).items.size, "以前的那条不算")
+        repeat(2) { Outbox.settle(u, listOf(old, srv("a", now + 10)), now) }; assertEquals(1, Outbox.boxes.getValue(u).items.size, "一条只认一次")
+        Outbox.settle(u, listOf(old, srv("a", now + 10), srv("b", now + 20)), now); assertTrue(Outbox.boxes.getValue(u).items.isEmpty())
+        assertEquals(setOf("a", "b"), Outbox.boxes.getValue(u).alias.keys)
+    }
+
+    @Test fun waitingOneCanBeTakenBack() {
+        PluginExtV4.writeStore(src.id, "hold", true)
+        val a = Outbox.add("@_dm_src:2", DmWhat.Text("第一条"), "第一条")
+        val b = Outbox.add("@_dm_src:2", DmWhat.Text("第三条"), "第三条")
+        val end = System.currentTimeMillis() + 5_000
+        while (tries() == 0) { assertTrue(System.currentTimeMillis() < end); Thread.sleep(20) }
+        assertFalse(Outbox.remove(a), "已经在发的收不回来"); assertTrue(Outbox.remove(b))
+        PluginExtV4.writeStore(src.id, "hold", null)
+        while (sentTo().isEmpty()) { assertTrue(System.currentTimeMillis() < end); Thread.sleep(20) }
+        Thread.sleep(300); assertEquals(listOf("第一条"), sentTo().map { it.second }); assertEquals(1, tries())
     }
 }

@@ -9,13 +9,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** 对话开着时多久看一次有没有新消息；切到后台、出过错就停 */
@@ -27,9 +30,6 @@ private val LINK = Regex("""https?://\S+""")
 /** 没发出去的草稿，按人存在内存里 */
 private val drafts = HashMap<String, String>()
 
-/** 已经点了发送、平台列表里还没出现的一条；[known] 是当时已有的消息，用来认出哪条是它 */
-private class Sent(val msg: DmMsg, val known: Set<String>)
-
 /** 新的在前，同一条只留一份 */
 internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add + old).distinctBy { it.id }.sortedByDescending { it.time }
 
@@ -39,14 +39,12 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     val uid = pg.peer.uid
     val key = "chat:$uid"
     var msgs by remember(uid) { mutableStateOf(PageMemo.peek<List<DmMsg>>(key) ?: emptyList()) }
-    val sent = remember(uid) { mutableStateListOf<Sent>() }
     var more by remember(uid) { mutableStateOf(false) }
     var busy by remember(uid) { mutableStateOf(false) }
     var ready by remember(uid) { mutableStateOf(msgs.isNotEmpty()) }
     var err by remember(uid) { mutableStateOf<String?>(null) }
     var tries by remember(uid) { mutableIntStateOf(0) }
     var text by remember(uid) { mutableStateOf(drafts[uid].orEmpty()) }
-    var sending by remember(uid) { mutableStateOf(false) }
     /** 这次打开以后问过一次了 */
     var asked by remember(uid) { mutableStateOf(false) }
     var had by remember(uid) { mutableIntStateOf(pg.had) }
@@ -55,17 +53,18 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     val focus = LocalFocusManager.current
     val front by AppLife.foreground.collectAsState()
 
-    fun take(l: List<DmMsg>) {
+    fun take(l: List<DmMsg>, askedAt: Long) {
         msgs = mergeChat(msgs, l)
         PageMemo.put(key, msgs.take(60))
-        sent.removeAll { s -> msgs.any { it.mine && it.id !in s.known && it.text == s.msg.text } }
+        Outbox.settle(uid, msgs, askedAt)
     }
     suspend fun pull() {
+        val at = System.currentTimeMillis()
         val r = Messages.history(uid)
         // 和手上的接不上（隔了太久，中间缺一段）：从这一页重新开始
         val gap = r.more && r.items.none { x -> msgs.any { it.id == x.id } }
         if (gap) msgs = emptyList()
-        take(r.items)
+        take(r.items, at)
         if (!asked || gap) more = r.more
         asked = true; ready = true; err = null
         // 进来前标着的条数只减一次
@@ -80,7 +79,7 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             try {
                 val before = msgs.size
                 val r = Messages.history(uid, last.time)
-                take(r.items)
+                take(r.items, 0)
                 more = r.more && msgs.size > before
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { more = false; nav.toast = tr("更早的没读到：") + e.message }
@@ -93,40 +92,20 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             delay(CHAT_POLL_MS)
         }
     }
+    /** 点发送时平台上已经有的消息；还没读到过列表时不知道，给 null */
+    fun known(): Set<String>? = if (asked) msgs.mapTo(HashSet()) { it.id } else null
+    fun taken(): String { val v = text.trim(); text = ""; drafts.remove(uid); return v }
+
     fun send() {
-        val v = text.trim()
-        if (v.isEmpty() || sending) return
-        sending = true
-        scope.launch {
-            try {
-                val known = msgs.mapTo(HashSet()) { it.id }
-                Messages.send(uid, v)
-                sent.add(0, Sent(DmMsg("sent:${System.nanoTime()}", true, v, System.currentTimeMillis()), known))
-                if (text.trim() == v) { text = ""; drafts.remove(uid) }
-                sending = false
-                runCatching { pull() }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { nav.toast = tr("发送失败") + "：${e.message}" }
-            sending = false
-        }
+        if (text.isBlank()) return
+        val v = taken()
+        Outbox.add(uid, DmWhat.Text(v), v, known = known())
     }
 
     /** 把正在播放的歌发过去，输入框里写了字就一起带上；点了菜单里的发送才发 */
     fun sendSong(t: Track) {
-        if (sending) return
-        sending = true
-        val v = text.trim()
-        scope.launch {
-            try {
-                Messages.share(uid, "song", t.id, v)
-                if (text.trim() == v) { text = ""; drafts.remove(uid) }
-                nav.toast = tr("已发送")
-                sending = false
-                runCatching { pull() }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { nav.toast = tr("发送失败") + "：${e.message}" }
-            sending = false
-        }
+        val v = taken()
+        Outbox.add(uid, DmWhat.Share("song", t.id, v), v, DmCard.Song(t), known())
     }
     fun askSong(t: Track) {
         nav.sheet = SheetSpec(t.title, t.artist, listOf(SheetItem(if (text.isBlank()) "发送这首歌" else "连同写的话一起发送", icon = NIcons.send) { sendSong(t) }))
@@ -136,9 +115,23 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     val now by Now.state.collectAsState()
     val nowPlaying = now.current?.takeIf { !it.local && Plugins.pidOf(it.id) == Plugins.pidOf(uid) && Messages.canShare(it.id) }
 
-    val all = sent.map { it.msg } + msgs
+    // 正在发的贴着输入框；没发成的留在它那个时间的位置
+    val box = Outbox.boxes[uid] ?: Outbox.Box()
+    val outs = box.items.associateBy { it.msg.id }
+    // 平台给的时间一样时，按自己点发送的先后
+    fun turn(m: DmMsg) = (box.alias[m.id] ?: m.id).takeIf { it.startsWith("out:") }?.substring(4)?.toLongOrNull() ?: 0L
+    val all = box.items.filter { !it.stuck }.map { it.msg }.reversed() +
+        (box.items.filter { it.stuck }.map { it.msg } + msgs).sortedWith(compareByDescending<DmMsg> { it.time }.thenByDescending { turn(it) })
+    LaunchedEffect(uid) {
+        // 有一条发出去了：马上看看平台列表，把自己画的那条换掉
+        snapshotFlow { Outbox.boxes[uid]?.landed ?: 0 }.drop(1).collect {
+            try { pull() } catch (e: CancellationException) { throw e } catch (e: Exception) { /* 没读到就等下一次轮询 */ }
+        }
+    }
     val ls = rememberLazyListState()
     LaunchedEffect(all.firstOrNull()?.id) { if (all.isNotEmpty() && ls.firstVisibleItemIndex <= 2) ls.scrollToItem(0) }
+    // 自己刚发的一定看得到
+    LaunchedEffect(box.items.lastOrNull()?.msg?.let { it.id to it.time }) { if (box.items.lastOrNull()?.stuck == false) ls.scrollToItem(0) }
     val end = ls.nearEnd()
     LaunchedEffect(end, msgs.size) { if (end && msgs.isNotEmpty()) older() }
     Box(Modifier.fillMaxSize()) {
@@ -154,13 +147,14 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             }
             // 倒着排：最新的贴着输入框，往上翻是更早的
             LazyColumn(Modifier.fillMaxWidth().weight(1f), ls, reverseLayout = true, contentPadding = PaddingValues(horizontal = room.page, vertical = 12.dp)) {
-                itemsIndexed(all, key = { _, m -> m.id }) { i, m ->
+                itemsIndexed(all, key = { _, m -> box.alias[m.id] ?: m.id }) { i, m ->
                     Column(Modifier.fillMaxWidth()) {
                         val prev = all.getOrNull(i + 1)
                         if (m.time > 0 && (prev == null || m.time - prev.time > CHAT_GAP_MS)) Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
                             T(chatTime(m.time), 11, c.s, mono = true)
                         }
-                        Bubble(m, uid)
+                        val o = outs[m.id]?.takeIf { it.step != DmOut.Step.SENT }
+                        Bubble(m, uid, o, ChatSend.thumb(box.alias[m.id] ?: m.id)) { if (o != null) Outbox.retry(o, known()) }
                     }
                 }
                 item {
@@ -174,19 +168,18 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
                 val lead: (@Composable () -> Unit)? = if (!pics && nowPlaying == null) null else {
                     {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (pics) PicBtn(!sending) { focus.clearFocus(); pic = it }
+                            if (pics) PicBtn { focus.clearFocus(); pic = it }
                             nowPlaying?.let { t -> LeadBtn(NIcons.lyric, tr("分享正在播放的歌")) { askSong(t) } }
                         }
                     }
                 }
-                CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false, lead = lead) { send() }
+                CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, false, fr, c.bar, insets = false, lead = lead) { send() }
             }
         }
         pic?.let { d ->
-            ChatSendPic(pg.peer, d, onClose = { pic = null }) { said ->
+            ChatSendPic(pg.peer, d, onClose = { pic = null }) {
                 pic = null
-                nav.toast = said
-                scope.launch { runCatching { pull() } }
+                ChatSend.send(uid, d, known())
             }
         }
     }
@@ -199,8 +192,8 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     }
 }
 
-/** 一条消息：自己的靠右、主色底，对方的靠左、浅底。长按（电脑右键）复制 */
-@Composable private fun Bubble(m: DmMsg, uid: String) {
+/** 一条消息：自己的靠右、主色底，对方的靠左、浅底。长按（电脑右键）复制。[out] 是还没发成的那条，左边带标记，点一下能重发或撤掉；[local] 是自己发的图 */
+@Composable private fun Bubble(m: DmMsg, uid: String, out: DmOut? = null, local: ImageBitmap? = null, onRetry: () -> Unit = {}) {
     val nav = LocalNav.current
     val p = c
     // 和按钮、输入框同一层浅底，深浅色都和页面分得开
@@ -219,21 +212,32 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             // 邀请这类卡片：文字里那一长串链接已经在卡片里了，不再写一遍
             val text = if (m.card is DmCard.Open) m.text.replace(LINK, "").trim().trimEnd('：', ':', '，', ',') else m.text
             val said = text.isNotBlank()
-            if (said) Box(
-                Modifier.press(onLong = long, hover = Hov.OFF) {}.background(if (m.mine) p.p else soft).padding(horizontal = 12.dp, vertical = 9.dp),
-            ) {
-                ChatText(text, m.emojis, if (m.mine) p.onP else p.k)
+            if (said) Marked(out.takeIf { m.card == null }) {
+                Box(Modifier.press(onLong = long, hover = Hov.OFF) {}.background(if (m.mine) p.p else soft).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                    ChatText(text, m.emojis, if (m.mine) p.onP else p.k)
+                }
             }
             m.card?.let { card ->
                 if (said) Spacer(Modifier.height(4.dp))
-                when (card) {
-                    is DmCard.Pic -> ChatPicture(card.pic, card.sticker, long) { nav.push(Page.ChatPic(card.pic)) }
-                    is DmCard.Video -> ChatVideo(card, long) { nav.push(Page.ChatVideo(uid, card)) }
-                    else -> Box(Modifier.fillMaxWidth().background(soft)) { CardBody(card, m, long) }
+                Marked(out) {
+                    when (card) {
+                        is DmCard.Pic -> ChatPicture(card.pic, card.sticker, long, local, out?.step == DmOut.Step.UPLOADING) { if (card.pic.url.isNotEmpty()) nav.push(Page.ChatPic(card.pic)) }
+                        is DmCard.Video -> ChatVideo(card, long) { nav.push(Page.ChatVideo(uid, card)) }
+                        else -> Box(Modifier.fillMaxWidth().background(soft)) { CardBody(card, m, long) }
+                    }
                 }
             }
+            if (out?.stuck == true) T(ChatSend.why(out), 12, if (out.step == DmOut.Step.FAILED) p.bad else p.s, lines = 3, lh = 1.4f, align = TextAlign.End, modifier = Modifier.padding(top = 4.dp))
         }
+        // 还没发成的整条点下去都是同一个菜单，不去放歌、看图
+        if (out != null) Box(Modifier.matchParentSize().press(hover = Hov.OFF) { ChatSend.menu(nav, out, { copy(it, "消息") }, onRetry) })
     }
+}
+
+/** 左边带上发送状态 */
+@Composable private fun Marked(out: DmOut?, body: @Composable () -> Unit) = Box {
+    body()
+    if (out != null) OutMark(out, Modifier.align(Alignment.BottomStart).offset(x = (-24).dp))
 }
 
 @Composable private fun CardBody(card: DmCard, m: DmMsg, onLong: () -> Unit) {

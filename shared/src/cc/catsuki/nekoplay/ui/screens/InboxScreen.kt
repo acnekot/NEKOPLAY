@@ -105,7 +105,8 @@ internal fun openInbox(nav: Nav, sources: List<JsSource>) { sources.firstOrNull(
                 if (t.time > 0) T(trKnown(timeAgo(t.time)), 11, p.s, mono = true, modifier = Modifier.padding(start = 10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T(t.text.replace('\n', ' '), 13, if (n > 0) p.k else p.s, if (n > 0) 600 else 400, modifier = Modifier.weight(1f))
+                if (Outbox.boxes[t.peer.uid]?.items.orEmpty().any { it.stuck }) T(tr("有消息没发出去"), 13, p.bad, 600, modifier = Modifier.weight(1f))
+                else T(t.text.replace('\n', ' '), 13, if (n > 0) p.k else p.s, if (n > 0) 600 else 400, modifier = Modifier.weight(1f))
                 UnreadMark(n, Modifier.padding(start = 10.dp))
             }
         }

@@ -110,7 +110,9 @@ class MessageMediaTest {
           media: [{ hosts: ['example.com'], headers: { Referer: 'https://www.example.com/' } }],
           async account() { return { uid: '1', name: '我' }; },
           async messageThreads() { return { items: [], more: false }; },
-          async messages(uid) { return { items: uid === '2' ? friend : uid === '3' ? cards : uid === '4' ? official : uid === '5' ? invites : [], more: false }; },
+          async messages(uid) {
+            const mine = (nk.store.get('images') || []).filter((x) => x[0] === uid).map((x, i) => ({ id: 'img' + i, mine: true, time: now + 1000 + i, text: '', image: { url: I('cat'), w: 900, h: 1200 } }));
+            return { items: uid === '2' ? mine.concat(friend) : uid === '3' ? cards : uid === '4' ? official : uid === '5' ? invites : [], more: false }; },
           async sendMessage() { return true; },
           async shareMessage(uid, kind, id, text) {
             nk.store.set('tries', (nk.store.get('tries') || 0) + 1);
@@ -120,7 +122,7 @@ class MessageMediaTest {
           },
           async uploadImage(x) {
             nk.store.set('uploads', (nk.store.get('uploads') || 0) + 1);
-            if (nk.store.get('slow')) await new Promise(() => {});
+            while (nk.store.get('slow')) await new Promise((r) => setTimeout(r, 30));
             if (nk.store.get('noUpload')) throw new Error(nk.store.get('noUpload'));
             return { doc: 'D1', w: x.w, h: x.h, jpg: x.base64.startsWith('/9j/') };
           },
@@ -367,6 +369,7 @@ class MessageMediaTest {
         onNodeWithText("发送").performClick()
         waitUntil(timeoutMillis = 5_000) { shared() == listOf(listOf("3", "song", "7", "晚上听这个")) }
         waitUntil(timeoutMillis = 5_000) { nav.toast == "已发给「南岸」" }
+        assertTrue(HostAsk.queue.isEmpty())
     }
 
     @Test fun shareWhatIsPlaying() = runComposeUiTest {
@@ -380,6 +383,7 @@ class MessageMediaTest {
         assertTrue(shared().isEmpty(), "先问一下再发")
         nav.sheet!!.items.single { it.label == "发送这首歌" }.run()
         waitUntil(timeoutMillis = 5_000) { shared() == listOf(listOf("2", "song", "7", "")) }
+        sees("夜航船")
     }
 
     // ---------- 发图片 ----------
@@ -419,70 +423,59 @@ class MessageMediaTest {
         assertTrue(Messages.PRIVATE_FNS.containsAll(listOf("uploadImage", "sendImage")), "图片内容不进调试记录")
     }
 
-    @Test fun sendAPicture() = picking({ photo(900, 1200) }) {
+    private fun items() = Outbox.boxes["@_dmm_src:2"]?.items.orEmpty()
+
+    @Test fun pictureShowsFirstThenUploads() = picking({ photo(900, 1200) }) {
         runComposeUiTest {
             val nav = chat("2", "小林")
             show(nav) { Top(nav) }
             sees("01:23"); shot("dm-pic-entry"); pickOne(); shot("dm-pic-preview")
             assertEquals(null, src.storeRaw("uploads"), "没点发送不上传")
             onNodeWithText("取消").performClick(); waitForIdle()
-            onAllNodesWithText("发给「小林」").assertCountEquals(0); assertEquals(null, src.storeRaw("uploads"))
+            onAllNodesWithText("发给「小林」").assertCountEquals(0); assertEquals(null, src.storeRaw("uploads")); assertTrue(items().isEmpty())
+            PluginExtV4.writeStore(src.id, "slow", "1")
+            pickOne(); sendNow(); waitForIdle()
+            onAllNodesWithText("发给「小林」").assertCountEquals(0); sees("正在上传"); shot("dm-out-uploading")
+            // 上传时能撤掉，什么都不会发出去
+            onNodeWithText("正在上传").performClick(); waitForIdle()
+            assertEquals(listOf("取消发送"), nav.sheet!!.items.map { it.label }); nav.sheet!!.items.single().run(); waitForIdle()
+            PluginExtV4.writeStore(src.id, "slow", null)
+            waitUntil(timeoutMillis = 5_000) { src.storeRaw("uploads") == "1" }; Thread.sleep(400)
+            assertEquals(null, src.storeRaw("imgTries"))
             pickOne(); sendNow()
-            waitUntil(timeoutMillis = 8_000) { nav.toast == "已发送" }; waitForIdle()
+            waitUntil(timeoutMillis = 8_000) { images().size == 1 && items().isEmpty() }; waitForIdle()
             assertEquals(listOf(listOf("2", "D1", "900x1200", "true")), images()); assertEquals("1", src.storeRaw("imgTries"))
-            onAllNodesWithText("发给「小林」").assertCountEquals(0)
+            onAllNodesWithContentDescription("图片").assertCountEquals(2); shot("dm-out-pic-sent")
         }
     }
 
-    @Test fun uploadFailureSendsNothing() = picking({ photo(1200, 800) }) {
+    @Test fun pictureFailuresSayWhichStep() = picking({ photo(1200, 800) }) {
         runComposeUiTest {
             PluginExtV4.writeStore(src.id, "noUpload", "网络错误：连接断了")
             val nav = chat("2", "小林")
             show(nav) { Top(nav) }
             sees("01:23"); pickOne(); sendNow()
-            sees("图片没传上去，没有发出：", true); waitForIdle(); shot("dm-pic-upload-failed")
-            onAllNodesWithText("可能已经发出去了", true).assertCountEquals(0)
+            sees("图片没传上去，没有发出：网络错误：连接断了", true); waitForIdle(); shot("dm-out-upload-failed")
             assertEquals("1", src.storeRaw("uploads"), "不自动重传"); assertEquals(null, src.storeRaw("imgTries"))
-            PluginExtV4.writeStore(src.id, "noUpload", null)
-            sendNow(); waitUntil(timeoutMillis = 8_000) { nav.toast == "已发送" }
-            assertEquals(1, images().size)
+            PluginExtV4.writeStore(src.id, "noUpload", null); PluginExtV4.writeStore(src.id, "refuse", "对方的设置不接收你的私信")
+            Outbox.retry(items().single())
+            sees("图片传上去了，但没有发出：对方的设置不接收你的私信"); assertEquals("2", src.storeRaw("uploads")); assertEquals("1", src.storeRaw("imgTries"))
+            PluginExtV4.writeStore(src.id, "refuse", "网络错误：连接断了")
+            Outbox.retry(items().single())
+            sees("没收到回应，可能已经发出去了"); waitForIdle(); shot("dm-out-unknown")
+            assertEquals("2", src.storeRaw("uploads"), "传过的不重传"); assertEquals("2", src.storeRaw("imgTries"), "不自动重发")
         }
     }
 
-    @Test fun sendFailureSaysSoAndKeepsTheUpload() = picking({ photo(1200, 800) }) {
+    @Test fun wideDarkFailure() = picking({ photo(1200, 800) }) {
         runComposeUiTest {
             PluginExtV4.writeStore(src.id, "refuse", "对方的设置不接收你的私信")
             val nav = chat("2", "小林")
-            show(nav, 1280, 800, dark = true) { Top(nav) }
-            sees("01:23"); pickOne(); sendNow()
-            sees("图片传上去了，但没有发出：对方的设置不接收你的私信"); waitForIdle(); shot("dm-pic-send-failed-wide")
-            assertEquals("1", src.storeRaw("imgTries"), "不自动重发")
-            PluginExtV4.writeStore(src.id, "refuse", null)
-            sendNow(); waitUntil(timeoutMillis = 8_000) { nav.toast == "已发送" }
-            assertEquals("1", src.storeRaw("uploads"), "传过的不重传"); assertEquals("2", src.storeRaw("imgTries"))
-        }
-    }
-
-    @Test fun unknownResultGoesBackToTheChat() = picking({ photo(1200, 800) }) {
-        runComposeUiTest {
-            PluginExtV4.writeStore(src.id, "refuse", "网络错误：连接断了")
-            val nav = chat("2", "小林")
-            show(nav) { Top(nav) }
-            sees("01:23"); pickOne(); sendNow()
-            waitUntil(timeoutMillis = 8_000) { "可能已经发出去了" in nav.toast.orEmpty() }; waitForIdle()
-            onAllNodesWithText("发给「小林」").assertCountEquals(0); assertEquals("1", src.storeRaw("imgTries"))
-        }
-    }
-
-    @Test fun cancelWhileUploading() = picking({ photo(1200, 800) }) {
-        runComposeUiTest {
-            PluginExtV4.writeStore(src.id, "slow", "1")
-            val nav = chat("2", "小林")
-            show(nav) { Top(nav) }
-            sees("01:23"); pickOne(); sendNow(); sees("正在上传")
-            waitUntil(timeoutMillis = 5_000) { src.storeRaw("uploads") == "1" }; shot("dm-pic-uploading")
-            onNodeWithText("取消").performClick(); waitForIdle()
-            onAllNodesWithText("发给「小林」").assertCountEquals(0); assertEquals(null, src.storeRaw("imgTries"))
+            show(nav, 1000, 760, dark = true) { Top(nav) }
+            sees("01:23"); pickOne(); sendNow(); sees("但没有发出", true)
+            Engine.state.value = PlayState(listOf(song), 0)
+            Outbox.add("@_dmm_src:2", DmWhat.Share("song", song.id, "听听"), "听听", DmCard.Song(song))
+            sees("没有发出：对方的设置不接收你的私信"); waitForIdle(); shot("dm-out-failed-wide")
         }
     }
 

@@ -95,7 +95,7 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     })
     else if (Features.on("dl")) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
     add("comments", SheetItem("查看评论", icon = NIcons.comment) { nav.comments = t })
-    if (Messages.canShare(t.id)) add("dmShare", SheetItem("私信给好友", icon = NIcons.send) { dmShare(nav, "song", t.id, "${t.title} · ${t.artist}") })
+    if (Messages.canShare(t.id)) add("dmShare", SheetItem("私信给好友", icon = NIcons.send) { dmShare(nav, DmCard.Song(t), "${t.title} · ${t.artist}") })
     if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科", icon = NIcons.doc) { nav.player = false; nav.push(Page.SongWiki(t)) })
     if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.share = t })
     if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.song(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }, icon = NIcons.shift) { offsetSheet(nav, t) })
