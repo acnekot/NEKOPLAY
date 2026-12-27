@@ -129,6 +129,8 @@ class PluginReplacesTest {
         assertEquals(listOf("账号和接口"), PluginExtV4.settingsOf(main).map { it.title })
         shot("settings-play", 412, 1500) { SettingsPage("play") }
         shot("netease-page", 412, 660) { PluginPageScreen("netease") }
+        // 不出图时没人画这一页，自己画一次
+        assertTrue("登录账号" in Plugins.renderPage("netease", JSONObject()).toString())
         assertEquals("\"login\"", main.storeRaw("vipFrom"), "没扫过码的沿用登录账号")
         Plugins.dispatchPageAction("netease", "setTransport", JSONObject().put("value", "weapi"))
         Plugins.dispatchPageAction("netease", "setVipFrom", JSONObject().put("value", "own"))
