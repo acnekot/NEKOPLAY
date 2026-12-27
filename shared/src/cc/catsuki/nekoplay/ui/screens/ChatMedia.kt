@@ -1,5 +1,6 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -12,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,10 +74,10 @@ internal fun picBox(w: Int, h: Int, max: DpSize): DpSize {
     return remember(url, keep) { ImageRequest.Builder(ctx).data(url).apply { if (!keep) diskCachePolicy(CachePolicy.DISABLED) }.build() }
 }
 
-/** 对话里的一张图：没下来时按比例占位，没成功点一下重试，好了点开看大图 */
-@Composable internal fun ChatPicture(pic: DmPic, sticker: Boolean, onLong: (() -> Unit)?, onOpen: () -> Unit) {
+/** 对话里的一张图：没下来时按比例占位，没成功点一下重试，好了点开看大图。[local] 是自己刚发的图，先垫着；[uploading] 时写着正在上传 */
+@Composable internal fun ChatPicture(pic: DmPic, sticker: Boolean, onLong: (() -> Unit)?, local: ImageBitmap? = null, uploading: Boolean = false, onOpen: () -> Unit) {
     val p = c
-    var size by remember(pic.url) { mutableStateOf(pic.w to pic.h) }
+    var size by remember(pic.url) { mutableStateOf(if (pic.w <= 0 && local != null) local.width to local.height else pic.w to pic.h) }
     var tries by remember(pic.url) { mutableIntStateOf(0) }
     var bad by remember(pic.url, tries) { mutableStateOf(false) }
     val box = picBox(size.first, size.second, if (sticker) STICKER_MAX else PIC_MAX)
@@ -85,7 +87,8 @@ internal fun picBox(w: Int, h: Int, max: DpSize): DpSize {
             .background(if (sticker) Color.Transparent else p.k.copy(alpha = .07f)).clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
-        key(tries) {
+        if (local != null) Image(local, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        if (pic.url.isNotEmpty()) key(tries) {
             AsyncImage(request(pic.url, false), null, Modifier.matchParentSize(), contentScale = if (sticker) ContentScale.Fit else ContentScale.Crop, onState = { s ->
                 if (s is AsyncImagePainter.State.Error) bad = true
                 // 平台没给大小：下来以后按真的比例摆
@@ -93,7 +96,8 @@ internal fun picBox(w: Int, h: Int, max: DpSize): DpSize {
             })
         }
         if (pic.gif && !bad) Plat.impl.GifFrames(pic.url, with(LocalDensity.current) { maxOf(box.width, box.height).roundToPx() }, Modifier.matchParentSize())
-        if (bad) PicFail()
+        if (bad && local == null) PicFail()
+        if (uploading) Box(Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp)) { T(tr("正在上传"), 11, Color.White) }
     }
 }
 
@@ -203,9 +207,11 @@ internal fun splitEmojis(text: String, keys: Collection<String>): List<Pair<Stri
     VideoPage(v.id, "VIDEO", v.name, "", ratio, resume = true) { Messages.videoUrl(pg.uid, v.id) }
 }
 
-/** 菜单、分享面板里的「私信给好友」：弹出选人，点了发送才发 */
-internal fun dmShare(nav: Nav, kind: String, id: String, title: String) = Store.run {
-    try { HostAsk.share(kind, id, title)?.let { nav.toast = tr("已发给") + "「$it」" } }
-    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+/** 菜单、分享面板里的「私信给好友」：弹出选人，点了发送弹窗就收起，在后台发，发完告诉用户 */
+internal fun dmShare(nav: Nav, card: DmCard, title: String) = Store.run {
+    try {
+        val o = HostAsk.share(card, title) { nav.toast = tr("正在发给") + "「$it」" }
+        if (o != null) nav.toast = if (o.second.step == DmOut.Step.SENT) tr("已发给") + "「${o.first}」" else ChatSend.why(o.second) + tr("。到和对方的私信里处理")
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
     catch (e: Exception) { nav.toast = e.message }
 }

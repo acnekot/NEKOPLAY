@@ -92,6 +92,7 @@ object HostAsk {
     /**
      * 把 [o] 的 text 用 source 这个音源的账号发给用户挑的人。带了 card、音源又会发卡片时默认发卡片，用户能改成发文字；
      * 卡片没发出去不会自己换成文字再发。
+     * 私信这个尝鲜功能开着时点了发送弹窗就收起，在后台发，没发成的留在和对方的对话里；没开时用户看不到对话，弹窗等到有结果才关。
      * 名单和发送都在本体里，插件只知道发没发成、对方叫什么
      */
     suspend fun compose(pid: String, o: JSONObject): JSONObject {
@@ -102,29 +103,51 @@ object HostAsk {
         if (!src.start() || !src.has("sendMessage")) return fail("unsupported", "「${src.name}」还不能发私信，先更新这个插件")
         if (src.id !in PluginStore.accounts.value) return fail("login_required", "先登录「${src.name}」")
         var sending = false
+        val chat = Messages.sources().any { it.id == src.id }
         val card = o.optJSONObject("card")?.takeIf { src.has("sendCard") && it.toString().length <= MAX_CARD }
         val ways = listOf("card" to "${tr("发卡片")}：${o.optString("cardText").take(MAX_TITLE)}", "text" to "${tr("发文字")}：$text")
         val how = if (card == null) emptyList() else listOf(Field("as", "choice", value = "card", options = ways))
         val r = ask(pid, o.optString("title").ifEmpty { tr("发私信") }, if (card == null) text else "", how + Field("to", "people", hint = src.id), ok = "发送") { v ->
             val to = v.optString("to")
             if (to.isEmpty()) return@ask tr("先选一个人")
+            if (chat) return@ask null
             sending = true
             try { if (card != null && v.optString("as") == "card") Messages.sendCard(to, card) else Messages.send(to, text); null }
             catch (e: SourceError) { sending = false; e.message ?: tr("发送失败") }
         }
         // 正在发的时候关掉弹窗：发没发成说不准
         if (r == null) return if (sending) fail("unknown", "可能已经发出去了，看看和对方的对话") else fail("cancelled", "")
+        if (chat) {
+            val asCard = card != null && r.optString("as") == "card"
+            // 平台自己的卡片长什么样本体不知道，先按插件给的字画一张差不多的
+            val look = if (!asCard) null else DmCard.Open(pid, "", "", o.optString("cardTitle").ifEmpty { o.optString("title") }.take(40), "", "-")
+            val done = CompletableDeferred<DmOut?>()
+            Outbox.add(r.optString("to"), if (asCard) DmWhat.Card(card!!) else DmWhat.Text(text), if (asCard) o.optString("cardText").take(MAX_TITLE) else text, look, end = done)
+            val end = done.await() ?: return fail("cancelled", "")
+            if (end.step == DmOut.Step.UNKNOWN) return fail("unknown", "没收到回应，可能已经发出去了，看看和对方的对话")
+            if (end.step != DmOut.Step.SENT) return fail("failed", "没有发出：${end.error}。到和对方的私信里处理")
+        }
         return JSONObject().put("ok", true).put("name", r.optString("toName")).put("as", if (card == null) "text" else r.optString("as"))
     }
 
-    /** 用户点了「私信给好友」：挑一个人、可以附一句话，点发送才发。返回对方的名字，取消是 null */
-    suspend fun share(kind: String, id: String, title: String): String? {
+    /**
+     * 用户点了「私信给好友」：挑一个人、可以附一句话，点发送才发。[card] 是歌或者歌单；选好人时先调 [onGo]，发完返回对方的名字和结果，
+     * 用户取消是 null
+     */
+    suspend fun share(card: DmCard, title: String, onGo: (String) -> Unit = {}): Pair<String, DmOut>? {
+        val (kind, id) = when (card) {
+            is DmCard.Song -> "song" to card.track.id
+            is DmCard.Pl -> "playlist" to card.pl.id
+            else -> throw SourceError("这个不能用私信分享", ErrCode.INVALID)
+        }
         val fields = listOf(Field("to", "people", hint = Plugins.pidOf(id)), Field("msg", "text", hint = tr("附一句话，可以不写")))
-        return ask(Plugins.pidOf(id), tr("私信给好友"), title, fields, ok = "发送", own = true) { v ->
-            val to = v.optString("to")
-            if (to.isEmpty()) return@ask tr("先选一个人")
-            try { Messages.share(to, kind, id, v.optString("msg")); null } catch (e: SourceError) { e.message ?: tr("发送失败") }
-        }?.optString("toName")
+        val r = ask(Plugins.pidOf(id), tr("私信给好友"), title, fields, ok = "发送", own = true) { v -> if (v.optString("to").isEmpty()) tr("先选一个人") else null } ?: return null
+        val name = r.optString("toName")
+        val say = r.optString("msg").trim()
+        val done = CompletableDeferred<DmOut?>()
+        Outbox.add(r.optString("to"), DmWhat.Share(kind, id, say), say, card, end = done)
+        onGo(name)
+        return done.await()?.let { name to it }
     }
 
     suspend fun choose(pid: String, o: JSONObject): Any? {

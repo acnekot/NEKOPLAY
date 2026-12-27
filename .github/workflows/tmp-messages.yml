@@ -1,0 +1,29 @@
+name: tmp-messages
+on:
+  push:
+    branches: [claude/project-thread-b4uwsy]
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: messages, t: "--tests *Message* --tests *ListenTogetherTest*" }
+          - { n: plugin, t: "--tests *Plugin* --tests *HostAsk* --tests *LabsTest* --tests *I18n* --tests *LyricCard* --tests *ProfileEdit*" }
+          - { n: style, t: "" }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: actions/checkout@v5
+        with: { repository: acnekot/NEKOPLAY_PLUGINS, path: _plugins, ref: claude/project-thread-b4uwsy }
+      - working-directory: desktop
+        env: { NEKOPLAY_PLUGINS_DIR: "${{ github.workspace }}/_plugins", SHOT_DIR: "${{ github.workspace }}/shots", T: "${{ matrix.t }}" }
+        run: |
+          chmod +x gradlew
+          if [ -z "$T" ]; then ./gradlew archCheck ktlintCheck --continue --no-daemon; exit; fi
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null 2>&1
+          set -f; ./gradlew test $T --no-daemon || { set +f; find build/test-results -name '*.xml' -exec grep -l '<failure' {} + | xargs cat | head -c 9000; touch failed; }
+          set +f; for f in $(ls ../shots/*.png 2>/dev/null); do echo "PNG $(basename $f)"; base64 -w0 $f; echo; done
+          [ ! -e failed ]

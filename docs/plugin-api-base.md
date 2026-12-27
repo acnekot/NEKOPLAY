@@ -212,10 +212,11 @@ const r = await nk.messages.compose({ source: 'netease', title: '私信邀请', 
 // { ok: true, name: '对方的名字' } 或 { ok: false, reason, message }
 ```
 
-- `card`（可选，对象，最多 2000 字）和 `cardText`：想发成平台自己的卡片时带上，例如 `{ card: { type: 'together', roomId }, cardText: '卡片上的字' }`。音源插件实现了 `sendCard(uid, card)` 时，弹窗里多一个「发卡片 / 发文字」的选择，默认发卡片；没实现就只发 `text`。卡片没发出去不会自己换成文字再发，由用户改选。返回里的 `as` 是 `card` 或 `text`。
+- `card`（可选，对象，最多 2000 字）和 `cardText`：想发成平台自己的卡片时带上，例如 `{ card: { type: 'together', roomId }, cardText: '卡片上的字' }`。音源插件实现了 `sendCard(uid, card)` 时，弹窗里多一个「发卡片 / 发文字」的选择，默认发卡片；没实现就只发 `text`。`cardTitle` 是卡片的标题，发送途中先照着 `cardText` 和它画一张，平台那边有了再换。卡片没发出去不会自己换成文字再发，由用户改选。返回里的 `as` 是 `card` 或 `text`。
 - `source` 是用哪个音源插件的账号发（要实现 `sendMessage`）。弹窗写明来自哪个插件、要发的全文，列出最近联系的人和关注的人，能按名字找；用户挑一个人、点了「发送」才发，一次一个人。
 - 插件拿不到名单，也不能自己发：只知道发没发成、对方叫什么。和「私信」这个尝鲜开关开没开无关。
-- `reason`：`cancelled` 用户取消；`not_found` 没有这个音源插件；`unsupported` 它还不能发私信；`login_required` 没登录；`unknown` 弹窗在发送途中关掉了，可能已经发出去。
+- `reason`：`cancelled` 用户取消；`not_found` 没有这个音源插件；`unsupported` 它还不能发私信；`login_required` 没登录；`failed` 没发成，`message` 写着原因；`unknown` 没等到回应，可能已经发出去。
+- 「私信」这个尝鲜开关开着时，用户点了发送弹窗就收起、在后台发，没发成的留在和对方的对话里由用户重发；没开时弹窗等到有结果才关。两种情况都等有结果才返回。
 
 反过来，音源插件在私信里认出了能交给别的插件处理的内容时，给那条消息带上 `open`。接收的插件要在注册对象里声明：
 

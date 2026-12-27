@@ -221,7 +221,7 @@ object Messages {
         runCatching { threads(pid) }.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) { askedAt.remove(pid); throw it } }
     }
 
-    fun reset() { unread.clear(); seen.clear(); askedAt.clear() }
+    fun reset() { Outbox.reset(); unread.clear(); seen.clear(); askedAt.clear() }
 }
 
 /**

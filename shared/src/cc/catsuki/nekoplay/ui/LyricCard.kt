@@ -177,7 +177,7 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
         Row(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(Sz.GAP)) {
             val each = Modifier.weight(1f)
             OutlineBtn("复制文本", Btn.M, modifier = each) { clipboard.setText(AnnotatedString(text)); nav.toast = tr("已复制") }
-            if (Messages.canShare(t.id)) OutlineBtn("私信", Btn.M, modifier = each) { dmShare(nav, "song", t.id, "${t.title} · ${t.artist}") }
+            if (Messages.canShare(t.id)) OutlineBtn("私信", Btn.M, modifier = each) { dmShare(nav, DmCard.Song(t), "${t.title} · ${t.artist}") }
             if (Plat.impl.canSharePicture) {
                 OutlineBtn("保存图片", Btn.M, modifier = each) { export(false) }
                 FillBtn("分享", each) { export(true) }
