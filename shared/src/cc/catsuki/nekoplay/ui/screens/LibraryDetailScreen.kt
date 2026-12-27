@@ -94,7 +94,7 @@ import kotlin.math.roundToInt
         if (Features.on("recog")) item { ListRow({ IconCover(NIcons.mic, 56.dp) }, "听歌识曲", recogMeta()) { nav.push(Page.Recognize) } }
         if (Labs.on(Messages.LAB)) item(key = "inbox") { InboxRow() }
         PluginBridge.entries("nav").forEach { e ->
-            item(key = "pe_${e.pid}_${e.id}") { ListRow({ IconCover(pluginIcon(e.icon), 56.dp) }, e.title, Plugins.nameOf(e.pid)) { nav.push(Page.PluginPage(e.pid, e.route)) } }
+            item(key = "pe_${e.pid}_${e.id}") { ListRow({ IconCover(pluginIcon(e.icon), 56.dp) }, e.title, e.sub.ifEmpty { Plugins.nameOf(e.pid) }) { nav.push(Page.PluginPage(e.pid, e.route)) } }
         }
         if (CdLib.available) item {
             val cdDrives by CdLib.drives.collectAsState()
