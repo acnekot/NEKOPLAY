@@ -43,6 +43,21 @@ class PlayerMoreTest {
         assertTrue(s.items.take(10).all { it.icon != null }, "前面几项都有图标")
     }
 
+    /** 投到别的设备上时，「播放设备」那格写着那台的名字；切回本机又变回来 */
+    @Test fun deviceActionNamesTheDevice() {
+        TestEnv.init()
+        val nav = Nav()
+        fun dev(): SheetAction { playerMore(nav, t); return nav.sheet!!.head!!.actions.first { it.id == "device" } }
+        try {
+            CastTargets.devices.value = listOf(CastDevice("p", "tv", "客厅电视"))
+            assertEquals("播放设备" to false, dev().let { it.label to it.on })
+            CastTargets.devices.value = listOf(CastDevice("p", "tv", "客厅电视", active = true))
+            assertEquals("客厅电视" to true, dev().let { it.label to it.on })
+            dev().run()
+            assertTrue(nav.devices, "点了打开播放设备面板")
+        } finally { CastTargets.devices.value = emptyList() }
+    }
+
     private val script = """
         // @id _test_more
         // @name Test More

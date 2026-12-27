@@ -1,13 +1,22 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -15,6 +24,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -82,5 +92,43 @@ class TopBtnsTest {
         assertTrue(onAllNodesWithText("译").fetchSemanticsNodes().isEmpty())
         onRoot().performTouchInput { longClick(Offset(384.dp.toPx(), 28.dp.toPx())) }; waitForIdle()
         assertNotNull(nav.sheet)
+    }
+
+    /** 旧布局里顶栏的设备按钮拿掉一次；用户自己再放回去就留着，宽屏那套不动 */
+    @Test fun deviceLeavesThePhoneTopBarOnce() {
+        val ui = Plat.prefs("ui")
+        val pc = PlayerLayout.pc
+        try {
+            ui.edit().putString("lay_phone", "top=device,tr;title=like;left=mode,sleep;right=more,comment,queue").putBoolean("lay_dev", true).remove("lay_dev_top").apply()
+            PlayerLayout.load()
+            assertEquals(listOf("tr"), PlayerLayout.keys(false, "top"))
+            assertEquals("hide", PlayerLayout.slotOf(false, "device"), "还能在设置里放回来")
+            assertEquals(pc, PlayerLayout.pc)
+            PlayerLayout.swap(false, "tr", "device")
+            PlayerLayout.load()
+            assertEquals(listOf("device"), PlayerLayout.keys(false, "top"))
+        } finally { ui.edit().putBoolean("lay_dev_top", true).apply() }
+    }
+
+    /** 标题按整行居中，右边放几个按钮都不会挤偏；放不下才往空的那边让 */
+    @Test fun titleStaysInTheMiddle() = runComposeUiTest {
+        var btns by mutableIntStateOf(1); var title by mutableIntStateOf(100)
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.width(400.dp)) {
+                    TopRow(Modifier.fillMaxWidth().height(48.dp), start = { Box(Modifier.size(44.dp)) },
+                        title = { Box(Modifier.testTag("title").size(title.dp, 20.dp)) },
+                        end = { repeat(btns) { Box(Modifier.testTag("b$it").size(44.dp)) } })
+                }
+            }
+        }
+        fun x(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        for (n in 1..3) {
+            btns = n; waitForIdle()
+            assertEquals(200f, x("title").center.x, "右边 $n 个按钮")
+            assertEquals(400f, x("b${n - 1}").right)
+        }
+        title = 260; waitForIdle()
+        assertEquals(400f - 3 * 44f, x("title").right, "太长时贴着按钮，不盖上去")
     }
 }

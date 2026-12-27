@@ -165,13 +165,13 @@ internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.is
     val p = c
     Column(Modifier.fillMaxSize().background(spLyricBg(sp))) {
         Spacer(Modifier.height(top))
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        TopRow(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), start = {
             Box(Modifier.size(44.dp).press { nav.lyrics = false }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 22.dp) }
-            Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        }, title = {
+            Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T(t.title, 15, p.k, 700); T(t.artist, 13, p.s)
             }
-            TopBtns(BtnCtx(t, st, showTr, toggleTr))
-        }
+        }, end = { TopBtns(BtnCtx(t, st, showTr, toggleTr)) })
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) { Lyrics(t, showTr, active = nav.lyrics) { nav.lyrics = false } }
         // 歌词页自动隐藏控件：进度条和播放键往下收、淡出，歌词区跟着变高
         val chrome = LocalLyricChrome.current

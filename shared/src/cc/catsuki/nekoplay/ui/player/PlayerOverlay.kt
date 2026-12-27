@@ -197,7 +197,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             Column(Modifier.fillMaxSize().then(if (Screen.short || wideP) Modifier.statusBarsPadding() else Modifier)) {
                 // 顶栏：按住下拉可跟手收起，快速向下甩动直接收起
                 // YT Music 样式自己画顶栏（拉开队列时封面要铺到顶栏后面）
-                if (!wideP && (!(ytmOn || spOn) || t == null)) Row(Modifier.fillMaxWidth().height(if (Screen.short) 40.dp else 48.dp).then(barDrag.modifier).pointerInput(Unit) {
+                if (!wideP && (!(ytmOn || spOn) || t == null)) TopRow(Modifier.fillMaxWidth().height(if (Screen.short) 40.dp else 48.dp).then(barDrag.modifier).pointerInput(Unit) {
                     val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     detectVerticalDragGestures(
                         onDragStart = { vt.resetTracking(); barDrag.reset() },
@@ -210,14 +210,16 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         ch.consume(); val d = barDrag.delta(ch.position, dy); vt.addPosition(ch.uptimeMillis, Offset(0f, barDrag.rootY(ch.position)))
                         motion.moveBy(d)
                     }
-                }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                }.drawBehind { if (!Look.flat && !coverOn) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }.padding(horizontal = 6.dp), start = {
                     Box(Modifier.size(44.dp).press { nav.playerBack() }, contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
+                }, title = {
                     // 矮屏不显示 NOW PLAYING / LYRICS 标题，省出高度给封面
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (coverOn) CoverTopTitle(coverTitle(st)) { ltState.value } else if (!Screen.short) TopTitle(if (st.fm) "PERSONAL FM" else "NOW PLAYING", !wideP) { ltState.value } }
+                    if (coverOn) CoverTopTitle(coverTitle(st)) { ltState.value } else if (!Screen.short) TopTitle(if (st.fm) "PERSONAL FM" else "NOW PLAYING", !wideP) { ltState.value }
+                }, end = {
                     // 顶栏右侧槽位（默认放「译」，只在歌词页显示），长按能换（TopBtns.kt）
                     if (t != null) TopBtns(BtnCtx(t, st, showTr) { showTr = !showTr }) { ltState.value }
                     else Spacer(Modifier.width(44.dp))
-                }
+                })
                 if (t == null) { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StatusText("NO TRACK") }; return@Column }
                 // 宽窗口（PC / 平板横屏）：左边封面和控制键，右边歌词，五种样式都在 WidePlayer.kt
                 if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }

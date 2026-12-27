@@ -130,11 +130,12 @@ private val WIDE_H = 660.dp
 private val ZERO: () -> Float = { 0f }
 
 /** 经典、唱片、封面沉浸的顶栏（真的那条在 PlayerOverlay 里，还管下拉收起） */
-@Composable private fun StillTopBar(x: BtnCtx, cover: Boolean) = Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) }
-    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (cover) CoverTopTitle(coverTitle(x.st), ZERO) else TopTitle("NOW PLAYING", true, ZERO) }
-    TopBtns(x, lt = ZERO)
-}
+@Composable private fun StillTopBar(x: BtnCtx, cover: Boolean) = TopRow(
+    Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp),
+    start = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.chevronDown, 20.dp) } },
+    title = { if (cover) CoverTopTitle(coverTitle(x.st), ZERO) else TopTitle("NOW PLAYING", true, ZERO) },
+    end = { TopBtns(x, lt = ZERO) },
+)
 
 /** 经典 / 唱片的封面、歌名和控制区，摆法和 PlayerOverlay 用同一套算式 */
 @Composable private fun StillClassic(t: Track, st: PlayState, x: BtnCtx, disc: Boolean) = BoxWithConstraints(Modifier.fillMaxSize()) {

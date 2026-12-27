@@ -218,14 +218,13 @@ internal val CHIP_GAP = 8.dp
 }
 
 /** 歌词页：顶部迷你播放条（封面由外层飞到左边那格）+ 抓手 + 大字歌词，底部「翻译」悬浮按钮（有译文才显示） */
-/** 迷你播放条：左边留给飞过来的小封面，歌名歌手、播放设备、播放 / 暂停。歌词页和拉到顶的队列共用 */
+/** 迷你播放条：左边留给飞过来的小封面，歌名歌手、播放 / 暂停。歌词页和拉到顶的队列共用 */
 @Composable internal fun YtmMiniBar(t: Track, st: PlayState, top: Dp, modifier: Modifier = Modifier, onTap: () -> Unit) {
     val p = c
     Column(modifier.fillMaxWidth().background(p.page).background(Color.Black.copy(alpha = .28f))) {
         Spacer(Modifier.height(top))
         Row(Modifier.fillMaxWidth().height(YTM_MINI.dp).press { onTap() }.padding(start = 78.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T(t.title, 16, p.k, 600); T(t.artist, 14, p.s) }
-            DeviceBtn(44.dp)
             Box(Modifier.size(48.dp).press(.9f, true) { Ctl.toggle() }, contentAlignment = Alignment.Center) {
                 NIcon(if (st.playing) NIcons.pauseFill else NIcons.play, 26.dp, Color.White)
             }

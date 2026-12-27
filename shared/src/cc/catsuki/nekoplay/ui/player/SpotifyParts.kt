@@ -138,19 +138,25 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
     }
 }
 
-/** 最下面一行：左边播放设备（电脑上还有音量），右边评论、分享、播放队列 */
+/** 最下面一行：左边评论（宽屏是播放设备，评论在右边；电脑上还有音量），右边分享、播放队列。手机的播放设备在「更多」里 */
 @Composable internal fun SpActions(t: Track) {
     val nav = LocalNav.current
     val p = c
     Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        val active by Remote.active.collectAsState()
-        Box(Modifier.size(44.dp).press(.9f, true) { deviceSheet(nav) }, contentAlignment = Alignment.Center) {
-            NIcon(DEVICE_ICON, 22.dp, if (active != null || AudioOut.route.airplay) LocalSp.current.accent else p.k)
+        val wide = Screen.wide
+        val comment: @Composable () -> Unit = {
+            Box(Modifier.size(44.dp).press(.9f, true) { nav.comments = if (wide && nav.comments != null) null else t }, contentAlignment = Alignment.Center) { NIcon(NIcons.comment, 22.dp, p.k) }
         }
+        if (wide) {
+            val active by Remote.active.collectAsState()
+            Box(Modifier.size(44.dp).press(.9f, true) { deviceSheet(nav) }, contentAlignment = Alignment.Center) {
+                NIcon(DEVICE_ICON, 22.dp, if (active != null || AudioOut.route.airplay) LocalSp.current.accent else p.k)
+            }
+        } else comment()
         Box(Modifier.weight(1f)) { VolumeLine(Modifier.padding(start = 4.dp, end = 10.dp).widthIn(max = 160.dp)) }
-        Box(Modifier.size(44.dp).press(.9f, true) { nav.comments = if (Screen.wide && nav.comments != null) null else t }, contentAlignment = Alignment.Center) { NIcon(NIcons.comment, 22.dp, p.k) }
+        if (wide) comment()
         if (Features.on("card")) Box(Modifier.size(44.dp).press(.9f, true) { nav.share = t }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
-        Box(Modifier.size(44.dp).press(.9f, true) { if (Screen.wide) nav.queue = true else SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }
+        Box(Modifier.size(44.dp).press(.9f, true) { if (wide) nav.queue = true else SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }
     }
 }
 
