@@ -1,0 +1,32 @@
+name: 临时出图（播放页顶栏）
+on:
+  push:
+    branches: [claude/project-thread-xd36fe]
+    paths-ignore: [".shots/**"]
+permissions: { contents: write }
+concurrency: { group: dev-shots, cancel-in-progress: true }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: |
+          sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+          mkdir -p .shots && rm -rf .shots/*
+          cd desktop && chmod +x gradlew
+          SHOT_DIR=$RUNNER_TEMP/after ./gradlew archCheck ktlintCheck test --continue --tests '*DevShotsTmpTest' --tests '*TopBtnsTest' --tests '*PlayerMoreTest' --tests '*StylePreviewTest' --tests '*SpotifyPlayerTest' --tests '*YtmPlayerTest' --tests '*CoverPlayerTest' --tests '*UndoTest' --tests '*DevicePanelTest' --tests '*I18nCoverageTest' --no-daemon > /tmp/log.txt 2>&1 || true
+          cd ..
+          grep -E 'FAILED|Error|e: |BUILD|violat|  - |at cc.catsuki|\.kt:' /tmp/log.txt | cut -c1-500 | tail -80 > .shots/log.txt
+          if [ -f .github/shots-before ]; then
+            git checkout -q origin/main -- shared desktop/src
+            git checkout -q HEAD -- desktop/src/test/kotlin/cc/catsuki/nekoplay/DevShotsTmpTest.kt
+            (cd desktop && SHOT_DIR=$RUNNER_TEMP/before ./gradlew test --tests '*DevShotsTmpTest' --no-daemon > /tmp/log2.txt 2>&1 || true)
+            grep -E 'FAILED|e: |BUILD' /tmp/log2.txt | tail -20 >> .shots/log.txt
+            git checkout -q HEAD -- shared desktop/src
+          fi
+          for d in before after; do [ -d $RUNNER_TEMP/$d ] && cp -r $RUNNER_TEMP/$d .shots/; done
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -A -f .shots; git commit -qm "临时：截图" || exit 0; git push -q
