@@ -114,6 +114,7 @@ class PluginReplacesTest {
         val main = Plugins.importAll(offline(text))
         // 删插件不清它存的东西，别的测试登录过的要先去掉
         listOf("cookie", "transport", "allowTrial", "route", "playTransport", "playRoute", "vipFrom").forEach { main.writeStoreRaw(it, null) }
+        main.close().join()
         val beta = Plugins.importAll(offline(File(dir, "netease_beta.js").readText()))
         assertEquals("netease_beta", Plugins.pidOf("@netease_beta:5"))
         beta.writeStoreRaw("cookie", "\"MUSIC_U=abc; __csrf=def\"")

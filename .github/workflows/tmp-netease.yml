@@ -8,7 +8,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { n: replaces, t: "--tests *PluginReplacesTest* --tests *ListenTogetherTest* --tests *PluginRepoTest*" }
+          - { n: replaces, t: "--tests *PluginReplacesTest*" }
           - { n: style, t: "" }
     runs-on: ubuntu-latest
     steps:
