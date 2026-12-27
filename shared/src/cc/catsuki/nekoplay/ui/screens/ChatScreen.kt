@@ -118,7 +118,10 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     // 正在发的贴着输入框；没发成的留在它那个时间的位置
     val box = Outbox.boxes[uid] ?: Outbox.Box()
     val outs = box.items.associateBy { it.msg.id }
-    val all = box.items.filter { !it.stuck }.map { it.msg }.reversed() + (box.items.filter { it.stuck }.map { it.msg } + msgs).sortedByDescending { it.time }
+    // 平台给的时间一样时，按自己点发送的先后
+    fun turn(m: DmMsg) = (box.alias[m.id] ?: m.id).takeIf { it.startsWith("out:") }?.substring(4)?.toLongOrNull() ?: 0L
+    val all = box.items.filter { !it.stuck }.map { it.msg }.reversed() +
+        (box.items.filter { it.stuck }.map { it.msg } + msgs).sortedWith(compareByDescending<DmMsg> { it.time }.thenByDescending { turn(it) })
     LaunchedEffect(uid) {
         // 有一条发出去了：马上看看平台列表，把自己画的那条换掉
         snapshotFlow { Outbox.boxes[uid]?.landed ?: 0 }.drop(1).collect {
