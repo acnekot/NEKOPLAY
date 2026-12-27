@@ -42,7 +42,6 @@ import kotlinx.coroutines.launch
     fun go() {
         val k = q.trim()
         if (k.isEmpty()) { res = null; err = null; return }
-        SearchSource.fix()
         val pid = SearchSource.plugin ?: run { err = tr("没有可用的音源：到 设置 → 插件 导入"); return }
         busy = true; err = null
         scope.launch {

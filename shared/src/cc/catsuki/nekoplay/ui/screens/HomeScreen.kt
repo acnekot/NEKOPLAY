@@ -273,7 +273,6 @@ object HomeSrc {
         UiPref.homePlugin = v; UiPref.save()
         // 搜索默认也用同一个来源
         if (v != MIX) SearchSource.key = v
-        SearchSource.fix()
         Store.refreshAll()     // 主账号跟着首页来源换
     }
     /** 排行榜 / 新碟缓存：首页来回滚动不重复请求 */

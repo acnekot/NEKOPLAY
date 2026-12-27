@@ -104,18 +104,16 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         }
     }
     fun run(k: String, t: Int) {
-        SearchSource.fix()
         job?.cancel()
         pending = emptySet(); fail = null
-        val sp = SearchSource.plugin
-        if (t == SEARCH_ALL && sp != null) { runAll(k, sp, Plugins.get(sp)?.searchTypes.orEmpty()); return }
-        val kind = if (SearchSource.options.isEmpty()) "playlist" else SEARCH_KINDS[t]
-        type = SEARCH_KINDS.indexOf(kind)
+        val pid = SearchSource.plugin
+        type = usableType(t, pid)
+        if (type == SEARCH_ALL && pid != null) { runAll(k, pid, Plugins.get(pid)?.searchTypes.orEmpty()); return }
+        val kind = SEARCH_KINDS[type]
         val initial = SearchRes(type, mine = if (kind == "playlist") myPlaylists(k) else emptyList())
         res = initial
         busy = false
-        val pid = SearchSource.plugin ?: return
-        if (kind !in Plugins.get(pid)?.searchTypes.orEmpty()) return
+        if (pid == null || kind !in Plugins.get(pid)?.searchTypes.orEmpty()) return
         busy = true
         job = scope.launch {
             try {
@@ -164,20 +162,21 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         // 搜索来源：网易云 / QQ 音乐
         if (SearchSource.labels.size > 1) LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(SearchSource.options) { _, (l, key) ->
-                val on = key == SearchSource.key
+                val on = key == SearchSource.plugin
                 ChipBtn(l, on) {
-                    if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), keepType(type, key)) }
+                    if (!on) { SearchSource.key = key; if (q.isNotBlank() && (res != null || busy)) run(q.trim(), type) }
                 }
             }
         }
         LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // 歌单始终可以在本机搜索
             val kinds = SearchSource.plugin?.let { Plugins.get(it)?.searchTypes } ?: emptySet()
+            val cur = usableType(type, SearchSource.plugin)
             fun pick(i: Int) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i }
-            if (kinds.isNotEmpty()) item { ChipBtn(tr("综合"), type == SEARCH_ALL) { if (type != SEARCH_ALL) pick(SEARCH_ALL) } }
+            if (kinds.isNotEmpty()) item { ChipBtn(tr("综合"), cur == SEARCH_ALL) { if (cur != SEARCH_ALL) pick(SEARCH_ALL) } }
             items(SEARCH_TYPES.indices.filter { SEARCH_KINDS[it] == "playlist" || SEARCH_KINDS[it] in kinds }) { i ->
                 val l = SEARCH_TYPES[i]
-                val on = i == type
+                val on = i == cur
                 ChipBtn(tr(l), on) { if (!on) pick(i) }
             }
         }
@@ -244,9 +243,12 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首",
         onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
 
-/** 换音源时新音源不支持当前类型就回到综合 */
-private fun keepType(t: Int, pid: String) =
-    if (t == SEARCH_ALL || SEARCH_KINDS[t] == "playlist" || SEARCH_KINDS[t] in (Plugins.get(pid)?.searchTypes ?: emptySet())) t else SEARCH_ALL
+/** 选的类型在这个音源上能不能用：音源不支持就回到综合，没有音源只能搜本机歌单 */
+private fun usableType(t: Int, pid: String?) = when {
+    pid == null -> SEARCH_KINDS.indexOf("playlist")
+    t == SEARCH_ALL || SEARCH_KINDS[t] == "playlist" || SEARCH_KINDS[t] in Plugins.get(pid)?.searchTypes.orEmpty() -> t
+    else -> SEARCH_ALL
+}
 
 /** 综合页：单曲 / 歌手 / 专辑 / 我的歌单 / 歌单 / 用户 分区列出，每区「全部」进对应类型 */
 private fun LazyListScope.aggResults(r: SearchRes, busy: Boolean, pending: Set<String>, fail: String?, playing: String?, q: String, nav: Nav, open: (Int) -> Unit) {
