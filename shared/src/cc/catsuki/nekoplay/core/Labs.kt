@@ -17,15 +17,17 @@ import androidx.compose.runtime.setValue
 object Labs {
     /**
      * [cap] 是音源插件要实现的方法名：装着的插件都没有时开关照样能开，但会提示先更新插件；不靠插件的留空。
+     * [opts] 是这个功能自己的小选项，功能打开时才列在它下面，同样默认关；用到的地方也判断 `Labs.on(选项 id)`，功能关着时一律是关。
      * [supported] 为 false 的平台不列出来。
      */
-    class Lab(val id: String, val name: String, val cap: String = "", val supported: () -> Boolean = { true })
+    class Lab(val id: String, val name: String, val cap: String = "", val opts: List<Opt> = emptyList(), val supported: () -> Boolean = { true })
+    class Opt(val id: String, val name: String)
 
     private val ALL = listOf(
         Lab("recent", "账号最近播放", cap = "recentPlays"),
         Lab("cloudUp", "云盘上传", cap = "cloudUpload"),
         Lab(Messages.LAB, "私信", cap = "messageThreads"),
-        Lab("chorus", "副歌标记", cap = "songChorus"),
+        Lab(Chorus.LAB, "副歌标记", cap = "songChorus", opts = listOf(Opt(Chorus.START_ONLY, "只显示起点"))),
         Lab("motionCover", "动态封面", cap = "dynamicCover") { Plat.impl.supportsLoopVideo },
     )
 
@@ -35,7 +37,7 @@ object Labs {
     val list get() = (testList ?: ALL).filter { it.supported() }
     private var enabled by mutableStateOf(setOf<String>())
 
-    fun on(id: String) = id in enabled && list.any { it.id == id }
+    fun on(id: String): Boolean = id in enabled && list.any { l -> l.id == id || (l.id in enabled && l.opts.any { it.id == id }) }
 
     fun set(id: String, v: Boolean) {
         enabled = if (v) enabled + id else enabled - id

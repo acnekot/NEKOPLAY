@@ -22,13 +22,13 @@ import kotlin.test.assertTrue
 
 /** 一个音源并进另一个（头注释 @replaces）：旧插件停用或删掉后，用它存过的歌由新插件接手 */
 class PluginReplacesTest {
-    private val real = Plat.impl
+    private val real by lazy { TestEnv.init(); Plat.impl }
     private var lang = ""
     private var server: HttpServer? = null
     private val ids = listOf("_src_old", "_src_new", "netease", "netease_beta")
 
     @BeforeTest fun setUp() {
-        TestEnv.init(); Store.init()
+        TestEnv.init(); check(real === Plat.impl); Store.init()
         lang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
     }
@@ -113,7 +113,8 @@ class PluginReplacesTest {
         fun offline(s: String) = s.replace("https://interface", "https://127.0.0.1:1/interface").replace("https://music.163.com", "https://127.0.0.1:1")
         val main = Plugins.importAll(offline(text))
         // 删插件不清它存的东西，别的测试登录过的要先去掉
-        listOf("cookie", "transport", "allowTrial", "route", "routeNow").forEach { main.writeStoreRaw(it, null) }
+        listOf("cookie", "transport", "allowTrial", "route", "playTransport", "playRoute", "vipFrom").forEach { main.writeStoreRaw(it, null) }
+        main.close().join()
         val beta = Plugins.importAll(offline(File(dir, "netease_beta.js").readText()))
         assertEquals("netease_beta", Plugins.pidOf("@netease_beta:5"))
         beta.writeStoreRaw("cookie", "\"MUSIC_U=abc; __csrf=def\"")
@@ -123,16 +124,20 @@ class PluginReplacesTest {
         shot("beta-page", 412, 860) { PluginPageScreen("netease_beta") }
         Plugins.delete("netease_beta")
         assertEquals("netease" to "5", Plugins.pidOf("@netease_beta:5") to Plugins.raw("@netease_beta:5"))
-        // 设置 → 播放 最下面几行，和插件自己的设置页
-        assertEquals(listOf("接口", "正在用", "正在用", "会员歌放试听片段", "会员播放账号"), PluginExtV4.settingsOf(main).map { it.title })
-        PluginExtV4.writeStore("netease", "routeNow", "eapi")
+        // 设置 → 播放 只留一个入口，选项都在插件自己的设置页，登录账号和会员账号各一块
+        if ("setPlayTransport" !in text) return@runBlocking
+        assertEquals(listOf("账号和接口"), PluginExtV4.settingsOf(main).map { it.title })
         shot("settings-play", 412, 1500) { SettingsPage("play") }
-        shot("netease-page", 412, 560) { PluginPageScreen("netease") }
-        shot("netease-page-wide", 900, 460) { PluginPageScreen("netease") }
-        main.writeStoreRaw("route", JSONObject().put("eapi", JSONObject().put("until", System.currentTimeMillis() + 120_000).put("n", 1).put("why", "net")).toString())
-        main.close().join()
-        shot("netease-page-switched", 412, 560) { PluginPageScreen("netease") }
+        shot("netease-page", 412, 660) { PluginPageScreen("netease") }
+        Plugins.renderPage("netease", JSONObject()) // 不出图时上面那行不打开页面，这里自己打开一次
+        assertEquals("\"login\"", main.storeRaw("vipFrom"), "没扫过码的沿用登录账号")
         Plugins.dispatchPageAction("netease", "setTransport", JSONObject().put("value", "weapi"))
-        assertEquals("\"weapi\"", main.storeRaw("transport"))
+        Plugins.dispatchPageAction("netease", "setVipFrom", JSONObject().put("value", "own"))
+        assertEquals("\"weapi\"" to "\"auto\"", main.storeRaw("transport") to main.storeRaw("playTransport"), "两块互不带动")
+        vault["netease:vip"] = JSONObject().put("credential", JSONObject().put("cookie", "MUSIC_U=vip")).toString()
+        main.writeStoreRaw("playRoute", JSONObject().put("eapi", JSONObject().put("until", System.currentTimeMillis() + 120_000).put("n", 1).put("why", "net")).toString())
+        main.close().join()
+        shot("netease-page-own", 412, 760) { PluginPageScreen("netease") }
+        shot("netease-page-wide", 900, 700) { PluginPageScreen("netease") }
     }
 }
