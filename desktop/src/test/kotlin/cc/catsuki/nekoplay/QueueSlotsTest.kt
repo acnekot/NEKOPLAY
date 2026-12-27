@@ -1,6 +1,8 @@
 package cc.catsuki.nekoplay
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -41,6 +43,9 @@ class QueueSlotsTest {
     private suspend fun JsSource.snap() = call("onAction", "snap", JSONObject()) as JSONObject
     private fun json(l: List<Track>) = PluginBridge.tracksJson(l)
 
+    /** 播放器的回调（放不了就跳下一首）都在主线程；在主线程上一口气走完，中间不会插进来改状态 */
+    private fun onMain(body: () -> Unit) = runBlocking<Unit> { withContext(Dispatchers.Main) { body() } }
+
     @Test fun parkedQueueWalksByTime() {
         val q = ParkedQueue(room, 0, 50_000, at = 1_000, playing = true)
         assertEquals(1 to 5_000L, q.advanced(16_000).let { it.index to it.position }, "放完这首进下一首")
@@ -51,7 +56,7 @@ class QueueSlotsTest {
         assertEquals(ParkedQueue(at = 5), ParkedQueue().advanced(5))
     }
 
-    @Test fun openFromCurrentKeepsPlaying() {
+    @Test fun openFromCurrentKeepsPlaying() = onMain {
         Engine.state.value = PlayState(mine, 2, playing = true, want = true, queueGen = 7)
         QueueSlots.openFromCurrent(key, locked = false)
         assertEquals(key, QueueSlots.active)
@@ -67,7 +72,7 @@ class QueueSlotsTest {
         assertEquals(mine to 2, Engine.state.value.let { it.queue to it.index }); assertEquals(7, Engine.state.value.queueGen, "历史播放还认得这是自己的列表")
     }
 
-    @Test fun switchingKeepsBothLists() {
+    @Test fun switchingKeepsBothLists() = onMain {
         Engine.state.value = PlayState(mine, 1, queueGen = 3, mode = Mode.LOOP_ONE); Engine.position.value = 12_000
         QueueSlots.open(key, locked = true)
         QueueSlots.edit(key) { it.copy(tracks = room).jump(0, 5_000, System.currentTimeMillis(), true) }
@@ -84,7 +89,7 @@ class QueueSlotsTest {
         assertEquals(mine to 1, Engine.state.value.let { it.queue to it.index }); assertEquals(12_000, Engine.position.value); assertNull(QueueSlots.parked(key))
     }
 
-    @Test fun pickingAnotherListLeavesLockedQueue() {
+    @Test fun pickingAnotherListLeavesLockedQueue() = onMain {
         Engine.state.value = PlayState(mine, 0, queueGen = 1)
         QueueSlots.open(key, locked = true); QueueSlots.edit(key) { it.copy(tracks = room, index = 0) }; QueueSlots.use(key)
         // 加到队列：进自己的那份，正在听的不变
