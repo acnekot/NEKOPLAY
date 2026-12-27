@@ -11,7 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21, cache: gradle }
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          # 和别的任务的依赖缓存分开，见 check.yml
+          cache-dependency-path: |
+            gradle/libs.versions.toml
+            ios/*.gradle.kts
+            .github/workflows/ios.yml
       - uses: actions/cache@v4
         with:
           path: ~/.konan
