@@ -66,6 +66,8 @@ object PluginFeatures {
         Cond("storage.secure", all, "有系统密钥库（Linux 要装 secret-tool）") { vault },
         Cond("source.sessions", all, "有系统密钥库") { vault },
         Cond("auth.slot", all, "有系统密钥库") { vault },
+        // nk.auth.profile：独立会话是哪个账号（音源实现 sessionProfile，只交回名字和头像）
+        Cond("auth.profile", all, "有系统密钥库") { vault },
         Cond("source.resolvePlayback", all, "有系统密钥库") { vault },
         Cond("auth.slot.web", listOf("android", "ios"), "有系统密钥库，且有隔离的 WebView（安卓要 MULTI_PROFILE）") { vault && Plat.impl.hasIsolatedWebView },
         Cond("lan.serve", listOf("desktop"), "桌面端") { Plat.impl.lan != null },

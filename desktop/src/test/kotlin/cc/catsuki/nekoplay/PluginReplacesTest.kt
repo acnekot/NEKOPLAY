@@ -113,7 +113,7 @@ class PluginReplacesTest {
         fun offline(s: String) = s.replace("https://interface", "https://127.0.0.1:1/interface").replace("https://music.163.com", "https://127.0.0.1:1")
         val main = Plugins.importAll(offline(text))
         // 删插件不清它存的东西，别的测试登录过的要先去掉
-        listOf("cookie", "transport", "allowTrial", "route", "playTransport", "playRoute", "vipFrom").forEach { main.writeStoreRaw(it, null) }
+        listOf("cookie", "transport", "allowTrial", "route", "playTransport", "playRoute", "vipFrom", "loginCard", "vipCard").forEach { main.writeStoreRaw(it, null) }
         main.close().join()
         val beta = Plugins.importAll(offline(File(dir, "netease_beta.js").readText()))
         assertEquals("netease_beta", Plugins.pidOf("@netease_beta:5"))
@@ -136,7 +136,11 @@ class PluginReplacesTest {
         vault["netease:vip"] = JSONObject().put("credential", JSONObject().put("cookie", "MUSIC_U=vip")).toString()
         main.writeStoreRaw("playRoute", JSONObject().put("eapi", JSONObject().put("until", System.currentTimeMillis() + 120_000).put("n", 1).put("why", "net")).toString())
         main.close().join()
+        main.writeStoreRaw("loginCard", """{"name":"好奇猫a","avatar":"${System.getenv("SHOT_AVATAR").orEmpty()}"}""")
+        main.writeStoreRaw("vipCard", """{"name":"会员小号","avatar":""}""")
         shot("netease-page-own", 412, 760) { PluginPageScreen("netease") }
         shot("netease-page-wide", 900, 700) { PluginPageScreen("netease") }
+        Plugins.dispatchPageAction("netease", "setVipFrom", JSONObject().put("value", "login"))
+        shot("netease-page-named", 412, 660) { PluginPageScreen("netease") }
     }
 }

@@ -119,9 +119,16 @@ object PluginBridge {
                 if (s.isolated) throw SourceError("独立会话回调不能查询其他会话", ErrCode.UNSUPPORTED)
                 val slot = args[1] as String
                 s.asyncStart((args[0] as Number).toLong()) {
-                    val status = SourceSessions.snapshot(s, slot).status
-                    JSONObject().put("state", status).put("web", Plat.impl.hasIsolatedWebView && status != "unsupported").toString()
+                    val session = SourceSessions.snapshot(s, slot)
+                    val status = session.status
+                    JSONObject().put("state", status).put("rev", session.lease.revision).put("web", Plat.impl.hasIsolatedWebView && status != "unsupported").toString()
                 }
+                null
+            }
+            fn("authProfile") { args ->
+                if (s.isolated) throw SourceError("独立会话回调不能查询其他会话", ErrCode.UNSUPPORTED)
+                val slot = args[1] as String
+                s.asyncStart((args[0] as Number).toLong()) { SourceSessions.profile(s, slot)?.toString() ?: "null" }
                 null
             }
             fn("player") { args ->
@@ -230,6 +237,7 @@ object PluginBridge {
           nk.host.has = (f) => { const m = /^(.+)@(\d+)$/.exec(String(f)); return m ? nk.host.level(m[1]) >= Number(m[2]) : feats.indexOf(String(f)) >= 0; };
           nk.auth = {
             status: (slot, o) => __later(id => __nk3.authStatus(id, String(slot)), __ctl(o)[1]).then(JSON.parse),
+            profile: (slot, o) => __later(id => __nk3.authProfile(id, String(slot)), __ctl(o)[1]).then(JSON.parse),
             open: ({ slot, mode } = {}) => ({ auth: { op: 'open', slot, mode } }),
             remove: (slot) => ({ auth: { op: 'remove', slot } }),
           };

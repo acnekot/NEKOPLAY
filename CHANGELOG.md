@@ -53,6 +53,7 @@
 - 顶栏的头像能换成菜单图标：设置 → 首页与曲库 →「顶栏头像」，默认还是头像，两种点了都直接进设置，Spotify、YT Music 主题的顶栏也跟着换。播放页开着、顶栏还露在上面时（手机的经典、封面沉浸、唱片样式和电脑标题栏），这个位置不再是头像，换成分享按钮，点了做歌词图片；不想要可以在 设置 → 播放页 →「播放页顶栏头像」里选隐藏。
 - 网易云音乐 Beta 并进「网易云音乐」：停用或删掉 Beta 后，用它存过的歌和歌单自动改由「网易云音乐」播放，「发现」里也不再列出 Beta。要「网易云音乐」2.0，里面有两条接口自动切换和会员播放账号（设置 → 播放 最下面）。
 - 插件接口 `plugins.replaces`：头注释写 `@replaces 旧插件id`，旧插件停用或删掉后，它的曲目由新插件接手（见 docs/plugin-api.md）。
+- 插件接口 `auth.profile`：`nk.auth.profile(slot)` 给出独立会话那个账号的名字和头像，音源实现 `sessionProfile`（见 docs/plugin-source-sessions.md）。
 - 插件接口 `source.resolvePlayback@2`：`stream` 给出完整地址但音质偏低时写 `restriction: 'quality'`，播放时由独立会话再取一次（见 docs/plugin-source-sessions.md）。
 
 ### 改进

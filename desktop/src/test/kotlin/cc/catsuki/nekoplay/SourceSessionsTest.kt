@@ -60,9 +60,14 @@ class SourceSessionsTest {
                 if (id === 'temporary') return { status: 'temporaryError' };
                 return { status: 'ok', url: '$full', badge: 'TEST VIP' };
               },
+              sessionProfile(ctx) {
+                if (ctx.slot !== 'vip' || ctx.credential.token !== 'test-borrowed-secret' || nk.store.get('account') !== null) throw Error('wrong context');
+                return { name: ' 会员 ', avatar: 'https://cdn.example.test/a.jpg', token: ctx.credential.token };
+              },
               render() { return { type: 'text' }; },
               async onAction(action) {
                 if (action === 'status') return nk.auth.status('vip');
+                if (action === 'profile') return { got: await nk.auth.profile('vip') };
                 if (action === 'remove') return nk.auth.remove('vip');
                 return nk.auth.open({ slot: 'vip', mode: 'qr' });
               },
@@ -116,6 +121,20 @@ class SourceSessionsTest {
             val reloaded = assertNotNull(Plugins.get(source.id))
             assertTrue(reloaded !== source)
             assertEquals("ready", SourceSessions.snapshot(reloaded, slot).status)
+        }
+    }
+
+    @Test fun profileOnlyHandsBackNameAndAvatar() = runBlocking {
+        fixture { source, _ ->
+            suspend fun ask() = assertNotNull(Plugins.dispatchPageAction(source.id, "profile"))
+            assertTrue(ask().isNull("got"), "没登录就没有")
+            login(source)
+            val got = assertNotNull(ask().optJSONObject("got"))
+            assertEquals("会员" to "https://cdn.example.test/a.jpg", got.optString("name") to got.optString("avatar"))
+            assertFalse(got.toString().contains("test-borrowed-secret"))
+            assertEquals("guest", source.call("daily"), "不碰主账号")
+            SourceSessions.remove(source, slot)
+            assertTrue(ask().isNull("got"))
         }
     }
 

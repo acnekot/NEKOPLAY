@@ -17,7 +17,9 @@ async onAction(action) {
 }
 ```
 
-`mode` 可省略，也可指定 `qr`、`web` 或 `loginModes()` 中某个模式的 ID。`await nk.auth.status('vip')` 返回 `{ state, web }`：`state` 为 `empty`（未登录）、`ready`（本机已有凭证）、`relogin`（已知失效）或 `unsupported`（未声明该槽）。`ready` 不代表服务端尚未撤销。移除需用户确认。
+`mode` 可省略，也可指定 `qr`、`web` 或 `loginModes()` 中某个模式的 ID。`await nk.auth.status('vip')` 返回 `{ state, web, rev }`：`state` 为 `empty`（未登录）、`ready`（本机已有凭证）、`relogin`（已知失效）或 `unsupported`（未声明该槽）。`rev` 是会话换过几次（只在这次运行里有意义，换账号、移除、失效都会加）。`ready` 不代表服务端尚未撤销。移除需用户确认。
+
+要在页面上显示独立会话是哪个账号，用 `await nk.auth.profile('vip')`（`nk.host.has('auth.profile')`）：宿主在独立脚本环境里调用音源的 `sessionProfile({ slot, credential })`，只把 `{ name, avatar }` 交回来（名字最多 60 个字，头像只认 https 地址），没登录或没拿到是 `null`。回调确认会话失效时返回 `{ status: 'relogin' }`。每次调用都会联网，自己存一份、隔一阵再问。
 
 槽登录复用已有界面与回调，并在参数末尾附加 `ctx = { slot }`：
 
