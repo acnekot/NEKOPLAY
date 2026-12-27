@@ -93,6 +93,7 @@
     "song.dynamicCover",
     "player.queues",
     "account.messages",
+    "messages.image",
     "nodes.status",
     "messages.compose",
     "opens",

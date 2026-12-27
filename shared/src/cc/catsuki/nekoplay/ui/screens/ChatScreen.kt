@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +52,7 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     var had by remember(uid) { mutableIntStateOf(pg.had) }
     val scope = rememberCoroutineScope()
     val fr = remember { FocusRequester() }
+    val focus = LocalFocusManager.current
     val front by AppLife.foreground.collectAsState()
 
     fun take(l: List<DmMsg>) {
@@ -129,6 +131,8 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     fun askSong(t: Track) {
         nav.sheet = SheetSpec(t.title, t.artist, listOf(SheetItem(if (text.isBlank()) "发送这首歌" else "连同写的话一起发送", icon = NIcons.send) { sendSong(t) }))
     }
+    /** 选好了还没发的图 */
+    var pic by remember(uid) { mutableStateOf<DmDraft?>(null) }
     val now by Now.state.collectAsState()
     val nowPlaying = now.current?.takeIf { !it.local && Plugins.pidOf(it.id) == Plugins.pidOf(uid) && Messages.canShare(it.id) }
 
@@ -137,45 +141,61 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
     LaunchedEffect(all.firstOrNull()?.id) { if (all.isNotEmpty() && ls.firstVisibleItemIndex <= 2) ls.scrollToItem(0) }
     val end = ls.nearEnd()
     LaunchedEffect(end, msgs.size) { if (end && msgs.isNotEmpty()) older() }
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().height(60.dp).press(hover = Hov.FILL) { nav.push(Page.User(uid, pg.peer.name)) }.bottomLine().padding(horizontal = room.page),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Cover(pg.peer.avatar, 36.dp, pg.peer.name)
-            Spacer(Modifier.width(12.dp))
-            T(pg.peer.name, 18, w = 800, modifier = Modifier.weight(1f))
-            NIcon(NIcons.chevronRight, 16.dp, c.s)
-        }
-        // 倒着排：最新的贴着输入框，往上翻是更早的
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), ls, reverseLayout = true, contentPadding = PaddingValues(horizontal = room.page, vertical = 12.dp)) {
-            itemsIndexed(all, key = { _, m -> m.id }) { i, m ->
-                Column(Modifier.fillMaxWidth()) {
-                    val prev = all.getOrNull(i + 1)
-                    if (m.time > 0 && (prev == null || m.time - prev.time > CHAT_GAP_MS)) Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-                        T(chatTime(m.time), 11, c.s, mono = true)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().height(60.dp).press(hover = Hov.FILL) { nav.push(Page.User(uid, pg.peer.name)) }.bottomLine().padding(horizontal = room.page),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cover(pg.peer.avatar, 36.dp, pg.peer.name)
+                Spacer(Modifier.width(12.dp))
+                T(pg.peer.name, 18, w = 800, modifier = Modifier.weight(1f))
+                NIcon(NIcons.chevronRight, 16.dp, c.s)
+            }
+            // 倒着排：最新的贴着输入框，往上翻是更早的
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), ls, reverseLayout = true, contentPadding = PaddingValues(horizontal = room.page, vertical = 12.dp)) {
+                itemsIndexed(all, key = { _, m -> m.id }) { i, m ->
+                    Column(Modifier.fillMaxWidth()) {
+                        val prev = all.getOrNull(i + 1)
+                        if (m.time > 0 && (prev == null || m.time - prev.time > CHAT_GAP_MS)) Box(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
+                            T(chatTime(m.time), 11, c.s, mono = true)
+                        }
+                        Bubble(m, uid)
                     }
-                    Bubble(m, uid)
+                }
+                item {
+                    if (err != null) LoadFail(err, Modifier.padding(vertical = 12.dp)) { err = null; tries++ }
+                    else if (!ready || busy) StatusText("LOADING", Modifier.padding(vertical = 12.dp))
+                    else if (all.isEmpty()) StatusText("NO MESSAGES", Modifier.padding(vertical = 12.dp))
                 }
             }
-            item {
-                if (err != null) LoadFail(err, Modifier.padding(vertical = 12.dp)) { err = null; tries++ }
-                else if (!ready || busy) StatusText("LOADING", Modifier.padding(vertical = 12.dp))
-                else if (all.isEmpty()) StatusText("NO MESSAGES", Modifier.padding(vertical = 12.dp))
+            Box(Modifier.padding(horizontal = (room.page - 10.dp).coerceAtLeast(0.dp))) {
+                val pics = Messages.canSendImage(uid)
+                val lead: (@Composable () -> Unit)? = if (!pics && nowPlaying == null) null else {
+                    {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (pics) PicBtn(!sending) { focus.clearFocus(); pic = it }
+                            nowPlaying?.let { t -> LeadBtn(NIcons.lyric, tr("分享正在播放的歌")) { askSong(t) } }
+                        }
+                    }
+                }
+                CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false, lead = lead) { send() }
             }
         }
-        Box(Modifier.padding(horizontal = (room.page - 10.dp).coerceAtLeast(0.dp))) {
-            val lead: (@Composable () -> Unit)? = nowPlaying?.let { t -> { NowBtn { askSong(t) } } }
-            CommentInputBar(text, { text = it.take(Messages.MAX_TEXT); drafts[uid] = text }, true, tr("写私信"), null, {}, sending, fr, c.bar, insets = false, lead = lead) { send() }
+        pic?.let { d ->
+            ChatSendPic(pg.peer, d, onClose = { pic = null }) { said ->
+                pic = null
+                nav.toast = said
+                scope.launch { runCatching { pull() } }
+            }
         }
     }
 }
 
-/** 输入框左边：分享正在播放的歌 */
-@Composable private fun NowBtn(onClick: () -> Unit) {
-    val what = tr("分享正在播放的歌")
+/** 输入框左边的方块按钮：选图片、分享正在播放的歌 */
+@Composable internal fun LeadBtn(icon: String, what: String, onClick: () -> Unit) {
     Box(Modifier.size(44.dp).semantics { contentDescription = what }.press(.92f, true, onClick = onClick).background(c.k.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
-        NIcon(NIcons.lyric, 20.dp)
+        NIcon(icon, 20.dp)
     }
 }
 
