@@ -24,8 +24,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
@@ -165,6 +167,10 @@ import kotlinx.coroutines.launch
 /** 拖动进度条时进度线追上手指用的时间 */
 const val SCRUB_TRAIL_MS = 150
 
+/** 拖进度条时离副歌标记多近就吸上去、拖出多远松开 */
+private val SCRUB_SNAP = 6.dp
+private val SCRUB_UNSNAP = 9.dp
+
 /**
  * 进度条：热区 16，线 4（拖动时 6），拖动时出现方形滑块；全程纯绘制层驱动，播放中 0 重组，走满一个像素才重画（见 PlayLine.kt）。
  * 按下/拖动时方块立刻跟手，进度线用 150ms 匀速追上方块（拖尾）；关掉动画时直接跳到位。
@@ -196,21 +202,26 @@ const val SCRUB_TRAIL_MS = 150
     }
     // 副歌标记（尝鲜功能，默认关）：只画在能拖的进度条上
     val chorus = if (interactive && !still) rememberChorusMarks(durMs) else emptyList()
+    // 手指很靠近副歌起止时吸过去，吸上那一下轻震；没有标记时和原来一样
+    val stops by rememberUpdatedState(remember(chorus) { chorusStops(chorus) })
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val snap = remember(density) { with(density) { ScrubSnap(SCRUB_SNAP.toPx(), SCRUB_UNSNAP.toPx()) } }
     val p = c
-    Box(Modifier.fillMaxWidth().height(hit).then(if (!interactive) Modifier else Modifier.pointerInput(dur) {
+    Box(Modifier.fillMaxWidth().height(hit).then(if (!interactive) Modifier else Modifier.pointerInput(dur, snap) {
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
                 val ch = e.changes.firstOrNull() ?: continue
-                val f = (ch.position.x / size.width).coerceIn(0f, 1f)
                 if (ch.pressed) {
+                    val f = snap.move(ch.position.x, size.width.toFloat(), stops) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                     val first = dragState.value == null
                     dragState.value = f; curScrub(f); ch.consume()
                     scope.launch { if (AnimStyle.off) fill.snapTo(f) else fill.animateTo(f, tween(SCRUB_TRAIL_MS, easing = LinearEasing)) }
                     if (first) scope.launch { dragAnim.animateTo(1f, tween(130, easing = LinearEasing)) }
                 } else if (dragState.value != null) {
                     val d = dragState.value!!
-                    dragState.value = null; curScrub(null)
+                    dragState.value = null; curScrub(null); snap.release()
                     Ctl.seek((d * dur).toLong())
                     scope.launch { dragAnim.animateTo(0f, tween(150, easing = LinearEasing)) }
                 }
@@ -226,7 +237,7 @@ const val SCRUB_TRAIL_MS = 150
         if (UiPref.showBuffer && interactive) drawRect(p.k.copy(alpha = .22f), Offset(0f, y - hp / 2f), Size(size.width * bufFrac.floatValue, hp))
         chorusTint(chorus, p.p, y, hp)
         drawRect(p.p, Offset(0f, y - hp / 2f), Size(size.width * fv, hp))
-        chorusTicks(chorus, p.p, y, hp)
+        chorusDots(chorus, p.p, y, hp)
         if (da > 0.005f) {
             val s = 12.dp.toPx() * (0.4f + 0.6f * da)
             val thumbAt = dragState.value ?: fv
