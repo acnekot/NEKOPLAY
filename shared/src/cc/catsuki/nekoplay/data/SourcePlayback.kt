@@ -91,7 +91,8 @@ internal object SourcePlayback {
         val lower = restriction == "quality" && stream != null && stream.trial == null &&
             (purpose == MediaPurpose.PLAYBACK || (purpose == MediaPurpose.PRELOAD && slot != null && ready(source, slot)))
         val eligibleSlot = slot?.takeIf { vip || lower }
-        val base = Result(stream, error, eligibleSlot != null && (vip || purpose == MediaPurpose.PRELOAD))
+        // 试听片段一律算受限：不缓存、不预先接上、不能下载，免得以后被当成整首
+        val base = Result(stream, error, stream?.trial != null || (eligibleSlot != null && (vip || purpose == MediaPurpose.PRELOAD)))
         if (purpose != MediaPurpose.PLAYBACK || eligibleSlot == null || !source.has("resolvePlayback")) return base
         return borrow(source, eligibleSlot, id, quality, primary, base)
     }

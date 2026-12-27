@@ -272,6 +272,18 @@ class MessagesTest {
         assertEquals(1, Messages.unread[src.id])
     }
 
+    /** 音源没有 sendMessage（QQ 音乐）：能看，没有输入框，也没有「发私信」 */
+    @Test fun readOnlySourceHasNoInput() = runComposeUiTest {
+        val ro = runBlocking { Plugins.importAll(source.replace("_dm_src", "_dm_ro").replace("async sendMessage(", "async other(")).also { PluginStore.refresh().join() } }
+        try {
+            assertTrue(Messages.sources().any { it.id == ro.id }); assertFalse(Messages.canWrite("@_dm_ro:2")); assertTrue(Messages.canReply("@_dm_src:2"))
+            val nav = Nav().apply { push(Page.Chat(DmPeer("@_dm_ro:2", "小林", null))) }
+            show(nav, dark = true) { Top(nav) }
+            sees("好听，下班路上循环了一路"); sees("只能看，回复到官方 App"); shot("dm-chat-readonly")
+            onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        } finally { Plugins.delete(ro.id); runBlocking { PluginStore.drop(ro.id).join() } }
+    }
+
     @Test fun missingStepsAreExplained() = runComposeUiTest {
         val nav = Nav().apply { push(Page.Chat(DmPeer("@_dm_src:2", "小林", null))) }
         show(nav) { Top(nav) }

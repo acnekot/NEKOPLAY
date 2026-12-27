@@ -109,7 +109,7 @@ object Engine {
 
     private fun trackLoaded(t: Track, media: EngineMedia, at: Long) {
         opened = true
-        reportTrack = t
+        reportTrack = t; reportTrial = media.trial != null
         localKbps = media.localKbps
         position.value = at
         val s = state.value
@@ -214,7 +214,7 @@ object Engine {
     }
 
     /** 上一首听了多久：切歌时回传给网易云（听满 30 秒或播完才算一次） */
-    private var reportTrack: Track? = null
+    private var reportTrack: Track? = null; private var reportTrial = false
     /** 这首实际听了多久（按播放时间累加，拖动进度不算） */
     private var listenedMs = 0L
     private fun reportPrev() {
@@ -224,7 +224,7 @@ object Engine {
         val sec = listenedMs / 1000; listenedMs = 0
         if (Features.on("stats")) Stats.add(t, sec)
         if (sec >= 30 || (t.durationMs > 0 && sec * 2000 >= t.durationMs)) {
-            ListenSave.onTrackPlayed(t, restricted = retryOnline || borrowed != null, quality = q)
+            ListenSave.onTrackPlayed(t, restricted = retryOnline || borrowed != null || reportTrial, quality = q)
         }
         if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:") && !id.startsWith("cd:")) scope.launch { SourceApi.scrobble(id, sec) }
     }
