@@ -73,7 +73,7 @@ object HandoffTx {
     }
     private suspend fun check(t: Track): Pair<Track?, JSONObject?> {
         if (t.local) return t to null
-        return try { val st = SourceApi.stream(t.id, Engine.q); t to (st.trial?.let { JSONObject().put("ok", true).put("warning", "trial_only").put("message", it) }) }
+        return try { val st = SourcePlayback.resolve(t.id, Engine.q, MediaPurpose.PLAYBACK).requireStream(); t to (st.trial?.let { JSONObject().put("ok", true).put("warning", "trial_only").put("message", it) }) }
         catch (e: Throwable) { null to fail("unplayable", e.message ?: "这首歌在本机放不了") }
     }
 

@@ -139,7 +139,7 @@ class SourceSessionsTest {
     }
 
     @Test fun downloadPreloadAndNonVipNeverUseBorrowedAddress() = runBlocking {
-        fixture { source, _ ->
+        fixture { source, realAudio ->
             suspend fun resolve(id: String, purpose: MediaPurpose) = SourcePlayback.resolve("@${source.id}:$id", 3, purpose)
             login(source)
             val result = resolve("vip", MediaPurpose.PLAYBACK)
@@ -150,7 +150,17 @@ class SourceSessionsTest {
             assertEquals("https://cdn.example.test/preload.mp3", resolve("normal", MediaPurpose.PRELOAD).stream?.url)
             assertEquals("https://cdn.example.test/download.mp3", SourceApi.stream("@${source.id}:normal", 3).url)
             assertEquals("https://cdn.example.test/playback.mp3", resolve("normal", MediaPurpose.PLAYBACK).stream?.url)
-            assertNull(resolve("trial", MediaPurpose.PLAYBACK).borrowed)
+            // 音源没写会员限制的试听也一样：只在线放，不缓存、不预先接上、不下载
+            val plainTrial = resolve("trial", MediaPurpose.PLAYBACK)
+            assertNull(plainTrial.borrowed); assertTrue(plainTrial.restricted); assertNotNull(plainTrial.stream?.trial)
+            val track = Track("@${source.id}:trial", "Track", "", "", 0, null); val opened = mutableListOf<String>()
+            val audio = object : Audio by realAudio {
+                override fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) { opened += url }
+                override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) = error("offline cache")
+            }
+            EngineOnline.open(audio, null, track, plainTrial, 0, true); assertEquals(listOf(trial), opened)
+            assertNull(EngineOnline.queue(audio, null, track, resolve("trial", MediaPurpose.PRELOAD)))
+            assertFailsWith<SourceError> { SourceApi.stream(track.id, 3) }
             assertNull(resolve("copyright", MediaPurpose.PLAYBACK).stream)
             assertNull(resolve("purchase", MediaPurpose.PLAYBACK).stream)
             assertFailsWith<SourceError> { resolve("network", MediaPurpose.PLAYBACK) }
