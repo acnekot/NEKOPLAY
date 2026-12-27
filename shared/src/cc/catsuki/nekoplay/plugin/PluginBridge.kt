@@ -27,7 +27,7 @@ object PluginBridge {
     fun hookAllowed(s: JsSource, fn: String) = HOOK_PERMS[fn]?.let { s.allowed(it) } ?: true
 
     /** 插件挂到界面上的入口（侧栏 / 曲库列表、主页快捷入口），点了打开插件页面并带上 route */
-    class Entry(val pid: String, val id: String, val title: String, val icon: String, val where: Set<String>, val route: String, val visibleWhen: String = "")
+    class Entry(val pid: String, val id: String, val title: String, val icon: String, val where: Set<String>, val route: String, val visibleWhen: String = "", val sub: String = "")
     /**
      * 插件挂到曲目菜单里的动作（列表长按、播放页「更多」），点了调插件 onAction(id, {track})。
      * after / before：插到某个内置项（见 [TRACK_MENU_IDS]）后面 / 前面，不写放最后；
@@ -50,7 +50,16 @@ object PluginBridge {
 
     fun entriesOf(s: JsSource): List<Entry> = s.contrib.optJSONArray("entries").objs().mapNotNull { o ->
         val id = o.optString("id").ifEmpty { return@mapNotNull null }
-        Entry(s.id, id, o.optString("title").ifEmpty { s.name }, o.optString("icon"), o.optJSONArray("where").strs().ifEmpty { setOf("nav") }, o.optString("route", id), o.optString("visibleWhen"))
+        Entry(
+            s.id,
+            id,
+            o.optString("title").ifEmpty { s.name },
+            o.optString("icon"),
+            o.optJSONArray("where").strs().ifEmpty { setOf("nav") },
+            o.optString("route", id),
+            o.optString("visibleWhen"),
+            o.optString("sub").take(40),
+        )
     }
     fun actionsOf(s: JsSource): List<Action> = s.contrib.optJSONArray("actions").objs().mapNotNull { o ->
         val id = o.optString("id").ifEmpty { return@mapNotNull null }
@@ -170,6 +179,7 @@ object PluginBridge {
                 if (s.isolated) return@fn null
                 val kind = args[0] as String
                 val raw = (args.getOrNull(1) as? String).orEmpty()
+                if (kind == "float") { PluginFloats.put(s.id, raw); return@fn null }
                 val text = if (kind == "toast") raw.take(4000) else raw
                 ui.tryEmit(UiReq(s.id, kind, text)); null
             }
@@ -248,7 +258,8 @@ object PluginBridge {
           nk.library = { playlists: () => JSON.parse(__nk3.library('playlists')), likedIds: () => JSON.parse(__nk3.library('likedIds')),
             recent: (n) => JSON.parse(__nk3.library('recent', n || 100)) };
           nk.ui = { toast: (m) => __nk3.ui('toast', String(m)), open: (t) => __nk3.ui('open', String(t)), openUrl: (u) => __nk3.ui('url', String(u)),
-            refresh: () => __nk3.ui('refresh', ''), copy: (t) => __nk3.ui('copy', String(t)) };
+            refresh: () => __nk3.ui('refresh', ''), copy: (t) => __nk3.ui('copy', String(t)),
+            float: (o) => __nk3.ui('float', o ? JSON.stringify(o) : '') };
           // 摘要 / 签名：输出小写十六进制；enc: 'base64' 表示输入是 base64
           nk.crypto = { sha1: (d, enc) => __nk3.hash('sha1', String(d), enc || null), sha256: (d, enc) => __nk3.hash('sha256', String(d), enc || null),
             hmac: (alg, key, d, enc) => __nk3.hmac(String(alg), String(key), String(d), enc || null) };

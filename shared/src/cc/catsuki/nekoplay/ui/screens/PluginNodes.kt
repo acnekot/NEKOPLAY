@@ -93,6 +93,7 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
             if (rk != null) CoverRevealSwitch(u, sz, node.optString("title"), revealKey = rk, forceCfg = if (node.optBoolean("geomPreview")) MotionEffects.geom ?: GeomRevealConfig() else null)
             else Box(clickMod) { Cover(u, sz, node.optString("title"), border = true) }
         }
+        "bubble" -> PluginBubble(node)
         "divider" -> Rule()
         "spacer" -> Spacer(Modifier.height(node.optInt("size", 12).coerceIn(2, 64).dp))
         // ---------- v3 ----------
@@ -156,7 +157,11 @@ private fun JSONArray.objs() = (0 until length()).mapNotNull { optJSONObject(it)
                 T(node.optString("title"), 15, w = 700, lines = 2)
                 node.optString("sub").takeIf { it.isNotEmpty() }?.let { T(it, 12, p.s, lines = 3, lh = 1.4f) }
             }
-            node.optString("trailing").takeIf { it.isNotEmpty() }?.let { Spacer(Modifier.width(10.dp)); T(it, 12, p.s, mono = true) }
+            node.optString("trailing").takeIf { it.isNotEmpty() }?.let {
+                Spacer(Modifier.width(10.dp))
+                node.optString("tone").takeIf { t -> t.isNotEmpty() }?.let { t -> StatusDot(t); Spacer(Modifier.width(5.dp)) }
+                T(it, 12, p.s, mono = true)
+            }
             if (act != null) { Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 14.dp, p.s) }
         }
         "progress" -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
