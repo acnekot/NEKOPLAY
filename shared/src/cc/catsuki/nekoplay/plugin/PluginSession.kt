@@ -37,7 +37,7 @@ object AppLife {
  *
  * - 只能连用户配对过的服务器（nk.net.pair 弹本体确认框），同时照 network / lan / @hosts 检查；
  * - 断线按 1s → 60s 退避自动重连；服务器用 4000–4999 关闭表示「别再连」；
- * - 手机切到后台又没在放歌，30 秒后主动断开（服务器上显示离线），回到前台或开始播放时再连；
+ * - 手机切到后台又没在放歌，30 秒后主动断开（服务器上显示离线），回到前台或开始播放时再连；插件的播放队列要求后台保持同步时不断；
  * - 插件被关掉、收回联网权限、解除配对时立刻断开。
  */
 object PluginSessions {
@@ -59,6 +59,11 @@ object PluginSessions {
             .transformLatest { if (it) emit(true) else { delay(graceMs); emit(false) } }
             .stateIn(bg, SharingStarted.Eagerly, true)
     }
+
+    /** [pid] 能不能保持连接：[active]，或者它自己的播放队列正要求后台保持同步（[SyncHold]） */
+    private fun allowed(pid: String) = combine(active, SyncHold.state, QueueSlots.state) { a, hold, s ->
+        a || (hold != null && s.info.any { (k, i) -> i.status?.live == true && k.startsWith("$pid/") })
+    }.distinctUntilChanged()
 
     // ---------- 配对 ----------
     private val prefs by lazy { Plat.prefs("plugin_perms") }
@@ -140,9 +145,10 @@ object PluginSessions {
         internal suspend fun run() {
             var attempt = 0
             val retry = o.optBoolean("reconnect", true)
+            val allowed = allowed(s.id)
             try {
                 while (!stopped) {
-                    if (!active.value) { setState("suspended"); active.first { it } }
+                    if (!allowed.first()) { setState("suspended"); allowed.first { it } }
                     PluginNet.check(s, httpUrl(url)!!)
                     if (origin !in paired(s.id)) throw SourceError("服务器已解除配对", ErrCode.NOT_PAIRED)
                     setState(if (attempt == 0) "connecting" else "reconnecting")
@@ -160,7 +166,7 @@ object PluginSessions {
                         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { evs.trySend("closed" to (code to reason)) }
                         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { evs.trySend("fail" to (t.message ?: t.toString())) }
                     })
-                    val watch = s.scope.launch { active.first { !it }; evs.trySend("suspend" to null) }
+                    val watch = s.scope.launch { allowed.first { !it }; evs.trySend("suspend" to null) }
                     var code = 1006; var reason = ""; var suspended = false
                     try {
                         loop@ for (ev in evs) when (ev.first) {

@@ -177,6 +177,23 @@ class PluginSessionTest {
         assertFailsWith<SourceError> { s.call("open", wsUrl()) }
     }
 
+    @Test fun liveQueueKeepsSessionInBackground() = runBlocking<Unit> {
+        val got = LinkedBlockingQueue<String>(); val socks = LinkedBlockingQueue<WebSocket>(); val idle = SyncHold.idleMs
+        server.enqueue(upgrade("one", got, socks)); server.start(); PluginSessions.graceMs = 50; QueueSlots.reset()
+        try {
+            val s = Plugins.importAll(script)
+            val yes = async { s.call("pair", wsUrl()) }; HostAsk.submit(waitAsk(s.id), JSONObject()); yes.await()
+            QueueSlots.open(QueueSlots.keyOf(s.id, "room"), locked = false)
+            QueueSlots.status(QueueSlots.keyOf(s.id, "room"), QueueSlots.Status("ok", "在线", live = true))
+            until("开始保持") { SyncHold.state.value != null }
+            s.call("open", wsUrl()); assertEquals("echo:one", got.poll(8, TimeUnit.SECONDS))
+            AppLife.foreground.value = false
+            assertEquals(null, got.poll(600, TimeUnit.MILLISECONDS), "队列要求保持同步，后台不断")
+            SyncHold.idleMs = 50; AppLife.foreground.value = true; delay(100); AppLife.foreground.value = false
+            assertEquals("closed:1001", got.poll(8, TimeUnit.SECONDS), "不再保持就照常断开")
+        } finally { SyncHold.idleMs = idle; QueueSlots.reset() }
+    }
+
     @Test fun revokingNetworkClosesSessions() = runBlocking<Unit> {
         val got = LinkedBlockingQueue<String>()
         server.enqueue(upgrade("x", got)); server.start()

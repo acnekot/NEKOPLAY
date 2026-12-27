@@ -161,6 +161,12 @@ object PlayerCommands {
                 Engine.editQueue(q, cur)
             }
             "clearUpcoming" -> Engine.clearUpcoming()
+            "swap" -> {
+                val list = tracks(s, c.optJSONArray("tracks"))
+                val i = c.optInt("index", 0).takeIf { it in list.indices } ?: return fail("invalid", "index 超出范围")
+                if (st.current?.id != list[i].id) return fail("conflict", "正在放的已经不是这首")
+                Engine.editQueue(list, i)
+            }
             "replace" -> {
                 val list = tracks(s, c.optJSONArray("tracks")).ifEmpty { return fail("invalid", "缺少 tracks") }
                 val i = c.optInt("index", 0).takeIf { it in list.indices } ?: return fail("invalid", "index 超出范围")
