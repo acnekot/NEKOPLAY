@@ -63,7 +63,7 @@ class SearchTabsTest {
             // @search $types
             const asked = [];
             nk.register({
-              search(q, type) { asked.push(type); return { items: type === 'track' ? [{ id: 't', title: '$name 的歌', artist: '歌手', album: '专辑', duration: 200000 }] : [] }; },
+              search(q, type) { asked.push(type); return { items: type === 'track' ? [{ id: 't', title: '$name 的歌', artist: '南岸乐队', album: '海', duration: 200000 }] : [] }; },
               asked() { return asked.slice().sort(); },
             });
             """.trimIndent(),
