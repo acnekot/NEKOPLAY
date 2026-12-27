@@ -11,6 +11,7 @@ import io.kotest.property.arbitrary.element
 import io.kotest.property.arbitrary.int
 import io.kotest.property.arbitrary.list
 import io.kotest.property.checkAll
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -51,7 +52,8 @@ class OverlaySessionPropertyTest {
                 val snap = PluginOverlayRuntime.Snapshot()
                 val trees = Collections.synchronizedList(mutableListOf<String>())
                 val falls = Collections.synchronizedList(mutableListOf<String>())
-                val col = launch {
+                // 马上开始收，每个新状态当场就收到：排队等本线程的话，头几个会被后面的盖掉，看起来像第一次不是 init
+                val col = launch(Dispatchers.Unconfined) {
                     session.state.collect { st ->
                         if (st.fallback) falls += "${session.lastError}"
                         st.tree?.optString("text")?.let { trees += it }
