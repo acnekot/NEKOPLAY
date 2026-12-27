@@ -84,11 +84,22 @@ internal object SourcePlayback {
         val primary = primary(source, id, quality, purpose, slot)
         val stream = stream(primary)
         val error = primary.optString("error").ifEmpty { "插件没有给出播放地址" }
-        val eligibleSlot = slot?.takeIf { primary.optString("restriction") == "vip" && (stream == null || stream.trial != null) }
-        val base = Result(stream, error, eligibleSlot != null)
+        val restriction = primary.optString("restriction")
+        val vip = restriction == "vip" && (stream == null || stream.trial != null)
+        // 完整、但比要的音质低，音源说独立会话可能给得更好。预加载时先按受限算，到播放时再取，免得接上的是低的那份；
+        // 播放时借不到就照常放手上这份，也照常缓存
+        val lower = restriction == "quality" && stream != null && stream.trial == null &&
+            (purpose == MediaPurpose.PLAYBACK || (purpose == MediaPurpose.PRELOAD && slot != null && ready(source, slot)))
+        val eligibleSlot = slot?.takeIf { vip || lower }
+        val base = Result(stream, error, eligibleSlot != null && (vip || purpose == MediaPurpose.PRELOAD))
         if (purpose != MediaPurpose.PLAYBACK || eligibleSlot == null || !source.has("resolvePlayback")) return base
         return borrow(source, eligibleSlot, id, quality, primary, base)
     }
+
+    private suspend fun ready(source: JsSource, slot: String): Boolean =
+        try { SourceSessions.snapshot(source, slot).credential != null }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { false }
 
     private suspend fun borrow(source: JsSource, slot: String, id: String, quality: Int, primary: JSONObject, base: Result): Result {
         val session = try { SourceSessions.snapshot(source, slot) }
@@ -120,7 +131,8 @@ internal object SourcePlayback {
     }
 
     private fun Result.withMessage(message: String) = copy(
-        stream = stream?.copy(trial = "${stream.trial} · $message"),
+        // 手上是完整的就照常放，不能标成试听
+        stream = stream?.let { if (it.trial == null) it else it.copy(trial = "${it.trial} · $message") },
         error = message,
     )
 
