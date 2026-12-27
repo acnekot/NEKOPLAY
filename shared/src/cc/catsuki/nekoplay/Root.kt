@@ -332,6 +332,9 @@ object Boot {
             }
             SharedHeroHost()
             SkinLayersOverlay("global", 100f..399f)
+            // 手机：顶栏加返回栏、迷你条加底栏都让开；宽屏：标题栏、底部播放条
+            if (wide) PluginFloatHost((if (chrome != null) 60.dp else 0.dp) + 48.dp, 112.dp)
+            else PluginFloatHost(108.dp, if (hasTrack) 138.dp else 70.dp, if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = PHONE_PANE) else Modifier)
             OnboardLayer(if (chrome != null) 60.dp else 0.dp)
             if (!wide) QueueSheet()
             if (!wide) CommentSheet() // PC 宽屏：评论放在右栏

@@ -110,9 +110,6 @@ class ListenTogetherTest {
         return s.address.port
     }
 
-    private fun texts(n: JSONObject): List<String> = listOf("text", "title", "label").mapNotNull { n.optString(it).ifEmpty { null } } +
-        (n.optJSONArray("children")?.let { a -> (0 until a.length()).flatMap { texts(a.getJSONObject(it)) } } ?: emptyList())
-
     private fun shot(name: String, w: Int, h: Int, page: @Composable () -> Unit) {
         val s = UiScene(w * 2, h * 2, Density(2f)) {
             CompositionLocalProvider(LocalPal provides Dark, LocalNav provides Nav()) { Box(Modifier.fillMaxSize().background(Dark.page)) { page() } }
@@ -161,17 +158,20 @@ class ListenTogetherTest {
         PluginExtV4.writeStore(s.id, "together", true)
         assertEquals(1 to 1, labsCount())
         val room = QueueSlots.keyOf(s.id, "room")
-        assertEquals(listOf(room), PluginQueues.shown().map { it.key })
+        // 有单独页面的版本：入口在曲库，进了房间播放列表里才多一个标签
+        val pages = s.hasPages()
+        assertEquals(if (pages) emptyList() else listOf(room), PluginQueues.shown().map { it.key })
+        assertEquals(if (pages) listOf("一起听") else emptyList(), PluginBridge.entries("nav").filter { it.pid == s.id }.map { it.title })
         shot("together-labs-on", 412, 400) { SettingsPage("labs") }
         suspend fun act(a: String, v: String? = null) = (s.call("onAction", a, JSONObject().put("value", v ?: JSONObject.NULL)) as? JSONObject)?.optString("toast").orEmpty()
-        suspend fun page() = texts(s.call("render", JSONObject()) as JSONObject).joinToString("\n")
+        suspend fun page() = s.allText()
 
         Engine.state.value = PlayState(songs, 1, playing = false, queueGen = -9)
         assertTrue("登录" in act("create"))
         panel("together-idle", view = room)
         source.call("setCookie", "MUSIC_U=abc; __csrf=def")
         assertEquals("房间开好了，把邀请发给朋友", act("create"))
-        assertEquals(room, QueueSlots.active); assertEquals("101", Engine.state.value.current?.id)
+        assertEquals(room, QueueSlots.active); assertEquals("101", Engine.state.value.current?.id); assertEquals(listOf(room), PluginQueues.shown().map { it.key })
         assertEquals(listOf("100", "101", "102"), (0 until list.length()).map { list.getString(it) })
         val cmd = JSONObject(calls.first { "play/command" in it.first }.second.getString("commandInfo"))
         assertEquals("GOTO" to 101, cmd.getString("commandType") to cmd.getInt("targetSongId"))
@@ -219,7 +219,7 @@ class ListenTogetherTest {
 
     /** 三种同步状态：绿在线、黄连接中、红掉线带原因；掉线时歌接着放，网络回来马上接上 */
     private suspend fun lights(s: JsSource, room: String) {
-        suspend fun page() = texts(s.call("render", JSONObject()) as JSONObject).joinToString("\n")
+        suspend fun page() = s.allText()
         if ("在线" !in page()) return   // 一起听 0.4.0 起
         suspend fun light(tone: String) = withTimeout(15_000) { while (QueueSlots.state.value.info[room]?.status?.tone != tone) delay(30) }
         suspend fun wake() = s.call("onLifecycle", JSONObject().put("type", "network").put("online", true).put("kind", "wifi"))

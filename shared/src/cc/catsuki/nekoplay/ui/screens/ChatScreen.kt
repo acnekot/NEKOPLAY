@@ -213,7 +213,7 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
             val text = if (m.card is DmCard.Open) m.text.replace(LINK, "").trim().trimEnd('：', ':', '，', ',') else m.text
             val said = text.isNotBlank()
             if (said) Marked(out.takeIf { m.card == null }) {
-                Box(Modifier.press(onLong = long, hover = Hov.OFF) {}.background(if (m.mine) p.p else soft).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                SpeechBox(m.mine, long) {
                     ChatText(text, m.emojis, if (m.mine) p.onP else p.k)
                 }
             }

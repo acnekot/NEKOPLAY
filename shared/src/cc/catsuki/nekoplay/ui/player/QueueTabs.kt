@@ -3,6 +3,8 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
@@ -61,46 +63,60 @@ internal class QueueTabs(val decls: List<PluginQueues.Decl>, val slots: QueueSlo
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { QueueChips(t, st) }
 }
 
-/** 插件的那一块 + 那份列表。自己的列表停着时没有插件那块，多一个「切回」 */
+/** 一份队列画成列表行要的东西；插件页面里的 queue 节点也用它 */
+internal class SlotRows(val key: String, val q: PlayState, val live: Boolean, val locked: Boolean, val kit: QueueKit) { val editable get() = live && !locked }
+
+@Composable internal fun rememberSlotRows(key: String, ls: LazyListState): SlotRows {
+    val slots by QueueSlots.state.collectAsState()
+    val now by Now.state.collectAsState()
+    val live = key == slots.active
+    val locked = slots.locked(key)
+    // 停着的那份可能还在按时间往下走：每秒看一眼，进了下一首列表就跟着动
+    if (!live) LaunchedEffect(key) { while (true) { QueueSlots.parked(key); delay(1_000) } }
+    val q = if (live) now else slots.parked[key]?.state() ?: PlayState()
+    return SlotRows(key, q, live, locked, rememberQueueKit(q, ls, edit = live && !locked))
+}
+
+/** [note]：行尾时长下面的小字 */
+internal fun LazyListScope.slotRows(r: SlotRows, nav: Nav, bg: Color, note: (Track) -> String? = { null }) = sortItems(r.kit.sort, r.kit.keys, contentType = "slotTrack", bg = bg) { _, i ->
+    val x = r.q.queue[i]
+    val cur = i == r.q.index
+    TrackRow(x, cur, label = note(x), onLong = { queueTrackMenu(nav, i, x, cur, r.kit) }, tapToggles = r.live, tail = { QueueTail(r.kit, i, x, cur) }) {
+        when {
+            r.locked && r.live -> nav.toast = tr("这份列表不能自己切歌")
+            r.locked -> QueueSlots.use(r.key)
+            r.live -> Ctl.playAt(i)
+            else -> QueueSlots.use(r.key, index = i)
+        }
+    }
+}
+
+/** 插件的那一块（写了 route 才有）+ 那份列表。自己的列表停着时没有插件那块，多一个「切回」 */
 @Composable internal fun QueueSlotView(t: QueueTabs, st: PlayState, bg: Color, modifier: Modifier = Modifier, start: Dp = Sz.PAGE, round: Boolean = false) = key(t.view) {
     val nav = LocalNav.current
-    val live = t.view == t.slots.active
-    val locked = t.slots.locked(t.view)
     val decl = t.decls.firstOrNull { it.key == t.view }
-    // 停着的那份可能还在按时间往下走：每秒看一眼，进了下一首列表就跟着动
-    if (!live) LaunchedEffect(Unit) { while (true) { QueueSlots.parked(t.view); delay(1_000) } }
-    val q = if (live) st else t.slots.parked[t.view]?.state() ?: PlayState()
-    val pane = decl?.let { rememberPluginPane(it.pid, it.route) { nav.queue = false; nav.player = false } }
+    val index = if (t.view == t.slots.active) st.index else t.slots.parked[t.view]?.index ?: -1
+    val pane = decl?.takeIf { it.route.isNotEmpty() }?.let { rememberPluginPane(it.pid, it.route) { nav.queue = false; nav.player = false } }
     if (decl != null) DisposableEffect(decl.pid) { QueueView.pane = decl.pid; onDispose { if (QueueView.pane == decl.pid) QueueView.pane = "" } }
-    val back = !live && q.queue.isNotEmpty()
+    val ls = rememberLazyListState(if (pane != null) 0 else (index - 2).coerceAtLeast(0))
+    val rows = rememberSlotRows(t.view, ls)
+    val q = rows.q; val kit = rows.kit
+    val back = !rows.live && q.queue.isNotEmpty()
     val head = listOf(pane != null, back).count { it }
-    val ls = rememberLazyListState(if (pane != null) 0 else (q.index - 2).coerceAtLeast(0))
-    val kit = rememberQueueKit(q, ls, edit = live && !locked)
     // 行尾有移除、拖动按钮时它们自己带着留白，只能看的列表和左边一样宽
-    val tailPad = if (live && !locked) 6.dp else start
+    val tailPad = if (rows.editable) 6.dp else start
     Box(modifier.fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().dragSort(kit.sort), ls, contentPadding = PaddingValues(start = start, end = tailPad, bottom = LOCATE_CLEARANCE)) {
             if (pane != null) item(key = "slotPane") {
                 Box(Modifier.fillMaxWidth().padding(end = start - tailPad, top = 4.dp, bottom = 12.dp)) {
                     val tree = pane.tree
-                    if (tree != null) PluginNodeView(tree, decl.pid, pane.dispatch) else pane.err?.let { T(it, Fs.SUB, c.bad, lines = 4) }
+                    if (tree != null) PluginNodeView(tree, decl?.pid.orEmpty(), pane.dispatch) else pane.err?.let { T(it, Fs.SUB, c.bad, lines = 4) }
                 }
             }
             if (back) item(key = "slotBack") {
                 Box(Modifier.padding(top = 4.dp, bottom = 12.dp)) { FillBtn(tr("切回") + " " + t.title(t.view)) { QueueSlots.use(t.view, play = t.view == QueueSlots.OWN) } }
             }
-            sortItems(kit.sort, kit.keys, contentType = "slotTrack", bg = bg) { _, i ->
-                val x = q.queue[i]
-                val cur = i == q.index
-                TrackRow(x, cur, onLong = { queueTrackMenu(nav, i, x, cur, kit) }, tapToggles = live, tail = { QueueTail(kit, i, x, cur) }) {
-                    when {
-                        locked && live -> nav.toast = tr("这份列表不能自己切歌")
-                        locked -> QueueSlots.use(t.view)
-                        live -> Ctl.playAt(i)
-                        else -> QueueSlots.use(t.view, index = i)
-                    }
-                }
-            }
+            slotRows(rows, nav, bg)
         }
         LocateBtn(ls, if (q.index < 0) -1 else kit.locate(head + q.index), end = 6.dp, round = round)
     }

@@ -126,13 +126,13 @@ NEKOPLAY 本体完全中立，不内置任何在线音源与重型特色扩展�
 |---|---|
 | 播放 | `player.read`、`player.control` |
 | 曲库 | `library.read` |
-| 界面 | `ui.toast`、`ui.open`、`ui.openUrl`、`ui.refresh`、`page.route` |
+| 界面 | `ui.toast`、`ui.open`、`ui.openUrl`、`ui.refresh`、`ui.float`（应用内悬浮窗）、`page.route` |
 | 挂载点 | `entries.nav`、`entries.home`、`actions.track`、`menu.track`（菜单项定位 / 按来源显示 / 隐藏内置项） |
 | 局域网 | `lan.serve`、`lan.discover`（只有桌面端有，见「局域网投放」） |
 | 私信 | `account.messages`、`messages.image`（音源插件实现，见「私信」那几行）、`messages.compose`、`opens`，见 [插件底座接口](plugin-api-base.md) |
 | 底座（多设备） | `player.snapshot`、`events.player`、`player.mode`、`player.resolveTrack`、`player.handoff`、`events.on`、`ui.confirm`、`ui.prompt`、`ui.choose`、`net.pair`、`net.session`、`backup.transport`、`credentials.sync`、`bus`、`player.items`、`player.execute`、`player.queues`、`player.handoffTx`、`player.localRefs`、`backup.snapshot`、`ui.qr`、`device.identity`、`events.lifecycle`、`player.remote`、`player.cast`、`accounts.migrate`、`storage.secure`（有系统密钥库时），见 [插件底座接口](plugin-api-base.md) |
 | 事件 | `events.track`、`events.play`、`events.like` |
-| 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks`、`nodes.status` |
+| 页面控件 | `nodes.switch`、`nodes.slider`、`nodes.select`、`nodes.input`、`nodes.image`、`nodes.item`、`nodes.progress`、`nodes.tracks`、`nodes.status`、`nodes.page`、`nodes.queue`、`nodes.bubble` |
 | 其它 | `timer`、`lyric.transform`、`crypto.sha`、`crypto.hmac`、`ui.copy`、`net.hosts`、`perms.query`、`plugins.replaces` |
 
 ### 能力等级与 `@requires`（`features.levels`）
@@ -187,6 +187,7 @@ nk.registerFeature({
 |---|---|
 | `entries[].where` | `nav`（默认）：桌面 / 平板侧栏、手机曲库页；`home`：主页「发现」卡片 |
 | `entries[].icon` | 内置图标名：`home` `library` `search` `radio` `chart` `disc` `heart` `clock` `moon` `cloud` `download` `user` `gear` `image` `comment` `queue` `play` `folder` `send` `plus`；也可以直接给一段图标路径数据（与内置图标同格式） |
+| `entries[].sub` | 手机曲库里那一行的小字，不写时是插件名 |
 | `entries[].route` | 打开页面时放进 `ctx.route`，一个插件可以有多个入口、各自对应不同页面 |
 | `actions[].where` | 目前只有 `track`（默认） |
 | `actions[].after` / `before` | 插到某个内置项后面 / 前面（id 见下表）；锚点不存在（被隐藏了、这首歌没有这一项）或不写时放到菜单最后。多个插件动作挂同一个锚点时按声明顺序排 |
@@ -235,6 +236,7 @@ nk.registerFeature({
 | `nk.ui.open(target)` | 无 | 打开页面；只在用户正在看这个插件页面时生效，后台插件不能把用户带走 |
 | `nk.ui.openUrl(url)` | 无 | 打开外部网址，本体会先弹窗问用户 |
 | `nk.ui.copy(text)` | 无 | 复制到剪贴板；只在用户正在看这个插件页面时生效 |
+| `nk.ui.float({ title, sub?, cover?, tone?, status?, open? })` | 无 | 应用内悬浮窗，浮在别的页面上；`nk.ui.float(null)` 收掉（`ui.float`，见下面「悬浮窗」） |
 | `nk.crypto.sha1(data, enc?)` / `sha256(data, enc?)` / `hmac(alg, key, data, enc?)` | 无 | 摘要 / 签名，输出小写十六进制；`enc: 'base64'` 表示输入是 base64；`alg` 为 `sha1` / `sha256` |
 | `nk.perms.has(name)` | 无 | 自己的某项权限是否生效（用户可能收回了） |
 | `setTimeout` / `setInterval` / `clearTimeout` / `clearInterval` / `nk.sleep(ms)` | 无 | 定时器：间隔至少 50ms，每个插件最多 32 个；有定时器在跑时插件不会被空闲回收 |
@@ -247,6 +249,11 @@ nk.registerFeature({
 **曲目对象**：`{ id, title, artist, album, duration, cover, source }`。`id` 是本体里的 id，交回给本体时原样用；音源插件交给 `nk.player` 的曲目可以直接用自己的原始 id，本体会自动补上来源。
 
 **打开目标**（`open` 返回值或 `nk.ui.open`）：`plugin:<id>`、`plugin:<id>/<route>`、`plugins`（插件中心）、`settings`、`coverflow`、`player`（播放页）、`search`。
+
+**悬浮窗**（`nk.ui.float`，用 `nk.host.has('ui.float')` 判断）：正在进行的事（房间、同步、下载）离开页面后还想让用户看得到时用，不用申请权限，也不是系统悬浮窗，切到别的应用就看不到。
+- 插件只给内容：`title` 一行大字、`cover` 小图、`tone` + `status` 状态灯和旁边的字（同 `status` 节点）、`sub` 灯后面的几个字；点了打开 `open`（只能是自己的页面，默认首页）。内容变了就整个再给一次。
+- 位置由本体管：贴着左边或右边，用户能上下拖、能收起成一小条（收起后显示 `sub`，状态不正常时显示 `status`），位置和收没收起记在本机。
+- 用户在看这个插件自己的页面、或者播放页开着时不显示。每个插件一个，同时只显示最后放上来的那个；插件停用、更新、卸载时自动收掉。
 
 **局域网投放**（宿主 0.7.1+，只有桌面端，用 `nk.host.has('lan.serve')` 判断）：给 DLNA / UPnP 投放这类插件用，本体只管开地址和搜设备，让设备播放（AVTransport 之类）由插件自己用 `nk.http` 发（需要 `lan`）。
 - `serve` 认本地歌（扫描到的本地音乐）和已下载的歌；WebDAV 上的歌会报错。格式按扩展名认：mp3、flac、m4a / mp4、aac、ogg / opus、wav、wma、ape。
@@ -357,12 +364,18 @@ nk.register({
 | `select` | `label?`, `options: ['a', …] 或 [{ value, label }]`, `value`, `action` | 选中项的 `value` |
 | `input` | `label?`, `value?`, `hint?`, `submit?`（按钮文字）, `action` | 输入的文本 |
 | `image` | `url`, `aspect?`（宽 / 高，默认 1.6）, `alt?`, `action?` | — |
-| `item` | `title`, `sub?`, `cover?` 或 `icon?`, `trailing?`, `action?` | — |
+| `item` | `title`, `sub?`, `cover?` 或 `icon?`, `trailing?`, `tone?`（`trailing` 前面的状态灯，`nodes.page` 起）, `action?` | — |
 | `progress` | `label?`, `value`（0–1） | — |
 | `status` | `tone`（`ok` 绿 / `busy` 黄 / `bad` 红）, `text`（灯旁边的短字，要写，别只靠颜色） | — |
 | `tracks` | `tracks: [曲目]`, `action?` | 没有 `action` 时点一首直接从它开始播放整列；有 `action` 时派发，`value` 是序号。长按出曲目菜单 |
 
-- `onAction(action, payload)` 返回 `{ toast?, open?, refresh?, reloadLyrics? }`（`refresh` 默认 `true`，触发重新渲染并刷新 `config()`/`profile()`）。
+- 整页布局（`nodes.page`）：`render` 返回 `{ type: 'page', header?, children, footer?, stick?, gap?, key? }`。
+  - `header` 钉在上面，`footer` 钉在下面，中间的 `children` 一行一行地画，几百行也不卡；每一项写 `key`，内容变了位置不会跳。`page` 只能是最外面一层。
+  - `footer` 是 `input` 时画成聊天那种输入栏，点发送就清空；`max` 是最多几个字（默认 500）。没发成时把原文放回 `value`、`rev` 加一，会重新填上。
+  - `stick: 'end'`：贴着底部排，新的在最下面，往上翻是更早的，适合对话。换标签这类整段换内容时换一个 `key`，从头看起。
+- `queue`（`nodes.queue`，只能直接放在 `page` 的 `children` 里，一页一个）：`{ type: 'queue', id, source?, notes? }`，画自己那份播放队列（`queues` 里的 `id`），点歌、拖动排序、移除、长按菜单和播放列表里一样。行尾时长下面能写小字：`source: true` 写这首来自哪个音源，`notes` 是 `{ 歌的 id: 短字 }`，有的话优先。
+- `bubble`（`nodes.bubble`）：一句话，`text`、`name`、`mine`（自己说的靠右）；`system: true` 是中间一行小字。长按复制。
+- `onAction(action, payload)` 返回 `{ toast?, open?, replace?, refresh?, reloadLyrics? }`（`refresh` 默认 `true`，触发重新渲染并刷新 `config()`/`profile()`；`replace: true` 时 `open` 的页面换掉现在这一页，前面开过就退回去，`nodes.page` 起）。
 
 ### 4. 动效引擎（`@type motion` · `profile()`）
 ```json
