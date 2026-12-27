@@ -89,7 +89,7 @@ internal object SourcePlayback {
         // 完整、但比要的音质低，音源说独立会话可能给得更好。预加载时先按受限算，到播放时再取，免得接上的是低的那份；
         // 播放时借不到就照常放手上这份，也照常缓存
         val lower = restriction == "quality" && stream != null && stream.trial == null &&
-            (purpose == MediaPurpose.PLAYBACK || purpose == MediaPurpose.PRELOAD && slot != null && ready(source, slot))
+            (purpose == MediaPurpose.PLAYBACK || (purpose == MediaPurpose.PRELOAD && slot != null && ready(source, slot)))
         val eligibleSlot = slot?.takeIf { vip || lower }
         val base = Result(stream, error, eligibleSlot != null && (vip || purpose == MediaPurpose.PRELOAD))
         if (purpose != MediaPurpose.PLAYBACK || eligibleSlot == null || !source.has("resolvePlayback")) return base
