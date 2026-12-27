@@ -350,7 +350,7 @@ class MessagesTest {
 
     @Test fun showsFirstAndSendsInOrder() = runComposeUiTest {
         PluginExtV4.writeStore(src.id, "hold", true)
-        val nav = Nav().apply { push(Page.Chat(DmPeer("@_dm_src:2", "小林", null))) }
+        val nav = Nav().apply { push(Page.Inbox(src.id)); push(Page.Chat(DmPeer("@_dm_src:2", "小林", null))) }
         show(nav) { Top(nav) }
         sees("在吗"); write("第一条"); write("第二条"); write("第三条")
         order("第一条", "第二条", "第三条"); onAllNodesWithContentDescription("正在发送").assertCountEquals(3)
