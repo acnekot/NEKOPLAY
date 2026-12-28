@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -136,6 +137,7 @@ class SelfRoomTest {
             "do" -> when (m.getString("op")) {
                 "add" -> { add(m.getJSONArray("items")); tell("list") }
                 "go" -> { cur = at(m.getString("k"), m.optLong("pos"), m.optBoolean("playing", true)); tell("state") }
+                "seek" -> { cur = at(cur!!.getString("k"), m.getLong("pos"), cur!!.getBoolean("playing")); tell("state") }
                 "end" -> ws.close(4001, "ended")
                 "perm" -> { perm = m.getString("perm"); tell("state") }
                 "role" -> { role2 = m.getString("role"); ws.send(JSONObject().put("t", "members").put("members", members()).toString()) }
@@ -216,6 +218,16 @@ class SelfRoomTest {
         // 离开房间页：悬浮窗浮在别的页面上，播放列表里多一个标签
         shot("self-6-float"); shot("self-6-float-light", pal = Light); shot("self-6-float-page", Page.Local); shot("self-6-float-wide", w = 1280, h = 760)
         FloatPref.fold(true); shot("self-6-float-small"); FloatPref.fold(false); shot("self-6-queue", queue = true); shot("self-6-home", home)
+
+        // 正在放的这首从头放：告诉房间一起从头，不会被拉回去
+        if ("function restart(" in js) {
+            until("放过开头") { fake.position > 4_000 && !Engine.state.value.loading }
+            got.clear(); fake.trail.clear(); withContext(Dispatchers.Main) { Engine.playAt(Engine.state.value.index) }
+            // 打开得慢报的是换到这首，快到看不出来就是拖回开头，结果一样
+            withTimeoutOrNull(10_000) { while (cur!!.getLong("pos") > 3_000 || got.none { it.optString("op") in setOf("go", "seek") }) delay(40) }
+            assertTrue(cur!!.getString("k") == "k2" && cur!!.getLong("pos") < 3_000, "房间没有从头：$cur ${got.map { it.toString().take(160) }} ${fake.trail}")
+            delay(3_000); assertTrue(fake.position < 9_000 && fake.trail.none { it.startsWith("seek") && it.substringAfter(' ').toLong() > 9_000 }, "被拉回去了：${fake.trail}")
+        }
 
         // 朋友加了一首：接在后面，正在放的不断
         add(JSONArray(listOf(JSONObject().put("title", "山外小站").put("artist", "晚钟").put("album", "").put("dur", 180_000).put("cover", "").put("src", JSONObject().put("p", "qqmusic").put("id", "x9"))))); push("list")
