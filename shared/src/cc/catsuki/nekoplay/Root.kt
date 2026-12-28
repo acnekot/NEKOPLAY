@@ -89,6 +89,8 @@ sealed interface Page {
     data object Crashes : Page
     data class ArtistAlbums(val id: String, val name: String) : Page
     data object Stats : Page
+    /** 年度总结：一页一页翻的听歌回顾 */
+    data class Recap(val year: Int) : Page
     data object Recognize : Page
     /** 设置的二级分类页 */
     data class SetSub(val sec: String) : Page

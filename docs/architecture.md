@@ -28,7 +28,7 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 | 根目录 | 版本号、根布局、服务组装、平台接口 | `Version.kt`、`Root.kt`、`AppGraph.kt`、`Plat.kt` |
 | `core/` | 通用工具、功能开关、更新与诊断 | `Hash.kt`、`Features.kt`、`Updater.kt`、`Perf.kt`、`Debug.kt` |
 | `i18n/` | 多语言支持和翻译词典 | `I18n.kt`、`I18nDict.kt` |
-| `data/` | 音源调用、数据存储、本地库、WebDAV、下载、统计与备份 | `SourceApi.kt`、`Store.kt`、`LocalLib.kt`、`Dav.kt`、`Download.kt`、`Stats.kt`、`Backup.kt` |
+| `data/` | 音源调用、数据存储、本地库、WebDAV、下载、统计、年度总结与备份 | `SourceApi.kt`、`Store.kt`、`LocalLib.kt`、`Dav.kt`、`Download.kt`、`Stats.kt`、`Recap.kt`、`Backup.kt` |
 | `player/` | 播放引擎、队列、效果器、定时关闭与歌词处理 | `Engine.kt`、`EngineQueue.kt`、`Fx.kt`、`Sleep.kt`、`Lrc.kt` |
 | `plugin/` | QuickJS 插件引擎、宿主接口、权限与订阅 | `Plugin.kt`、`Plugins.kt`、`PluginBridge.kt`、`PluginPerms.kt`、`PluginSubs.kt` |
 | `remote/` | 投放、远程控制与跨设备接力 | `LanCast.kt`、`RemoteSession.kt`、`HandoffTx.kt` |

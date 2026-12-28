@@ -26,7 +26,7 @@ data class QueueSrc(val kind: String, val id: String, val name: String, val cove
     fun page(): Page? = when (kind) {
         "d" -> Page.Detail(sub, id, name, cover); "album" -> Page.Album(id, name, cover); "artist" -> Page.Artist(id, name)
         "search" -> Page.Search; "style" -> Page.DailyStyle; "local" -> Page.Local; "dav" -> Page.Dav; "cd" -> Page.Cd; "dl" -> Page.DlList
-        "stats" -> Page.Stats; "history" -> Page.History; "plugin" -> Page.PluginPage(id, sub)
+        "stats" -> Page.Stats; "recap" -> id.toIntOrNull()?.let { Page.Recap(it) }; "history" -> Page.History; "plugin" -> Page.PluginPage(id, sub)
         else -> null
     }
     /** 给插件看的样子（nk.player 快照里的 queueSource）：kind 用完整的词，label 是界面上显示的名字 */
@@ -49,6 +49,7 @@ data class QueueSrc(val kind: String, val id: String, val name: String, val cove
             Page.DailyStyle -> QueueSrc("style", "", "风格推荐")
             Page.Local -> QueueSrc("local", "", "本地音乐"); Page.Dav -> QueueSrc("dav", "", "WebDAV"); Page.Cd -> QueueSrc("cd", "", "CD")
             Page.DlList -> QueueSrc("dl", "", "下载"); Page.Stats -> QueueSrc("stats", "", "听歌统计"); Page.History -> QueueSrc("history", "", "最近播放")
+            is Page.Recap -> QueueSrc("recap", "${p.year}", "${p.year} 年度总结")
             is Page.PluginPage -> QueueSrc("plugin", p.id, Plugins.get(p.id)?.name ?: p.id, sub = p.route)
             else -> QueueSrc("other", "", "播放列表")
         }

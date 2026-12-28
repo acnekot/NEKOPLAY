@@ -49,7 +49,7 @@ internal const val SHARE_MAX = 8
 
 /** 卡片的两种样子：NEKOPLAY 是自己的卡片，高度跟着内容；Spotify 是 9:16 的竖版海报 */
 internal val CARD_STYLES = listOf("NEKOPLAY", "Spotify")
-private val CARD_COLORS = listOf(listOf("浅色", "深色", "主色"), listOf("主色", "渐变", "深色"))
+internal val CARD_COLORS = listOf(listOf("浅色", "深色", "主色"), listOf("主色", "渐变", "深色"))
 
 /** 导出图片的宽度（px）。卡片一直按这个宽度排版，预览只是缩小了画，所以存下来的图在哪种屏幕上都一样 */
 internal const val CARD_PX = 1080
@@ -67,6 +67,19 @@ internal fun shareText(t: Track, picked: List<LyricLine>, withTr: Boolean): Stri
 
 /** 存下来的文件名：歌名里的斜杠、问号这类换掉，不然有的系统存不进去 */
 internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.take(20).replace(Regex("""[\\/:*?"<>|]"""), "_") + "_" + sec
+
+/** 把录在 [layer] 里的卡片交给系统分享，或者存成图片 [name] 并提示存到哪 */
+internal suspend fun exportCard(nav: Nav, layer: GraphicsLayer, share: Boolean, text: String, name: String) {
+    try {
+        val img = layer.toImageBitmap()
+        if (share) Plat.impl.sharePicture(img, text)
+        else nav.toast = tr("已保存到") + " " + withContext(Dispatchers.IO) { Plat.impl.savePicture(img, name) }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        nav.toast = "操作失败"
+    }
+}
 
 /** 手机从底部滑上来，宽屏在中间弹出 */
 @Composable fun SharePanel(wide: Boolean) {
@@ -124,20 +137,7 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
         if (busy) return
         busy = true
         scope.launch {
-            try {
-                val img = layer.toImageBitmap()
-                if (share) Plat.impl.sharePicture(img, text)
-                else {
-                    val name = shareFileName(t, System.currentTimeMillis() / 1000)
-                    nav.toast = tr("已保存到") + " " + withContext(Dispatchers.IO) { Plat.impl.savePicture(img, name) }
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                nav.toast = "操作失败"
-            } finally {
-                busy = false
-            }
+            try { exportCard(nav, layer, share, text, shareFileName(t, System.currentTimeMillis() / 1000)) } finally { busy = false }
         }
     }
 
@@ -227,12 +227,12 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
 }
 
 /** 卡片颜色的小圆块；选中的外面套一圈，中间留条缝，和圆块颜色接近时也看得出来 */
-@Composable private fun CardSwatch(fill: Brush, name: String, on: Boolean, onClick: () -> Unit) =
+@Composable internal fun CardSwatch(fill: Brush, name: String, on: Boolean, onClick: () -> Unit) =
     Box(Modifier.size(36.dp).semantics { contentDescription = name; selected = on }.press(haptic = true, onClick = onClick).padding(4.dp)
         .then(if (on) Modifier.border(2.dp, c.k, CircleShape) else Modifier).padding(5.dp).clip(CircleShape).background(fill).border(1.dp, c.l3, CircleShape))
 
 /** 按 [CARD_PX] 宽排版（设计稿宽 [w]dp），整块缩小到放得下，画的同时录进 [layer]，导出的就是没缩小的那张 */
-@Composable private fun CardFit(layer: GraphicsLayer, w: Int, modifier: Modifier, content: @Composable () -> Unit) =
+@Composable internal fun CardFit(layer: GraphicsLayer, w: Int, modifier: Modifier, content: @Composable () -> Unit) =
     Box(modifier, contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalDensity provides Density(CARD_PX / w.toFloat(), 1f)) {
             Box(Modifier.layout { m, cs ->
@@ -248,9 +248,9 @@ internal fun shareFileName(t: Track, sec: Long): String = "NEKOPLAY_" + t.title.
         }
     }
 
-private class CardColors(val bg: Color, val fg: Color, val sub: Color)
+internal class CardColors(val bg: Color, val fg: Color, val sub: Color)
 
-@Composable private fun cardColors(i: Int): CardColors = when (i) {
+@Composable internal fun cardColors(i: Int): CardColors = when (i) {
     1 -> CardColors(Color(0xFF16181D), Color(0xFFF2F2F2), Color(0xFF9AA0A8))
     2 -> CardColors(c.p, Color.White, Color.White.copy(alpha = .75f))
     else -> CardColors(Color(0xFFF4F2EC), Color(0xFF111111), Color(0xFF5A5F66))
