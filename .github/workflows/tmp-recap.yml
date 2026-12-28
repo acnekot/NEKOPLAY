@@ -39,3 +39,15 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: "gradle/libs.versions.toml\nios/*.gradle.kts\n.github/workflows/check.yml" }
       - run: cd ios && chmod +x gradlew && ./gradlew compileKotlinIosArm64 --no-daemon
+  collect:
+    needs: shots
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { path: .shots }
+      - run: |
+          git config user.name shots; git config user.email shots@users.noreply.github.com
+          git add -A -f .shots; git commit -qm "临时：截图" || exit 0; git push -q
