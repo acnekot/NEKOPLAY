@@ -62,6 +62,7 @@ class DevInfoTest {
         TestEnv.init()
         val rows = DevInfo.build()
         assertEquals(APP_VERSION, rows.first { it.key == "版本" }.value)
+        assertEquals(BuildNumber.text, rows.first { it.key == "构建版本号" }.value)
         assertNull(rows.firstOrNull { it.value.isEmpty() }, "空值要显示成 -")
     }
 }

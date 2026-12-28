@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: 版本
-      description: 设置 → 关于 → 版本（例如 0.5.0 · 2ee9f2f）
+      description: 设置 → 关于，点「版本」右边的「复制」再粘贴到这里（例如 NEKOPLAY 0.8.7 · 478d3f2 / Beta / 构建版本号 20261228.1 · Beta）
     validations: { required: true }
   - type: dropdown
     id: platform

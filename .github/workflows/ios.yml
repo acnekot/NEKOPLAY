@@ -2,6 +2,11 @@ name: 打包 iOS（未签名 IPA）
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      build:
+        description: "构建版本号，如 beta.20261228.1；不发布的包留空"
+        type: string
+        default: ""
   push:
     branches: [main]
     paths: ["ios/**", ".github/workflows/ios.yml"]
@@ -26,6 +31,7 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('ios/build.gradle.kts') }}
       - name: 链接 iOS 可执行文件
         working-directory: ios
+        env: { NEKOPLAY_BUILD: "${{ inputs.build }}" }   # 见 gradle/build-meta.gradle.kts
         run: chmod +x gradlew && ./gradlew linkReleaseExecutableIosArm64 --no-daemon --stacktrace
       - name: 打包 IPA
         working-directory: ios

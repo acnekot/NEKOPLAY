@@ -90,7 +90,7 @@ object CrashLog {
     fun format(kind: String, thread: String, at: Long, body: String): String = buildString {
         append("NEKOPLAY ").append(kind).append('\n')
         append("time: ").append(stamp(at)).append('\n')
-        append("version: ").append(APP_VERSION)
+        append("version: ").append(APP_VERSION).append(" · build ").append(BuildNumber.raw)
         BuildMeta.COMMIT.takeIf { it.isNotEmpty() }?.let { append(" · ").append(it.take(7)) }
         BuildMeta.RUN.takeIf { it.isNotEmpty() }?.let { append(" · run ").append(it) }
         append(" · ").append(BuildMeta.CHANNEL).append('\n')

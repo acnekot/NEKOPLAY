@@ -66,6 +66,7 @@ jobs:
       has_desktop: ${{ steps.calc.outputs.has_desktop }}
       canary: ${{ steps.calc.outputs.canary }}
       mac_late: ${{ steps.calc.outputs.mac_late }}
+      build: ${{ steps.number.outputs.build }}
     steps:
       - id: calc
         env:
@@ -100,8 +101,26 @@ jobs:
             echo "desktop_os=[${OS[*]}]" >> "$GITHUB_OUTPUT"
             echo "has_desktop=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/checkout@v5
+      # 各平台的包要写同一个号，所以在打包前定好。只打包不发布时没有号，应用里显示「未发布」
+      - name: 定下构建版本号（如 canary.20261228.3，会写进每个包里）
+        id: number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANARY: ${{ steps.calc.outputs.canary }}
+          PUBLISH: ${{ github.ref_type == 'tag' || inputs.release }}
+          PUB_TAG: ${{ (github.ref_type == 'tag' && github.ref_name) || (inputs.release && inputs.tag) || '' }}
+        run: |
+          if [ "$CANARY" = true ]; then kind=canary
+          elif [ "$PUBLISH" != true ]; then exit 0
+          elif [[ "$PUB_TAG" == *-nightly.* ]]; then kind=nightly
+          else kind=beta; fi
+          build=$(python3 .github/scripts/canary.py build-number "$kind" "$PUB_TAG")
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "::notice::构建版本号 $build"
 
   android:
+    needs: plan
     if: github.event_name == 'push' || inputs.android
     runs-on: ubuntu-latest
     steps:
@@ -127,6 +146,7 @@ jobs:
           NEKOPLAY_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           NEKOPLAY_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           NEKOPLAY_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          NEKOPLAY_BUILD: ${{ needs.plan.outputs.build }}
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - name: 整理文件名
         run: |
@@ -157,11 +177,15 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       os: ${{ matrix.os }}
+      build: ${{ needs.plan.outputs.build }}
 
   # iOS 打包慢（macOS 机器常要排队），Canary 不打；推 v 标签的发布和手动勾选时才打
   ios:
+    needs: plan
     if: github.ref_type == 'tag' || (inputs.ios && !inputs.canary)
     uses: ./.github/workflows/ios.yml
+    with:
+      build: ${{ needs.plan.outputs.build }}
 
   # 推 v 开头的标签或手动勾选发布时：把所有已成功构建的平台产物放进同一个 GitHub Release（不因单个平台失败而整包跳过）
   # 整次运行被取消时不发布，免得发出缺平台的半成品
@@ -178,12 +202,15 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
           MAC_LATE: ${{ needs.plan.outputs.mac_late }}
+          BUILD: ${{ needs.plan.outputs.build }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"
           elif [[ -n "$INPUT_TAG" ]]; then v="${INPUT_TAG#v}"
           else v=$(sed -n 's/.*APP_VERSION = "\([^"]*\)".*/\1/p' shared/src/cc/catsuki/nekoplay/Version.kt); fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
           .github/scripts/release-notes.sh "$v" "$GITHUB_SHA" "$MAC_LATE" > notes.md
+          # 网页上看不到；之后给这一版补包时从这里读，见 canary.py build-of
+          printf '\n<!-- build %s -->\n' "$BUILD" >> notes.md
           cat notes.md
       - uses: actions/download-artifact@v4
         # 只收 NEKOPLAY-* 安装包；商店版 MSIX（store-msix）不进 GitHub Release，单独手动上传到 Partner Center
@@ -226,8 +253,6 @@ jobs:
     permissions:
       contents: write
       actions: write
-    outputs:
-      id: ${{ steps.upload.outputs.id }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -235,17 +260,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: dist, pattern: "NEKOPLAY-*", merge-multiple: true }
       - name: 签名并发到 Canary
-        id: upload
         env:
           GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
+          BUILD: ${{ needs.plan.outputs.build }}
         run: |
-          id=$(python3 .github/scripts/canary.py reserve)
+          id=${BUILD#canary.}
           python3 .github/scripts/canary.py prefix dist "$id"
           .github/scripts/sign-dist.sh dist
           rm dist/canary-*.asc
           python3 .github/scripts/canary.py upload dist "$id"
-          echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "::notice::Canary $id 已上传"
       # 放在单独的工作流里排队跑：几份包同时传完时，清单要一个一个改
       - name: 更新 Canary 的清单和说明
@@ -259,23 +283,26 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       os: macos-latest
+      build: ${{ needs.plan.outputs.build }}
 
   canary-mac-2:
-    needs: canary-mac
+    needs: [plan, canary-mac]
     if: ${{ !cancelled() && !contains(fromJSON('["success", "failure", "skipped"]'), needs.canary-mac.result) }}
     uses: ./.github/workflows/desktop.yml
     with:
       os: macos-latest
+      build: ${{ needs.plan.outputs.build }}
 
   canary-mac-3:
-    needs: canary-mac-2
+    needs: [plan, canary-mac-2]
     if: ${{ !cancelled() && !contains(fromJSON('["success", "failure", "skipped"]'), needs.canary-mac-2.result) }}
     uses: ./.github/workflows/desktop.yml
     with:
       os: macos-latest
+      build: ${{ needs.plan.outputs.build }}
 
   canary-mac-add:
-    needs: [canary, canary-mac, canary-mac-2, canary-mac-3]
+    needs: [plan, canary, canary-mac, canary-mac-2, canary-mac-3]
     if: ${{ !cancelled() && (needs.canary-mac.result == 'success' || needs.canary-mac-2.result == 'success' || needs.canary-mac-3.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
@@ -291,8 +318,9 @@ jobs:
         env:
           GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
-          ID: ${{ needs.canary.outputs.id }}
+          BUILD: ${{ needs.plan.outputs.build }}
         run: |
+          ID=${BUILD#canary.}
           python3 .github/scripts/canary.py prefix dist "$ID"
           python3 .github/scripts/canary.py sums old "$ID"
           .github/scripts/sign-dist.sh dist old/SHA256SUMS

@@ -249,6 +249,9 @@ private fun devTap(nav: Nav) {
 
 private fun buildText() = "${Updater.current} / ${if (Edition.store) "Store" else Updater.channel.label}"
 
+/** 复制出去给人排查的那一行：多带一个构建版本号 */
+private fun copyText() = "NEKOPLAY ${buildText()} / ${tr("构建版本号")} ${BuildNumber.text}"
+
 private fun shortUrl(u: String) = when (u) {
     LICENSE_URL -> "All Rights Reserved · LICENSE"
     else -> u.removePrefix("https://").removePrefix("http://").removeSuffix("/")
@@ -262,6 +265,7 @@ internal const val ALPHA_NOTE = "Alpha 版，功能和界面还会变，也可�
 internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
     // 顶部：猫 logo + 字标 + 版本号
     item {
+        var showBuild by remember { mutableStateOf(false) }
         Column(
             Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -270,11 +274,13 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
             Spacer(Modifier.height(12.dp))
             T("NEKOPLAY", 22, p.k, 900)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // 连点版本号解锁开发者选项（和安卓系统「关于手机」一样）；最后几下提示还差几下
-                T(Updater.current, 12, p.s, mono = true, ls = .1f, modifier = Modifier.press(scale = 1f) { devTap(nav) }.padding(horizontal = 12.dp, vertical = 4.dp))
+                // 点一下版本号，下面多出构建版本号，离开这一页就收起；连点解锁开发者选项（和安卓系统「关于手机」一样），最后几下提示还差几下
+                val tap = Modifier.press(scale = 1f) { showBuild = true; devTap(nav) }
+                T(Updater.current, 12, p.s, mono = true, ls = .1f, modifier = tap.padding(horizontal = 12.dp, vertical = 4.dp))
                 // 右边留的和版本号左边一样宽，整行看着才居中
                 if (isAlpha()) AlphaTag(Modifier.padding(end = 12.dp))
             }
+            if (showBuild) T("${tr("构建版本号")} ${BuildNumber.text}", 12, p.s, mono = true, lines = 2, align = TextAlign.Center)
             if (isAlpha()) T(tr(ALPHA_NOTE), 12, p.s, lines = 4, lh = 1.5f, align = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 420.dp))
         }
     }
@@ -282,12 +288,12 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
     item { Group("BUILD") }
     item {
         val copy = rememberCopy()
-        ActRow("版本", null, buildText(), "复制", NIcons.code) { copy("NEKOPLAY ${buildText()}", "版本号") }
+        ActRow("版本", null, buildText(), "复制", NIcons.code) { copy(copyText(), "版本号") }
     }
     item {
         val copy = rememberCopy()
         val devInfo = remember { Plat.impl.deviceInfo() }
-        ActRow("系统", null, devInfo, "复制", NIcons.phone) { copy("NEKOPLAY ${buildText()}\n$devInfo", "设备信息") }
+        ActRow("系统", null, devInfo, "复制", NIcons.phone) { copy("${copyText()}\n$devInfo", "设备信息") }
     }
 
     item { NavRow("新手向导", "重新走一遍首次打开时的设置向导", null, icon = NIcons.info) { Onboard.open() } }

@@ -13,9 +13,10 @@ object DevInfo {
 
     fun build(): List<Row> = listOf(
         Row("版本", APP_VERSION),
+        Row("构建版本号", BuildNumber.text),
         Row("提交", BuildMeta.COMMIT.ifEmpty { "-" }),
         Row("提交时间", commitTime(BuildMeta.COMMIT_TIME)),
-        Row("构建编号", BuildMeta.RUN.ifEmpty { tr("本地构建") }),
+        Row("Actions 运行号", BuildMeta.RUN.ifEmpty { "-" }),
         Row("发行渠道", Edition.channel),
         Row("更新通道", Updater.channel.label),
     )

@@ -7,6 +7,13 @@ on:
         description: "用哪种机器打，如 windows-latest、macos-latest（Apple 芯片）、macos-15-intel"
         type: string
         required: true
+      build:
+        description: "构建版本号，如 canary.20261228.3；不发布的包留空"
+        type: string
+        default: ""
+# 打免安装版、安装包、商店版的每一步都要读到，见 gradle/build-meta.gradle.kts
+env:
+  NEKOPLAY_BUILD: ${{ inputs.build }}
 jobs:
   desktop:
     runs-on: ${{ inputs.os }}
