@@ -12,7 +12,9 @@ canary-<编号>_build.json 最后才传，没有它的编号当作没传完，�
 canary.json 和 Release 说明都由 sync 按「Release 里有哪些文件 + 测试跑成什么样」重新算，漏跑一次下次会补上。
 
 用法（需要环境变量 GH_TOKEN、GITHUB_REPOSITORY）：
-  reserve                 占一个编号并打印出来（连着合几个 PR 时会同时打几份，先占号才不会撞）
+  build-number <频道> [标签]  打包前定下这一份的构建版本号并打印出来，如 canary.20261228.3：
+                          canary 占一个编号（连着合几个 PR 时会同时打几份，先占号才不会撞），nightly 用标签里的，beta 是当天第几个带版本号的发布
+  build-of <标签>          已经发布的这一版的构建版本号（给它补包时用）
   prefix <目录> <编号>     给目录里的安装包加上前缀
   upload <目录> <编号>     上传；第一次上传这个编号时附上 build.json（需要 GITHUB_SHA）
   sums <目录> <编号>       取回这一版已发布的 SHA256SUMS 和签名
@@ -39,6 +41,7 @@ TAG = "canary"
 TITLE = "Canary（先发后测）"
 KEEP = 8  # 留最近几版
 ORPHAN_SECONDS = 2 * 3600  # 没传完的文件放多久才清：别把正在传的删了
+LOCK_SECONDS = 48 * 3600  # 占号文件留久一点：编号打包前就写进包里了，当天内不能再给别的包
 CHECK_WORKFLOW = "check.yml"
 MAX_NOTES = 20
 # 只动了这些文件时应用没有变化，不用发 nightly；和 build.yml 推 main 的 paths-ignore 一致
@@ -214,6 +217,34 @@ def reserve(now=None):
                     raise
 
 
+def build_number(kind, tag="", now=None):
+    """写进包里的构建版本号：<频道>.<北京日期>.<当天第几个>，Canary 和 Nightly 的跟发布页上的编号一样"""
+    if kind == "canary":
+        return "canary." + reserve(now)
+    if kind == "nightly":
+        m = re.search(r"-nightly\.(\d{8}\.\d+)$", tag)
+        if not m:
+            raise SystemExit(f"::error::Nightly 的标签要写成 v版本号-nightly.日期.序号：{tag}")
+        return "nightly." + m[1]
+    if kind != "beta":
+        raise SystemExit("::error::不认识的频道：" + kind)
+    # 带版本号的标签里没有日期，按当天已经发过几个来数
+    day = beijing_day(now)
+    today = [r for r in get("releases?per_page=100") if r["tag_name"] != TAG and "-nightly." not in r["tag_name"]
+             and r.get("published_at") and beijing_day(datetime.datetime.fromisoformat(r["published_at"].replace("Z", "+00:00"))) == day]
+    return f"beta.{day}.{len(today) + 1}"
+
+
+def build_of(tag):
+    """Nightly 从标签看；带版本号的发布从说明末尾的 <!-- build … --> 看（build.yml 发布时写的）"""
+    if "-nightly." in tag:
+        return build_number("nightly", tag)
+    m = re.search(r"<!-- build (beta\.\d{8}\.\d+) -->", get("releases/tags/" + tag).get("body") or "")
+    if not m:
+        raise SystemExit(f"::error::{tag} 的说明里没有构建版本号（<!-- build beta.日期.序号 -->），补的包会和已发布的对不上")
+    return m[1]
+
+
 def prefix(folder, build_id):
     for f in sorted(os.listdir(folder)):
         if not NAME.match(f):
@@ -356,12 +387,18 @@ def sync():
     # 清单换好了再删旧包
     now = time.time()
     for i, g in found.items():
-        old = i in ready[KEEP:]
-        broken = i not in ready and all(now - epoch(a["created_at"]) > ORPHAN_SECONDS for a in g.values())
-        if old or broken:
+        if i in ready[:KEEP]:
+            continue
+        gone = list(g.values())
+        if i not in ready:
+            files = [a for n, a in g.items() if n != "lock"]
+            if any(now - epoch(a["created_at"]) <= ORPHAN_SECONDS for a in files):
+                continue  # 正在传
+            gone = files + [a for n, a in g.items() if n == "lock" and now - epoch(a["created_at"]) > LOCK_SECONDS]
+        if gone:
             print("清掉", i)
-            for a in g.values():
-                drop(a)
+        for a in gone:
+            drop(a)
     latest = get("releases/latest")["tag_name"]
     if latest == TAG:
         raise SystemExit("::error::GitHub 把 Canary 当成了 Latest，Beta 用户会收到它。请把上一个带版本号的发布设为 Latest")
@@ -396,8 +433,10 @@ def nightly_plan(sha, now=None):
 
 def main(args):
     cmd, rest = args[0], args[1:]
-    if cmd == "reserve":
-        print(reserve())
+    if cmd == "build-number":
+        print(build_number(*rest))
+    elif cmd == "build-of":
+        print(build_of(*rest))
     elif cmd == "prefix":
         prefix(*rest)
     elif cmd == "upload":

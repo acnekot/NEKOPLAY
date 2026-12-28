@@ -13,27 +13,44 @@ concurrency:
   group: mac-arm-${{ github.ref_name }}
 
 jobs:
+  # 补的包要和已经发布的写同一个构建版本号
+  number:
+    if: github.ref_type == 'tag'   # 选了分支就没有对应的版本可补
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.number.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: number
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ github.ref_name }}" }
+        run: |
+          build=$(python3 .github/scripts/canary.py build-of "$TAG")
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   # 没排上机器的任务等约 15 分钟就结束，结果是 abandoned（实测的，文档里没有；编译出错是 failure），只有这种才再排，一共排 3 次。
   # 不用 rerun-mac.yml：实测由打包流程自动触发的运行没排上机器后，它没有被触发
   mac:
-    if: github.ref_type == 'tag'   # 选了分支就没有对应的版本可补
+    needs: number
     uses: ./.github/workflows/desktop.yml
     with:
       os: macos-latest
+      build: ${{ needs.number.outputs.build }}
 
   mac-2:
-    needs: mac
+    needs: [number, mac]
     if: ${{ !cancelled() && !contains(fromJSON('["success", "failure", "skipped"]'), needs.mac.result) }}
     uses: ./.github/workflows/desktop.yml
     with:
       os: macos-latest
+      build: ${{ needs.number.outputs.build }}
 
   mac-3:
-    needs: mac-2
+    needs: [number, mac-2]
     if: ${{ !cancelled() && !contains(fromJSON('["success", "failure", "skipped"]'), needs.mac-2.result) }}
     uses: ./.github/workflows/desktop.yml
     with:
       os: macos-latest
+      build: ${{ needs.number.outputs.build }}
 
   publish:
     needs: [mac, mac-2, mac-3]

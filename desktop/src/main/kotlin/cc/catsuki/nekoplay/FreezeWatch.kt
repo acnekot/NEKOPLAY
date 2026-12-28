@@ -78,7 +78,7 @@ object FreezeWatch {
     }
 
     private fun header(sb: StringBuilder) {
-        sb.append("NEKOPLAY $APP_VERSION  ${Date()}\n")
+        sb.append("NEKOPLAY $APP_VERSION (${BuildNumber.raw})  ${Date()}\n")
         sb.append("os=${System.getProperty("os.name")} ${System.getProperty("os.version")} java=${System.getProperty("java.version")}")
         sb.append(" render=${System.getProperty("skiko.renderApi") ?: "default"}\n")
         val rt = Runtime.getRuntime()

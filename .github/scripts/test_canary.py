@@ -224,6 +224,40 @@ class CanaryTest(unittest.TestCase):
         self.assertEqual(["- B", "- A"], [x["notes"] for x in b])
         self.assertEqual(["canary-20261226.3_lock"], [n for n in self.hub.names() if n.endswith("_lock")], "传完的把占号文件删掉")
 
+    def test_build_number_matches_the_release_page(self):
+        now = datetime.datetime(2026, 12, 27, 17, 0, tzinfo=datetime.timezone.utc)  # 北京已经是 28 日
+        self.assertEqual("canary.20261228.1", self.c.build_number("canary", now=now))
+        self.assertEqual("canary.20261228.2", self.c.build_number("canary", now=now))
+        self.assertEqual("nightly.20261228.3", self.c.build_number("nightly", "v0.8.7-nightly.20261228.3", now))
+        for bad in ("v0.8.7", "v0.8.7-nightly.1"):
+            with self.assertRaises(SystemExit):
+                self.c.build_number("nightly", bad)
+
+        def add(tag, at, body=""):
+            self.hub.releases.append({"id": 9, "tag_name": tag, "prerelease": "-" in tag, "published_at": at, "body": body})
+        add("v0.8.6", "2026-12-27T15:59:59Z")  # 北京还是 27 日
+        add("v0.8.6-nightly.20261228.1", "2026-12-27T16:30:00Z")
+        self.assertEqual("beta.20261228.1", self.c.build_number("beta", now=now), "Canary、Nightly 和昨天发的不算")
+        add("v0.8.7", "2026-12-27T16:00:00Z", "说明\n<!-- build beta.20261228.1 -->\n")
+        self.assertEqual("beta.20261228.2", self.c.build_number("beta", now=now))
+        # 补包时拿回同一个号
+        self.assertEqual("beta.20261228.1", self.c.build_of("v0.8.7"))
+        self.assertEqual("nightly.20261228.1", self.c.build_of("v0.8.6-nightly.20261228.1"))
+        with self.assertRaises(SystemExit):
+            self.c.build_of("v0.8.6")
+
+    def test_reserved_number_is_not_given_away(self):
+        """编号打包前就写进包里了：这一份打得再慢，当天也不能把号给别的包"""
+        ago = lambda h: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.hub.commit("a1", "A", 1)
+        self.publish("a1", "20261226.1")
+        for i, (name, h) in enumerate((("20261226.2_lock", 5), ("20261226.2_a.msi", 5), ("20261224.1_lock", 50))):
+            self.hub.assets[i + 1] = {"id": i + 1, "name": "canary-" + name, "size": 1, "created_at": ago(h), "digest": None}
+        self.sync()
+        self.assertEqual(["canary-20261226.2_lock"], [n for n in self.hub.names() if n.endswith("_lock") or "26.2_" in n])
+        now = datetime.datetime(2026, 12, 26, 8, 0, tzinfo=datetime.timezone.utc)
+        self.assertEqual("20261226.3", self.c.reserve(now))
+
     def test_nightly_plan(self):
         now = datetime.datetime(2026, 12, 26, 15, 0, tzinfo=datetime.timezone.utc)
 
@@ -300,6 +334,10 @@ class CanaryTest(unittest.TestCase):
         # workflow_run 的名字按通配规则匹配，特殊字符前面要加反斜杠
         name = re.sub(r"([*+?!\[\]])", r"\\\\\1", name)
         self.assertIn(f'workflows: ["{name}"]', read("canary-check.yml"), "check.yml 改名后，canary-check.yml 就收不到结果了")
+        # 每个打包任务都要带上构建版本号，漏一个，那个平台的包就只显示「未发布」
+        for f in ("build.yml", "mac-arm.yml"):
+            for call in re.split(r"uses: \./\.github/workflows/(?:desktop|ios)\.yml\n", read(f))[1:]:
+                self.assertRegex(call.split("\n\n")[0], r"\n      build: \$\{\{ needs\.(plan|number)\.outputs\.build \}\}", f)
         for pattern in json.loads(re.search(r"paths-ignore: (\[.+\])", read("build.yml"))[1]):
             sample = pattern.replace("**.md", "a/b.md").replace("**", "a/b.txt")
             self.assertRegex(sample, self.c.SAME_APP, pattern)

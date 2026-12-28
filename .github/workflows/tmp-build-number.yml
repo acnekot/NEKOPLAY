@@ -1,0 +1,15 @@
+name: 临时：构建版本号的测试和截图（开 PR 前删）
+on: { push: { branches: [claude/project-thread-kldgm0] } }
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
+      - working-directory: desktop
+        env: { SHOT_DIR: "${{ github.workspace }}/shots", NEKOPLAY_BUILD: canary.20261228.3 }
+        run: chmod +x gradlew && ./gradlew archCheck ktlintCheck test --tests '*BuildNumberTest*' --tests '*DevInfoTest*' --tests '*I18nCoverage*' --tests '*Crash*' --no-daemon
+      - if: always()
+        run: for f in shots/*.png; do [ -f "$f" ] || continue; echo "==SHOT $(basename $f)"; base64 -w 100 "$f"; echo "==END"; done
