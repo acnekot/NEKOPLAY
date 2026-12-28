@@ -60,6 +60,22 @@ class PlaybackPerfBench {
 
     private fun layerOf(c: Container): SkiaLayer? = (c as? SkiaLayer) ?: c.components.firstNotNullOfOrNull { (it as? Container)?.let(::layerOf) }
 
+    /** 临时：这一帧生成指令多久、软件画多久、每一格多久 */
+    private fun costMap(w: Int, h: Int, draw: (Canvas) -> Unit): String {
+        val rect = org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat())
+        fun ms(n: Int, f: () -> Unit) = (0 until n).minOf { val t = System.nanoTime(); f(); System.nanoTime() - t } / 1e6
+        var pic: org.jetbrains.skia.Picture? = null
+        val rec = ms(5) { val r = org.jetbrains.skia.PictureRecorder(); draw(r.beginRecording(rect)); pic = r.finishRecordingAsPicture() }
+        val surf = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h)
+        val all = ms(5) { surf.canvas.drawPicture(pic!!) }
+        val out = StringBuilder("MAP %dx%d 生成 %.2f 画 %.2f 指令 %d\n".format(w, h, rec, all, pic!!.approximateOpCount))
+        val cw = 128f; val ch = 80f
+        for (y in 0 until (h / 80)) out.append("MAP ").append((0 until (w / 128)).joinToString(" ") { x ->
+            "%5.2f".format(ms(3) { surf.canvas.save(); surf.canvas.clipRect(org.jetbrains.skia.Rect.makeXYWH(x * cw, y * ch, cw, ch)); surf.canvas.drawPicture(pic!!); surf.canvas.restore() })
+        }).append("\n")
+        return out.toString()
+    }
+
     @Volatile private var dump: File? = null
 
     @Test fun bench() {
@@ -134,9 +150,7 @@ class PlaybackPerfBench {
                                 frames.incrementAndGet(); real.onRender(canvas, width, height, nanoTime)
                                 val f = dump ?: return
                                 dump = null
-                                val rec = org.jetbrains.skia.PictureRecorder()
-                                real.onRender(rec.beginRecording(org.jetbrains.skia.Rect.makeWH(width.toFloat(), height.toFloat())), width, height, nanoTime)
-                                f.writeBytes(rec.finishRecordingAsPicture().serializeToData().bytes)
+                                f.writeText(costMap(width, height) { real.onRender(it, width, height, nanoTime) })
                             }
                         }
                     }

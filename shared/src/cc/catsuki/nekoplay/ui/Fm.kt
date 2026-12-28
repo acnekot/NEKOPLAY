@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -125,23 +123,6 @@ private const val NO_CARRY = 99f
     return col
 }
 
-/**
- * 光晕的纵向渐变：最顶上（紧贴返回栏）完全透明，往下 [FM_GLOW_IN] 内慢慢浓起来，不在返回栏下沿切出一条硬边；
- * 过了峰值再一路淡到 [FM_GLOW_END]。两段都用 smoothstep 曲线、多取几个点，免得线性渐变的拐点看得出色带。
- */
-internal const val FM_GLOW_IN = .16f
-private const val FM_GLOW_END = .8f
-internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
-    fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
-    val out = ArrayList<Pair<Float, Float>>()
-    for (k in 0..4) { val y = FM_GLOW_IN * k / 4; out += y to peak * smooth(y / FM_GLOW_IN) }
-    for (k in 1..n) {
-        val y = FM_GLOW_IN + (FM_GLOW_END - FM_GLOW_IN) * k / n
-        out += y to peak * (1f - smooth((y - FM_GLOW_IN) / (FM_GLOW_END - FM_GLOW_IN)))
-    }
-    return out.toTypedArray()
-}
-
 @Composable fun FmPage() {
     val nav = LocalNav.current
     val p = c
@@ -178,9 +159,7 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
     val peak = if (p.dark) .55f else .6f
     // 后面露出来的卡往背景色里压：用页面底色混一点光晕色，卡片退到背景里，不发灰
     val dim = lerp(p.page, glow, .3f)
-    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { dial.root = it.boundsInRoot().topLeft }.drawBehind {
-        drawRect(Brush.verticalGradient(*fmGlowStops(peak).map { (y, a) -> y to glow.copy(alpha = a) }.toTypedArray()))
-    }) {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { dial.root = it.boundsInRoot().topLeft }.fmGlowBack(glow, peak)) {
         val wide = maxWidth >= 720.dp && maxHeight >= 420.dp
         if (wide) {
             val big = minOf(maxHeight - 120.dp, maxWidth - 500.dp, 460.dp).coerceAtLeast(200.dp)

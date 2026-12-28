@@ -19,7 +19,8 @@ jobs:
       - run: sudo apt-get install -y xvfb >/dev/null; mkdir -p /tmp/out; chmod +x desktop/gradlew
       - working-directory: desktop
         env: { PERF_OUT: /tmp/out/now.tsv, PERF_SKP: /tmp/out, PERF_ONLY: "FM|^主页 播放$" }
-        run: xvfb-run -s "-screen 0 1600x1000x24" ./gradlew test --tests '*PlaybackPerfBench' --no-daemon; cat /tmp/out/now.tsv
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: out, path: /tmp/out }
+        run: |
+          go() { rm -f /tmp/out/*; xvfb-run -a -s "-screen 0 1600x1000x24" ./gradlew test --tests '*PlaybackPerfBench' --tests '*FmPageTest' --no-daemon 2>&1 | grep -E "^e: |FAILED|BUILD|Error|Exception" ; for f in /tmp/out/*; do echo "== $1 $(basename $f)"; cat "$f"; done; }
+          go 改后
+          sed -i 's/strip: Boolean = Plat.isDesktop/strip: Boolean = false/' ../shared/src/cc/catsuki/nekoplay/ui/screens/FmGlow.kt
+          go 改前
