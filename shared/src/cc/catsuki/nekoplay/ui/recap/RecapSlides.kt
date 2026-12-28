@@ -35,8 +35,16 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-@Composable private fun Fact(label: String, value: String, modifier: Modifier) = Column(modifier) {
-    T(value, Fs.HEAD, c.k, 800, lh = 1.4f, fitMin = Fs.SUB); T(tr(label), Fs.META, c.s, lines = 2)
+/** 并排几个小数字：数字底边对齐，标题在下面 */
+@Composable private fun Facts(vararg facts: Pair<String, String>) {
+    fun part(i: Int) = if (i == facts.lastIndex) 1.5f else 1f // 最后一个是时长，字多
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        facts.forEachIndexed { i, (_, n) -> T(n, Fs.HEAD, c.k, 800, fitMin = Fs.SUB, modifier = Modifier.weight(part(i)).alignByBaseline()) }
+    }
+    Spacer(Modifier.height(3.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        facts.forEachIndexed { i, (label, _) -> T(label, Fs.META, c.s, lines = 2, modifier = Modifier.weight(part(i))) }
+    }
 }
 
 @Composable private fun CoverSlide(r: YearRecap, v: SlideView, t: () -> Float) = SlideFrame(v, "ON THIS DEVICE", {
@@ -56,11 +64,7 @@ import androidx.compose.ui.unit.dp
     Lead(tr("这一年一共听了"))
     BigTime((r.total * t()).toLong(), 68f)
     Spacer(Modifier.height(18.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Fact("听歌天数", "${r.activeDays}", Modifier.weight(1f))
-        Fact("最长连续天数", "${r.streak}", Modifier.weight(1f))
-        Fact("听歌日平均", timeText(r.total / r.activeDays), Modifier.weight(1.5f))
-    }
+    Facts(tr("听歌天数") to "${r.activeDays}", tr("最长连续天数") to "${r.streak}", tr("听歌日平均") to timeText(r.total / r.activeDays))
 }) {
     PixelBars(r.months, r.months.indexOf(r.months.max()), v.bars, (1..12).map { "$it" }, t = t)
     if (r.total < 3600 || r.activeDays < 3) Foot(tr("记录刚开始不久，继续听，这里会慢慢填满"))

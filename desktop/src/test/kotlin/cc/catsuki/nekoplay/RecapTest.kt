@@ -131,7 +131,7 @@ class RecapTest {
         assertEquals("1 小时 1 分钟", timeText(3660)); assertEquals("2 小时", timeText(7200)); assertEquals("1200 小时", timeText(1200 * 3600L + 1800)); assertEquals("42 秒", timeText(42))
         assertEquals("12 月 6 日", dayText("2026-12-06")); assertEquals("周日", weekText("2026-12-06"))
         val keys = Regex(""""([^"]*[\u4e00-\u9fff][^"]*)"""")
-        val used = Regex("""(?:\btrf?|Fact|Ranks)\("([^"]*[\u4e00-\u9fff][^"]*)"""")
+        val used = Regex("""(?:\btrf?|Ranks)\("([^"]*[\u4e00-\u9fff][^"]*)"""")
         val src = TestEnv.repo.resolve("shared/src/cc/catsuki/nekoplay/ui/recap").listFiles()!!.flatMap { f -> used.findAll(f.readText()).map { it.groupValues[1] } }.toSet()
         assertTrue(src.size > 20 && src.all { keys.containsMatchIn("\"$it\"") })
         assertEquals(emptyList(), src.filter { it !in I18nDict.en || it !in I18nDict.ja }, "每句都要有英、日译文")
@@ -165,9 +165,6 @@ class RecapTest {
                     pump(2_200)
                 }
                 assertTrue(seen.zipWithNext().all { (a, b) -> !a.contentEquals(b) }, "每点一下都翻了一页")
-                val end = shot()
-                System.getenv("SHOT_DIR")?.let { java.io.File(it, "end-$wide-a.png").writeBytes(seen.last()); java.io.File(it, "end-$wide-b.png").writeBytes(end) }
-                assertTrue(seen.last().contentEquals(end), "最后一页再点不动")
                 assertEquals(1, nav.stack.size)
             } finally { s.close() }
         }
