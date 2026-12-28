@@ -55,7 +55,12 @@ import kotlinx.coroutines.launch
 @Composable private fun Ranks(title: String, names: List<String>, col: CardColors, modifier: Modifier) = Column(modifier) {
     T(tr(title), 11, col.sub, 700)
     Spacer(Modifier.height(4.dp))
-    names.forEachIndexed { i, n -> Row { T("${i + 1}", 13, col.fg, 800, lh = 1.6f, modifier = Modifier.width(16.dp).alignByBaseline()); T(n, 13, col.fg, if (i == 0) 800 else 600, lh = 1.6f, modifier = Modifier.alignByBaseline()) } }
+    names.forEachIndexed { i, n ->
+        Row {
+            T("${i + 1}", 13, col.fg, 800, lh = 1.6f, modifier = Modifier.width(16.dp).alignByBaseline())
+            T(n, 13, col.fg, if (i == 0) 800 else 600, lh = 1.6f, modifier = Modifier.alignByBaseline())
+        }
+    }
 }
 
 /** 分享图（设计稿宽 340）：没有的项整块不画 */
