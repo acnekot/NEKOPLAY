@@ -129,6 +129,7 @@ internal val PHONE_PANE = 600.dp
 
 internal fun QueueSrc.displayName(): String = when (kind) {
     "d" -> if (sub == "daily") tr("每日推荐") else name
+    "recap" -> trf("%s 年度总结", id)
     "home", "style", "local", "dl", "stats", "history", "other" -> tr(name)
     else -> name
 }
