@@ -1,0 +1,25 @@
+name: 临时：量私人 FM
+on:
+  push:
+    branches: [claude/project-thread-2c4km9]
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            gradle/libs.versions.toml
+            desktop/*.gradle.kts
+            .github/workflows/check.yml
+      - run: sudo apt-get install -y xvfb >/dev/null; mkdir -p /tmp/out; chmod +x desktop/gradlew
+      - working-directory: desktop
+        env: { PERF_OUT: /tmp/out/now.tsv, PERF_SKP: /tmp/out, PERF_ONLY: "FM|^主页 播放$" }
+        run: xvfb-run -s "-screen 0 1600x1000x24" ./gradlew test --tests '*PlaybackPerfBench' --no-daemon; cat /tmp/out/now.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: /tmp/out }

@@ -20,6 +20,9 @@ private const val FALL_GAP_MS = 18L
 /** 一首歌放稳这么久才去测节拍：连着跳歌时不白费流量和电 */
 private const val SETTLE_MS = 1_200L
 
+/** 红点对拍子用的播放位置；没有声音设备的性能测试会换成模拟的 */
+internal var onAirPosition: () -> Long? = Engine::livePosition
+
 private fun fallMs(beatMs: Float) = minOf(beatMs * .75f, FALL_MS)
 
 /** 离上一拍 [since] 毫秒时的亮度 */
@@ -76,7 +79,7 @@ internal suspend fun breathe(glow: MutableFloatState, cycles: Int = 0, dim: Floa
 }
 
 /** 每一拍重新对一次播放器的实际位置（拖进度、变速后下一拍就对上），画完这一下就睡到下一拍 */
-internal suspend fun followBeat(glow: MutableFloatState, g: BeatGrid, position: () -> Long? = Engine::livePosition): Nothing {
+internal suspend fun followBeat(glow: MutableFloatState, g: BeatGrid, position: () -> Long? = onAirPosition): Nothing {
     var last = -1L
     while (true) {
         var pos = -1L; var t0 = 0L
