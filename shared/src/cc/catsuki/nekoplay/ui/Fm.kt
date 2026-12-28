@@ -264,9 +264,12 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
                 }.drawWithContent {
                     val e = fmDepthOf(depth, i, deck)
                     val paint: DrawScope.() -> Unit = { this@drawWithContent.drawContent(); if (e > .001f) drawRect(dim, alpha = fmDimOf(e)) }
-                    // 软件渲染时后两张只画右边露出来的那条，盖住的不画：每张大图缩放一次要好几毫秒，红点每闪一下都得重来
-                    if (i > 0 && trim && deck.covered) clipRect(left = size.width - peek.toPx() * e / (1f - FM_SHRINK * e) - 2f, right = size.width + 1f, block = paint)
-                    else paint()
+                    // 软件渲染时后两张只画右边露出来的那条，盖住的不画：每张大图缩放一次要好几毫秒，红点每闪一下都得重来。
+                    // 上、右、下多留一像素，半像素的边不会被裁两次变淡
+                    if (i > 0 && trim && deck.covered) {
+                        val left = size.width - peek.toPx() * e / (1f - FM_SHRINK * e) - 2f
+                        clipRect(left, -1f, size.width + 1f, size.height + 1f, block = paint)
+                    } else paint()
                 }
                 if (i == 0) FmTopCard(t, big, liked, deck, acts, Modifier.zIndex(-depth).then(layer))
                 else Box(Modifier.zIndex(-depth).then(layer)) { Cover(t.cover, big, t.title, decodeSize = 256.dp) }

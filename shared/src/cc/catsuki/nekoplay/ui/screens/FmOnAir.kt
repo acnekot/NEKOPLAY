@@ -13,10 +13,13 @@ private const val DIM = .25f
 private const val RISE_MS = 40f
 /** 亮了以后最多这么久暗下去；快歌按一拍的四分之三算，两拍之间总有一段暗的 */
 private const val FALL_MS = 450f
-/** 呼吸和暗下去的时候隔这么久再画下一帧：变得慢，一秒画 20 / 30 次看不出差别，不用每帧都重画整个窗口。往上亮的那一下照旧逐帧 */
-private const val BREATH_GAP_MS = 34L
+/**
+ * 呼吸和暗下去的时候隔这么久再画下一帧：变得慢，一秒画 20 / 30 次看不出差别，不用每帧都重画整个窗口。往上亮的那一下照旧逐帧。
+ * 比 3 帧 / 2 帧（60Hz 的 50 / 33 毫秒）略短：60Hz 上正好隔这么多帧，要帧马上就给的时候（软件渲染、高刷屏）也不会画得更勤
+ */
+private const val BREATH_GAP_MS = 45L
 private const val BREATH_CYCLE_MS = 1_800L
-private const val FALL_GAP_MS = 18L
+private const val FALL_GAP_MS = 28L
 /** 一首歌放稳这么久才去测节拍：连着跳歌时不白费流量和电 */
 private const val SETTLE_MS = 1_200L
 
@@ -91,7 +94,7 @@ internal suspend fun followBeat(glow: MutableFloatState, g: BeatGrid, position: 
         while (true) {
             glow.floatValue = beatGlow(since, g.beatMs)
             if (since >= fallMs(g.beatMs) && g.beatMs - since > RISE_MS) break
-            if (g.beatMs - since > RISE_MS + FALL_GAP_MS * 2) delay(FALL_GAP_MS)
+            if (g.beatMs - since > RISE_MS + FALL_GAP_MS + 17) delay(FALL_GAP_MS)
             withFrameMillis { f -> since = g.since(pos + (f - t0).toFloat()) }
         }
         delay((g.beatMs - since - RISE_MS).toLong().coerceAtLeast(16))

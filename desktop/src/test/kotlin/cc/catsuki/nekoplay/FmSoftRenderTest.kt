@@ -3,7 +3,6 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PixelMap
@@ -22,22 +21,23 @@ import kotlin.test.assertTrue
 
 /** 软件渲染时底色、光晕存成图，被盖住的封面不画：画出来要和有显卡时一样，拖开卡片时后面的也要完整 */
 class FmSoftRenderTest {
-    private fun ImageComposeScene.pump(from: Long, to: Long) { var t = from; while (t <= to) { render(t * 1_000_000).close(); Thread.sleep(8); t += 16 } }
+    private fun UiScene.pump(from: Long, to: Long) { var t = from; while (t <= to) { render(t).close(); Thread.sleep(8); t += 16 } }
 
-    private fun ImageComposeScene.shot(ms: Long): PixelMap = render(ms * 1_000_000).let { i -> i.toComposeImageBitmap().toPixelMap().also { i.close() } }
+    private fun UiScene.shot(ms: Long): PixelMap = render(ms).let { i -> i.toComposeImageBitmap().toPixelMap().also { i.close() } }
 
     /** 停稳时、拖到一半时各一张 */
     private fun shots(soft: Boolean, pal: Pal, w: Int, h: Int, dens: Float): List<PixelMap> {
-        val scene = ImageComposeScene(w, h, Density(dens)) {
-            CompositionLocalProvider(LocalPal provides pal, LocalNav provides Nav(), LocalSoftwareRendering provides soft) { Box(Modifier.fillMaxSize().backdrop()) { FmPage() } }
+        val nav = Nav()
+        val scene = UiScene(w, h, Density(dens)) {
+            CompositionLocalProvider(LocalPal provides pal, LocalNav provides nav, LocalSoftwareRendering provides soft) { Box(Modifier.fillMaxSize().backdrop()) { FmPage() } }
         }
         try {
             scene.pump(0, 3_200)
             val still = scene.shot(3_216)
             val from = Offset(w * .3f, h * .45f)
             var t = 3_232L
-            scene.sendPointerEvent(PointerEventType.Press, from, timeMillis = t, type = PointerType.Touch); scene.pump(t, t + 16); t += 32
-            for (i in 1..6) { scene.sendPointerEvent(PointerEventType.Move, from + Offset(-14f * dens * i, 0f), timeMillis = t, type = PointerType.Touch); scene.pump(t, t); t += 16 }
+            scene.send(PointerEventType.Press, from, t, PointerType.Touch); scene.pump(t, t + 16); t += 32
+            for (i in 1..6) { scene.send(PointerEventType.Move, from + Offset(-14f * dens * i, 0f), t, PointerType.Touch); scene.pump(t, t); t += 16 }
             scene.pump(t, t + 100)
             return listOf(still, scene.shot(t + 116))
         } finally { scene.close() }

@@ -61,24 +61,6 @@ class PlaybackPerfBench {
 
     private fun layerOf(c: Container): SkiaLayer? = (c as? SkiaLayer) ?: c.components.firstNotNullOfOrNull { (it as? Container)?.let(::layerOf) }
 
-    /** 临时：这一帧生成指令多久、软件画多久、每一格多久 */
-    private fun costMap(w: Int, h: Int, draw: (Canvas) -> Unit): String {
-        val rect = org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat())
-        fun ms(n: Int, f: () -> Unit) = (0 until n).minOf { val t = System.nanoTime(); f(); System.nanoTime() - t } / 1e6
-        var pic: org.jetbrains.skia.Picture? = null
-        val rec = ms(5) { val r = org.jetbrains.skia.PictureRecorder(); draw(r.beginRecording(rect)); pic = r.finishRecordingAsPicture() }
-        val surf = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h)
-        val all = ms(5) { surf.canvas.drawPicture(pic!!) }
-        val out = StringBuilder("MAP %dx%d 生成 %.2f 画 %.2f 指令 %d\n".format(w, h, rec, all, pic!!.approximateOpCount))
-        val cw = 128f; val ch = 80f
-        for (y in 0 until (h / 80)) out.append("MAP ").append((0 until (w / 128)).joinToString(" ") { x ->
-            "%5.2f".format(ms(3) { surf.canvas.save(); surf.canvas.clipRect(org.jetbrains.skia.Rect.makeXYWH(x * cw, y * ch, cw, ch)); surf.canvas.drawPicture(pic!!); surf.canvas.restore() })
-        }).append("\n")
-        return out.toString()
-    }
-
-    @Volatile private var dump: File? = null
-
     @Test fun bench() {
         val out = File(System.getenv("PERF_OUT") ?: return)
         System.setProperty("skiko.renderApi", "SOFTWARE_FAST")
@@ -130,7 +112,6 @@ class PlaybackPerfBench {
                     val c0 = bean.processCpuTime; val n0 = System.nanoTime(); frames.set(0)
                     Thread.sleep(8_000)
                     val s = (System.nanoTime() - n0) / 1e9
-                    System.getenv("PERF_SKP")?.let { dir -> dump = File(dir, k.name.replace(' ', '_') + ".skp"); Thread.sleep(1_500) }
                     out.appendText("%s\t%.1f\t%.1f\n".format(k.name, (bean.processCpuTime - c0) / 1e7 / s, frames.get() / s))
                 }
             }.onFailure { out.appendText("出错：${it.stackTraceToString()}\n") }
@@ -147,18 +128,15 @@ class PlaybackPerfBench {
                         val layer = layerOf(window) ?: error("找不到 SkiaLayer")
                         val real = layer.renderDelegate ?: error("SkiaLayer 还没有 renderDelegate")
                         layer.renderDelegate = object : SkikoRenderDelegate {
-                            override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) {
-                                frames.incrementAndGet(); real.onRender(canvas, width, height, nanoTime)
-                                val f = dump ?: return
-                                dump = null
-                                f.writeText(costMap(width, height) { real.onRender(it, width, height, nanoTime) })
-                            }
+                            override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) { frames.incrementAndGet(); real.onRender(canvas, width, height, nanoTime) }
                         }
                     }
                     // 和主窗口一样：没用上显卡就告诉界面
-                    CompositionLocalProvider(LocalSoftwareRendering provides (System.getenv("PERF_OLD") == null)) { NekoTheme {
-                        if (k.desk) Box(Modifier.fillMaxSize().background(Color(0xFF335577))) { DeskLyricView(hover = false, onClose = {}) } else Root()
-                    } }
+                    CompositionLocalProvider(LocalSoftwareRendering provides true) {
+                        NekoTheme {
+                            if (k.desk) Box(Modifier.fillMaxSize().background(Color(0xFF335577))) { DeskLyricView(hover = false, onClose = {}) } else Root()
+                        }
+                    }
                 }
             }
         }
