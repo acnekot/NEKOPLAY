@@ -24,6 +24,8 @@ import cc.catsuki.nekoplay.NIcons
 import cc.catsuki.nekoplay.Now
 import cc.catsuki.nekoplay.Page
 import cc.catsuki.nekoplay.Plugins
+import cc.catsuki.nekoplay.Recap
+import cc.catsuki.nekoplay.RecapRow
 import cc.catsuki.nekoplay.Rule
 import cc.catsuki.nekoplay.SheetItem
 import cc.catsuki.nekoplay.SheetSpec
@@ -49,7 +51,7 @@ import cc.catsuki.nekoplay.two
     val total = when (range) { 0 -> days[Stats.today()] ?: 0; 1 -> last30.takeLast(7).sumOf { it.second }; 2 -> last30.sumOf { it.second }; else -> days.values.sum() }
     val top = remember(songs) { songs.values.sortedWith(compareByDescending<Stats.Song> { it.plays }.thenByDescending { it.sec }).take(20) }
     val artists = remember(songs) {
-        songs.values.flatMap { s -> s.t.artist.split(" / ").map { it.trim() to s.sec } }.filter { it.first.isNotEmpty() }
+        songs.values.flatMap { s -> Stats.artistsOf(s.t).map { it to s.sec } }
             .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedByDescending { it.value }.take(8)
     }
     // 名字 → 歌手页的 id；只有在线音源的歌手有页面，本地歌的歌手点不了
@@ -64,6 +66,7 @@ import cc.catsuki.nekoplay.two
                 Tag("STATS"); Spacer(Modifier.height(4.dp))
                 T(tr("听歌统计"), Fs.HERO, w = 800, lh = 1.3f)
                 if (LocalRowSubs.current) T(tr("只统计这台设备上的播放"), 13, p.s)
+                remember(days) { Recap.years(days) }.forEach { RecapRow(it) }
                 Spacer(Modifier.height(14.dp))
                 ChipRow(listOf("今天", "7 天", "30 天", "全部").map { tr(it) }, range) { range = it }
                 Spacer(Modifier.height(14.dp))

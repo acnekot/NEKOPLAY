@@ -90,6 +90,8 @@ import kotlin.math.roundToInt
         item { ListRow({ RecentCover(rec.firstOrNull()?.cover, 56.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
         // 本地下载和本机扫到的歌合成一个入口，进去再分「全部 / 下载 / 本机」
         if (Features.on("dl") || Features.on("local")) item { ListRow({ LocalMusicCover(56.dp) }, "本地音乐", localMeta()) { nav.push(Page.Local) } }
+        // 12 月和 1 月摆在外面，平时从「听歌统计」里进
+        if (Features.on("stats")) item { val days by Stats.days.collectAsState(); remember(days) { Recap.inSeason(Stats.today(), days) }?.let { RecapRow(it) } }
         if (Features.on("stats")) item { ListRow({ IconCover(NIcons.chart, 56.dp) }, "听歌统计", statsMeta()) { nav.push(Page.Stats) } }
         if (Features.on("recog")) item { ListRow({ IconCover(NIcons.mic, 56.dp) }, "听歌识曲", recogMeta()) { nav.push(Page.Recognize) } }
         if (Labs.on(Messages.LAB)) item(key = "inbox") { InboxRow() }
