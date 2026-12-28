@@ -20,7 +20,5 @@ jobs:
       - working-directory: desktop
         env: { PERF_OUT: /tmp/out/now.tsv, PERF_SKP: /tmp/out, PERF_ONLY: "FM|^主页 播放$" }
         run: |
-          go() { rm -f /tmp/out/*; xvfb-run -a -s "-screen 0 1600x1000x24" ./gradlew test --tests '*PlaybackPerfBench' --tests '*FmPageTest' --no-daemon 2>&1 | grep -E "^e: |FAILED|BUILD|Error|Exception" ; for f in /tmp/out/*; do echo "== $1 $(basename $f)"; cat "$f"; done; }
+          go() { rm -f /tmp/out/*; xvfb-run -a -s "-screen 0 1600x1000x24" ./gradlew test --tests '*PlaybackPerfBench' --tests '*FmPageTest' --tests '*FmSoftRenderTest' --tests '*PlaybackIdleTest' ktlintCheck archCheck --continue --no-daemon 2>&1 | grep -E "^e: |FAILED|BUILD|Error|Exception|\.kts?:[0-9]+" ; for f in /tmp/out/*; do echo "== $1 $(basename $f)"; cat "$f"; done; }
           go 改后
-          sed -i 's/strip: Boolean = Plat.isDesktop/strip: Boolean = false/' ../shared/src/cc/catsuki/nekoplay/ui/screens/FmGlow.kt
-          go 改前

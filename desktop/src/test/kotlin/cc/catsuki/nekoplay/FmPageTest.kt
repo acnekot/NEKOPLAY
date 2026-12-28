@@ -7,9 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
@@ -22,7 +19,6 @@ import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Surface
 import java.io.File
 import java.net.InetSocketAddress
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -83,22 +79,6 @@ class FmPageTest {
         assertTrue(drops.last() < drops[drops.size / 2] && drops.first() < drops[drops.size / 2])
         assertEquals(0f, fmDimOf(0f)); assertEquals(.4f, fmDimOf(1f), 1e-4f)
         assertTrue(fmDimOf(2f) > fmDimOf(1f) && fmDimOf(2f) <= .7f)
-    }
-
-    /** 电脑上把渐变存成一条横着铺，画出来要和直接画渐变一样 */
-    @Test fun glowStripLooksTheSame() {
-        for ((w, h) in listOf(1050 to 620, 333 to 517)) for (color in listOf(Color(0xFF7A2E3F), Color(0xFFBFD8E8))) {
-            val shots = listOf(true, false).map { strip ->
-                val scene = ImageComposeScene(w, h, Density(1f)) { Box(Modifier.fillMaxSize().background(Color(0xFF15151A)).fmGlowBack(color, .55f, strip)) }
-                try { scene.render(0).toComposeImageBitmap().toPixelMap() } finally { scene.close() }
-            }
-            var worst = 0f
-            for (y in 0 until h) for (x in listOf(0, 1, w / 2, w - 1)) {
-                val a = shots[0][x, y]; val b = shots[1][x, y]
-                worst = maxOf(worst, abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue))
-            }
-            assertTrue(worst <= 1.01f / 255, "$w×$h 最多差 ${worst * 255} 级")
-        }
     }
 
     private fun ImageComposeScene.pump(fromMs: Long, toMs: Long) {

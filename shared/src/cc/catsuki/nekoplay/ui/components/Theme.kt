@@ -22,7 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -183,21 +182,22 @@ object ThemePref {
     return t.copy(p = a(t.p, "p"), page = a(t.page, "pg"), bar = a(t.bar, "bar"), sheet = a(t.sheet, "sh"), pop = a(t.pop, "pop"), ph = a(t.ph, "ph"), lyBg = a(t.lyBg, "ly"), tagFg = a(t.tagFg, "tf"))
 }
 
-/** 背景：深色纯平，浅色 165° 渐变 + 两个淡光斑（drawWithCache 缓存 Brush，避免每帧重算渐变） */
+/** 背景：深色纯平，浅色 165° 渐变 + 两个淡光斑（缓存 Brush，避免每帧重算渐变；软件渲染时整块存成图，见 [paintOnce]） */
 @Composable fun Modifier.backdrop(): Modifier {
     val p = c
+    val soft = LocalSoftwareRendering.current
     if (AppTheme.custom && SkinStore.activePal() == null) return background(p.page)
-    if (SkinStore.activePal() != null || Monet.on || BgColor.active(p.dark) != null) return if (p.dark) background(p.page) else drawWithCache {
+    if (SkinStore.activePal() != null || Monet.on || BgColor.active(p.dark) != null) return if (p.dark) background(p.page) else paintOnce(soft) {
         val bg = Brush.linearGradient(listOf(p.bar, p.page, p.sheet), Offset(size.width * .37f, 0f), Offset(size.width * .63f, size.height))
-        onDrawBehind { drawRect(bg) }
+        return@paintOnce { drawRect(bg) }
     }
-    return if (p.dark) background(p.page) else drawWithCache {
+    return if (p.dark) background(p.page) else paintOnce(soft) {
         val bg = Brush.linearGradient(listOf(Color(0xFFC6DCE4), Color(0xFFD3E5EA), Color(0xFFE2EDEE)), Offset(size.width * .37f, 0f), Offset(size.width * .63f, size.height))
         val r1 = 130.dp.toPx(); val c1 = Offset(size.width + 80.dp.toPx() - r1, 120.dp.toPx() + r1)
         val b1 = Brush.radialGradient(listOf(Color(0x33FFD9B0), Color(0x00FFD9B0)), c1, r1)
         val r2 = 140.dp.toPx(); val c2 = Offset(-90.dp.toPx() + r2, size.height - 160.dp.toPx() - r2)
         val b2 = Brush.radialGradient(listOf(Color(0x33A8C8FF), Color(0x00A8C8FF)), c2, r2)
-        onDrawBehind {
+        return@paintOnce {
             drawRect(bg)
             drawCircle(b1, r1, c1)
             drawCircle(b2, r2, c2)

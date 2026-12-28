@@ -1,7 +1,6 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -34,17 +33,15 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
     return out.toTypedArray()
 }
 
-/**
- * 画光晕。电脑上红点每闪一下整个窗口都要重画，而铺满一屏的多段渐变没有显卡帮忙时一次要几十毫秒；
- * 渐变每一行颜色都一样，所以先算出一像素宽的一条（[strip]），重画时横着铺开，画出来和直接画渐变一样。颜色或窗口大小变了才重算
- */
-internal fun Modifier.fmGlowBack(color: Color, peak: Float, strip: Boolean = Plat.isDesktop): Modifier = drawWithCache {
+/** 画光晕，软件渲染时存成一张图（见 [paintOnce]） */
+internal fun Modifier.fmGlowBack(color: Color, peak: Float, soft: Boolean): Modifier = paintOnce(soft) {
     val grad = Brush.verticalGradient(*fmGlowStops(peak).map { (y, a) -> y to color.copy(alpha = a) }.toTypedArray(), endY = size.height)
     // 再往下全透明，不用画
     val h = ceil(size.height * FM_GLOW_END)
-    if (!strip || h < 1f) return@drawWithCache onDrawBehind { drawRect(grad) }
-    val img = ImageBitmap(1, h.toInt())
-    Canvas(img).drawRect(Rect(0f, 0f, 1f, h), Paint().also { grad.applyTo(size, it, 1f) })
-    val tiled = ShaderBrush(ImageShader(img, TileMode.Repeated, TileMode.Clamp))
-    onDrawBehind { drawRect(tiled, size = Size(size.width, h)) }
+    if (!soft || h < 1f) return@paintOnce { drawRect(grad) }
+    // 换歌时颜色要变将近一秒，每帧都得重画那张图：渐变每一行颜色都一样，先算一像素宽的一条再横着铺开，省掉大半
+    val strip = ImageBitmap(1, h.toInt())
+    Canvas(strip).drawRect(Rect(0f, 0f, 1f, h), Paint().also { grad.applyTo(size, it, 1f) })
+    val tiled = ShaderBrush(ImageShader(strip, TileMode.Repeated, TileMode.Clamp))
+    return@paintOnce { drawRect(tiled, size = Size(size.width, h)) }
 }

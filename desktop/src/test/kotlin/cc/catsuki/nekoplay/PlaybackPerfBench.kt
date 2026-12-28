@@ -3,6 +3,7 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,9 +155,10 @@ class PlaybackPerfBench {
                             }
                         }
                     }
-                    NekoTheme {
+                    // 和主窗口一样：没用上显卡就告诉界面
+                    CompositionLocalProvider(LocalSoftwareRendering provides (System.getenv("PERF_OLD") == null)) { NekoTheme {
                         if (k.desk) Box(Modifier.fillMaxSize().background(Color(0xFF335577))) { DeskLyricView(hover = false, onClose = {}) } else Root()
-                    }
+                    } }
                 }
             }
         }
