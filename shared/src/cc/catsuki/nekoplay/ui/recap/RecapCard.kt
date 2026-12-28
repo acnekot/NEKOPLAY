@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /** 最后一页：和歌词卡片同一套排版、颜色和导出，存下来的就是看到的这张 */
-@Composable internal fun CardSlide(r: YearRecap, row: Boolean) {
+@Composable internal fun CardSlide(r: YearRecap, v: SlideView) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
             } else FillBtn("保存图片", Modifier.weight(1f)) { export(false) }
         }
     }
-    if (row) Row(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 10.dp), Arrangement.Center, Alignment.CenterVertically) {
+    if (v.row) Row(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 10.dp), Arrangement.Center, Alignment.CenterVertically) {
         card(Modifier.weight(1f, fill = false).fillMaxHeight())
         Spacer(Modifier.width(48.dp))
         Column(Modifier.width(300.dp)) {
@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 @Composable private fun Ranks(title: String, names: List<String>, col: CardColors, modifier: Modifier) = Column(modifier) {
     T(tr(title), 11, col.sub, 700)
     Spacer(Modifier.height(4.dp))
-    names.forEachIndexed { i, n -> T("${i + 1}  $n", 13, col.fg, if (i == 0) 800 else 600, lh = 1.6f) }
+    names.forEachIndexed { i, n -> Row { T("${i + 1}", 13, col.fg, 800, lh = 1.6f, modifier = Modifier.width(16.dp)); T(n, 13, col.fg, if (i == 0) 800 else 600, lh = 1.6f) } }
 }
 
 /** 分享图（设计稿宽 340）：没有的项整块不画 */

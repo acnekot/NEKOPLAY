@@ -3,26 +3,28 @@ on:
   push:
     branches: [claude/project-thread-f14jew]
     paths-ignore: [".shots/**"]
-permissions: { contents: write }
+permissions: { contents: read }
 concurrency: { group: recap-shots, cancel-in-progress: true }
 jobs:
   shots:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { set: [A, B, C, T] } }
     steps:
       - uses: actions/checkout@v5
-        with: { fetch-depth: 1 }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: "gradle/libs.versions.toml\ndesktop/*.gradle.kts\n.github/workflows/check.yml" }
       - run: |
           sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
-          mkdir -p .shots && rm -rf .shots/*
-          cd desktop && chmod +x gradlew
-          SHOT_DIR=$RUNNER_TEMP/shots ./gradlew archCheck ktlintCheck test --continue --tests '*RecapTest' --tests '*RecapShotsTmpTest' --tests '*CoreStateTest' --tests '*I18nCoverageTest' --no-daemon > /tmp/log.txt 2>&1 || true
-          cd ..
-          grep -E 'FAILED|Error|e: |w: .*ecap|BUILD|violat|  - |at cc.catsuki|\.kt:|PASSED' /tmp/log.txt | cut -c1-400 | tail -100 > .shots/log.txt
-          [ -d $RUNNER_TEMP/shots ] && cp -r $RUNNER_TEMP/shots .shots/out
-          git config user.name shots; git config user.email shots@users.noreply.github.com
-          git add -A -f .shots; git commit -qm "临时：截图" || exit 0; git push -q
+          mkdir -p /tmp/out && cd desktop && chmod +x gradlew
+          if [ ${{ matrix.set }} = T ]; then
+            SHOT_DIR=/tmp/out ./gradlew archCheck ktlintCheck test --continue --tests '*RecapTest' --tests '*CoreStateTest' --tests '*I18nCoverageTest' --no-daemon > /tmp/log.txt 2>&1 || true
+          else
+            SHOT_SET=${{ matrix.set }} SHOT_DIR=/tmp/out ./gradlew test --tests '*RecapShotsTmpTest' --no-daemon > /tmp/log.txt 2>&1 || true
+          fi
+          grep -E 'FAILED|Error|e: |w: .*ecap|BUILD|violat|  - |at cc.catsuki|\.kt:|PASSED' /tmp/log.txt | cut -c1-400 | tail -100 > /tmp/out/log-${{ matrix.set }}.txt
+          cat /tmp/out/log-${{ matrix.set }}.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.set }}", path: /tmp/out }
   android:
     runs-on: ubuntu-latest
     steps:

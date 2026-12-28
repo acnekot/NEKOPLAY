@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,7 +61,7 @@ private class Loaded(val r: YearRecap?)
     fun go(i: Int) { if (i in slides.indices) scope.launch { if (AnimStyle.off) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // 手机横过来也够宽，和电脑一样左右摆
-        val row = maxWidth > maxHeight && maxWidth >= 600.dp
+        val view = SlideView(maxWidth > maxHeight && maxWidth >= 600.dp, maxHeight - 68.dp)
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Sz.PAGE), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 slides.indices.forEach { i ->
@@ -69,7 +70,7 @@ private class Loaded(val r: YearRecap?)
                     }
                 }
             }
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { slides[it].name }) { i -> Slide(slides[i], r, row, rememberReveal(i == at)) }
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { slides[it].name }) { i -> Slide(slides[i], r, view, rememberReveal(i == at)) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconHit(NIcons.back, 18.dp, if (at > 0) c.k else c.l3) { go(at - 1) }
                 NavLabel("${two(at + 1)} / ${two(slides.size)}", modifier = Modifier.weight(1f).wrapContentWidth())
@@ -86,11 +87,18 @@ private class Loaded(val r: YearRecap?)
     return remember(a) { { a.value } }
 }
 
-/** 一页的版面：手机上下排，[row] 时标题在左、图在右 */
-@Composable internal fun SlideFrame(row: Boolean, tag: String, head: @Composable ColumnScope.() -> Unit, body: @Composable ColumnScope.() -> Unit) {
-    if (row) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+/** 一页有多大地方：[row] 是左右摆，[h] 是能用的高度 */
+internal class SlideView(val row: Boolean, val h: Dp) {
+    val short get() = row && h < 420.dp
+    /** 柱子图的高度：把标题以下剩的地方用上 */
+    val bars: Dp get() = if (row) (h * .42f).coerceIn(110.dp, 300.dp) else (h - 400.dp).coerceIn(132.dp, 300.dp)
+}
+
+/** 一页的版面：手机上下排，宽屏标题在左、图在右 */
+@Composable internal fun SlideFrame(v: SlideView, tag: String, head: @Composable ColumnScope.() -> Unit, body: @Composable ColumnScope.() -> Unit) {
+    if (v.row) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Row(Modifier.widthIn(max = 1040.dp).fillMaxWidth().padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Tag(tag); Spacer(Modifier.height(14.dp)); head() }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) { Tag(tag); Spacer(Modifier.height(14.dp)); head() }
             Spacer(Modifier.width(48.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 12.dp), content = body)
         }

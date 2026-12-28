@@ -47,7 +47,7 @@ private fun DrawScope.cell(x: Int, y: Int, step: Float, color: Color) {
     }
     Box(modifier.fillMaxWidth().aspectRatio(cols / 14f).semantics { contentDescription = text }.drawBehind {
         val step = size.width / cols; val on = t()
-        cells.forEach { (x, y, th) -> if (th <= on) cell(x, y, step, if (th > y / 13f * .9f) color else color.copy(alpha = color.alpha * .38f)) }
+        cells.forEach { (x, y, th) -> if (th <= on) cell(x, y, step, if (th > y / 13f * .9f) color else color.copy(alpha = color.alpha * .5f)) }
     })
 }
 
@@ -70,6 +70,32 @@ internal fun dayLevel(sec: Long): Int = when { sec <= 0 -> 0; sec < 900 -> 1; se
             cell(x, (lead + i) % 7, step, if (lv > 0) accent.copy(alpha = accent.alpha * (.25f + .25f * (lv - 1))) else ink.copy(alpha = if (i in kept) .14f else .06f))
         }
     })
+}
+
+/** 十二个月各一小块月历，四个一排；一行一周，深浅和 [YearMap] 一样 */
+@Composable internal fun MonthMaps(r: YearRecap, modifier: Modifier = Modifier, t: () -> Float = FULL) = Column(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    val p = c
+    (1..12).chunked(4).forEach { line ->
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            line.forEach { m ->
+                val from = remember(r.year) { Recap.epochDay("${r.year}-${two(m)}-01") }
+                val n = remember(r.year) { (if (m == 12) Recap.epochDay("${r.year + 1}-01-01") else Recap.epochDay("${r.year}-${two(m + 1)}-01")) - from }
+                val levels = remember(r) { IntArray(n) { d -> dayLevel(r.days["${r.year}-${two(m)}-${two(d + 1)}"] ?: 0) } }
+                val lead = Recap.weekday(from)
+                Column(Modifier.weight(1f)) {
+                    T("$m", 11, if (levels.any { it > 0 }) p.k else p.s, 700, mono = true)
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth().aspectRatio(7f / 6f).drawBehind {
+                        val step = size.width / 7; val on = t() * 12
+                        for (d in 0 until n) {
+                            val lv = if (m - 1 <= on) levels[d] else 0
+                            cell((lead + d) % 7, (lead + d) / 7, step, if (lv > 0) p.p.copy(alpha = p.p.alpha * (.25f + .25f * (lv - 1))) else p.k.copy(alpha = .1f))
+                        }
+                    })
+                }
+            }
+        }
+    }
 }
 
 /** 方格堆起来的柱子，[hot] 那根是实色；[labels] 写在柱子下面，空的不写 */

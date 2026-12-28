@@ -9,15 +9,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-@Composable internal fun Slide(s: RecapSlide, r: YearRecap, row: Boolean, t: () -> Float) = when (s) {
-    RecapSlide.COVER -> CoverSlide(r, row, t)
-    RecapSlide.TIME -> TimeSlide(r, row, t)
-    RecapSlide.DAY -> DaySlide(r, row)
-    RecapSlide.SONG -> SongSlide(r, row)
-    RecapSlide.ARTIST -> ArtistSlide(r, row, t)
-    RecapSlide.HOURS -> HourSlide(r, row, t)
-    RecapSlide.MOMENT -> MomentSlide(r, row)
-    RecapSlide.CARD -> CardSlide(r, row)
+@Composable internal fun Slide(s: RecapSlide, r: YearRecap, v: SlideView, t: () -> Float) = when (s) {
+    RecapSlide.COVER -> CoverSlide(r, v, t)
+    RecapSlide.TIME -> TimeSlide(r, v, t)
+    RecapSlide.DAY -> DaySlide(r, v)
+    RecapSlide.SONG -> SongSlide(r, v)
+    RecapSlide.ARTIST -> ArtistSlide(r, v, t)
+    RecapSlide.HOURS -> HourSlide(r, v, t)
+    RecapSlide.MOMENT -> MomentSlide(r, v)
+    RecapSlide.CARD -> CardSlide(r, v)
 }
 
 /** 每页标题上面那句话 */
@@ -36,38 +36,37 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable private fun Fact(label: String, value: String, modifier: Modifier) = Column(modifier) {
-    T(value, Fs.HEAD, c.k, 800, mono = true, fitMin = Fs.SUB); Spacer(Modifier.height(2.dp)); T(tr(label), Fs.META, c.s, lines = 2)
+    T(value, Fs.HEAD, c.k, 800, lh = 1.4f, fitMin = Fs.SUB); T(tr(label), Fs.META, c.s, lines = 2)
 }
 
-@Composable private fun CoverSlide(r: YearRecap, row: Boolean, t: () -> Float) = SlideFrame(row, "RECAP", {
+@Composable private fun CoverSlide(r: YearRecap, v: SlideView, t: () -> Float) = SlideFrame(v, "ON THIS DEVICE", {
     PixelDigits("${r.year}", c.p, t = t)
     Spacer(Modifier.height(22.dp))
     T(tr("年度总结"), Fs.HERO, w = 800, lh = 1.3f)
     Spacer(Modifier.height(4.dp))
     T(spanText(r), Fs.BODY, c.s, 600)
 }) {
-    YearMap(r, c.k, c.p, t = t)
-    Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { (1..12).forEach { T("$it", 10, c.s, mono = true) } }
+    // 手机横过来高度不够放十二块月历，换成一整条
+    if (v.short) YearMap(r, c.k, c.p, t = t) else MonthMaps(r, t = t)
     // 年初就有记录的不用说；中途才装上的写明从哪天开始，免得以为漏了
     if (r.first.drop(5) > "01-07") Foot(trf("这台设备上最早的听歌统计是 %s", dayText(r.first)))
 }
 
-@Composable private fun TimeSlide(r: YearRecap, row: Boolean, t: () -> Float) = SlideFrame(row, "LISTENING TIME", {
+@Composable private fun TimeSlide(r: YearRecap, v: SlideView, t: () -> Float) = SlideFrame(v, "LISTENING TIME", {
     Lead(tr("这一年一共听了"))
     BigTime((r.total * t()).toLong(), 68f)
     Spacer(Modifier.height(18.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Fact("听歌天数", "${r.activeDays}", Modifier.weight(1f))
         Fact("最长连续天数", "${r.streak}", Modifier.weight(1f))
-        Fact("听歌日平均", timeText(r.total / r.activeDays), Modifier.weight(1.3f))
+        Fact("听歌日平均", timeText(r.total / r.activeDays), Modifier.weight(1.5f))
     }
 }) {
-    PixelBars(r.months, r.months.indexOf(r.months.max()), 132.dp, (1..12).map { "$it" }, t = t)
+    PixelBars(r.months, r.months.indexOf(r.months.max()), v.bars, (1..12).map { "$it" }, t = t)
     if (r.total < 3600 || r.activeDays < 3) Foot(tr("记录刚开始不久，继续听，这里会慢慢填满"))
 }
 
-@Composable private fun DaySlide(r: YearRecap, row: Boolean) = SlideFrame(row, "BEST DAY", {
+@Composable private fun DaySlide(r: YearRecap, v: SlideView) = SlideFrame(v, "BEST DAY", {
     Lead(tr("听得最多的一天"))
     Spacer(Modifier.height(6.dp))
     T(dayText(r.bestDay), 52f, c.p, 800, fitMin = 30f, lh = 1.2f)
@@ -76,10 +75,11 @@ import androidx.compose.ui.unit.dp
     if (r.bestTracks.isNotEmpty()) {
         T(trf("那天放过 %s 首歌", r.bestTracks.size), Fs.SUB, c.s, 600)
         Spacer(Modifier.height(10.dp))
-        r.bestTracks.take(8).chunked(4).forEach { l ->
+        val per = if (v.row) 4 else 3
+        r.bestTracks.take(if (v.row) 8 else 9).chunked(per).forEach { l ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 l.forEach { CoverFill(it.cover, it.title, decodeSize = 120.dp, modifier = Modifier.weight(1f)) }
-                repeat(4 - l.size) { Spacer(Modifier.weight(1f)) }
+                repeat(per - l.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -102,13 +102,13 @@ import androidx.compose.ui.unit.dp
     if (r.rankUntil.isNotEmpty()) Foot(trf("歌曲和歌手排行算到 %s", r.rankUntil))
 }
 
-@Composable private fun SongSlide(r: YearRecap, row: Boolean) {
+@Composable private fun SongSlide(r: YearRecap, v: SlideView) {
     val list = remember(r) { r.songs.take(50).map { it.t } }
     val top = r.songs.first()
-    SlideFrame(row, "TOP SONGS", {
+    SlideFrame(v, "TOP SONGS", {
         Lead(tr("最常听的歌"))
         Spacer(Modifier.height(14.dp))
-        Cover(top.t.cover, if (row) 260.dp else 196.dp, top.t.title, modifier = Modifier.press(.98f) { Ctl.playList(list, 0) })
+        Cover(top.t.cover, if (v.row) (v.h * .42f).coerceIn(96.dp, 260.dp) else 196.dp, top.t.title, modifier = Modifier.press(.98f) { Ctl.playList(list, 0) })
         Spacer(Modifier.height(14.dp))
         T(top.t.title, Fs.HERO, w = 800, lines = 2, lh = 1.25f)
         T(top.t.artist, Fs.BODY, c.s)
@@ -122,7 +122,7 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-@Composable private fun ArtistSlide(r: YearRecap, row: Boolean, t: () -> Float) = SlideFrame(row, "TOP ARTISTS", {
+@Composable private fun ArtistSlide(r: YearRecap, v: SlideView, t: () -> Float) = SlideFrame(v, "TOP ARTISTS", {
     val a = r.artists.first()
     Lead(tr("听得最久的歌手"))
     Spacer(Modifier.height(4.dp))
@@ -140,12 +140,12 @@ import androidx.compose.ui.unit.dp
     RankFoot(r)
 }
 
-@Composable private fun HourSlide(r: YearRecap, row: Boolean, t: () -> Float) = SlideFrame(row, "HOURS", {
+@Composable private fun HourSlide(r: YearRecap, v: SlideView, t: () -> Float) = SlideFrame(v, "HOURS", {
     Lead(tr("最常听歌的时候"))
     T("${two(r.peakHour)}:00", 68f, c.p, 800, mono = true, ls = -.05f)
     T(trf("到 %s", "${two((r.peakHour + 1) % 24)}:00"), Fs.TITLE, c.k, 700)
 }) {
-    PixelBars(r.hours, r.peakHour, 150.dp, List(24) { if (it % 6 == 0 || it == 23) "$it" else "" }, t = t)
+    PixelBars(r.hours, r.peakHour, v.bars, List(24) { if (it % 6 == 0 || it == 23) "$it" else "" }, t = t)
     if (r.hourBasis == HourBasis.HISTORY) Foot(trf("按最近播放里 %s 条记录的时间算", r.hours.sum()))
     else if (r.hourFrom.isNotEmpty()) Foot(trf("从 %s 开始算", dayText(r.hourFrom)))
 }
@@ -158,7 +158,7 @@ import androidx.compose.ui.unit.dp
     RankLine("", e.track, "") { Ctl.playList(listOf(e.track), 0) }
 }
 
-@Composable private fun MomentSlide(r: YearRecap, row: Boolean) {
+@Composable private fun MomentSlide(r: YearRecap, v: SlideView) {
     val first: @Composable (Dp) -> Unit = { gap ->
         r.earliest?.let {
             Spacer(Modifier.height(gap))
@@ -166,6 +166,6 @@ import androidx.compose.ui.unit.dp
         }
     }
     val late = r.latest
-    if (late == null) SlideFrame(row, "MOMENTS", { first(0.dp) }) {}
-    else SlideFrame(row, "MOMENTS", { Moment(late, tr("听到最晚的一次"), Store.timeLabel(late.playedAt).orEmpty(), "${dayText(late.day)} · ${weekText(late.day)}", 60f) }) { first(0.dp) }
+    if (late == null) SlideFrame(v, "MOMENTS", { first(0.dp) }) {}
+    else SlideFrame(v, "MOMENTS", { Moment(late, tr("听到最晚的一次"), Store.timeLabel(late.playedAt).orEmpty(), "${dayText(late.day)} · ${weekText(late.day)}", 60f) }) { first(0.dp) }
 }

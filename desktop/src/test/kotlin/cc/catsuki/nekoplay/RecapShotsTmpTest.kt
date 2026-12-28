@@ -66,7 +66,9 @@ class RecapShotsTmpTest {
             Store.restoreRecentEntries(log.sortedByDescending { it.playedAt })
         }
         val real = Plat.impl
-        fun run(name: String, wide: Boolean, dark: Boolean, theme: Int = 0, size: Pair<Int, Int>? = null, only: List<Int>? = null, pages: List<Page> = listOf(Page.Recap(2026)), lib: Boolean = false) {
+        val part = System.getenv("SHOT_SET").orEmpty()
+        fun run(set: String, name: String, wide: Boolean, dark: Boolean, theme: Int = 0, size: Pair<Int, Int>? = null, only: List<Int>? = null, pages: List<Page> = listOf(Page.Recap(2026)), lib: Boolean = false) {
+            if (set !in part) return
             Plat.impl = if (wide) real else object : PlatImpl by real { override val name = "android"; override val canSharePicture = true }
             ThemePref.set(if (dark) 2 else 1); AppTheme.set(theme)
             val (w, h) = size ?: if (wide) 1280 to 760 else 412 to 880
@@ -98,18 +100,18 @@ class RecapShotsTmpTest {
         }
         I18n.set(I18n.ZH_CN)
         fill(LocalDate.of(2026, 11, 22), LocalDate.of(2026, 12, 28), .85f)
-        run("phone-dark", false, true)
-        run("phone-light", false, false, only = listOf(0, 1, 3, 5, 7))
-        run("wide-dark", true, true); run("wide-light", true, false, only = listOf(0, 3, 7))
-        run("small", false, true, size = 320 to 568, only = listOf(0, 1, 3, 4, 7))
-        run("land", false, true, size = 860 to 400, only = listOf(0, 1, 3, 7))
-        run("lib", false, true, lib = true); run("stats", false, true, pages = listOf(Page.Stats)); run("stats-wide", true, true, pages = listOf(Page.Stats))
-        run("sp", false, true, theme = 2, only = listOf(0, 1, 7))
-        I18n.set(I18n.EN); run("en", false, true)
-        I18n.set(I18n.JA); run("ja", false, true, only = listOf(0, 1, 4, 5, 7))
+        run("A", "phone-dark", false, true)
+        run("A", "phone-light", false, false, only = listOf(0, 1, 3, 5, 7))
+        run("B", "wide-dark", true, true); run("B", "wide-light", true, false, only = listOf(0, 3, 7))
+        run("C", "small", false, true, size = 320 to 568, only = listOf(0, 1, 3, 4, 7))
+        run("B", "land", false, true, size = 860 to 400, only = listOf(0, 1, 3, 7))
+        run("C", "lib", false, true, lib = true); run("C", "stats", false, true, pages = listOf(Page.Stats)); run("C", "stats-wide", true, true, pages = listOf(Page.Stats))
+        run("C", "sp", false, true, theme = 2, only = listOf(0, 1, 7))
+        I18n.set(I18n.EN); run("A", "en", false, true)
+        I18n.set(I18n.JA); run("C", "ja", false, true, only = listOf(0, 1, 4, 5, 7))
         I18n.set(I18n.ZH_CN)
-        fill(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 28), .7f); run("full", false, true); run("full-wide", true, true, only = listOf(0, 1, 7))
-        fill(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 28), 1f); run("tiny", false, true)
+        fill(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 28), .7f); run("B", "full", false, true); run("B", "full-wide", true, true, only = listOf(0, 1, 7))
+        fill(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 28), 1f); run("A", "tiny", false, true)
         srv.stop(0)
     }
 }

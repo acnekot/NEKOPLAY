@@ -165,7 +165,9 @@ class RecapTest {
                     pump(2_200)
                 }
                 assertTrue(seen.zipWithNext().all { (a, b) -> !a.contentEquals(b) }, "每点一下都翻了一页")
-                assertTrue(seen.last().contentEquals(shot()), "最后一页再点不动")
+                val end = shot()
+                System.getenv("SHOT_DIR")?.let { java.io.File(it, "end-$wide-a.png").writeBytes(seen.last()); java.io.File(it, "end-$wide-b.png").writeBytes(end) }
+                assertTrue(seen.last().contentEquals(end), "最后一页再点不动")
                 assertEquals(1, nav.stack.size)
             } finally { s.close() }
         }
