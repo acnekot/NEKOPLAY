@@ -1,13 +1,13 @@
-player/Engine.kt: 504 lines (> 400)
-ui/components/Theme.kt: 440 lines (> 400)
-ui/components/Components.kt: 522 lines (> 400)
+ui/Bg.kt: 431 lines (> 400)
+ui/screens/LibraryProfile.kt: 402 lines (> 400)
+ui/screens/ProfileEdit.kt: 448 lines (> 400)
+ui/screens/LibraryDetailScreen.kt: 450 lines (> 400)
 ui/SharedMotion.kt: 435 lines (> 400)
 ui/player/PlayerLyrics.kt: 416 lines (> 400)
 ui/DeskLyric.kt: 453 lines (> 400)
-ui/Bg.kt: 431 lines (> 400)
-ui/screens/LibraryDetailScreen.kt: 450 lines (> 400)
-ui/screens/ProfileEdit.kt: 448 lines (> 400)
-ui/screens/LibraryProfile.kt: 402 lines (> 400)
+ui/components/Components.kt: 522 lines (> 400)
+ui/components/Theme.kt: 440 lines (> 400)
+player/Engine.kt: 504 lines (> 400)
 Root.kt: 445 lines (> 400)
 archCheck PASSED: 159 non-UI files free of UI deps, style counts within baseline.
 > Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -97,4 +97,4 @@ w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/YtmPillTest.kt:22:41 'fun runComposeUiTest(effectContext: CoroutineContext = ..., runTestContext: CoroutineContext = ..., testTimeout: Duration = ..., block: suspend ComposeUiTest.() -> Unit): Unit' is deprecated. Use `androidx.compose.ui.test.v2.runComposeUiTest` instead. The v2 APIs use `StandardTestDispatc
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/YtmPillTest.kt:42:49 'fun runComposeUiTest(effectContext: CoroutineContext = ..., runTestContext: CoroutineContext = ..., testTimeout: Duration = ..., block: suspend ComposeUiTest.() -> Unit): Unit' is deprecated. Use `androidx.compose.ui.test.v2.runComposeUiTest` instead. The v2 APIs use `StandardTestDispatc
 w: file:///home/runner/work/NEKOPLAY/NEKOPLAY/desktop/src/test/kotlin/cc/catsuki/nekoplay/YtmPlayerTest.kt:143:30 This declaration needs opt-in. Its usage should be marked with '@coil3.annotation.DelicateCoilApi' or '@OptIn(coil3.annotation.DelicateCoilApi::class)'
-BUILD SUCCESSFUL in 2m 34s
+BUILD SUCCESSFUL in 2m 22s
