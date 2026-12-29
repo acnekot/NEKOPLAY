@@ -102,6 +102,7 @@ class UpdatePageTest {
             "latest" to { Updater.preview(upToDate, beta = false, at = now - 5 * 60_000L) },
             "found" to { Updater.preview(f, beta = true, at = now - 20_000L); UpdateDownload.preview(null) },
             "downloading" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Running(f.title, 12_900_000, asset.size, "gh-proxy.com")) },
+            "downloading-delta" to { UpdateDownload.preview(UpdateDownload.State.Running(f.title, 640_000, 1_120_000, "gh-proxy.com", delta = true)) },
             "ready" to { Updater.preview(f, beta = true); UpdateDownload.preview(UpdateDownload.State.Ready(f.title, File("a.msi"))) },
             "nightly-latest" to { Updater.preview(upToDate, on = UpdChannel.BETA, at = now - 5 * 60_000L); UpdateDownload.preview(null) },
             "beta-found" to { Updater.preview(found("v0.9.0"), on = UpdChannel.STABLE, at = now - 20_000L) },

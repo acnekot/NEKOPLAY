@@ -17,5 +17,6 @@ if [[ "$v" == *-nightly.* ]]; then
 fi
 printf '\n---\n\n'
 if [ "$mac_late" = true ]; then printf '没看到 Apple 芯片 Mac 的包（arm64）时：它单独打包，排到机器后自动补进这一版。\n\n'; fi
+if [[ "${PATCHES:-}" == true ]]; then printf '名字以 `.patch` 结尾的是安卓应用内升级用的增量包，手动安装不用下。\n\n'; fi
 echo "**校验**：安装包均由 OpenPGP 钥匙 \`$(cat "$here/signing-key.txt")\` 签名（公钥：https://nekoplay.catsuki.cc/nekoplay.asc）。"
 echo "下载 \`SHA256SUMS\` 与 \`SHA256SUMS.asc\` 后执行 \`gpg --verify SHA256SUMS.asc SHA256SUMS\`，再用 \`sha256sum -c SHA256SUMS --ignore-missing\` 核对安装包。"

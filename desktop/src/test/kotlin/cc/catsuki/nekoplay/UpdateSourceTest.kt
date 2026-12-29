@@ -149,6 +149,25 @@ class UpdateSourceTest {
         assertEquals("$root/web/releases/tag/v0.8.7", i.page)
     }
 
+    /** 三条线路都要带上本平台安装包的增量包，别的平台的不要 */
+    @Test fun patchesComeWithThePackage() {
+        val name = "a.msi.from-0123456789ab.patch"
+        val more = JSONObject().put("name", name).put("size", 3).put("browser_download_url", "https://example.invalid/p").put("digest", "sha256:$SUM")
+        serve { _, _ -> ok(release("v0.8.7").apply { getJSONArray("assets").put(more).put(JSONObject(more.toString()).put("name", "a.deb.from-0123456789ab.patch")) }) }
+        fun one(i: Updater.Info) = i.asset!!.patches.single().let { listOf(it.name, it.url, it.size, it.sha256) }
+        assertEquals(listOf(name, "https://example.invalid/p", 3L, SUM), one(check(false)))
+        serve { p, _ ->
+            when {
+                p == "/web/releases/latest" -> MockResponse().setResponseCode(302).setHeader("Location", "$root/web/releases/tag/v0.8.7")
+                p.endsWith("SHA256SUMS") -> ok("$SUM  a.msi\n$SUM  $name\n$SUM  a.deb.from-0123456789ab.patch\n")
+                else -> cut()
+            }
+        }
+        assertEquals(listOf(name, "$root/web/releases/download/v0.8.7/$name", 0L, SUM), one(check(false)))
+        serve { p, _ -> if (p.endsWith("canary.json")) ok(list(build(3, 7_000L, files = arrayOf(name, "a.msi", "a.deb.from-0123456789ab.patch")))) else null }
+        assertEquals(listOf("canary-20261226.3_$name", "$root/web/releases/download/canary/canary-20261226.3_$name", 9L, SUM), one(canary()))
+    }
+
     @Test fun noChecksumMeansNoInAppInstall() {
         for (bad in listOf(cut(), MockResponse().setResponseCode(500), ok("<html>not sums</html>"))) {
             hits.clear()
