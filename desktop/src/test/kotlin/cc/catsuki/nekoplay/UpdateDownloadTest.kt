@@ -36,6 +36,11 @@ class UpdateDownloadTest {
         // 只有一个包时谁都用它
         assertEquals("NEKOPLAY-android-arm64.apk", Updater.pickAndroid(listOf("NEKOPLAY-android-arm64.apk"), listOf("armeabi-v7a")))
         assertNull(Updater.pickAndroid(listOf("NEKOPLAY-1.8.4.msi"), listOf("arm64-v8a")))
+        // 增量包不能被当成安装包，两种架构的也不能混
+        val patches = names.drop(1).map { "$it.from-0123456789ab.patch" }
+        assertEquals("NEKOPLAY-android-arm64.apk", Updater.pickAndroid(patches + names, listOf("arm64-v8a")))
+        assertNull(Updater.pickAndroid(patches, listOf("arm64-v8a")))
+        assertEquals(listOf(false, true), patches.map { UpdateDelta.fits("NEKOPLAY-android-arm64.apk", it) })
     }
 
     @Test fun assetReadsSizeAndDigest() {

@@ -20,14 +20,15 @@ import java.io.FileOutputStream
  * 应用内下载更新（安卓、桌面）：
  * - 下到缓存目录的 .part，网络断了自动续传（Range）；每条线路试 2 次，直连不行按 UpdateMirror 换镜像，都不行就停下等用户点「重新下载」
  * - 下完核对大小（GitHub 记录的字节数），资产带 digest 时再核对 SHA-256；对不上就删掉，提示重新下载
+ * - 有合适的增量包时先只下有变化的部分，在本机拼出完整的包，不成再下完整的（见 [UpdateDelta]）
  * - 校验通过后交给平台安装：安卓调起系统安装界面，桌面打开安装包（见各平台的 installUpdate）
  * 浏览器下到一半的 apk 装上就闪退，这里保证交给系统的一定是完整的包。
  */
 object UpdateDownload {
     sealed interface State {
         val tag: String
-        /** 正在下：got / total 字节（total 0 = 不知道总大小）；via：走的镜像，null = GitHub 直连 */
-        data class Running(override val tag: String, val got: Long, val total: Long, val via: String? = null) : State
+        /** 正在下：got / total 字节（total 0 = 不知道总大小）；via：走的镜像，null = GitHub 直连；delta：下的是增量包 */
+        data class Running(override val tag: String, val got: Long, val total: Long, val via: String? = null, val delta: Boolean = false) : State
         data class Verifying(override val tag: String) : State
         /** 下好并校验过；hint：交给安装时的提示（如去允许安装未知应用），null 表示已交给系统 */
         data class Ready(override val tag: String, val file: File, val hint: String? = null) : State
@@ -90,26 +91,18 @@ object UpdateDownload {
             // 上次已经下好的：校验通过就直接装，不用再下
             if (!out.exists() || verify(out, asset) != null) {
                 out.delete()
-                var lastErr: String? = null
-                val routes = UpdateMirror.routes(asset.url, asset.sha256 != null)
-                route@ for (route in routes) {
-                    for (attempt in 1..TRIES) {
-                        currentCoroutineContext().ensureActive()
-                        lastErr = runCatching { fetch(tag, asset, part, route) }.fold({ null }, { e ->
-                            if (e is CancellationException) throw e
-                            e.message ?: "网络错误"
-                        })
-                        if (lastErr == null) break@route
-                        if (attempt < TRIES) delay(1500L * attempt)
+                val made = UpdateDelta.build(asset, d, name, part.length(), { p, f -> download(tag, p, f, 1, true) }) { state = State.Verifying(tag) }
+                if (made == null) {
+                    download(tag, asset, part, TRIES)?.let { why ->
+                        val n = UpdateMirror.routes(asset.url, asset.sha256 != null).size - 1
+                        state = State.Failed(tag, "下载失败${if (n > 0) "（直连和 $n 个镜像都试过了）" else ""}：$why"); return
                     }
+                    state = State.Verifying(tag)
+                    verify(part, asset)?.let { why -> part.delete(); state = State.Failed(tag, why); return }
                 }
-                if (lastErr != null) {
-                    val tried = if (routes.size > 1) "（直连和 ${routes.size - 1} 个镜像都试过了）" else ""
-                    state = State.Failed(tag, "下载失败$tried：$lastErr"); return
-                }
-                state = State.Verifying(tag)
-                verify(part, asset)?.let { why -> part.delete(); state = State.Failed(tag, why); return }
-                if (!part.renameTo(out)) { part.copyTo(out, true); part.delete() }
+                val done = made ?: part
+                if (!done.renameTo(out)) { done.copyTo(out, true); done.delete() }
+                part.delete()
             }
             state = State.Ready(tag, out)
             install()
@@ -120,11 +113,28 @@ object UpdateDownload {
         }
     }
 
+    /** 每条线路试 [tries] 次，下完返回 null，都不行返回最后一次的原因 */
+    private suspend fun download(tag: String, asset: Updater.Asset, part: File, tries: Int, delta: Boolean = false): String? {
+        var lastErr: String? = null
+        for (route in UpdateMirror.routes(asset.url, asset.sha256 != null)) {
+            for (attempt in 1..tries) {
+                currentCoroutineContext().ensureActive()
+                lastErr = runCatching { fetch(tag, asset, part, route, delta) }.fold({ null }, { e ->
+                    if (e is CancellationException) throw e
+                    e.message ?: "网络错误"
+                })
+                if (lastErr == null) return null
+                if (attempt < tries) delay(1500L * attempt)
+            }
+        }
+        return lastErr
+    }
+
     /**
      * 下到 part 里；part 已有一截就带 Range 续传，服务器不认就从头下。
      * 换线路时也接着续传：各线路给的是同一个文件，最后整包再对一次官方 SHA-256，拼错了也装不上。
      */
-    private suspend fun fetch(tag: String, asset: Updater.Asset, part: File, route: UpdateMirror.Route) {
+    private suspend fun fetch(tag: String, asset: Updater.Asset, part: File, route: UpdateMirror.Route, delta: Boolean) {
         var have = if (part.exists()) part.length() else 0L
         if (asset.size > 0 && have > asset.size) { part.delete(); have = 0 }
         if (asset.size > 0 && have == asset.size) return
@@ -144,7 +154,7 @@ object UpdateDownload {
             val len = body.contentLength()
             val total = asset.size.takeIf { it > 0 } ?: if (len > 0) have + len else 0L
             var got = have; var lastMs = 0L
-            state = State.Running(tag, got, total, via)
+            state = State.Running(tag, got, total, via, delta)
             body.byteStream().use { inp ->
                 FileOutputStream(part, append).use { o ->
                     val buf = ByteArray(64 * 1024)
@@ -154,11 +164,11 @@ object UpdateDownload {
                         if (n < 0) break
                         o.write(buf, 0, n); got += n
                         val now = System.currentTimeMillis()
-                        if (now - lastMs >= 100L) { lastMs = now; state = State.Running(tag, got, total, via) }
+                        if (now - lastMs >= 100L) { lastMs = now; state = State.Running(tag, got, total, via, delta) }
                     }
                 }
             }
-            state = State.Running(tag, got, total, via)
+            state = State.Running(tag, got, total, via, delta)
             if (len > 0 && got - have < len) throw SourceError("连接中断（${fmtSize(got)} / ${fmtSize(total)}）", ErrCode.NETWORK)
             if (asset.size > 0 && got < asset.size) throw SourceError("连接中断（${fmtSize(got)} / ${fmtSize(asset.size)}）", ErrCode.NETWORK)
         }

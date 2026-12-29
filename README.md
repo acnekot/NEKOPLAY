@@ -186,6 +186,7 @@ design/    图标源文件
 | [JNA](https://github.com/java-native-access/jna) | 调用系统库 | Apache-2.0 / LGPL-2.1 |
 | [JSON-java](https://github.com/stleary/JSON-java) | JSON 解析 | Public Domain |
 | [Dubias](https://github.com/Ikaleio/Dubias)（© 2026 xqy2006，[许可全文](docs/licenses/Dubias.txt)） | 版本指纹热力图的配色和抖动显现 | MIT |
+| [zlib](https://zlib.net/)（用 Kotlin 改写了压缩部分，[许可全文](docs/licenses/zlib.txt)） | 增量更新时把安装包里的文件压回原样 | zlib |
 | [Inter](https://rsms.me/inter/)、[JetBrains Mono](https://www.jetbrains.com/lp/mono/) | 字体 | SIL OFL 1.1 |
 
 部分示例插件中的接口参数参考了社区开源项目（MIT License），对应版权声明保留在各脚本文件开头。

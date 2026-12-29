@@ -140,6 +140,12 @@ interface PlatImpl {
     val canInstallUpdate: Boolean get() = false
     /** 打开下载好、校验过的安装包：返回 null 表示已交给系统安装，否则是给人看的提示（如去允许安装未知应用） */
     fun installUpdate(f: File): String? = "此平台不支持应用内安装"
+    /** 本机装着的安装包，增量更新拿它当底子；拿不到或不支持的平台是 null，更新时下完整的包 */
+    val installedPackage: File? get() = null
+    /** 用本机的安装包 [base]（SHA-256 是 [baseSha]）和增量包 [patch] 拼出新的安装包 [out]，拼不出来就抛异常；[work] 是临时文件 */
+    fun applyUpdatePatch(base: File, baseSha: String, patch: File, out: File, work: File, alive: () -> Unit) { error("Unsupported") }
+    /** 这个安装包和本机装着的是不是同一个应用、同一个签名 */
+    fun signedLikeInstalled(f: File): Boolean = false
     /** 下载完通知系统媒体库（Android 让其它播放器也能看到） */
     fun mediaScan(f: File) {}
     /** 系统壁纸取出的主色（Android 12+），其它平台 null */

@@ -26,8 +26,8 @@ upload "${files[@]/%/.asc}"
 upload "${files[@]}"
 upload SHA256SUMS SHA256SUMS.asc
 
-# 最后对一遍：发布页上每个安装包的 SHA-256 都要和 SHA256SUMS 一致，一个不多一个不少
+# 最后对一遍：发布页上每个安装包的 SHA-256 都要和 SHA256SUMS 一致，一个不多一个不少。增量包没传上也不要紧，不对
 gh api "repos/$GH_REPO/releases/tags/$tag" \
-  --jq '.assets[] | select((.name | endswith(".asc") | not) and .name != "SHA256SUMS") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' \
-  | LC_ALL=C sort -k2 | diff - SHA256SUMS || { echo "::error::发布页上的包和 SHA256SUMS 对不上"; exit 1; }
+  --jq '.assets[] | select((.name | (endswith(".asc") or endswith(".patch")) | not) and .name != "SHA256SUMS") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' \
+  | LC_ALL=C sort -k2 | diff - <(grep -v '\.patch$' SHA256SUMS) || { echo "::error::发布页上的包和 SHA256SUMS 对不上"; exit 1; }
 echo "::notice::已补进 $tag：${files[*]}"

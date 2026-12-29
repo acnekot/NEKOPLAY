@@ -47,8 +47,12 @@ import androidx.compose.ui.unit.dp
     val (left, right) = when (s) {
         is UpdateDownload.State.Running ->
             (if (s.total > 0) "${(frac * 100).toInt()}%" else UpdateDownload.fmtSize(s.got)) to
-                ((if (s.total > 0) "${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}" else "") +
-                    (s.via?.let { "  ·  " + tr("镜像") + " " + it } ?: ""))
+                listOfNotNull(
+                    // 增量包很小、几秒就下完，不写走的哪个镜像，窄屏也放得下
+                    tr("增量更新").takeIf { s.delta },
+                    if (s.total > 0) "${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}" else null,
+                    s.via?.takeIf { !s.delta }?.let { tr("镜像") + " " + it },
+                ).joinToString("  ·  ")
         is UpdateDownload.State.Verifying -> tr("正在校验安装包…") to ""
         is UpdateDownload.State.Ready -> (s.hint ?: tr("已下载并通过校验，正在打开安装")) to ""
         is UpdateDownload.State.Failed -> s.msg to ""

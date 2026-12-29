@@ -144,10 +144,10 @@ class CanaryTest(unittest.TestCase):
 
     # ---------- 帮手 ----------
 
-    def publish(self, sha, build_id):
+    def publish(self, sha, build_id, *more):
         os.environ["GITHUB_SHA"] = sha
         d = tempfile.mkdtemp(dir=self.tmp.name)
-        for f in ("NEKOPLAY-1.8.6.msi", "NEKOPLAY-android-arm64.apk", "nekoplay_0.8.6_amd64.deb"):
+        for f in ("NEKOPLAY-1.8.6.msi", "NEKOPLAY-android-arm64.apk", "nekoplay_0.8.6_amd64.deb", *more):
             with open(os.path.join(d, f), "w") as h:
                 h.write(sha + f)
         self.c.prefix(d, build_id)
@@ -288,6 +288,26 @@ class CanaryTest(unittest.TestCase):
         self.assertEqual([f"20261226.{i}" for i in range(10, 2, -1)], [x["id"] for x in self.sync()])
         left = {n.split("_")[0] for n in self.hub.names() if n.startswith("canary-")}
         self.assertEqual({f"canary-20261226.{i}" for i in range(3, 12)}, left, "正在传的 .11 要留着，断掉的旧文件清掉")
+
+    def test_patches_only_stay_with_the_latest_builds(self):
+        """增量包跟着这一版写进清单，更旧的清掉；一个增量包传不上，不耽误这一版发布"""
+        name = "NEKOPLAY-android-arm64.apk.from-0123456789ab.patch"
+        for i in range(1, 5):
+            self.hub.commit(f"c{i}", f"第 {i} 个", i)
+            self.publish(f"c{i}", f"20261226.{i}", name)
+        put = self.c.put
+
+        def broken(rel, path, n, have):
+            if n.endswith(".patch"):
+                raise OSError("断了")
+            return put(rel, path, n, have)
+        self.c.put = broken
+        self.hub.commit("c5", "第 5 个", 5)
+        self.publish("c5", "20261226.5", name)
+        self.c.put = put
+        b = self.sync()
+        self.assertEqual([3, 4, 3, 3, 3], [len(x["files"]) for x in b])
+        self.assertEqual(["canary-20261226.4_" + name], [n for n in self.hub.names() if n.endswith(".patch")])
 
     def test_notes_cover_everything_since_last_build(self):
         for s, t in (("a1", "A"), ("b2", "B"), ("c3", "C")):

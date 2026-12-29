@@ -266,6 +266,21 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
             .addFlags(newTask or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
         return null
     }
+    override val installedPackage: File? get() = File(ctx.applicationInfo.sourceDir).takeIf { it.canRead() }
+    override fun applyUpdatePatch(base: File, baseSha: String, patch: File, out: File, work: File, alive: () -> Unit) =
+        UpdatePatch.apply(base, baseSha, patch, out, work, alive)
+    @Suppress("DEPRECATION")
+    override fun signedLikeInstalled(f: File): Boolean {
+        val pm = ctx.packageManager
+        // 有的系统读安装包文件时不给 signingInfo，旧的 signatures 都给
+        val flags = android.content.pm.PackageManager.GET_SIGNATURES or
+            (if (Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES else 0)
+        fun certs(i: android.content.pm.PackageInfo) =
+            ((if (Build.VERSION.SDK_INT >= 28) i.signingInfo?.apkContentsSigners else null) ?: i.signatures)?.toSet().orEmpty()
+        val new = pm.getPackageArchiveInfo(f.path, flags) ?: return false
+        val mine = certs(pm.getPackageInfo(ctx.packageName, flags))
+        return new.packageName == ctx.packageName && mine.isNotEmpty() && certs(new) == mine
+    }
     override fun deviceName(): String = runCatching { android.provider.Settings.Global.getString(ctx.contentResolver, "device_name") }.getOrNull()
         ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
