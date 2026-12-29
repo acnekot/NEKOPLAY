@@ -25,7 +25,15 @@ class IosAudio(cacheRoot: File) : Audio {
     private var next: AVPlayerItem? = null
     private var curMeta: Track? = null
     private var nextMeta: Track? = null
-    private var nextKey: Pair<String?, String>? = null
+    /** 一首歌从哪来、现在放的这份跳转准不准（#360） */
+    private class Src(val url: String?, val key: String?, val ext: String?, val exact: Boolean)
+    private var curSrc: Src? = null
+    private var nextSrc: Src? = null
+    /** 跳过去的落点是估的：等精确的那份准备好就换上 */
+    private var swapWhenReady = false
+    /** 不进缓存的歌：后台准备着的精确那份 */
+    private var preparing: AVPlayerItem? = null
+    private val hold = SeekHold()
     private var lastPlaying = false
     private var lastBuffering = false
     private var reportedError: AVPlayerItem? = null
@@ -40,6 +48,7 @@ class IosAudio(cacheRoot: File) : Audio {
     private var routeAt = -100.0
     private var suspectAt = -1.0
     private fun uptime() = NSProcessInfo.processInfo.systemUptime
+    private fun uptimeMs() = (uptime() * 1000).toLong()
 
     init {
         // 旧版本存成 .a 的缓存放不了，清掉
@@ -60,7 +69,8 @@ class IosAudio(cacheRoot: File) : Audio {
             val nx = next
             if (nx != null) {
                 // 队列自动接到了下一首
-                cur = nx; curMeta = nextMeta; next = null; nextMeta = null; nextKey = null
+                cur = nx; curMeta = nextMeta; curSrc = nextSrc; next = null; nextMeta = null; nextSrc = null
+                dropSwap()
                 curDb = nextDb; pushVolume()
                 goodPos = 0; suspectAt = -1.0; actedAt = uptime()
                 updateNowPlaying(); listener?.onAdvanced()
@@ -131,7 +141,8 @@ class IosAudio(cacheRoot: File) : Audio {
     private fun cachedFile(key: String): File? { val h = hash(key) + "."; return dir.listFiles()?.firstOrNull { it.name.startsWith(h) && !it.name.endsWith(".part") } }
     private fun extOf(url: String) = url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "").lowercase().takeIf { it in setOf("flac", "mp3", "m4a", "aac", "mp4", "wav") }
 
-    private fun itemFor(url: String?, key: String?): AVPlayerItem? {
+    /** [exact]：在线的也要求精确计时。跳转不会偏，但要多读很多数据才出声；本地文件一律精确 */
+    private fun itemFor(url: String?, key: String?, exact: Boolean = false): Pair<AVPlayerItem, Src>? {
         val f = key?.let(::cachedFile)
         val u = when {
             f != null -> NSURL.fileURLWithPath(f.path)
@@ -140,7 +151,11 @@ class IosAudio(cacheRoot: File) : Audio {
             else -> NSURL.URLWithString(url) ?: return null
         }
         if (key != null && f == null && url != null && url.startsWith("http")) fetch(url, key)
-        if (f == null && url != null && url.startsWith("http")) {
+        val online = f == null && url != null && url.startsWith("http")
+        val src = Src(url, key, f?.name?.substringAfterLast('.') ?: url?.let(::extOf), exact || !online)
+        val options = LinkedHashMap<Any?, Any?>()
+        if (src.exact) options[AVURLAssetPreferPreciseDurationAndTimingKey] = true
+        if (online) {
             val auth = basicOf(url)
             val targetUrl = auth?.first ?: url
             val headers = LinkedHashMap<Any?, Any?>()
@@ -148,11 +163,11 @@ class IosAudio(cacheRoot: File) : Audio {
             auth?.let { headers["Authorization"] = it.second }
             if (headers.isNotEmpty()) {
                 val clean = NSURL.URLWithString(targetUrl) ?: return null
-                val asset = AVURLAsset(uRL = clean, options = mapOf<Any?, Any?>("AVURLAssetHTTPHeaderFieldsKey" to headers))
-                return AVPlayerItem(asset = asset)
+                options["AVURLAssetHTTPHeaderFieldsKey"] = headers
+                return AVPlayerItem(asset = AVURLAsset(uRL = clean, options = options)) to src
             }
         }
-        return AVPlayerItem(uRL = u)
+        return AVPlayerItem(asset = AVURLAsset(uRL = u, options = options)) to src
     }
 
     /** https://用户:密码@主机/… → (不带账号的地址, "Basic …")；没有账号返回 null */
@@ -184,7 +199,7 @@ class IosAudio(cacheRoot: File) : Audio {
                 fm.moveItemAtPath(loc.path!!, target.path, null)
                 trim()
             }
-            NSOperationQueue.mainQueue.addOperationWithBlock { downloading.remove(key) }
+            NSOperationQueue.mainQueue.addOperationWithBlock { downloading.remove(key); onFetched(key) }
         }.resume()
     }
 
@@ -198,20 +213,25 @@ class IosAudio(cacheRoot: File) : Audio {
 
     override fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) =
         openItem(itemFor(url, null), startMs, autoplay, meta)
-    override fun clearOnline() { player.pause(); player.removeAllItems(); cur = null }
+    override fun clearOnline() { player.pause(); player.removeAllItems(); cur = null; curSrc = null; dropSwap() }
 
     override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) =
         openItem(itemFor(url, cacheKey), startMs, autoplay, meta)
 
-    private fun openItem(item: AVPlayerItem?, startMs: Long, autoplay: Boolean, meta: Track) {
+    private fun openItem(opened: Pair<AVPlayerItem, Src>?, startMs: Long, autoplay: Boolean, meta: Track) {
+        val item = opened?.first
         player.removeAllItems()
-        next = null; nextMeta = null; nextKey = null
-        cur = item; curMeta = meta; reportedError = null; lastPitchLinked = null
+        next = null; nextMeta = null; nextSrc = null
+        dropSwap()
+        cur = item; curSrc = opened?.second; curMeta = meta; reportedError = null; lastPitchLinked = null
         curDb = VolumeNorm.gainDbFor(meta); pushVolume()
         goodPos = startMs; suspectAt = -1.0; actedAt = uptime()
         if (item == null) { listener?.onError("没有可播放的地址"); return }
         player.insertItem(item, null)
-        if (startMs > 0) item.seekToTime(CMTimeMakeWithSeconds(startMs / 1000.0, 1000), CMTimeMake(0, 1), CMTimeMake(0, 1), null)
+        if (startMs > 0) {
+            if (seekStep() == SeekExact.Step.SEEK_THEN_SWAP) swapLater()
+            seekItem(item, startMs)
+        }
         if (autoplay) {
             runCatching { AVAudioSession.sharedInstance().setActive(true, null) }
             player.play()
@@ -224,21 +244,92 @@ class IosAudio(cacheRoot: File) : Audio {
 
     override fun queueNext(url: String?, cacheKey: String, meta: Track) {
         clearNext()
-        val item = itemFor(url, cacheKey) ?: return
+        val (item, src) = itemFor(url, cacheKey) ?: return
         val c = cur ?: return
-        if (player.canInsertItem(item, c)) { player.insertItem(item, c); next = item; nextMeta = meta; nextKey = url to cacheKey; nextDb = VolumeNorm.gainDbFor(meta) }
+        if (player.canInsertItem(item, c)) { player.insertItem(item, c); next = item; nextMeta = meta; nextSrc = src; nextDb = VolumeNorm.gainDbFor(meta) }
     }
 
-    override fun clearNext() { next?.let { player.removeItem(it) }; next = null; nextMeta = null; nextKey = null }
+    override fun clearNext() { next?.let { player.removeItem(it) }; next = null; nextMeta = null; nextSrc = null }
     override fun play() { runCatching { AVAudioSession.sharedInstance().setActive(true, null) }; player.play(); if (desiredRate != 1f) player.rate = desiredRate; updateNowPlaying() }
     override fun pause() { player.pause(); updateNowPlaying() }
     override fun seek(ms: Long) {
         goodPos = ms; suspectAt = -1.0; actedAt = uptime()
-        player.seekToTime(CMTimeMakeWithSeconds(ms / 1000.0, 1000), CMTimeMake(0, 1), CMTimeMake(0, 1)) { _ -> updateNowPlaying() }
+        when (seekStep()) {
+            SeekExact.Step.SEEK -> Unit
+            SeekExact.Step.SEEK_THEN_SWAP -> swapLater()
+            SeekExact.Step.SWAP -> if (swapToCached(ms)) return
+        }
+        seekItem(cur ?: return, ms)
+    }
+
+    /** 跳转；完成前 [position] 报目标位置，歌词不会先弹回旧位置再跳过来 */
+    private fun seekItem(item: AVPlayerItem, ms: Long) {
+        val id = hold.begin(ms, uptimeMs())
+        item.seekToTime(CMTimeMakeWithSeconds(ms / 1000.0, 1000), CMTimeMake(0, 1), CMTimeMake(0, 1)) { _ ->
+            NSOperationQueue.mainQueue.addOperationWithBlock { hold.end(id); updateNowPlaying() }
+        }
+    }
+
+    private fun seekStep(): SeekExact.Step {
+        val s = curSrc ?: return SeekExact.Step.SEEK
+        return SeekExact.onSeek(s.exact, s.ext, s.key != null && cachedFile(s.key) != null)
+    }
+
+    /** 先照估的落点放着。整首正往缓存里下就等它下完，不进缓存的（或下载失败了）在后台另备一份精确的 */
+    private fun swapLater() {
+        swapWhenReady = true
+        val s = curSrc ?: return
+        if ((s.key != null && s.key in downloading) || preparing != null) return
+        val (item, src) = itemFor(s.url, null, exact = true) ?: return
+        preparing = item
+        item.asset.loadValuesAsynchronouslyForKeys(listOf("duration")) {
+            NSOperationQueue.mainQueue.addOperationWithBlock {
+                if (preparing != item) return@addOperationWithBlock
+                preparing = null
+                if (swapWhenReady && item.asset.statusOfValueForKey("duration", null) == AVKeyValueStatusLoaded) swapTo(item, Src(s.url, s.key, src.ext, true), position)
+            }
+        }
+    }
+
+    private fun dropSwap() {
+        swapWhenReady = false
+        preparing?.asset?.cancelLoading(); preparing = null
+        hold.cancel()
+    }
+
+    /** 整首下载结束：之前跳过、落点是估的，就换成本地那份，声音对回歌词的位置 */
+    private fun onFetched(key: String) {
+        if (swapWhenReady && curSrc?.key == key && !swapToCached(position)) swapLater()
+    }
+
+    private fun swapToCached(ms: Long): Boolean {
+        val s = curSrc ?: return false
+        if (s.key == null || cachedFile(s.key) == null) return false
+        val (item, src) = itemFor(s.url, s.key) ?: return false
+        swapTo(item, src, ms)
+        return true
+    }
+
+    /**
+     * 把正在放的这首换成精确计时的一份，从 [ms] 接着放（#360）。排好的下一首原样接回去。
+     * 走和 [openItem] 一样的「清空、插入、跳转、播放」，不用 replaceCurrentItem：那条路在 iOS 18.4 上接着跳转会卡住。
+     */
+    private fun swapTo(item: AVPlayerItem, src: Src, ms: Long) {
+        val going = player.timeControlStatus != AVPlayerTimeControlStatusPaused
+        val nx = next
+        player.removeAllItems()
+        dropSwap()
+        cur = item; curSrc = src; lastPitchLinked = null; reportedError = null
+        goodPos = ms; suspectAt = -1.0; actedAt = uptime()
+        player.insertItem(item, null)
+        if (nx != null) { if (player.canInsertItem(nx, item)) player.insertItem(nx, item) else clearNext() }
+        seekItem(item, ms)
+        if (going) { player.play(); if (desiredRate != 1f) player.rate = desiredRate }
+        updateNowPlaying()
     }
     override val isPlaying get() = player.timeControlStatus != AVPlayerTimeControlStatusPaused && cur?.status != AVPlayerItemStatusFailed
     override val idle get() = cur == null
-    override val position: Long get() = CMTimeGetSeconds(player.currentTime()).let { if (it.isNaN()) 0 else (it * 1000).toLong() }
+    override val position: Long get() = hold.read(CMTimeGetSeconds(player.currentTime()).let { if (it.isNaN()) 0 else (it * 1000).toLong() }, uptimeMs())
     override val buffered: Long get() {
         val r = cur?.loadedTimeRanges?.lastOrNull() as? NSValue ?: return 0
         return r.CMTimeRangeValue.useContents { (CMTimeGetSeconds(start.readValue()) + CMTimeGetSeconds(duration.readValue())) * 1000 }.toLong()
