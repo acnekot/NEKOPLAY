@@ -361,7 +361,8 @@ object Engine {
 
     fun toggle() {
         val s = state.value; fresh(); QueueSlots.failed = false
-        val held = halted.value; halted.value = false
+        // 缓冲时从通知栏按过暂停：再点是要放，不是取消
+        val held = halted.value && !s.playing; halted.value = false
         if (s.loading) {
             if (s.want && !held) { waiting = false; loadJob?.cancel(); loadJob = null; state.value = s.copy(loading = false, want = false); audio.pause(); fade.cancelImmediate() }
             else { state.value = s.copy(want = true); if (opened) fadePlay() else load(s.index, true, position.value) }
