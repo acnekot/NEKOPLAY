@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -57,7 +59,19 @@ internal fun playerBarWidths(barWidthDp: Float, padDp: Float = 14f): PlayerBarWi
     return PlayerBarWidths(left, midPad, rightMax)
 }
 
-@Composable internal fun PlayerBar() {
+/** 触屏宽屏（iPad、安卓平板）的底栏高度和进度条的触摸高度 */
+private val TOUCH_BAR = 96.dp
+internal val TOUCH_SCRUB = 44.dp
+
+/** 触屏上屏幕底边要让给系统的那一段：iPad 的横条、安卓的手势条或导航键。电脑上没有 */
+@Composable private fun barInset(): Dp =
+    if (Plat.isDesktop) 0.dp else with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+
+/**
+ * 电脑上进度条在按钮下面。触屏上挪到按钮上面、触摸高度加大，整条让开 [inset]：
+ * 以前进度条贴着屏幕底边，拖的时候容易滑进系统手势区，变成切换应用（#361）。
+ */
+@Composable internal fun PlayerBar(inset: Dp = barInset()) {
     val nav = LocalNav.current
     val p = c
     val st by Now.state.collectAsState()
@@ -66,21 +80,25 @@ internal fun playerBarWidths(barWidthDp: Float, padDp: Float = 14f): PlayerBarWi
     val sk = SkinStore.active()
     val sh = sk?.shell
     val floating = sh?.miniBarPos == "floatBottom"
+    val touch = !Plat.isDesktop
     val barMod = if (sk != null && sh != null) {
         val m = sh.miniBarMarginDp
+        val h = if (touch) TOUCH_BAR else 84.dp
         Modifier.fillMaxWidth()
+            .then(if (floating) Modifier.padding(bottom = inset) else Modifier)
             .then(if (floating && m > 0f) Modifier.padding(horizontal = m.dp, vertical = (m * 0.6f).dp) else Modifier)
-            .height(84.dp)
+            .height(if (floating) h else h + inset)
             .skinNode("bar.mini")
             .skinSurface(sh.miniBarSurface, sh.miniBarBorder, sh.miniBarShape, p, fallbackBg = barBg())
     } else {
-        Modifier.fillMaxWidth().height(room.bar).background(barBg()).drawBehind {
+        Modifier.fillMaxWidth().height((if (touch) TOUCH_BAR else room.bar) + inset).background(barBg()).drawBehind {
             if (!Look.flat) drawRect(p.k, Offset.Zero, Size(size.width, 3.dp.toPx()))
         }
     }
     BoxWithConstraints(barMod) {
     val w = playerBarWidths(maxWidth.value, room.barPad.value)
-    Row(Modifier.fillMaxSize().padding(top = 3.dp, start = room.barPad, end = room.barPad), verticalAlignment = Alignment.CenterVertically) {
+    // 底色铺到屏幕底边，按钮和进度条都在系统手势区上面
+    Row(Modifier.fillMaxSize().padding(top = 3.dp, start = room.barPad, end = room.barPad, bottom = if (floating) 0.dp else inset), verticalAlignment = Alignment.CenterVertically) {
         // 左：封面 + 歌名（切歌时丝滑上下滑入淡入淡出）
         AnimatedContent(t, Modifier.width(w.leftDp.dp), contentKey = { it?.id ?: "" }, transitionSpec = {
             val ms = Motion.standardMs
@@ -101,7 +119,8 @@ internal fun playerBarWidths(barWidthDp: Float, padDp: Float = 14f): PlayerBarWi
             }
         }
         // 中：控制 + 进度
-        Column(Modifier.weight(1f).padding(horizontal = w.midPadDp.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).padding(horizontal = w.midPadDp.dp).padding(bottom = if (touch) 6.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (touch) BarProgress(t, TOUCH_SCRUB)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScrubRateTag(-1)
                 val modeSb = rememberSkinButton("btn.mode", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
@@ -135,11 +154,7 @@ internal fun playerBarWidths(barWidthDp: Float, padDp: Float = 14f): PlayerBarWi
                     moreSb.iconSizeDp?.dp ?: 18.dp, moreSb.fg) }
                 ScrubRateTag(1)
             }
-            Row(Modifier.widthIn(max = 620.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PosText(p.p, Modifier.width(44.dp))
-                Box(Modifier.weight(1f)) { ScrubBar(t?.durationMs ?: 0, 14.dp, interactive = t != null) }
-                T(fmt(t?.durationMs ?: 0), 11, p.s, mono = true, modifier = Modifier.width(44.dp).padding(start = 8.dp))
-            }
+            if (!touch) BarProgress(t, 14.dp)
         }
         // 右：喜欢 · 评论 · 歌词 · 队列 · 设备 · 音量（设备名按剩余空间截断，不挤掉音量滑条）
         Row(Modifier.widthIn(min = w.leftDp.dp, max = w.rightMaxDp.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -156,6 +171,14 @@ internal fun playerBarWidths(barWidthDp: Float, padDp: Float = 14f): PlayerBarWi
     }
     }
 }
+
+/** 已播时间 · 进度条 · 总时长；[hit] 是进度条的触摸高度 */
+@Composable private fun BarProgress(t: Track?, hit: Dp) =
+    Row(Modifier.widthIn(max = 620.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PosText(c.p, Modifier.width(44.dp))
+        Box(Modifier.weight(1f)) { ScrubBar(t?.durationMs ?: 0, hit, interactive = t != null) }
+        T(fmt(t?.durationMs ?: 0), 11, c.s, mono = true, modifier = Modifier.width(44.dp).padding(start = 8.dp))
+    }
 
 /** 独立作用域 + 按秒去重：避免进度条每 50ms/250ms 触发整个底部播放条重组 */
 @Composable private fun PosText(color: Color, modifier: Modifier = Modifier) {
