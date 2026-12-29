@@ -24,9 +24,6 @@ import java.util.Calendar
     }
 }
 
-/** 推荐歌单缓存：按主音源和账号隔离，卡片来回滚动不重复请求 */
-private val recCache = HashMap<String, List<Playlist>>()
-
 @Composable private fun HomeCard(id: String, m: Modifier) {
     val nav = LocalNav.current
     val st by Now.state.collectAsState()
@@ -84,10 +81,9 @@ private val recCache = HashMap<String, List<Playlist>>()
                 }
             }
             "foryou" -> {
-                val recKey = "${Plugins.main()?.id ?: ""}|${Store.profile.value?.uid ?: ""}"
-                val l by produceState(recCache[recKey], recKey) { if (value == null) runCatching { value = SourceApi.recPlaylists().also { recCache[recKey] = it } } }
+                val l = rememberRecPlaylists()
                 Tag("FOR YOU"); Spacer(Modifier.height(10.dp))
-                val pl = l?.firstOrNull()
+                val pl = l.firstOrNull()
                 Column(Modifier.press(onLong = pl?.let { x -> { playlistActions(nav, x) } }) {
                     if (pl != null) { SharedHero.capture("pl:${pl.id}", pl.cover, pl.name); nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
                 }) {
@@ -116,7 +112,7 @@ private val recCache = HashMap<String, List<Playlist>>()
             }
             "charts" -> {
                 val src = HomeSrc.plugins.firstOrNull { it.has("toplists") }
-                val l by produceState(src?.let { HomeSrc.pluginCharts[it.id] }, src?.id) { if (value == null && src != null) runCatching { value = Plugins.toplists(src.id).also { HomeSrc.pluginCharts[src.id] = it } } }
+                val l = src?.let { s -> rememberPageData<List<Playlist>>("charts:${s.id}", keepFor = HOME_KEEP_MS) { Plugins.toplists(s.id) }.value }
                 Tag("CHARTS" + (src?.let { " · " + it.name.uppercase() } ?: "")); Spacer(Modifier.height(6.dp))
                 val list = l
                 if (list == null) StatusText("LOADING")
@@ -129,7 +125,7 @@ private val recCache = HashMap<String, List<Playlist>>()
             }
             "newalbums" -> {
                 val src = HomeSrc.plugins.firstOrNull { it.has("newAlbums") }
-                val l by produceState(src?.let { HomeSrc.albums[it.id] }, src?.id) { if (value == null && src != null) runCatching { value = Plugins.newAlbums(src.id).also { HomeSrc.albums[src.id] = it } } }
+                val l = src?.let { rememberNewAlbums(it.id) }
                 Tag("NEW ALBUMS" + (src?.let { " · " + it.name.uppercase() } ?: "")); Spacer(Modifier.height(6.dp))
                 val list = l
                 if (list == null) StatusText("LOADING")

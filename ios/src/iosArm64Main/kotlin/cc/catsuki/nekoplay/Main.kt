@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import kotlinx.cinterop.*
 import platform.Foundation.NSStringFromClass
 import platform.UIKit.*
@@ -56,6 +58,10 @@ private fun bootCore() {
     Perf.markLaunch()
     Plat.impl = IosPlat()
     IosNet.start()
+    // 不设的话 Coil 把图片放在系统的临时目录，没开着应用时会被系统清掉，断网就没有封面
+    SingletonImageLoader.setSafe { ctx ->
+        ImageLoader.Builder(ctx).diskCache { Covers.diskCache(java.io.File(Plat.impl.cacheDir, "img"), songs = true) }.components { add(Covers.fallback) }.build()
+    }
     // 老设备第一次启动默认开「省内存模式」（图片缓存小、逐字高亮约 20 帧），设置里可以关
     if (IosPlat.lowEnd) Plat.prefs("ui").let { if (!it.all().containsKey("lowMem")) it.edit().putBoolean("lowMem", true).apply() }
 }

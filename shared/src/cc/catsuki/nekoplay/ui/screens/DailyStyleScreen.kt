@@ -54,16 +54,19 @@ const val STYLE_MAX_TAGS = 5
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(tries) {
         if (groups != null && tries == 0) return@LaunchedEffect
-        try { val g = SourceApi.dailyStyles(); groups = g; StyleCache.take(ck).groups = g } catch (e: Exception) { err = e.message; groups = emptyList() }
+        keepFresh({ groups != null }, { SourceApi.dailyStyles() }, { e -> if (groups == null) { err = e.message ?: "$e"; groups = emptyList() } }) { g, fresh ->
+            groups = g; if (fresh) StyleCache.take(ck).groups = g
+        }
     }
     LaunchedEffect(rev) {
         // 第一次进来有今天的缓存就直接用；确认了新风格（rev 变了）才重新拿
         if (rev == 0 && songs != null) return@LaunchedEffect
         songs = null
-        try {
-            val (l, pk) = SourceApi.dailyStyleSongs(); songs = l; picked = pk; err = null
-            StyleCache.take(ck).also { it.songs = l; it.picked = pk }
-        } catch (e: Exception) { err = e.message; songs = emptyList() }
+        // 刚换了风格时存下的还是上一个风格的，不拿出来
+        keepFresh({ rev > 0 || songs != null }, { SourceApi.dailyStyleSongs() }, { e -> if (songs.isNullOrEmpty()) { err = e.message ?: "$e"; songs = emptyList() } }) { (l, pk), fresh ->
+            songs = l; picked = pk; err = null
+            if (fresh) StyleCache.take(ck).also { it.songs = l; it.picked = pk }
+        }
     }
     // 还没选过风格：直接打开选择面板
     LaunchedEffect(songs, picked) { if (songs != null && picked == null && err == null) open = true }

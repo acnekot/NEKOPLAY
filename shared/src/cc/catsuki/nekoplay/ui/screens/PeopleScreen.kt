@@ -186,7 +186,7 @@ import kotlinx.coroutines.launch
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) }
                     Spacer(Modifier.width(10.dp)); OutlineBtn("随机播放") { Ctl.playList(list, 0, shuffle = true) }
                     if (SourceApi.loggedIn) {
-                        val subbed by produceState<Boolean?>(null, pg.id) { value = runCatching { SourceApi.subAlbums().any { it.id == pg.id } }.getOrDefault(false) }
+                        val subbed by produceState<Boolean?>(null, pg.id) { value = runCatching { InfoCache.orSaved { SourceApi.subAlbums() }.any { it.id == pg.id } }.getOrDefault(false) }
                         Spacer(Modifier.width(10.dp)); FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subAlbum(pg.id, on); Store.refreshPlaylists() }
                     }
                 }
@@ -356,23 +356,12 @@ private fun Modifier.drawBehindLines(col: Color, left: Boolean, top: Boolean) = 
 @Composable fun ArtistAlbumsPage(pg: Page.ArtistAlbums) {
     val nav = LocalNav.current
     val p = c
-    var list by remember(pg.id) { mutableStateOf<List<Album>>(emptyList()) }
-    var more by remember(pg.id) { mutableStateOf(true) }
-    var busy by remember(pg.id) { mutableStateOf(false) }
-    var err by remember(pg.id) { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    fun load() {
-        // 出过错就等用户点「重试」，不跟着滚动反复请求
-        if (busy || !more || err != null) return; busy = true
-        scope.launch {
-            try { val (l, m) = SourceApi.artistAlbumsPage(pg.id, list.size, 60); list = list + l.filter { a -> list.none { it.id == a.id } }; more = m && l.isNotEmpty(); err = null }
-            catch (e: Exception) { err = e.message }
-            busy = false
-        }
-    }
-    LaunchedEffect(pg.id) { load() }
+    val pages = remember(pg.id) { PagedList<Album>({ it.id }) { SourceApi.artistAlbumsPage(pg.id, it, 60) } }
+    val list = pages.list
+    val more = pages.more
     val gs = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(gs) { snapshotFlow { gs.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { if (it >= list.size - 6) load() } }
+    val end by remember(pages) { derivedStateOf { (gs.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.size - 6 } }
+    PagedLoad(pages, end)
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), gs,
         contentPadding = PaddingValues(horizontal = room.page, vertical = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(room.card + 2.dp), verticalArrangement = Arrangement.spacedBy(room.s(20.dp))) {
@@ -390,7 +379,7 @@ private fun Modifier.drawBehindLines(col: Color, left: Boolean, top: Boolean) = 
             }
         }
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            ListTail(err, busy, list.isEmpty(), more, Modifier.padding(vertical = 16.dp)) { err = null; load() }
+            PagedTail(pages, Modifier.padding(vertical = 16.dp))
         }
     }
 }

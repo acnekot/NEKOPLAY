@@ -37,9 +37,10 @@ import kotlinx.coroutines.launch
     val nav = LocalNav.current
     var err by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val list by produceState<List<Playlist>?>(null, pg, tries) {
-        value = null; err = null
-        try { value = when (pg.kind) { "simi" -> SourceApi.simiPlaylists(pg.arg); else -> loadPlaylists(pg.kind, pg.arg) } } catch (e: Exception) { err = e.message; value = emptyList() }
+    val key = when (pg.kind) { "simi" -> "plsSimi:${pg.arg}"; "rec" -> srcKey("rec"); else -> srcKey("pls:${pg.kind}") }
+    val list by rememberPageData<List<Playlist>>(key, { e, had -> if (!had) err = e.message ?: "$e"; null }, tries) {
+        err = null
+        if (pg.kind == "simi") SourceApi.simiPlaylists(pg.arg) else loadPlaylists(pg.kind, pg.arg)
     }
     val p = c
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
@@ -69,23 +70,13 @@ import kotlinx.coroutines.launch
 @Composable fun SquarePage() {
     val nav = LocalNav.current
     val p = c
-    val cats by produceState(listOf("全部")) { runCatching { value = SourceApi.categories() } }
+    val cats = rememberPageData<List<String>>(srcKey("cats")) { SourceApi.categories() }.value ?: listOf("全部")
     var sel by remember { mutableIntStateOf(0) }
     val cat = cats.getOrElse(sel) { "全部" }
-    val list = remember(cat) { mutableStateListOf<Playlist>() }
-    var more by remember(cat) { mutableStateOf(true) }
-    var busy by remember(cat) { mutableStateOf(false) }
-    var err by remember(cat) { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    fun load() {
-        if (busy || !more) return
-        busy = true
-        scope.launch { try { val (l, m) = SourceApi.square(cat, list.size); list += l.filter { x -> list.none { it.id == x.id } }; more = m && l.isNotEmpty() } catch (e: Exception) { err = e.message; more = false }; busy = false }
-    }
-    LaunchedEffect(cat) { load() }
+    val pages = remember(cat) { PagedList<Playlist>({ it.id }) { SourceApi.square(cat, it) } }
+    val list = pages.list
     val ls = rememberLazyListState()
-    val end = ls.nearEnd()
-    LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
+    PagedLoad(pages, ls)
     LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
@@ -102,7 +93,7 @@ import kotlinx.coroutines.launch
                 nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover))
             }
         }
-        item { ListTail(err, busy, list.isEmpty(), more) { err = null; more = true; load() } }
+        item { PagedTail(pages) }
     }
 }
 
@@ -113,20 +104,10 @@ import kotlinx.coroutines.launch
     val areas = listOf("ALL" to "全部", "ZH" to "华语", "EA" to "欧美", "KR" to "韩国", "JP" to "日本")
     var sel by remember { mutableIntStateOf(0) }
     val area = areas[sel].first
-    val list = remember(area) { mutableStateListOf<Album>() }
-    var more by remember(area) { mutableStateOf(true) }
-    var busy by remember(area) { mutableStateOf(false) }
-    var err by remember(area) { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    fun load() {
-        if (busy || !more) return
-        busy = true
-        scope.launch { try { val l = SourceApi.newAlbums(area, list.size); val added = l.filter { x -> list.none { it.id == x.id } }; list += added; more = added.isNotEmpty() } catch (e: Exception) { err = e.message; more = false }; busy = false }
-    }
-    LaunchedEffect(area) { load() }
+    val pages = remember(area) { PagedList<Album>({ it.id }) { SourceApi.newAlbums(area, it) to true } }
+    val list = pages.list
     val ls = rememberLazyListState()
-    val end = ls.nearEnd()
-    LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
+    PagedLoad(pages, ls)
     LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
@@ -143,7 +124,7 @@ import kotlinx.coroutines.launch
                 nav.push(Page.Album(al.id, al.name, al.pic))
             }
         }
-        item { ListTail(err, busy, list.isEmpty(), more) { err = null; more = true; load() } }
+        item { PagedTail(pages) }
     }
 }
 
@@ -153,7 +134,7 @@ import kotlinx.coroutines.launch
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val dates by produceState<List<String>?>(null, tries) { value = null; err = null; try { value = SourceApi.historyDates() } catch (e: Exception) { err = e.message; value = emptyList() } }
+    val dates by rememberPageData<List<String>>(srcKey("historyDates"), { e, had -> if (!had) err = e.message ?: "$e"; null }, tries) { err = null; SourceApi.historyDates() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
             Column {
@@ -186,8 +167,11 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val albums by produceState<List<Album>?>(null, pg, tries) { value = null; if (pg.kind == "album") try { err = null; value = SourceApi.subAlbums() } catch (e: Exception) { err = e.message; value = emptyList() } }
-    val artists by produceState<List<Artist>?>(null, pg, tries) { value = null; if (pg.kind != "album") try { err = null; value = SourceApi.subArtists() } catch (e: Exception) { err = e.message; value = emptyList() } }
+    val onFail = { e: Exception, had: Boolean -> if (!had) err = e.message ?: "$e"; null }
+    val albums = if (pg.kind != "album") null
+    else rememberPageData<List<Album>>(srcKey("subAlbums"), onFail, tries) { err = null; SourceApi.subAlbums() }.value
+    val artists = if (pg.kind == "album") null
+    else rememberPageData<List<Artist>>(srcKey("subArtists"), onFail, tries) { err = null; SourceApi.subArtists() }.value
     val n = if (pg.kind == "album") albums?.size else artists?.size
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {
@@ -224,9 +208,10 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     var sel by remember { mutableIntStateOf(0) }
     var err by remember(sel) { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val data by produceState<List<Pair<Track, Int>>?>(null, pg, sel, tries) {
-        value = null; err = null
-        try { value = SourceApi.playRecord(pg.uid, sel == 0) } catch (e: Exception) { err = e.message; value = emptyList() } }
+    val data by rememberPageData<List<Pair<Track, Int>>>("rank:${pg.uid}:$sel", { e, had -> if (!had) err = e.message ?: "$e"; null }, tries) {
+        err = null
+        SourceApi.playRecord(pg.uid, sel == 0)
+    }
     val list = data?.map { it.first } ?: emptyList()
     val ls = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
@@ -273,9 +258,10 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     var sel by remember { mutableIntStateOf(0) }
     var err by remember(sel) { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val list by produceState<List<Mv>?>(null, sel, tries) {
-        value = null; err = null
-        try { value = if (sel == 0) SourceApi.recMvs() else SourceApi.topMvs() } catch (e: Exception) { err = e.message; value = emptyList() } }
+    val list by rememberPageData<List<Mv>>(srcKey("mvs$sel"), { e, had -> if (!had) err = e.message ?: "$e"; null }, tries) {
+        err = null
+        if (sel == 0) SourceApi.recMvs() else SourceApi.topMvs()
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Column {
@@ -371,20 +357,10 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
 @Composable fun RadiosPage() {
     val nav = LocalNav.current
     val p = c
-    val list = remember { mutableStateListOf<Radio>() }
-    var busy by remember { mutableStateOf(false) }
-    var more by remember { mutableStateOf(true) }
-    var err by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    fun load() {
-        if (busy || !more) return
-        busy = true
-        scope.launch { try { val l = SourceApi.hotRadios(list.size); val added = l.filter { x -> list.none { it.id == x.id } }; list += added; more = added.isNotEmpty() } catch (e: Exception) { err = e.message; more = false }; busy = false }
-    }
-    LaunchedEffect(Unit) { load() }
+    val pages = remember { PagedList<Radio>({ it.id }) { SourceApi.hotRadios(it) to true } }
+    val list = pages.list
     val ls = rememberLazyListState()
-    val end = ls.nearEnd()
-    LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
+    PagedLoad(pages, ls)
     LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
@@ -393,7 +369,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             }
         }
         items(list, key = { "r" + it.id }) { r -> ProfileRow({ Cover(r.pic, 56.dp, r.name) }, r.name, "${two(r.count)} 期 · ${r.desc}") { nav.push(Page.Detail("radio", r.id, r.name, r.pic)) } }
-        item { ListTail(err, busy, list.isEmpty(), more) { err = null; more = true; load() } }
+        item { PagedTail(pages) }
     }
 }
 

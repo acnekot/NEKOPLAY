@@ -207,7 +207,7 @@ class IosAudio(cacheRoot: File) : Audio {
     private fun trim() {
         val files = dir.listFiles()?.toList() ?: return
         var total = files.sumOf { it.length() }
-        if (total <= 1024L * 1024 * 1024) return
+        if (total <= Covers.SONGS) return
         for (f in files.sortedBy { it.lastModified() }) { total -= f.length(); f.delete(); if (total <= 900L * 1024 * 1024) break }
     }
 

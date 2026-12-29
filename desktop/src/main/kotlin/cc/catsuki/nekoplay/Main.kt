@@ -16,10 +16,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import okio.Path.Companion.toOkioPath
 import org.jetbrains.skiko.GraphicsApi
 
 fun main() {
@@ -87,8 +85,8 @@ private fun boot() {
         }.build()
         ImageLoader.Builder(ctx)
             .memoryCache { MemoryCache.Builder().maxSizeBytes((if (UiPref.lowMem) 16L else 64L) * 1024 * 1024).build() }
-            .diskCache { DiskCache.Builder().directory(Plat.impl.cacheDir.resolve("img").toOkioPath()).maxSizeBytes(300L * 1024 * 1024).build() }
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
+            .diskCache { Covers.diskCache(Plat.impl.cacheDir.resolve("img"), songs = false) }
+            .components { add(Covers.fallback); add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
             .build()
     }
     DiscordRpc.start()

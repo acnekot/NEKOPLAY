@@ -72,6 +72,9 @@ NEKOPLAY 是一份 Kotlin + Compose Multiplatform 代码运行在三大平台（
 - 所有高频 JSON 状态文件（`stats.json`、`locallib.json`、`store` 缓存、插件脚本）统一使用 `File.writeTextAtomic()`（同目录 `.tmp` + 原子替换）防止强杀损坏。
 - 备份支持可选口令 AES-256-CBC + MAC 完整性校验加密，涵盖设置、主题、统计、本机曲库、插件脚本与可选凭证。
 
+- 资料缓存（`data/InfoCache.kt`）：音源插件只读接口的返回原文按「音源 / 接口 + 参数」存在 `files/cache/info/`，`InfoCache.saved { 平时联网的那段代码 }` 用存下的原文走同一套解析。页面用 `rememberPageData`（先显示存下的、后台刷新、失败自动再试）或 `PagedList`（翻页列表）。新增只读接口要缓存时，把名字加进 `InfoCache.READ`；属于登录账号自己的再加进 `PERSONAL`。登录、播放地址、私信、评论、搜索不进这份缓存。
+- 数据缓存一共 2 GB（`Covers.TOTAL`）：歌曲 1 GB（安卓、iOS），其余给图片。
+
 ## 构建与质量守门
 
 - `.github/workflows/check.yml`：每次推送与 PR 自动执行 `archCheck`、桌面单测、Android 与 iOS 三端编译校验。

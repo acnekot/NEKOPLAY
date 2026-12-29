@@ -15,9 +15,9 @@ import androidx.compose.ui.unit.dp
     val p = c
     var err by remember(t.id) { mutableStateOf<String?>(null) }
     var tries by remember(t.id) { mutableIntStateOf(0) }
-    val wiki by produceState<SongWiki?>(null, t.id, tries) {
+    val wiki by rememberPageData<SongWiki>("wiki:${t.id}", { e, had -> if (!had) err = e.message ?: "未知错误"; null }, tries) {
         err = null
-        try { value = SourceApi.songWiki(t.id) ?: SongWiki(emptyList(), null) } catch (e: Exception) { err = e.message ?: "未知错误" }
+        SourceApi.songWiki(t.id) ?: SongWiki(emptyList(), null)
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         item {

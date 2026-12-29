@@ -137,7 +137,12 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     internal fun addCap(c: String) { if (c.isNotEmpty() && c !in caps) caps = caps + c }
     /** 是否支持任意登录方式（扫码 / 网页 / Cookie） */
     val canLogin: Boolean get() = has("loginQr") || has("loginWeb") || has("setCookie")
-    suspend fun start(): Boolean = lock.withLock {
+    suspend fun start(): Boolean {
+        // 只看存下的内容时不用把脚本跑起来（实现了哪些接口有缓存）
+        if (InfoCache.mark() != null) return true
+        return startNow()
+    }
+    private suspend fun startNow(): Boolean = lock.withLock {
         lastUsedAt = System.currentTimeMillis()
         if (js != null) return true
         try {
@@ -224,9 +229,12 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
 
     /** 调用脚本里 source 对象的方法：参数和返回值都是 JSON */
     suspend fun call(fn: String, vararg args: Any?): Any? {
+        val argList = JSONArray().apply { args.forEach { put(it ?: JSONObject.NULL) } }
+        InfoCache.mark()?.let { return InfoCache.replay(it, id, fn, argList) }
         lastUsedAt = System.currentTimeMillis()
         if (js == null && !start()) throw SourceError("音源「$name」加载失败：$error", ErrCode.FAILED)
-        val argJson = JSONArray().apply { args.forEach { put(it ?: JSONObject.NULL) } }.toString()
+        val argJson = argList.toString()
+        val epoch = InfoCache.epoch(id)
         val t0 = System.currentTimeMillis()
         val d = kotlinx.coroutines.CompletableDeferred<Pair<Boolean, String?>>()
         var cid = 0L
@@ -249,8 +257,8 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
         }
         // 私信只记「调过」，不记内容
         if (!isolated && Debug.on) Debug.log("js:$id.$fn", 200, System.currentTimeMillis() - t0, "application/json", if (fn in Messages.PRIVATE_FNS) "（私信内容不记录）" else Debug.redact(out ?: "null"))
-        if (out == null || out == "null") return null
-        return when (out.firstOrNull()) { '{' -> JSONObject(out); '[' -> JSONArray(out); else -> JSONArray("[$out]").opt(0) }
+        if (!isolated) InfoCache.note(id, epoch, fn, argList, out)
+        return InfoCache.parse(out)
     }
 
     /** 同一个插件最多同时 8 个网络请求，多的排队 */

@@ -18,7 +18,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import kotlin.math.abs
 
 /** 同一封面的并发请求只取色一次。只缓存成功结果，网络失败后允许重试。 */
@@ -206,13 +205,7 @@ object Monet {
         val algorithm = algo
         return coverMemo.get(url, algorithm) {
             try {
-                val thumb = MediaHeaders.resize(url, 64)
-                val request = Request.Builder().url(thumb).apply {
-                    MediaHeaders.forUrl(thumb).forEach { (k, v) -> header(k, v) }
-                }.build()
-                val bytes = SourceApi.http.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) response.body?.bytes() else null
-                } ?: return@get null
+                val bytes = Covers.bytes(url, 64) ?: return@get null
                 Plat.impl.decodeImage(bytes, 64)?.let { fromImage(it, algorithm) }
             } catch (e: CancellationException) {
                 throw e
