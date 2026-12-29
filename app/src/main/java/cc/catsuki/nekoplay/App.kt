@@ -101,7 +101,7 @@ class PlaybackService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (SafeMode.active) { stopSelf(); return }
         Engine.savePosition()
-        if (!Engine.isPlaying) stopSelf()
+        if (!Engine.isPlaying && !Engine.isBusy) stopSelf()
     }
     override fun onDestroy() { scope.cancel(); session?.release(); session = null; remotePlayer?.release(); remotePlayer = null; super.onDestroy() }
 }

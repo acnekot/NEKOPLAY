@@ -3,6 +3,9 @@ package cc.catsuki.nekoplay
 /** 播放页开合、滑条提示、歌词翻译字号、AirPlay（#145）的词条；I18nDict 的 en / ja 会合并进来 */
 internal object I18nPlayerDict {
     val en: Map<String, String> = mapOf(
+        // 断网时原地等、后台下载的通知
+        "网络断了，恢复后接着放" to "Connection lost. Playback resumes when it's back", "网络一直没恢复，先停下了" to "Still offline, so playback stopped",
+        "正在下载" to "Downloading", "正在上传到云盘" to "Uploading to cloud", "还剩 %d 首" to "%d left",
         "播放页跟手下滑" to "Swipe down to close player",
         "封面过渡" to "Cover transition", "放大过渡" to "Zoom", "推拉" to "Push", "硬切" to "Cut",
         "点播放条展开、点箭头或下拉收起时生效" to "Applies when you open the player from the mini bar or close it with the arrow or a swipe down",
@@ -65,6 +68,8 @@ internal object I18nPlayerDict {
     )
 
     val ja: Map<String, String> = mapOf(
+        "网络断了，恢复后接着放" to "接続が切れました。復旧したら続きから再生します", "网络一直没恢复，先停下了" to "接続が戻らないため停止しました",
+        "正在下载" to "ダウンロード中", "正在上传到云盘" to "クラウドにアップロード中", "还剩 %d 首" to "残り %d 曲",
         // 独占 USB 通道（安卓）
         "独占 USB 通道" to "USB 排他出力", "启用 USB 硬件独占" to "USB DAC を排他的に使う", "原样直通" to "ビットパーフェクト",
         "跟随采样率" to "ネイティブのサンプルレート", "已开启" to "オン", "USB 声卡" to "USB DAC", "声卡支持" to "DAC の対応",

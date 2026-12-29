@@ -7,8 +7,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,6 +53,58 @@ object Engine {
     private var opened = false
     private var pendingStartMs = 0L
     private var errStreak = 0
+
+    // ---------- 断网时原地等 ----------
+    private val net = NetRetry()
+    /** 在等网络：这首没打开着，网络一回来就从 [position] 接着放 */
+    private var waiting = false
+    /** 停下来了，但不是换了主意（want 还是 true）：暂停、来电、别的应用出声。停着的时候不会因为网络回来就自己出声 */
+    private val halted = MutableStateFlow(false)
+    /** 正在放的这首要不要一直联网取 */
+    private var streaming = false
+    /** 这首的地址是什么时候打开的：音源给的地址过一阵就失效，停久了再放会被拒绝 */
+    private var openedAt = 0L
+    /** 要出声但还没出：取地址、缓冲、等网络。这段时间没有声音，手机随时会睡过去，平台要另外撑着（安卓唤醒锁、iOS 后台任务） */
+    val busy: Flow<Boolean> by lazy { combine(state.map { it.want && it.loading }, halted) { on, h -> on && !h }.distinctUntilChanged() }
+    val isBusy: Boolean get() = state.value.let { it.want && it.loading } && !halted.value
+    /** 测试里改短 */
+    @Volatile internal var staleMs = 10 * 60_000L
+    /** 用户动了播放器：之前失败几次、等了多久都不算了 */
+    private fun fresh() { errStreak = 0; net.reset() }
+    /** 停下，不再等网络。通知栏、来电这些直接停播放器的也要告诉这里 */
+    fun halt() {
+        halted.value = true
+        if (!waiting) return
+        waiting = false; loadJob?.cancel(); loadJob = null
+        state.value = state.value.copy(loading = false)
+    }
+    /** 系统的播放键（通知栏、耳机）。这首没打开着时由这里接手，返回 true 就不用再叫播放器：它里面还是上一首 */
+    fun systemPlay(): Boolean {
+        halted.value = false
+        val s = state.value
+        if (opened || s.current == null) return false
+        if (s.loading && !waiting) state.value = s.copy(want = true) else { fresh(); load(s.index, true, position.value, again = waiting) }
+        return true
+    }
+    /** 因为网络放不了：不跳歌，等网络回来再做 [then]（默认从原处接着放）。返回 false 表示这次不归这里管 */
+    private fun netFailed(msg: String, then: () -> Unit = { load(state.value.index, true, position.value, again = true) }): Boolean {
+        val s = state.value; val t = s.current ?: return false
+        if (!s.want || halted.value || QueueSlots.stepped) return false
+        val step = net.next(t.id, position.value, NetWait.offline, System.currentTimeMillis(), canSkip = s.queue.size > 1 && s.mode != Mode.LOOP_ONE)
+        if (step == NetRetry.Step.Skip) { error.value = "播放失败：$msg"; nextInternal(); return true }
+        loadJob?.cancel(); loadJob = null
+        opened = false; pendingStartMs = position.value
+        if (step is NetRetry.Step.Wait) {
+            if (step.first) notice.value = tr("网络断了，恢复后接着放")
+            waiting = true
+            state.value = s.copy(loading = true)
+            loadJob = scope.launch { if (NetWait.pause(step.ms)) net.kicked(); waiting = false; then() }
+        } else {
+            state.value = s.copy(loading = false, want = false)
+            error.value = tr("网络一直没恢复，先停下了")
+        }
+        return true
+    }
     fun setFade(ms: Int) = fade.set(ms, prefs)
 
     // ---------- 无缝播放 ----------
@@ -109,20 +165,25 @@ object Engine {
 
     private fun trackLoaded(t: Track, media: EngineMedia, at: Long) {
         opened = true
+        streaming = NetWait.remote(media.url); openedAt = System.currentTimeMillis()
+        // 断网后接着放的还是同一次播放，不重复记
+        val again = reportTrack?.id == t.id
         reportTrack = t; reportTrial = media.trial != null
         localKbps = media.localKbps
         position.value = at
         val s = state.value
         state.value = s.copy(loading = false, format = media.format, kbps = media.kbps, cached = media.cached, level = media.level, playbackBadge = borrowed?.badge)
-        if (s.want && SourceApi.loggedIn && !t.local) scope.launch { SourceApi.scrobbleStart(t.id) }
+        if (!again && s.want && SourceApi.loggedIn && !t.local) scope.launch { SourceApi.scrobbleStart(t.id) }
         VolumeNorm.onTrackLoaded(t, media.url, media.key)
         media.trial?.let { error.value = it }
-        Store.addRecent(t); if (QueueSlots.own) Store.saveQueue(s.queue, s.index, at)
-        Plugins.emitEvent("onTrackChange", PluginBridge.trackJson(t))
+        if (!again) Store.addRecent(t)
+        if (QueueSlots.own) Store.saveQueue(s.queue, s.index, at)
+        if (!again) Plugins.emitEvent("onTrackChange", PluginBridge.trackJson(t))
         prefetchNext()
     }
-    fun fadePause() = fade.fadePause()
+    fun fadePause() { halt(); fade.fadePause() }
     fun fadePlay() {
+        halted.value = false
         val s = state.value
         if (!opened || retryOnline || borrowed?.current() == false) load(s.index, true, position.value) else fade.fadePlay()
     }
@@ -140,25 +201,38 @@ object Engine {
                 if (borrowed?.current() == false) load(state.value.index, audio.isPlaying && state.value.want, position.value)
             }
         }
+        // 断网时没取到下一首的，网络回来就补上，别等到这首快放完
+        scope.launch {
+            var was = true
+            PluginLife.network.collect { n -> if (n.online && !was && audio.isPlaying) prefetchNext(); was = n.online }
+        }
         audio.listener = object : Audio.Listener {
             override fun onPlaying(p: Boolean) {
                 state.value = state.value.copy(playing = p)
                 if (p) {
-                    errStreak = 0; startRampIn()
+                    errStreak = 0; halted.value = false; startRampIn()
                     if (error.value?.let { it.startsWith("无法播放") || it.startsWith("播放失败") } == true) error.value = null
                 }
                 Plugins.emitEvent("onPlayState", org.json.JSONObject().put("playing", p).put("id", state.value.current?.id ?: ""))
             }
-            override fun onBuffering(b: Boolean) { state.value = state.value.copy(loading = b) }
+            override fun onBuffering(b: Boolean) { state.value = state.value.copy(loading = b || waiting) }
             override fun onEnded() = this@Engine.onEnded()
             override fun onAdvanced() = this@Engine.onAdvanced()
-            override fun onError(msg: String) {
+            override fun onError(msg: String) = onError(msg, false)
+            override fun onError(msg: String, network: Boolean) {
                 state.value.current?.let { Plugins.forgetStream(it.id) }
-                if (!state.value.want || QueueSlots.stepped || ++errStreak >= 3) {
+                val cut = streaming && (network || NetWait.offline)
+                if (cut && netFailed(msg)) return
+                // 开着很久才出错：多半是地址过期了，重新要一个从原处接着放，不当成歌坏了
+                if (streaming && !cut && wantNow && !QueueSlots.stepped && System.currentTimeMillis() - openedAt > staleMs) {
+                    load(state.value.index, true, position.value, again = true); return
+                }
+                if (!state.value.want || halted.value || QueueSlots.stepped || ++errStreak >= 3) {
                     loadJob?.cancel(); loadJob = null
                     QueueSlots.failed = QueueSlots.stepped && state.value.want
                     state.value = state.value.copy(loading = false, want = false)
-                    error.value = if (errStreak >= 3) "连续播放失败已暂停：$msg" else "播放失败：$msg"
+                    // 停着的时候断了网：不用说，再按播放会重新打开
+                    if (!(cut && halted.value)) error.value = if (errStreak >= 3) "连续播放失败已暂停：$msg" else "播放失败：$msg"
                 } else { error.value = "播放失败：$msg"; nextInternal() }
             }
         }
@@ -198,7 +272,7 @@ object Engine {
     fun playList(list: List<Track>, start: Int, shuffle: Boolean = false) {
         if (list.isEmpty()) return
         QueueSlots.claim()
-        errStreak = 0
+        fresh()
         EngineHistory.clear(); Heartbeat.stop(restore = false)
         val q = if (shuffle) list.shuffled() else list
         state.value = state.value.copy(fm = false, queue = q, queueGen = state.value.queueGen + 1, index = if (shuffle) 0 else start, mode = if (shuffle) Mode.SHUFFLE else state.value.mode.let { if (it == Mode.SHUFFLE || it == Mode.HEARTBEAT) Mode.LOOP_ALL else it })
@@ -209,7 +283,7 @@ object Engine {
         val s = state.value
         if (i in s.queue.indices) {
             if (s.mode == Mode.SHUFFLE && s.index >= 0 && s.index != i) EngineHistory.push(s.index, s.queue.size)
-            errStreak = 0; load(i, true)
+            fresh(); load(i, true)
         }
     }
 
@@ -229,19 +303,20 @@ object Engine {
         if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:") && !id.startsWith("cd:")) scope.launch { SourceApi.scrobble(id, sec) }
     }
 
-    /** [checkQuality] ≥ 0：用户刚手动切到这一档，只认同档缓存，放起来后核对实际档位 */
-    private fun load(i: Int, autoplay: Boolean, startMs: Long = 0, checkQuality: Int = -1) {
+    /** [checkQuality] ≥ 0：用户刚手动切到这一档，只认同档缓存，放起来后核对实际档位；[again]：断网后接着放同一首，不算又听了一次 */
+    private fun load(i: Int, autoplay: Boolean, startMs: Long = 0, checkQuality: Int = -1, again: Boolean = false) {
         if (i !in state.value.queue.indices) return
         qualityCheck?.cancel(); qualityCheck = null
         ScrubController.stop()
-        reportPrev()
+        if (!again) reportPrev()
         dropNext()
         QueueSlots.ended = false; QueueSlots.failed = false
         val safeStart = startMs.coerceAtLeast(0L)
         if (borrowed != null) audio.clearOnline() else audio.pause()
         borrowed = null; retryOnline = false
         state.value = state.value.copy(index = i, loading = true, format = "", kbps = 0, level = "", want = autoplay, playbackBadge = null)
-        opened = false
+        opened = false; waiting = false
+        if (autoplay) halted.value = false
         pendingStartMs = safeStart
         info.value = null; localKbps = 0
         position.value = safeStart
@@ -259,12 +334,12 @@ object Engine {
                 if (!isActive || state.value.current?.id != t.id) return@launch
                 val startAt = pendingStartMs
                 val media = if (local != null) {
-                    audio.open(local.url, local.key, startAt, state.value.want, t)
+                    audio.open(local.url, local.key, startAt, wantNow, t)
                     local
                 } else {
                     checkNotNull(result)
                     retryOnline = !autoplay && result.restricted
-                    val active = EngineOnline.open(audio, prefs, t, result, startAt, state.value.want)
+                    val active = EngineOnline.open(audio, prefs, t, result, startAt, wantNow)
                     borrowed = active.borrowed
                     EngineMedia.online(t.id, active.requireStream())
                 }
@@ -276,6 +351,7 @@ object Engine {
                 throw e
             } catch (e: Exception) {
                 if (isActive && state.value.current?.id == t.id) {
+                    if (t.src == null && (NetWait.offline || NetWait.down(Plugins.pidOf(t.id))) && netFailed(e.message ?: "")) return@launch
                     state.value = state.value.copy(loading = false)
                     error.value = "无法播放「${t.title}」：${e.message}"
                 }
@@ -284,9 +360,10 @@ object Engine {
     }
 
     fun toggle() {
-        val s = state.value; errStreak = 0; QueueSlots.failed = false
+        val s = state.value; fresh(); QueueSlots.failed = false
+        val held = halted.value; halted.value = false
         if (s.loading) {
-            if (s.want) { loadJob?.cancel(); loadJob = null; state.value = s.copy(loading = false, want = false); audio.pause(); fade.cancelImmediate() }
+            if (s.want && !held) { waiting = false; loadJob?.cancel(); loadJob = null; state.value = s.copy(loading = false, want = false); audio.pause(); fade.cancelImmediate() }
             else { state.value = s.copy(want = true); if (opened) fadePlay() else load(s.index, true, position.value) }
             return
         }
@@ -302,12 +379,14 @@ object Engine {
         position.value = t
         seekRev.value++
     }
+    /** 打开以后要不要直接出声 */
+    private val wantNow: Boolean get() = state.value.want && !halted.value
     val ready: Boolean get() = opened && !state.value.loading
     /** 接力用（#55）：换好队列、进度和模式但不出声，打开后 [ready] 变成 true */
     fun prepare(list: List<Track>, start: Int, startMs: Long, mode: Mode? = null) {
         if (list.isEmpty()) return
         QueueSlots.claim()
-        errStreak = 0; EngineHistory.clear(); dropNext(); error.value = null; Heartbeat.stop(restore = false)
+        fresh(); EngineHistory.clear(); dropNext(); error.value = null; Heartbeat.stop(restore = false)
         state.value = state.value.copy(fm = false, queue = list, queueGen = state.value.queueGen + 1, index = start.coerceIn(0, list.lastIndex), mode = (mode ?: state.value.mode).takeIf { it != Mode.HEARTBEAT } ?: Mode.LOOP_ALL)
         load(state.value.index, false, startMs)
     }
@@ -315,13 +394,13 @@ object Engine {
     // ---------- 换成另一份队列（QueueSlots） ----------
     /** 整份换上来，从它记着的位置接着；空的那份就停下 */
     internal fun adopt(q: ParkedQueue, play: Boolean) {
-        errStreak = 0; error.value = null
+        fresh(); error.value = null
         swapQueue(q)
         if (q.current != null) { load(q.index, play, q.position); return }
         loadJob?.cancel(); loadJob = null
         reportPrev()
         if (borrowed != null) audio.clearOnline() else audio.pause()
-        borrowed = null; opened = false; position.value = 0L
+        borrowed = null; opened = false; waiting = false; position.value = 0L
         state.value = state.value.copy(playing = false, loading = false, want = false)
     }
     /** 只换队列，正在放的这首不打断（它在新队列的 [ParkedQueue.index] 处） */
@@ -351,12 +430,16 @@ object Engine {
         fmFill()
     }
 
-    fun next() { errStreak = 0; nextInternal() }
+    fun next() { fresh(); nextInternal() }
     private fun nextInternal() {
         val s = state.value; if (s.queue.isEmpty()) return
         if (s.fm) {
             if (s.index + 1 < s.queue.size) { load(s.index + 1, true); if (s.index + 3 >= s.queue.size) fmFill() }
-            else fmFill { val n = state.value; if (n.index + 1 < n.queue.size) load(n.index + 1, true) }
+            else fmFill {
+                val n = state.value
+                if (n.index + 1 < n.queue.size) load(n.index + 1, true)
+                else if (n.fm && (NetWait.offline || NetWait.down())) netFailed("") { nextInternal() }
+            }
             return
         }
         val target = if (s.mode == Mode.SHUFFLE) {
@@ -368,7 +451,7 @@ object Engine {
 
     fun prev() {
         val s = state.value; if (s.queue.isEmpty()) return
-        errStreak = 0
+        fresh()
         if (!prevSkipsDirect && audio.position > 3000) { seek(0); return }
         val target = if (s.mode == Mode.SHUFFLE) EngineHistory.popValid(s.queue.size, s.index) ?: ((s.index - 1 + s.queue.size) % s.queue.size)
         else (s.index - 1 + s.queue.size) % s.queue.size
@@ -376,6 +459,9 @@ object Engine {
     }
 
     private fun onEnded() {
+        // 有的播放内核断网时当成放完了：离结尾还远又没网，就不是真放完
+        val total = audio.duration.takeIf { it > 0 } ?: state.value.current?.durationMs ?: 0L
+        if (streaming && NetWait.offline && total - position.value > 5_000 && netFailed("")) return
         // 下一首由插件定的队列：停在这里等它；定时关闭到点了就不算放完，插件不会接着放
         if (QueueSlots.stepped) { QueueSlots.ended = !Sleep.stopAtEnd(); state.value = state.value.copy(playing = false); return }
         // 定时关闭：停在这里，顺手把下一首准备好（不自动播）
@@ -458,7 +544,7 @@ object Engine {
     /** 按新档位重载这首：播放意图看 want（加载中 isPlaying 还是 false，连点两次会被停掉），进度没打开时用记下的 */
     private fun reloadForQuality() {
         val s = state.value; if (s.current == null) return
-        load(s.index, s.want, if (opened && !audio.idle) audio.position else position.value, checkQuality = q)
+        load(s.index, wantNow, if (opened && !audio.idle) audio.position else position.value, checkQuality = q)
     }
     private fun verifyQuality(t: Track, media: EngineMedia, target: Int) {
         if (media.trial != null) return // 试听片段已经有自己的提示

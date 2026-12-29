@@ -55,13 +55,14 @@ object PluginSessions {
     /** 允许保持连接：前台，或者正在放歌（后台播放时同步还有意义）；进后台后等 [graceMs] 再断 */
     @OptIn(ExperimentalCoroutinesApi::class)
     val active: StateFlow<Boolean> by lazy {
-        combine(AppLife.foreground, Engine.state.map { it.playing }) { f, p -> f || p }.distinctUntilChanged()
+        // 切歌、缓冲、等网络那一小段也算在放
+        combine(AppLife.foreground, Engine.state.map { it.playing }, Engine.busy) { f, p, b -> f || p || b }.distinctUntilChanged()
             .transformLatest { if (it) emit(true) else { delay(graceMs); emit(false) } }
             .stateIn(bg, SharingStarted.Eagerly, true)
     }
 
     /** [pid] 能不能保持连接：[active]，或者它自己的播放队列正要求后台保持同步（[SyncHold]） */
-    private fun allowed(pid: String) = combine(active, SyncHold.state, QueueSlots.state) { a, hold, s ->
+    private fun allowed(pid: String) = combine(active, SyncHold.queue, QueueSlots.state) { a, hold, s ->
         a || (hold != null && s.info.any { (k, i) -> i.status?.live == true && k.startsWith("$pid/") })
     }.distinctUntilChanged()
 
@@ -167,6 +168,8 @@ object PluginSessions {
                         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { evs.trySend("fail" to (t.message ?: t.toString())) }
                     })
                     val watch = s.scope.launch { allowed.first { !it }; evs.trySend("suspend" to null) }
+                    val from = moves.value
+                    val follow = s.scope.launch { moves.first { it != from }; evs.trySend("fail" to "network changed") }
                     var code = 1006; var reason = ""; var suspended = false
                     try {
                         loop@ for (ev in evs) when (ev.first) {
@@ -177,14 +180,14 @@ object PluginSessions {
                             "closed" -> { @Suppress("UNCHECKED_CAST") val (c, r) = ev.second as Pair<Int, String>; code = c; reason = r; ws = null; break@loop } // 关闭握手已在 onClosing 里回应，不再 cancel
                             else -> { reason = ev.second as String; break@loop }
                         }
-                    } finally { watch.cancel(); ws?.cancel(); ws = null }
+                    } finally { watch.cancel(); follow.cancel(); ws?.cancel(); ws = null }
                     val again = !stopped && (suspended || (retry && code !in 4000..4999))
                     emit("close", JSONObject().put("code", code).put("reason", reason.take(200)).put("willRetry", again))
                     if (!again) break
                     if (!suspended) {
                         setState("reconnecting")
-                        val k = kicks.value
-                        withTimeoutOrNull(backoff(attempt++)) { kicks.first { it != k } }   // 网络恢复时提前重连
+                        // 换网络断开的马上重连；别的按退避等，网络恢复时提前
+                        if (moves.value == from) { val k = kicks.value; withTimeoutOrNull(backoff(attempt++)) { kicks.first { it != k } } }
                     }
                 }
             } catch (e: SourceError) {
@@ -198,8 +201,9 @@ object PluginSessions {
     }
 
     private val kicks = MutableStateFlow(0L)
-    /** 网络恢复：正在等待重连的连接马上重试 */
-    fun kick() { kicks.value = kicks.value + 1 }
+    private val moves = MutableStateFlow(0L)
+    /** 网络恢复、回到前台：正在等待重连的连接马上重试；[moved] 是换了网络，连着的也重开，不等心跳超时才发现断了 */
+    fun kick(moved: Boolean = false) { if (moved) moves.value += 1; kicks.value = kicks.value + 1 }
 
     private val all = HashMap<String, LinkedHashMap<Long, Sess>>()
     private var seq = 0L

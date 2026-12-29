@@ -71,9 +71,10 @@ class MixAudio(private val decks: Array<MixDeck>) : Audio {
                 i == ai -> listener?.onEnded()
             }
         }
-        override fun onError(msg: String) {
+        override fun onError(msg: String) = onError(msg, false)
+        override fun onError(msg: String, network: Boolean) {
             val r = run
-            if (i == ai && (r == null || r.swapped)) { listener?.onError(msg); return }
+            if (i == ai && (r == null || r.swapped)) { listener?.onError(msg, network); return }
             // 备着或刚进场的下一首出错：撤掉，上一首照常放完，Engine 到时按普通方式切歌
             if (r != null && !r.swapped) abortRun() else if (i != ai) dropPending()
         }

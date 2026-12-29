@@ -134,9 +134,10 @@ object PluginNet {
             if (handle.isNotEmpty()) PluginFiles.onRevoke(handle) { call.cancel() }
             // 调用方取消（比如退出登录页）时把连接也断掉，不让长轮询挂着
             val r = try { coroutineScope { val job = async { call.execute() }; try { job.await() } catch (e: kotlinx.coroutines.CancellationException) { call.cancel(); throw e } } }
-                catch (e: java.net.SocketTimeoutException) { throw SourceError("网络超时：${e.message}", ErrCode.TIMEOUT) }
+                catch (e: java.net.SocketTimeoutException) { NetWait.note(s.id, false); throw SourceError("网络超时：${e.message}", ErrCode.TIMEOUT) }
                 // 调用方取消 / timeoutMs 到时会让连接报 IOException：按取消处理，不当成网络错误
-                catch (e: java.io.IOException) { coroutineContext.ensureActive(); throw SourceError("网络错误：${e.message}", ErrCode.NETWORK) }
+                catch (e: java.io.IOException) { coroutineContext.ensureActive(); NetWait.note(s.id, false); throw SourceError("网络错误：${e.message}", ErrCode.NETWORK) }
+            NetWait.note(s.id, true)
             val loc = r.header("Location")
             if (follow && r.code in listOf(301, 302, 303, 307, 308) && !loc.isNullOrEmpty()) {
                 r.close()

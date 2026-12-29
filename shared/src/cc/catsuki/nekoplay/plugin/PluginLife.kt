@@ -31,15 +31,18 @@ object PluginLife {
 
     fun start() {
         synchronized(this) { if (started) return; started = true }
-        scope.launch { AppLife.foreground.drop(1).collect { emit(JSONObject().put("type", if (it) "foreground" else "background")) } }
+        scope.launch { AppLife.foreground.drop(1).collect { if (it) PluginSessions.kick(); emit(JSONObject().put("type", if (it) "foreground" else "background")) } }
     }
 
-    /** 平台报告网络状态；第一次报告只作为基准，之后有变化才通知插件 */
-    fun onNetwork(online: Boolean, kind: String, id: String = "", blocked: Boolean = false) {
+    /**
+     * 平台报告网络状态；第一次报告只作为基准，之后有变化才通知插件。
+     * [moves]：这个平台上 [id] 变了就是换到了另一个网络，旧网络上的连接很快会断，长连接要马上重开（电脑的 id 随地址变，不算）
+     */
+    fun onNetwork(online: Boolean, kind: String, id: String = "", blocked: Boolean = false, moves: Boolean = false) {
         val n = Net(online, kind, if (online) id else "", blocked && !online)
         val old = synchronized(this) { network.value.also { network.value = n } }
         if (old.kind == "unknown" || old == n) return
-        if (online) PluginSessions.kick()
+        if (online) PluginSessions.kick(moved = moves && old.online && old.id != n.id)
         emit(JSONObject().put("type", "network").put("online", online).put("kind", kind).put("blocked", n.blocked))
     }
 

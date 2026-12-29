@@ -6,11 +6,15 @@ import java.net.NetworkInterface
 object DesktopNet {
     fun start() {
         Thread({
+            var last = ""
             while (true) {
                 runCatching {
                     val ups = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isVirtual }
                         .mapNotNull { n -> n.inetAddresses.toList().filter { !it.isLinkLocalAddress && !it.isLoopbackAddress }.takeIf { it.isNotEmpty() }?.let { n to it } }
                     val sig = ups.joinToString(";") { (n, a) -> n.name + "=" + a.joinToString(",") { it.hostAddress } }
+                    // 换了网络：旧地址上留着备用的连接不通了，别拿来发请求
+                    if (sig != last && last.isNotEmpty()) Http.client.connectionPool.evictAll()
+                    last = sig
                     val kind = ups.firstOrNull()?.first?.let { n -> val s = (n.name + " " + n.displayName).lowercase(); if ("wl" in s || "wi-fi" in s || "wifi" in s || "wireless" in s) "wifi" else "ethernet" } ?: "none"
                     PluginLife.onNetwork(ups.isNotEmpty(), kind, Sha.hex(Sha.sha256(sig.encodeToByteArray())).take(16))
                 }

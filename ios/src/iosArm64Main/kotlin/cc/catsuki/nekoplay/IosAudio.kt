@@ -11,6 +11,9 @@ import platform.MediaPlayer.*
 import platform.UIKit.*
 import platform.darwin.NSObject
 
+/** 系统网络错误里算「连不上」的：没网、超时、找不到主机、连不上、断开、解析失败、禁止漫游、不让用数据 */
+private val NET_CODES = setOf(-1009L, -1001L, -1003L, -1004L, -1005L, -1006L, -1018L, -1020L)
+
 /**
  * iOS 播放内核：AVQueuePlayer（排好下一首就能无缝接上）。
  * 边播边把整首歌下载进缓存（最多 1GB），下次播放直接读本地文件。
@@ -94,13 +97,17 @@ class IosAudio(cacheRoot: File) : Audio {
                 val c = cur
                 if (c != null && c.status == AVPlayerItemStatusFailed && reportedError != c) {
                     reportedError = c; player.pause(); lastPlaying = false; listener?.onPlaying(false); listener?.onBuffering(false)
-                    listener?.onError(c.error?.localizedDescription ?: "播放失败")
+                    listener?.onError(c.error?.localizedDescription ?: "播放失败", network(c.error))
                 }
                 guardPosition()
                 delay(200)
             }
         }
     }
+
+    /** 是不是网络断了：系统播放器会把真正的原因包在里面一层 */
+    private fun network(e: NSError?): Boolean = generateSequence(e) { it.userInfo[NSUnderlyingErrorKey] as? NSError }.take(5)
+        .any { it.domain == NSURLErrorDomain && it.code in NET_CODES }
 
     /** 当前输出：多台 AirPlay 同时出声时名字连起来；有一台是 AirPlay 就算 AirPlay */
     private fun readRoute(): AudioOut.Route {

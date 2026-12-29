@@ -66,6 +66,7 @@ fun ensureBooted() {
     if (booted || SafeMode.active) return
     booted = true
     Boot.init()
+    IosKeep.start()
     Perf.start()
     Store.refreshAll()
     UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
