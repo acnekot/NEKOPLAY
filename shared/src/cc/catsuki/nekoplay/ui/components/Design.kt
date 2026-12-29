@@ -86,7 +86,9 @@ internal val Pal.onP: Color get() = if (p.luminance() > .7f) Color.Black else Co
     val hasSkin = SkinStore.active() != null
     val fg = if (on) Color.White else sb.fg
     Box(Modifier.press(.96f, color == c.bad, onClick = onClick).then(if (hit) Modifier.defaultMinSize(Sz.HIT, Sz.HIT) else Modifier), contentAlignment = Alignment.Center) {
-        Row(Modifier.height(Sz.SMALL).then(when { on -> Modifier.background(c.p).nbf(1.dp, c.p); hasSkin -> sb.modifier; line -> Modifier.border(1.dp, color); else -> Modifier.nbf(1.dp, color) })
+        // 高度跟着字号长，特大字号时字不会被切掉半截
+        val face = when { on -> Modifier.background(c.p).nbf(1.dp, c.p); hasSkin -> sb.modifier; line -> Modifier.border(1.dp, color); else -> Modifier.nbf(1.dp, color) }
+        Row(Modifier.heightIn(min = Sz.SMALL).then(face)
             .padding(start = Sz.SMALL_PAD, end = if (trailing != null) 6.dp else Sz.SMALL_PAD), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { NIcon(icon, 14.dp, fg); Spacer(Modifier.width(5.dp)) }
             T(tr(text), Fs.META, fg, 700, ls = .04f, lines = 1)
