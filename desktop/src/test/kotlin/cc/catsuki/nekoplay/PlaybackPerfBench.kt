@@ -3,6 +3,7 @@ package cc.catsuki.nekoplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,8 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import cc.catsuki.nekoplay.mix.MixAnalysis
+import cc.catsuki.nekoplay.mix.TrackAnalysis
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skiko.SkiaLayer
 import org.jetbrains.skiko.SkikoRenderDelegate
@@ -34,7 +37,17 @@ class PlaybackPerfBench {
     private class Case(
         val name: String, val w: Int = 1280, val h: Int = 800, val playing: Boolean = true, val fm: Boolean = false, val desk: Boolean = false,
         val theme: Int = 0, val style: Int = 0, val player: Boolean = false, val lyrics: Int = 0, val overlay: Boolean = false, val karaoke: Boolean = true,
+        val cover: Boolean = false, val beat: Boolean = false,
     )
+
+    /** 有颜色变化的方图，像真封面那样要缩放 */
+    private val covers by lazy {
+        List(4) { i ->
+            val img = java.awt.image.BufferedImage(1024, 1024, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            for (y in 0 until 1024) for (x in 0 until 1024) img.setRGB(x, y, java.awt.Color.HSBtoRGB(i * .23f + x / 4096f, .35f + y / 2048f, .4f + (x xor y) % 256 / 512f))
+            File.createTempFile("bench-cover-$i", ".png").apply { deleteOnExit(); javax.imageio.ImageIO.write(img, "png", this) }.toURI().toString()
+        }
+    }
 
     /** 0 没歌词 / 1 逐行 / 2 逐字 */
     private fun lyrics(kind: Int): List<LyricLine> = if (kind == 0) emptyList() else (0 until 60).map { i ->
@@ -56,7 +69,7 @@ class PlaybackPerfBench {
         val cases = buildList {
             add(Case("主页 暂停", playing = false)); add(Case("主页 播放"))
             add(Case("主页 暂停 开性能浮窗", playing = false, overlay = true)); add(Case("主页 播放 开性能浮窗", overlay = true))
-            add(Case("私人 FM", fm = true))
+            add(Case("私人 FM", fm = true)); add(Case("私人 FM 有封面", fm = true, cover = true)); add(Case("私人 FM 有封面 跟拍", fm = true, cover = true, beat = true))
             for (s in PlayerLayout.STYLES.indices) add(Case("播放页 ${PlayerLayout.STYLES[s]} 没歌词", player = true, style = s))
             add(Case("播放页 经典 逐行歌词", player = true, lyrics = 1)); add(Case("播放页 经典 逐字歌词", player = true, lyrics = 2))
             for (t in AppTheme.NAMES.indices) add(Case("手机布局 ${AppTheme.NAMES[t]} 主页", 412, 892, theme = t))
@@ -79,8 +92,10 @@ class PlaybackPerfBench {
             runCatching {
                 out.writeText("场景\tCPU（单核 %）\t帧/秒\n")
                 for (k in cases) {
-                    val q = (0 until 6).map { Track("bench-${k.lyrics}-$it", "雨后的街角 $it", "林间", "雨季", 216_000, null) }
+                    val q = (0 until 6).map { Track("bench-${k.lyrics}-${k.cover}-${k.beat}-$it", "雨后的街角 $it", "林间", "雨季", 216_000, if (k.cover) covers[it % 4] else null) }
                     q.forEach { seed(it.id, lyrics(k.lyrics)) }
+                    if (k.beat) MixAnalysis.remember(q[0].id, TrackAnalysis(216_000, 120f, 0, -1, 0, 216_000, 50f, ByteArray(0), ByteArray(0), ByteArray(0), ByteArray(0)))
+                    onAirPosition = { Engine.position.value }
                     java.awt.EventQueue.invokeAndWait {
                         AppTheme.set(k.theme); PlayerLayout.setStyle(if (k.player) k.style else AppTheme.playerFor(k.theme))
                         DeskLyric.karaoke = k.karaoke; Perf.overlay.value = k.overlay
@@ -116,8 +131,11 @@ class PlaybackPerfBench {
                             override fun onRender(canvas: Canvas, width: Int, height: Int, nanoTime: Long) { frames.incrementAndGet(); real.onRender(canvas, width, height, nanoTime) }
                         }
                     }
-                    NekoTheme {
-                        if (k.desk) Box(Modifier.fillMaxSize().background(Color(0xFF335577))) { DeskLyricView(hover = false, onClose = {}) } else Root()
+                    // 和主窗口一样：没用上显卡就告诉界面
+                    CompositionLocalProvider(LocalSoftwareRendering provides true) {
+                        NekoTheme {
+                            if (k.desk) Box(Modifier.fillMaxSize().background(Color(0xFF335577))) { DeskLyricView(hover = false, onClose = {}) } else Root()
+                        }
                     }
                 }
             }

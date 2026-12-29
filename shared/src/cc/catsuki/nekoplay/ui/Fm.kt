@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -62,6 +62,8 @@ internal fun fmSwipeOf(dx: Float, dy: Float, vx: Float, vy: Float, card: Float):
 }
 
 private const val NO_CARRY = 99f
+/** 每往后一层缩小这么多 */
+private const val FM_SHRINK = .085f
 
 /** 最上面那张卡的位移：拖动跟手、松手飞出或弹回；歌换了再复位 */
 @Stable private class FmDeck(private val scope: CoroutineScope) {
@@ -71,6 +73,10 @@ private const val NO_CARRY = 99f
     var gone by mutableStateOf<String?>(null)
     var card = 1f
     val busy get() = gone != null
+    /** 最上面那张卡的层级动画，走完是 0 */
+    var top by mutableStateOf<State<Float>?>(null)
+    /** 一张不透明的卡稳稳盖在最上面：没在拖、没在飞，换歌的层级动画走完了，封面也没飞去别处 */
+    val covered get() = gone == null && dx.value == 0f && dy.value == 0f && top?.value == 0f && SharedHero.flight == null
     /**
      * 飞出去那一刻第二张卡已经被拖到的层级（拖满是 0.4）。换歌后它升成最上面那张，层级从这里接着往 0 走，
      * 不会先跳回 1 再往前；不是拖 / 按钮飞走的换歌（自动下一首）用不到，过一会儿清掉。
@@ -125,23 +131,6 @@ private const val NO_CARRY = 99f
     return col
 }
 
-/**
- * 光晕的纵向渐变：最顶上（紧贴返回栏）完全透明，往下 [FM_GLOW_IN] 内慢慢浓起来，不在返回栏下沿切出一条硬边；
- * 过了峰值再一路淡到 [FM_GLOW_END]。两段都用 smoothstep 曲线、多取几个点，免得线性渐变的拐点看得出色带。
- */
-internal const val FM_GLOW_IN = .16f
-private const val FM_GLOW_END = .8f
-internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
-    fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
-    val out = ArrayList<Pair<Float, Float>>()
-    for (k in 0..4) { val y = FM_GLOW_IN * k / 4; out += y to peak * smooth(y / FM_GLOW_IN) }
-    for (k in 1..n) {
-        val y = FM_GLOW_IN + (FM_GLOW_END - FM_GLOW_IN) * k / n
-        out += y to peak * (1f - smooth((y - FM_GLOW_IN) / (FM_GLOW_END - FM_GLOW_IN)))
-    }
-    return out.toTypedArray()
-}
-
 @Composable fun FmPage() {
     val nav = LocalNav.current
     val p = c
@@ -178,9 +167,7 @@ internal fun fmGlowStops(peak: Float, n: Int = 14): Array<Pair<Float, Float>> {
     val peak = if (p.dark) .55f else .6f
     // 后面露出来的卡往背景色里压：用页面底色混一点光晕色，卡片退到背景里，不发灰
     val dim = lerp(p.page, glow, .3f)
-    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { dial.root = it.boundsInRoot().topLeft }.drawBehind {
-        drawRect(Brush.verticalGradient(*fmGlowStops(peak).map { (y, a) -> y to glow.copy(alpha = a) }.toTypedArray()))
-    }) {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { dial.root = it.boundsInRoot().topLeft }.fmGlowBack(glow, peak, LocalSoftwareRendering.current)) {
         val wide = maxWidth >= 720.dp && maxHeight >= 420.dp
         if (wide) {
             val big = minOf(maxHeight - 120.dp, maxWidth - 500.dp, 460.dp).coerceAtLeast(200.dp)
@@ -256,24 +243,33 @@ internal class FmActs(val next: () -> Unit, val trash: () -> Unit, val prev: () 
             return@Box
         }
         val cards = listOf(cur) + ahead.take(2)
+        // 皮肤可能把封面裁成圆角，后面的卡会从角上露出来，那时照旧整张画
+        val trim = LocalSoftwareRendering.current && SkinStore.active() == null && p.ph.alpha == 1f
         for (i in cards.indices.reversed()) {
             val t = cards[i]
             key(t.id) {
-                val depth by animateFloatAsState(i.toFloat(), if (AnimStyle.off) tween<Float>(0) else spring<Float>(.85f, 260f), label = "fmDepth")
+                val level = animateFloatAsState(i.toFloat(), if (AnimStyle.off) tween<Float>(0) else spring<Float>(.85f, 260f), label = "fmDepth")
+                val depth by level
+                if (i == 0) SideEffect { deck.top = level }
                 // 第一次出现在叠里的卡淡入（换歌后从最后面补进来的那张）
                 val enter = remember { Animatable(if (i == 0 || AnimStyle.off) 1f else 0f) }
                 LaunchedEffect(Unit) { if (enter.value < 1f) enter.animateTo(1f, tween(360)) }
                 val layer = Modifier.graphicsLayer {
                     // 最上面那张被拖开时，第二张跟着往前补一点（压暗也跟着退一点）
                     val e = fmDepthOf(depth, i, deck)
-                    val sc = 1f - .085f * e
+                    val sc = 1f - FM_SHRINK * e
                     scaleX = sc; scaleY = sc
                     translationX = peek.toPx() * e + size.width * (1f - sc) / 2f
                     alpha = enter.value
                 }.drawWithContent {
-                    drawContent()
                     val e = fmDepthOf(depth, i, deck)
-                    if (e > .001f) drawRect(dim, alpha = fmDimOf(e))
+                    val paint: DrawScope.() -> Unit = { this@drawWithContent.drawContent(); if (e > .001f) drawRect(dim, alpha = fmDimOf(e)) }
+                    // 软件渲染时后两张只画右边露出来的那条，盖住的不画：每张大图缩放一次要好几毫秒，红点每闪一下都得重来。
+                    // 上、右、下多留一像素，半像素的边不会被裁两次变淡
+                    if (i > 0 && trim && deck.covered) {
+                        val left = size.width - peek.toPx() * e / (1f - FM_SHRINK * e) - 2f
+                        clipRect(left, -1f, size.width + 1f, size.height + 1f, block = paint)
+                    } else paint()
                 }
                 if (i == 0) FmTopCard(t, big, liked, deck, acts, Modifier.zIndex(-depth).then(layer))
                 else Box(Modifier.zIndex(-depth).then(layer)) { Cover(t.cover, big, t.title, decodeSize = 256.dp) }
