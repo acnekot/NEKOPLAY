@@ -33,7 +33,7 @@ private class HomeData(val shortcuts: List<HomeEntry>, val daily: List<Track>, v
     val pls by Store.playlists.collectAsState()
     val rec by Store.recents.collectAsState()
     val showRec = HomeSrc.has("recPlaylists")
-    val recPl by produceState<List<Playlist>>(emptyList(), showRec) { if (showRec) runCatching { value = SourceApi.recPlaylists() } }
+    val recPl = if (showRec) rememberRecPlaylists() else emptyList()
     val liked = pls.firstOrNull { it.liked }
     val mine = pls.filter { !it.liked }
     val shortcuts = buildList {

@@ -58,7 +58,8 @@ import kotlin.math.roundToInt
     val ver by Store.plVersion.collectAsState()
     // 主插件（首页来源）的账号；其它插件的歌单在最下面
     val main = Plugins.main()
-    val subAlbums by produceState<List<Album>?>(null, prof, ver, main?.id) { if (prof != null && main?.has("subAlbums") == true) runCatching { value = SourceApi.subAlbums() } }
+    val subAlbums = if (prof == null || main?.has("subAlbums") != true) null
+    else rememberPageData<List<Album>>(srcKey("subAlbums"), refresh = ver) { SourceApi.subAlbums() }.value
     var albumCard by remember { mutableStateOf(Plat.prefs("ui").getInt("lib_album_style", 0) == 0) }
     var albumAll by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
@@ -236,22 +237,27 @@ import kotlin.math.roundToInt
     var accountPlays by remember(p.id) { mutableStateOf<List<RecentEntry>?>(null) }
     val tracks by produceState<List<Track>?>(null, p, ver, tries) {
         err = null
+        // 先显示存下的，联网拿到再换；没拿到又什么都没有才写「加载失败」
+        suspend fun keep(load: suspend () -> List<Track>) =
+            keepFresh({ value != null }, load, { e -> if (value == null) err = e.message ?: "$e" }) { v, _ -> err = null; if (v != value) value = v }
         when (p.kind) {
             "daily" -> Store.daily.collect { value = it }
             "recent" -> {
                 value = emptyList()
-                if (recentPid != null) try { accountPlays = RecentPages.of(accountRecent(recentPid)) } catch (e: Exception) { err = e.message }
+                if (recentPid != null) keepFresh({ accountPlays != null }, { accountRecent(recentPid) }, { e -> if (accountPlays == null) err = e.message ?: "$e" }) { v, _ ->
+                    err = null; accountPlays = RecentPages.of(v)
+                }
             }
             "llike" -> LocalLib.liked.collect { value = it }
             "lpl" -> LocalLib.lists.collect { l -> value = l.firstOrNull { it.id == p.id }?.tracks ?: emptyList() }
-            "simi" -> try { value = SourceApi.simiSongs(p.id) } catch (e: Exception) { err = e.message }
-            "newsong" -> try { value = SourceApi.newSongs(p.id.toIntOrNull() ?: 0) } catch (e: Exception) { err = e.message }
-            "hist" -> try { value = SourceApi.historySongs(p.id) } catch (e: Exception) { err = e.message }
-            "cloud" -> try { value = SourceApi.cloud() } catch (e: Exception) { err = e.message }
-            "radio" -> try { value = SourceApi.radioPrograms(p.id) } catch (e: Exception) { err = e.message }
+            "simi" -> keep { SourceApi.simiSongs(p.id) }
+            "newsong" -> keep { SourceApi.newSongs(p.id.toIntOrNull() ?: 0) }
+            "hist" -> keep { SourceApi.historySongs(p.id) }
+            "cloud" -> keep { SourceApi.cloud() }
+            "radio" -> keep { SourceApi.radioPrograms(p.id) }
             else -> {
                 withContext(Dispatchers.IO) { Store.cachedTracks(p.id) }?.let { value = it }
-                try { val fresh = Store.tracksOf(p.id, refresh = true); if (fresh != value) value = fresh } catch (e: Exception) { if (value == null) err = e.message }
+                keep { Store.tracksOf(p.id, refresh = true) }
             }
         }
     }

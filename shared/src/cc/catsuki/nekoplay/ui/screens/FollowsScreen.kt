@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -67,13 +68,17 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
     var cursor by remember(pg) { mutableStateOf(snap?.cursor) }
     // 插件那边已经给过多少条（去重前），下一页从这里开始
     var offset by remember(pg) { mutableIntStateOf(snap?.offset ?: 0) }
+    var saved by remember(pg) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun load() {
         if (busy || !more) return
         busy = true
         scope.launch {
             try {
+                // 头一页先显示上次存在本机的，联网拿到再换掉
+                if (list.isEmpty() && offset == 0) InfoCache.saved { followsFetch(pg, 0, null) }?.let { list += it.items.distinctBy { x -> x.id }; saved = true }
                 val r = followsFetch(pg, offset, cursor)
+                if (saved) { saved = false; Snapshot.withMutableSnapshot { list.clear(); list += r.items.distinctBy { it.id } } }
                 offset += r.items.size
                 list += r.items.filter { x -> list.none { it.id == x.id } }
                 cursor = r.cursor; more = r.more && r.items.isNotEmpty(); err = null
@@ -82,10 +87,15 @@ private fun followingTitle(): String = tr("正在关注").takeIf { it != "正在
             busy = false
         }
     }
-    LaunchedEffect(pg) { if (snap == null) load() }
+    LaunchedEffect(pg) {
+        if (snap == null) load()
+        // 没拉到：网络回来了自动再来
+        var n = 0
+        snapshotFlow { err }.collect { if (it != null) { waitForNet(n++, timed = saved); if (err != null) { err = null; more = true; load() } } }
+    }
     val ls = rememberLazyListState()
     val end = ls.nearEnd()
-    LaunchedEffect(end, list.size) { if (end && list.isNotEmpty()) load() }
+    LaunchedEffect(end, list.size, busy) { if (end && list.isNotEmpty()) load() }
     LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {

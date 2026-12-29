@@ -25,6 +25,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** 一张封面里的歌：专辑、歌单联网拿，拿不到用存下的 */
+private suspend fun flowTracks(it: FlowItem): List<Track> = runCatching {
+    when (it.kind) {
+        "album" -> InfoCache.orSaved { SourceApi.album(it.id) }.second
+        "pl" -> runCatching { Store.tracksOf(it.id, refresh = true) }.getOrElse { e -> Store.cachedTracks(it.id) ?: throw e }
+        else -> emptyList()
+    }
+}.getOrDefault(emptyList())
+
 /** 经典 iOS 6 Apple Music Cover Flow 3D 封面墙：外包式透明 CD 塑料壳 + 镜面倒影 + 惯性甩动 + 点击铰链翻开 CD 盒看完整曲目 */
 @Composable fun CoverFlowPage() {
     val nav = LocalNav.current
@@ -35,9 +44,8 @@ import kotlin.math.roundToInt
     val prof by Store.profile.collectAsState()
     val lls by LocalLib.lists.collectAsState()
     val main = Plugins.main()
-    val subAlbums by produceState<List<Album>>(emptyList(), prof, main?.id) {
-        if (prof != null && main?.has("subAlbums") == true) runCatching { value = SourceApi.subAlbums() }
-    }
+    val subAlbums = if (prof == null || main?.has("subAlbums") != true) emptyList()
+    else rememberPageData<List<Album>>(srcKey("subAlbums")) { SourceApi.subAlbums() }.value.orEmpty()
 
     var filter by remember { mutableIntStateOf(0) } // 0 全部 / 1 专辑 / 2 歌单 / 3 最近
     val items = remember(filter, subAlbums, pls, lls, rec) {
@@ -146,13 +154,7 @@ import kotlin.math.roundToInt
         if (expandedKey == null || it == null || it.key != expandedKey) { sideTracks = null; sideLoading = false; return@LaunchedEffect }
         if (it.presetTracks != null) { sideTracks = it.presetTracks; sideLoading = false; return@LaunchedEffect }
         sideLoading = true
-        sideTracks = runCatching {
-            when (it.kind) {
-                "album" -> SourceApi.album(it.id).second
-                "pl" -> SourceApi.playlistTracks(it.id)
-                else -> emptyList()
-            }
-        }.getOrDefault(emptyList())
+        sideTracks = flowTracks(it)
         sideLoading = false
     }
 
@@ -318,8 +320,7 @@ import kotlin.math.roundToInt
                 onPlay = {
                     if (curItem.presetTracks != null && curItem.presetTracks.isNotEmpty()) { Ctl.playList(curItem.presetTracks, 0); nav.player = true }
                     else scope.launch {
-                        val ts = runCatching {
-                            when (curItem.kind) { "album" -> SourceApi.album(curItem.id).second; "pl" -> SourceApi.playlistTracks(curItem.id); else -> emptyList() } }.getOrDefault(emptyList())
+                        val ts = flowTracks(curItem)
                         if (ts.isNotEmpty()) { Ctl.playList(ts, 0); nav.player = true } else nav.toast = "暂无可播曲目"
                     }
                 },
