@@ -73,7 +73,7 @@ import kotlin.math.roundToInt
     val mainId = Plugins.main()?.id
     val likedLists = homePl.mapNotNull { s -> allPls[s.id]?.firstOrNull { it.liked }?.let { s to it } }
     val showRec = HomeSrc.has("recPlaylists")
-    val recPl by produceState<List<Playlist>>(emptyList(), showRec) { if (showRec) runCatching { value = SourceApi.recPlaylists() } }
+    val recPl = if (showRec) rememberRecPlaylists() else emptyList()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
         // 首页模块：按「首页布局」里的顺序和开关排列；只有网易云有的模块在别的来源下不显示
         HomeLayout.visible.forEachIndexed { mi, m ->
@@ -239,17 +239,15 @@ import kotlin.math.roundToInt
     val nav = LocalNav.current
     var err by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val lists by produceState(HomeSrc.pluginCharts[pid], pid, tries) {
-        if (err != null) { err = null; value = null }
-        if (value == null) try { value = Plugins.toplists(pid).also { HomeSrc.pluginCharts[pid] = it } } catch (e: Exception) { err = e.message; value = emptyList() }
-    }
+    val lists by rememberPageData<List<Playlist>>("charts:$pid", { e, had -> if (!had) err = e.message ?: "$e"; null }, tries, HOME_KEEP_MS) { err = null; Plugins.toplists(pid) }
     Column(Modifier.padding(top = if (first) 0.dp else room.s(32.dp))) {
         TagRow("CHARTS · " + name.uppercase()); Spacer(Modifier.height(2.dp))
         T(name + "排行榜", 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
         val l = lists
         when {
+            err != null -> LoadFail(err) { tries++ }
             l == null -> StatusText("LOADING")
-            l.isEmpty() -> if (err != null) LoadFail(err) { tries++ } else StatusText("EMPTY")
+            l.isEmpty() -> StatusText("EMPTY")
             else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
                 items(l, key = { it.id }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
             }
@@ -275,15 +273,19 @@ object HomeSrc {
         if (v != MIX) SearchSource.key = v
         Store.refreshAll()     // 主账号跟着首页来源换
     }
-    /** 排行榜 / 新碟缓存：首页来回滚动不重复请求 */
-    val pluginCharts = HashMap<String, List<Playlist>>()
-    val albums = HashMap<String, List<Album>>()
 }
+
+/** 推荐歌单：首页几处和「全部」共用一份，半小时内来回滚动、切页不重复请求 */
+@Composable internal fun rememberRecPlaylists(): List<Playlist> =
+    rememberPageData<List<Playlist>>(srcKey("rec"), keepFor = HOME_KEEP_MS) { SourceApi.recPlaylists() }.value.orEmpty()
+
+/** 一个插件的新碟 */
+@Composable internal fun rememberNewAlbums(pid: String): List<Album>? =
+    rememberPageData<List<Album>>("newAlbums:$pid", keepFor = HOME_KEEP_MS) { Plugins.newAlbums(pid) }.value
 
 @Composable fun PluginNewAlbums(pid: String, name: String) {
     val nav = LocalNav.current
-    val albums by produceState(HomeSrc.albums[pid], pid) { if (value == null) value = runCatching { Plugins.newAlbums(pid) }.getOrDefault(emptyList()).also { HomeSrc.albums[pid] = it } }
-    val l = albums ?: return
+    val l = rememberNewAlbums(pid) ?: return
     if (l.isEmpty()) return
     Column(Modifier.padding(top = room.s(28.dp))) {
         TagRow("NEW ALBUMS · " + name.uppercase()); Spacer(Modifier.height(2.dp))

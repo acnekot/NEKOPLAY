@@ -103,7 +103,9 @@ object SourceApi {
     val loggedIn get() = Plugins.main()?.let { PluginStore.accounts.value.containsKey(it.id) } ?: false
 
     private suspend fun need(cap: String, what: String): JsSource = Plugins.provider(cap) ?: throw SourceError("没有提供「$what」的插件：到 设置 → 插件 导入", ErrCode.NOT_FOUND)
-    private suspend fun mainCall(fn: String, vararg a: Any?): Any? { val m = Plugins.main() ?: return null; if (!m.start() || !m.has(fn)) return null; return m.call(fn, *a) }
+    private suspend fun mainCall(fn: String, vararg a: Any?): Any? { val m = Plugins.main() ?: return null; return if (running(m).has(fn)) m.call(fn, *a) else null }
+    /** 脚本没跑起来（订阅更新正在替换等）算这次没查成，不能当成没登录、没有内容 */
+    private suspend fun running(m: JsSource): JsSource { if (!m.start()) throw SourceError("音源「${m.name}」加载失败", ErrCode.FAILED); return m }
     private fun arr(v: Any?) = Plugins.arr(v)
     private fun tracks(pid: String, v: Any?) = Plugins.tracksOf(pid, v)
 
@@ -126,7 +128,7 @@ object SourceApi {
     // ---------- 账号 ----------
     suspend fun profile(): Profile? {
         val m = Plugins.main() ?: return null
-        val a = (if (m.start() && m.has("account")) m.call("account") else null) as? JSONObject ?: return null
+        val a = (if (running(m).has("account")) m.call("account") else null) as? JSONObject ?: return null
         return Profile(Plugins.wrap(m.id, a.opt("uid") ?: a.optString("name")), a.optString("name"), a.optString("avatar").takeIf { it.isNotEmpty() && it != "null" } ?: "")
     }
     suspend fun uid(): String = profile()?.uid ?: throw SourceError("请先登录", ErrCode.LOGIN)

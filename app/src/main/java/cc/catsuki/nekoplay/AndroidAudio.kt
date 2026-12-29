@@ -46,7 +46,7 @@ internal object NetPatience : androidx.media3.exoplayer.upstream.DefaultLoadErro
 class ExoShared(c: Context) {
     /** 仪表采样（只收主播放器的 PCM） */
     val tap = AndroidTap()
-    val cache = SimpleCache(File(c.cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(1024L * 1024 * 1024), StandaloneDatabaseProvider(c))
+    val cache = SimpleCache(File(c.cacheDir, "audio"), LeastRecentlyUsedCacheEvictor(Covers.SONGS), StandaloneDatabaseProvider(c))
     val upstream: DataSource.Factory
     val hlsFactory: HlsMediaSource.Factory
     val onlineFactory: DefaultMediaSourceFactory

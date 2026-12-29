@@ -114,10 +114,7 @@ object ProfileBg {
 
     /** 主页图原图（模糊用，720 宽就够了） */
     private fun fetch(url: String): ImageBitmap? = runCatching {
-        val u = MediaHeaders.resize(url, 720)
-        val req = okhttp3.Request.Builder().url(u).apply { MediaHeaders.forUrl(u).forEach { (k, v) -> header(k, v) } }.build()
-        SourceApi.http.newCall(req).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
-            ?.let { Plat.impl.decodeImage(it, 720) }
+        Covers.bytes(url, 720)?.let { Plat.impl.decodeImage(it, 720) }
     }.getOrNull()
 
     /** 按设置决定显示什么：主页图地址、自定义图，或什么都不显示 */
@@ -255,15 +252,12 @@ internal fun profileFadeStops(pct: Int): Array<Pair<Float, Color>> {
 /** 横幅高度（设置里能调，下面的资料跟着下移） */
 internal val bannerH: Dp get() = UiPref.libProfileH.dp
 
-/** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（缓存在 PageMemo，来回切不再转圈） */
+/** 一个音源的资料：主音源用当前账号，其它音源问它自己的 account()（有缓存，来回切、断网重开都不转圈） */
 @Composable private fun SourceProfile(pid: String, main: JsSource?, mainProf: Profile?, onBg: (String?) -> Unit) {
     val acc by PluginStore.accounts.collectAsState()
     val isMain = pid.isNotEmpty() && pid == main?.id
-    val other by produceState(PageMemo.peek<Profile>("acct:$pid"), pid, acc[pid], ProfileEdit.rev) {
-        if (isMain || pid.isEmpty() || !acc.containsKey(pid)) { value = null; return@produceState }
-        runCatching { SourceApi.accountOf(pid) }.getOrNull()?.let { PageMemo.put("acct:$pid", it); value = it }
-    }
-    val prof = if (isMain) mainProf else if (pid.isNotEmpty() && acc.containsKey(pid)) other else null
+    val prof = if (isMain) mainProf else if (pid.isEmpty() || !acc.containsKey(pid)) null
+    else rememberPageData<Profile>("acct:$pid", refresh = acc[pid] to ProfileEdit.rev) { SourceApi.accountOf(pid) ?: throw SourceError("没有登录", ErrCode.LOGIN) }.value
     val src = if (pid.isEmpty()) null else Plugins.get(pid)
     if (prof == null) {
         LaunchedEffect(pid) { onBg(null) }
@@ -310,9 +304,8 @@ internal val bannerH: Dp get() = UiPref.libProfileH.dp
         if (canUser) userPageFetch(prof.uid) else User(prof.uid, prof.name, prof.avatar.ifEmpty { null }, null, "", 0, 0, 0, 0)
     }
     val vipKey = "vip:${prof.uid}"
-    val vip by produceState(PageMemo.peek<VipBox>(vipKey)?.v, prof.uid, src?.caps, ProfileEdit.rev) {
-        if (src?.has("vipInfo") == true) runCatching { SourceApi.vipInfo(prof.uid) }.onSuccess { PageMemo.put(vipKey, VipBox(it)); value = it }
-    }
+    val vip = if (src?.has("vipInfo") != true) null
+    else rememberPageData<VipBox>(vipKey, refresh = ProfileEdit.rev) { VipBox(SourceApi.vipInfo(prof.uid)) }.value?.v
     LaunchedEffect(u?.bg) { onBg(u?.bg) }
     val openMe = { nav.push(Page.User(prof.uid, prof.name)) }
     Column(Modifier.fillMaxWidth().padding(bottom = room.s(18.dp))) {
@@ -352,7 +345,7 @@ internal val bannerH: Dp get() = UiPref.libProfileH.dp
 }
 
 /** 缓存里放「问过了、不是会员」也要能放 null */
-private class VipBox(val v: VipInfo?)
+private data class VipBox(val v: VipInfo?)
 
 private class Cell(val k: String, val v: String, val unit: String = "", val onClick: (() -> Unit)? = null)
 

@@ -78,9 +78,10 @@ object PluginStore {
 
     fun logout(id: String) = io.launch { runCatching { Plugins.get(id)?.call("logout") }; drop(id); refresh().join() }
 
-    /** 主动退出：不等插件回话，直接去掉 */
+    /** 主动退出：不等插件回话，直接去掉，存在本机的资料也清掉 */
     fun drop(id: String) = io.launch {
         lock.withLock { apply(AccountState(accounts.value - id, playlists.value - id, _stale.value - id)) }
+        InfoCache.wipe(id)
     }
 
     fun refresh(): Job = refresh(0)

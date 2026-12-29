@@ -110,4 +110,24 @@ object MediaHeaders {
         return if (im.from != null && im.to != null && im.from in b) b.replace(im.from, im.to.replace("{s}", s))
         else if (im.query != null) b + "?" + im.query.replace("{s}", s) else secure
     }
+
+    /** 同一张封面的其他尺寸（[url] 是 [resize] 给的地址）：原图在前，其余从大到小。断网时看缓存里存过哪一档 */
+    fun otherSizes(url: String): List<String> {
+        val host = PluginNet.hostOf(url)
+        val b = url.substringBefore('?')
+        for (r in rules()) {
+            val im = r.image ?: continue
+            if (im.sizes.isEmpty() || !r.matches(host) || (im.contains != null && im.contains !in b)) continue
+            val big = im.sizes.sortedDescending()
+            // 地址里现在是哪一档；认不出来就按查询串算
+            val cur = if (im.from == null || im.to == null) null else (listOf(im.from) + big.map { im.to.replace("{s}", "$it") }).firstOrNull { it in b }
+            val all = when {
+                cur != null -> listOf(b.replace(cur, im.from!!)) + big.map { b.replace(cur, im.to!!.replace("{s}", "$it")) }
+                im.query != null -> listOf(b) + big.map { b + "?" + im.query.replace("{s}", "$it") }
+                else -> continue
+            }
+            return all.distinct().filter { it != url }
+        }
+        return emptyList()
+    }
 }

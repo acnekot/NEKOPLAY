@@ -11,10 +11,8 @@ import kotlinx.coroutines.launch
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import okio.Path.Companion.toOkioPath
 
 class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
@@ -40,7 +38,7 @@ class App : Application(), SingletonImageLoader.Factory {
         SyncHoldService.watch(this)
     }
 
-    // 图片：内存缓存 24MB，磁盘缓存 200MB；音源插件声明的 CDN 请求头（MediaHeaders）在这里附加，避免 403
+    // 图片：内存缓存 24MB，磁盘缓存大小见 Covers；音源插件声明的 CDN 请求头（MediaHeaders）在这里附加，避免 403
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val client = SourceApi.http.newBuilder().addInterceptor { ch ->
             // 图片 CDN 需要的 Referer / UA 由音源插件声明（MediaHeaders），宿主不写死任何平台
@@ -50,8 +48,9 @@ class App : Application(), SingletonImageLoader.Factory {
         }.build()
         return ImageLoader.Builder(context)
             .memoryCache { MemoryCache.Builder().maxSizeBytes((if (UiPref.lowMem) 10L else 24L) * 1024 * 1024).build() }
-            .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("img").toOkioPath()).maxSizeBytes(200L * 1024 * 1024).build() }
+            .diskCache { Covers.diskCache(context.cacheDir.resolve("img"), songs = true) }
             .components {
+                add(Covers.fallback)
                 add(OkHttpNetworkFetcherFactory(callFactory = { client }))
                 // 动态头像：Android 9+ 用系统解码器，老系统用 GIF 解码器
                 if (android.os.Build.VERSION.SDK_INT >= 28) add(coil3.gif.AnimatedImageDecoder.Factory()) else add(coil3.gif.GifDecoder.Factory())
