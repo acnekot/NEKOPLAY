@@ -257,8 +257,9 @@ def make(folder, kind):
     if canary.groups([{"name": n} for n in os.listdir(folder)]):
         raise SystemExit("要在加 Canary 前缀之前做")
     old = bases(kind)
+    # 费时间的是 bsdiff 和压缩，都不占 Python 的锁，用线程就行
     beside = os.path.dirname(os.path.abspath(folder))
-    with tempfile.TemporaryDirectory(dir=beside) as tmp, concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
+    with tempfile.TemporaryDirectory(dir=beside) as tmp, concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
         for name in sorted(n for n in os.listdir(folder) if n.endswith(".apk")):
             with open(os.path.join(folder, name), "rb") as f:
                 new = f.read()
