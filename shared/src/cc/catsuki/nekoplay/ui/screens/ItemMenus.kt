@@ -66,7 +66,7 @@ fun playlistActions(nav: Nav, pl: Playlist, name: String = pl.name) {
 
 /** 专辑：播放、收藏 / 取消收藏。[subbed] 不知道时传 null，菜单先打开，查到了再把收藏那一项补在最后 */
 fun albumActions(nav: Nav, al: Album, subbed: Boolean? = null) {
-    val base = playItems(nav, QueueSrc("album", al.id, al.name, al.pic)) { SourceApi.album(al.id).second }
+    val base = playItems(nav, QueueSrc("album", al.id, al.name, al.pic)) { InfoCache.orSaved { SourceApi.album(al.id) }.second }
     fun spec(on: Boolean?) = SheetSpec(al.name, al.artist, if (on == null) base else base + subItem(nav, on, al.name) { v ->
         SourceApi.subAlbum(al.id, v); Store.refreshPlaylists()
     }, head = SheetHead(al.pic, al.name, al.artist))
@@ -76,7 +76,7 @@ fun albumActions(nav: Nav, al: Album, subbed: Boolean? = null) {
     val main = Plugins.main()
     if (subbed != null || main == null || !SourceApi.loggedIn || Plugins.ofOrNull(al.id)?.id != main.id || !main.has("subAlbum")) return
     Store.run {
-        val on = runCatching { SourceApi.subAlbums().any { it.id == al.id } }.getOrNull() ?: return@run
+        val on = runCatching { InfoCache.orSaved { SourceApi.subAlbums() }.any { it.id == al.id } }.getOrNull() ?: return@run
         if (nav.sheet === first) nav.sheet = spec(on)
     }
 }

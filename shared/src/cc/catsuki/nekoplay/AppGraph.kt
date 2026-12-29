@@ -29,6 +29,7 @@ class AppGraph(
     /** 接好核心单例之间的反向回调，正式启动与单测共用同一份接线，避免各写一份 */
     fun wireCore() {
         plugins.onRefreshLibrary = { store.refreshAll().join() }
+        InfoCache.onWipe = store::forgetSource
         plugins.trackLookup = { id ->
             engine.state.value.let { st ->
                 st.current?.takeIf { it.id == id } ?: st.queue.firstOrNull { it.id == id }

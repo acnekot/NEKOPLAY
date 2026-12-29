@@ -96,7 +96,7 @@ internal fun spCredits(t: Track, lines: List<LyricLine>?): List<SpCredit> {
 }
 
 /** 取歌手详情：只查插件音源的歌手（本地 / WebDAV 的歌没有歌手详情）；测试里换掉 */
-internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.isPlugin(id)) SourceApi.artist(id) else null }
+internal var spArtistFetch: suspend (String) -> Artist? = { id -> if (Plugins.isPlugin(id)) InfoCache.orSaved { SourceApi.artist(id) } else null }
 
 /** 歌手卡：大图、名字、关注按钮（登录了音源才显示）、简介；插件没给头像也没给简介时整张不显示。点了进歌手页 */
 @Composable internal fun SpArtistCard(t: Track) {

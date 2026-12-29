@@ -64,7 +64,7 @@ internal val BANNER_EDGES = listOf("渐变", "像素")
     // 和曲库、「我的主页」读同一份资料缓存；打开时刷新一次，拿到新的主页图三处一起换
     val canUser = me != null && Plugins.ofOrNull(me.uid).let { it != null && (it.caps.isEmpty() || it.has("user")) }
     LaunchedEffect(me?.uid, canUser) {
-        if (me != null && canUser) runCatching { userPageFetch(me.uid) }.onSuccess { PageMemo.put("user:${me.uid}:true", it) }
+        if (me != null && canUser) runCatching { InfoCache.orSaved { userPageFetch(me.uid) } }.onSuccess { PageMemo.put("user:${me.uid}:true", it) }
     }
     val home = me?.let { PageMemo.watch<User>("user:${it.uid}:$canUser")?.bg }
     val shown = ProfileBg.pick(home)

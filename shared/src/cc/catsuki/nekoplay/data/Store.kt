@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -122,8 +123,21 @@ object Store {
         signedToday.value = prefs.getString("signDay", "") == today()
     }
 
+    private val unsafeName = Regex("""[\\/:*?"<>|]""")
+    /**
+     * 列表文件：名字里带插件歌单的 id（「@qqmusic:123」），冒号这些 Windows 不许出现在文件名里，换成「~」。
+     * 以前没换，Windows 上这些歌单一直没存成；别的系统上按老名字存过的改名接着用
+     */
+    internal fun tracksFile(name: String): File {
+        val safe = name.replace(unsafeName, "~")
+        val f = File(dir, "$safe.json")
+        if (safe != name && !f.exists()) File(dir, "$name.json").takeIf { it.exists() }?.renameTo(f)
+        return f
+    }
+    private fun trackFiles() = dir.listFiles()?.filter { it.name.startsWith("pl_") && it.name.endsWith(".json") }.orEmpty()
+
     private fun readTracks(name: String): List<Track>? = try {
-        val f = File(dir, "$name.json")
+        val f = tracksFile(name)
         if (!f.exists()) null else JSONArray(f.readText()).let { a -> (0 until a.length()).map { Track.fromJson(a.getJSONObject(it)) } }
     } catch (_: Exception) { null }
 
@@ -186,13 +200,12 @@ object Store {
     private val writeJobs = HashMap<String, Job>()
     /** 测试用：等排队中的列表文件写完 */
     internal suspend fun awaitWrites() = synchronized(writeJobs) { writeJobs.values.toList() }.forEach { it.join() }
-    internal fun tracksFile(name: String) = File(dir, "$name.json")
     private fun writeTracks(name: String, l: List<Track>) = synchronized(writeJobs) {
         writeJobs[name]?.cancel()
         val v = nextWriteVersion()
         io.launch {
             val saved = runCatching {
-                File(dir, "$name.json").writeTextAtomicIfNewer(v, JSONArray(l.map { it.toJson() }).toString())
+                tracksFile(name).writeTextAtomicIfNewer(v, JSONArray(l.map { it.toJson() }).toString())
             }.logFailure("Store.$name").getOrDefault(false)
             if (!saved && name == "queue") synchronized(this@Store) { if (lastQueue === l) lastQueue = null }
         }.also { writeJobs[name] = it }
@@ -211,39 +224,97 @@ object Store {
     /** 启动后调用：读缓存 → 联网刷新账号、歌单、每日推荐 */
     fun refreshAll(): Job {
         refreshedThisProcess = true
+        synchronized(this) { if (netJob == null) netJob = io.launch { followNet() } }
         return refreshAllNow()
     }
 
+    /** 上次刷新有没拿到的（断网、网差），显示的还是存下的 */
+    @kotlin.concurrent.Volatile private var incomplete = false
+    private var netJob: Job? = null
+
+    /** 网络回来了，把上次没拿到的补上 */
+    private suspend fun followNet() = PluginLife.network.drop(1).collect {
+        if (!it.online || !incomplete) return@collect
+        delay(1000L)
+        if (incomplete && !loading.value) refreshAllNow().join()
+    }
+
+    private fun setProfile(p: Profile?) {
+        profile.value = p
+        if (p != null) prefs.edit().putString("profile", JSONObject().put("u", p.uid).put("n", p.name).put("a", p.avatar).toString()).apply()
+        else prefs.edit().remove("profile").apply()
+    }
+
     /** 改完资料后重新拿一次账号（头像、昵称），顶栏和设置里的账号跟着变 */
-    suspend fun refreshProfile() {
-        runCatching { SourceApi.profile() }.getOrNull()?.let { p ->
-            profile.value = p
-            prefs.edit().putString("profile", JSONObject().put("u", p.uid).put("n", p.name).put("a", p.avatar).toString()).apply()
-        }
+    suspend fun refreshProfile() { runCatching { SourceApi.profile() }.getOrNull()?.let { setProfile(it) } }
+
+    private fun readPlaylists(): List<Playlist>? = File(dir, "playlists.json").takeIf { it.exists() }?.let { f ->
+        runCatching {
+            val a = JSONArray(f.readText())
+            (0 until a.length()).map {
+                val o = a.getJSONObject(it)
+                Playlist(o.getString("id"), o.getString("n"), o.getInt("c"), o.optString("cv").ifEmpty { null }, o.optBoolean("l"), o.optBoolean("m", true),
+                    creator = o.optString("u"), creatorAvatar = o.optString("ua").ifEmpty { null })
+            }
+        }.logFailure("Store.loadPlaylists").getOrNull()
+    }
+
+    /**
+     * 先把上次存下的账号、歌单、日推摆出来。这几份文件只记着最近一个首页来源的，
+     * 换了来源就改看 [InfoCache] 里那个来源自己的；都没有就空着，不拿别的来源的顶替
+     */
+    private suspend fun showSaved() {
+        val mid = Plugins.main()?.id
+        fun of(id: String?, pid: String?) = pid == null || id == null || Plugins.pidOf(id) == pid
+        if (!of(profile.value?.uid, mid)) profile.value = InfoCache.saved { SourceApi.profile()!! }
+        val dailyPid = (Plugins.main()?.takeIf { it.has("daily") } ?: Plugins.enabledSources.firstOrNull { it.has("daily") })?.id
+        val d = readTracks("daily")?.takeIf { of(it.firstOrNull()?.id, dailyPid) } ?: InfoCache.saved { SourceApi.daily() }
+        if (d != null) daily.value = d else if (!of(daily.value.firstOrNull()?.id, dailyPid)) daily.value = emptyList()
+        val l = readPlaylists()?.takeIf { of(it.firstOrNull()?.id, mid) } ?: InfoCache.saved { SourceApi.playlists() }
+        if (l != null) playlists.value = l else if (!of(playlists.value.firstOrNull()?.id, mid)) playlists.value = emptyList()
     }
 
     private fun refreshAllNow() = io.launch {
-        readTracks("daily")?.let { daily.value = it }
-        File(dir, "playlists.json").takeIf { it.exists() }?.let { f ->
-            runCatching {
-                val a = JSONArray(f.readText())
-                playlists.value = (0 until a.length()).map { val o = a.getJSONObject(it); Playlist(o.getString("id"), o.getString("n"), o.getInt("c"), o.optString("cv").ifEmpty { null }, o.optBoolean("l"), o.optBoolean("m", true), creator = o.optString("u"), creatorAvatar = o.optString("ua").ifEmpty { null }) }
-            }.logFailure("Store.loadPlaylists")
-        }
+        showSaved()
         if (Plugins.main() == null) { profile.value = null; return@launch }
         PluginStore.refresh().join()      // 先拿到各插件的登录状态
         io.launch { PlaylistTrash.flush() } // 上次关掉软件或断网时没删完的歌接着删
         loading.value = true
-        runCatching { SourceApi.profile() }.onSuccess { p ->
-            profile.value = p
-            if (p != null) prefs.edit().putString("profile", JSONObject().put("u", p.uid).put("n", p.name).put("a", p.avatar).toString()).apply()
-            else prefs.edit().remove("profile").apply()
+        var missed = false
+        fun miss(e: Throwable) { if ((e as? SourceError)?.code !in setOf(ErrCode.NOT_FOUND, ErrCode.UNSUPPORTED)) missed = true }
+        runCatching { SourceApi.profile() }.onSuccess { setProfile(it) }.onFailure {
+            miss(it)
+            if (profile.value == null) InfoCache.saved { SourceApi.profile()!! }?.let { p -> setProfile(p) }
         }
-        runCatching { SourceApi.daily() }.onSuccess { daily.value = it; writeTracks("daily", it) }
+        runCatching { SourceApi.daily() }.onSuccess { daily.value = it; writeTracks("daily", it) }.onFailure { miss(it) }
         if (SourceApi.loggedIn) runCatching { SourceApi.playlists() }.onSuccess { l ->
             applyPlaylists(l).firstOrNull { it.liked }?.let { lp -> runCatching { tracksOf(lp.id, refresh = true) } }
-        }
+        }.onFailure { miss(it) }
+        incomplete = missed
         loading.value = false
+        trimTracks()
+    }
+
+    /** 看过的别人的歌单也会存下曲目：只留最近的一批，自己账号里的不删 */
+    private fun trimTracks() {
+        val own = (playlists.value + PluginStore.playlists.value.values.flatten()).mapTo(HashSet()) { tracksFile("pl_${it.id}").name }
+        InfoCache.trimOldest(trackFiles().filter { it.name !in own }, MAX_TRACK_BYTES, MAX_TRACK_FILES)
+    }
+    private const val MAX_TRACK_BYTES = 32L shl 20
+    private const val MAX_TRACK_FILES = 200
+
+    /**
+     * 某个音源退出登录或换了账号：它的歌单曲目从本机删掉；是首页来源的话，
+     * 正显示着的账号、歌单、日推和「我喜欢」的记号也清掉，不留给下一个账号看
+     */
+    internal fun forgetSource(pid: String) {
+        if (!::dir.isInitialized) return
+        trackFiles().filter { Plugins.pidOf(it.name.removePrefix("pl_").replaceFirst('~', ':')) == pid }.forEach { it.deleteAsLatest() }
+        if (Plugins.main()?.id != pid) return
+        setProfile(null)
+        playlists.value = emptyList(); File(dir, "playlists.json").deleteAsLatest()
+        daily.value = emptyList(); tracksFile("daily").deleteAsLatest()
+        prefs.edit().remove("liked").apply(); reloadLiked()
     }
 
     /** 刷新拿到的歌单列表：残缺的结果（#35）不覆盖已有的「我喜欢」，缓存里写合并后的 */
@@ -313,10 +384,11 @@ object Store {
         return Triple(q, prefs.getInt("qi", 0).coerceIn(0, q.lastIndex), prefs.getLong("qp", 0))
     }
 
+    /** 退出首页来源的账号；存下的内容由 [InfoCache.wipe] → [forgetSource] 清掉 */
     fun logout() = io.launch {
-        SourceApi.logout(); profile.value = null; playlists.value = emptyList(); likedIds.value = emptySet()
-        prefs.edit().remove("profile").remove("liked").apply()
-        dir.listFiles()?.filter { it.name.startsWith("pl_") || it.name == "playlists.json" }?.forEach { it.delete() }
+        val pid = Plugins.main()?.id
+        SourceApi.logout()
+        if (pid != null) forgetSource(pid) else setProfile(null)
     }
 }
 
