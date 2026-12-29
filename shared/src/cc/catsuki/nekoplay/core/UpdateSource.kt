@@ -212,8 +212,10 @@ internal class UpdateSource(
     } catch (e: Miss) { if (e.code == ErrCode.NOT_FOUND) emptyMap() else null }
 
     /** 大小记 0（未知）：下载时按响应头显示进度，装之前靠 SHA-256 核对 */
-    private fun assetIn(tag: String, sums: Map<String, String>): Updater.Asset? =
-        pick(sums.keys.toList())?.let { Updater.Asset(it, web + "releases/download/$tag/$it", 0L, sums[it]) }
+    private fun assetIn(tag: String, sums: Map<String, String>): Updater.Asset? = pick(sums.keys.toList())?.let { n ->
+        val file = { name: String, patches: List<Updater.Asset> -> Updater.Asset(name, web + "releases/download/$tag/$name", 0L, sums[name], patches) }
+        file(n, sums.keys.filter { UpdateDelta.fits(n, it) }.map { file(it, emptyList()) })
+    }
 
     // ---------- Canary ----------
 
@@ -238,7 +240,10 @@ internal class UpdateSource(
     private fun canaryInfo(builds: List<CanaryFeed.Build>): Updater.Info {
         val b = builds.firstOrNull { pick(it.files.map { f -> f.name }) != null } ?: throw Miss(MSG_NO_CANARY_HERE, ErrCode.NOT_FOUND, false)
         val file = b.files.first { it.name == pick(b.files.map { f -> f.name }) }
-        val asset = Updater.Asset(file.name, web + "releases/download/${CanaryFeed.TAG}/${file.name}", file.size, file.sha256)
+        val toAsset = { f: CanaryFeed.PkgFile, patches: List<Updater.Asset> ->
+            Updater.Asset(f.name, web + "releases/download/${CanaryFeed.TAG}/${f.name}", f.size, f.sha256, patches)
+        }
+        val asset = toAsset(file, b.files.filter { UpdateDelta.fits(file.name, it.name) }.map { toAsset(it, emptyList()) })
         val notes = builds.filter { it.time <= b.time && newCanary(it) }.ifEmpty { listOf(b) }.joinToString("\n") { it.notes }
         return Updater.Info(newCanary(b), b.tag, notes.take(NOTES_MAX), asset.url, canaryPage, asset, b.commit, b.check)
     }

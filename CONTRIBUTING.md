@@ -22,6 +22,7 @@ shared/src/cc/catsuki/nekoplay/   三端共用的代码
   mix/      节拍分析、混音规划和处理
   skin/     皮肤、皮肤编辑器
   ui/       导航、通用组件、各页面、桌面歌词、插件界面
+jvm/        用到 iOS 没有的 JVM 类的代码，安卓和桌面一起编译（增量更新的拼装）
 app/        安卓壳（ExoPlayer、通知、WebView）
 desktop/    桌面壳（Compose Desktop、libmpv、WebView2 / JavaFX）和单元测试
 ios/        iOS 壳（AVPlayer、iOS 缺的 JVM 类的替代实现）
@@ -111,6 +112,15 @@ for f in plugins/*.js; do node --check "$f"; done
 - Canary 和 Nightly 的跟发布页上的编号一样；Beta 的标签没有日期，按当天已经发过几个带版本号的发布往下数，写在 Release 说明末尾的 `<!-- build … -->` 里（网页上看不到），给这一版补包时从那里读，**改说明时别删**
 - 自己编译的只有当天日期，显示「本地构建」；只打包不发布的显示「未发布」
 - 安卓的 `versionCode`、安装包的版本和检查更新都只看 `APP_VERSION`，不受它影响
+
+### 安卓的增量包
+
+打包时给前几版各生成一份增量包（`.github/scripts/patch.py`），应用内升级只下它，和本机装着的安装包拼出这次的完整安装包，核对过 SHA-256 和签名才装。
+
+- 放在同一个 Release 里，文件名是 `<安装包名>.from-<旧安装包 SHA-256 前 12 位>.patch`，手动安装用不到
+- 这一步失败不影响发布；应用找不到对应的增量包、拼不出来或核对不上，都会改下完整的包
+- Canary 只有最新两版带增量包，更旧的由 `canary.py sync` 清掉
+- 改格式时要换掉开头的 `NKPATCH1`，老版本的应用认不出就去下完整的包。`desktop/src/test/resources/patch/` 里的样本用 `python3 .github/scripts/test_patch.py sample desktop/src/test/resources/patch` 重新生成
 
 ### 更新日志怎么写
 

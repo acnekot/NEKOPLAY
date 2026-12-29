@@ -40,6 +40,7 @@ RETRY_GAP = float(os.environ.get("RETRY_GAP", "5"))
 TAG = "canary"
 TITLE = "Canary（先发后测）"
 KEEP = 8  # 留最近几版
+KEEP_PATCHES = 2  # 只有最近几版留着增量包：应用总是升到最新的，再往前的用不上
 ORPHAN_SECONDS = 2 * 3600  # 没传完的文件放多久才清：别把正在传的删了
 LOCK_SECONDS = 48 * 3600  # 占号文件留久一点：编号打包前就写进包里了，当天内不能再给别的包
 CHECK_WORKFLOW = "check.yml"
@@ -271,7 +272,12 @@ def upload(folder, build_id):
     if not names:
         raise SystemExit("::error::没有要发的安装包")
     for f in names:
-        put(rel, os.path.join(folder, f), f, have)
+        try:
+            put(rel, os.path.join(folder, f), f, have)
+        except Exception as e:
+            if not f.endswith(".patch"):
+                raise
+            print(f"::warning::增量包 {f} 没传上，应用会下完整的包：{e}")
     # 单个安装包的 .asc 不传（一版会多出十来个文件），SHA256SUMS 有签名，里面有每个包的校验值
     for f in ("SHA256SUMS", "SHA256SUMS.asc"):
         put(rel, os.path.join(folder, f), f"canary-{build_id}_{f}", have)
@@ -360,6 +366,7 @@ def sync():
     # 按提交先后排：同时打的几份，编号大的不一定是后合的
     infos = sorted((json.loads(content(g["build.json"])) for g in found.values() if "build.json" in g), key=lambda b: (b["time"], order(b["id"])), reverse=True)
     ready = [b["id"] for b in infos]
+    stale = [found[i].pop(n) for i in ready[KEEP_PATCHES:KEEP] for n in list(found[i]) if n.endswith(".patch")]
     builds = []
     for b in infos[:KEEP]:
         i = b["id"]
@@ -386,6 +393,8 @@ def sync():
     })
     # 清单换好了再删旧包
     now = time.time()
+    for a in stale:
+        drop(a)
     for i, g in found.items():
         if i in ready[:KEEP]:
             continue

@@ -17,7 +17,11 @@ import org.json.JSONObject
  */
 object Updater {
     /** 本平台的安装包：size 是 GitHub 记录的字节数（0 = 未知），sha256 来自资产的 digest（老的发布没有就是 null） */
-    class Asset(val name: String, val url: String, val size: Long, val sha256: String?)
+    class Asset(
+        val name: String, val url: String, val size: Long, val sha256: String?,
+        /** 从某个旧安装包升到这一个的增量包，见 [UpdateDelta] */
+        val patches: List<Asset> = emptyList(),
+    )
 
     /**
      * found：有更新；url：下载地址；page：网页（看说明 / 手动下载）；asset：应用内下载用的安装包信息；commit：打包用的提交，只用来画版本指纹；check：测试结果，只有 Canary 有；
@@ -124,15 +128,16 @@ object Updater {
         val assets = o.optJSONArray("assets") ?: JSONArray()
         val names = (0 until assets.length()).map { assets.getJSONObject(it).optString("name") }
         val n = by(names) ?: return null
-        return toAsset((0 until assets.length()).map { assets.getJSONObject(it) }.first { it.optString("name") == n })
+        val all = (0 until assets.length()).map { assets.getJSONObject(it) }
+        return toAsset(all.first { it.optString("name") == n }, all.filter { UpdateDelta.fits(n, it.optString("name")) }.mapNotNull { toAsset(it) })
     }
 
     /** GitHub 资产 → Asset；digest 形如 "sha256:<64 位十六进制>"，别的格式当没有 */
-    internal fun toAsset(a: JSONObject): Asset? {
+    internal fun toAsset(a: JSONObject, patches: List<Asset> = emptyList()): Asset? {
         val url = a.optString("browser_download_url").takeIf { it.isNotEmpty() } ?: return null
         val sha = a.optString("digest").lowercase().takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")
             ?.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
-        return Asset(a.optString("name"), url, a.optLong("size", 0L).coerceAtLeast(0L), sha)
+        return Asset(a.optString("name"), url, a.optLong("size", 0L).coerceAtLeast(0L), sha, patches)
     }
 
     private fun source(mirrors: Boolean) = UpdateSource(

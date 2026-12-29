@@ -20,6 +20,7 @@ kotlin {
     jvmToolchain(21)
     // 和安卓版共用同一份代码
     sourceSets["main"].kotlin.srcDir("../shared/src")
+    sourceSets["main"].kotlin.srcDir("../jvm/src")   // 用到 iOS 没有的 JVM 类，只有安卓和桌面共用
     sourceSets["main"].kotlin.srcDir(buildMetaDir)
 }
 

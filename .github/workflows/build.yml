@@ -208,18 +208,28 @@ jobs:
           elif [[ -n "$INPUT_TAG" ]]; then v="${INPUT_TAG#v}"
           else v=$(sed -n 's/.*APP_VERSION = "\([^"]*\)".*/\1/p' shared/src/cc/catsuki/nekoplay/Version.kt); fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
-          .github/scripts/release-notes.sh "$v" "$GITHUB_SHA" "$MAC_LATE" > notes.md
+          PATCHES=${{ needs.android.result == 'success' }} .github/scripts/release-notes.sh "$v" "$GITHUB_SHA" "$MAC_LATE" > notes.md
           # 网页上看不到；之后给这一版补包时从这里读，见 canary.py build-of
           printf '\n<!-- build %s -->\n' "$BUILD" >> notes.md
           cat notes.md
       - uses: actions/download-artifact@v4
         # 只收 NEKOPLAY-* 安装包；商店版 MSIX（store-msix）不进 GitHub Release，单独手动上传到 Partner Center
         with: { path: dist, pattern: "NEKOPLAY-*", merge-multiple: true }
+      - name: 安卓增量包（做不成不影响发布，应用会下完整的包）
+        continue-on-error: true
+        timeout-minutes: 8
+        env: { GH_TOKEN: "${{ github.token }}", KIND: "${{ contains(steps.ver.outputs.v, '-nightly.') && 'nightly' || 'beta' }}" }
+        run: |
+          sudo apt-get install -y -q bsdiff || { sudo apt-get update -q; sudo apt-get install -y -q bsdiff; }
+          python3 .github/scripts/patch.py make dist "$KIND"
       - name: OpenPGP 签名（SHA256SUMS + 每个安装包的 .asc 分离签名；缺钥匙时拒绝发布未签名的包）
         env:
           GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           GPG_PASS: ${{ secrets.GPG_PASSPHRASE }}
-        run: .github/scripts/sign-dist.sh dist
+        run: |
+          .github/scripts/sign-dist.sh dist
+          mkdir patches
+          find dist -name '*.patch' -exec mv -t patches {} +
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}
@@ -228,6 +238,11 @@ jobs:
           prerelease: ${{ contains(steps.ver.outputs.v, '-') }}
           body_path: notes.md
           files: dist/*
+      - name: 传安卓增量包
+        continue-on-error: true
+        timeout-minutes: 5
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "v${{ steps.ver.outputs.v }}" }
+        run: find patches -name '*.patch' -exec gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber {} +
 
   # nightly 发完再叫 Apple 芯片 Mac 的打包，用刚发的标签跑，打的就是同一个提交
   mac-arm:
@@ -259,6 +274,13 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { path: dist, pattern: "NEKOPLAY-*", merge-multiple: true }
+      - name: 安卓增量包（做不成不影响发布，应用会下完整的包）
+        continue-on-error: true
+        timeout-minutes: 8
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo apt-get install -y -q bsdiff || { sudo apt-get update -q; sudo apt-get install -y -q bsdiff; }
+          python3 .github/scripts/patch.py make dist canary
       - name: 签名并发到 Canary
         env:
           GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}

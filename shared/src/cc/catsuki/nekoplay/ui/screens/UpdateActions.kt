@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
         is UpdateDownload.State.Running ->
             (if (s.total > 0) "${(frac * 100).toInt()}%" else UpdateDownload.fmtSize(s.got)) to
                 ((if (s.total > 0) "${UpdateDownload.fmtSize(s.got)} / ${UpdateDownload.fmtSize(s.total)}" else "") +
-                    (s.via?.let { "  ·  " + tr("镜像") + " " + it } ?: ""))
+                    (if (s.delta) "  ·  " + tr("增量更新") else "") + (s.via?.let { "  ·  " + tr("镜像") + " " + it } ?: ""))
         is UpdateDownload.State.Verifying -> tr("正在校验安装包…") to ""
         is UpdateDownload.State.Ready -> (s.hint ?: tr("已下载并通过校验，正在打开安装")) to ""
         is UpdateDownload.State.Failed -> s.msg to ""
