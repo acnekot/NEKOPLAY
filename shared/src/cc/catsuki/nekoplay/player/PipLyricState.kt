@@ -14,7 +14,33 @@ data class PipLyricFrame(
     val hasLyrics: Boolean,
 )
 
+/** 画中画一帧的尺寸（像素）：[top] 是第一行文字框的上边，[subTop] 是第二行的 */
+data class PipLyricLayout(val width: Int, val height: Int, val main: Float, val sub: Float, val top: Float, val mainH: Float, val subTop: Float, val subH: Float)
+
 object PipLyricState {
+    /** 画布宽度；窗口多宽由系统定，只能决定宽高比 */
+    const val WIDTH = 900
+    private const val PAD_Y = 14f
+    private const val GAP = 4f
+    /** 再扁系统的关闭、播放按钮就挤不下了 */
+    private const val MIN_H = 112
+
+    /**
+     * 高度跟着字号和行数走：窗口宽度归系统管，画布越扁，窗口占的面积越小（#359）。
+     * [size] 是设置里的桌面歌词字号（18–60），手机和平板默认 22，对应画布上 46 像素的字。
+     */
+    fun layout(size: Int, twoLines: Boolean): PipLyricLayout {
+        val main = size.coerceIn(18, 60) * 2.1f
+        val sub = main * .65f
+        val mainH = main * 1.25f
+        val subH = sub * 1.25f
+        val body = if (twoLines) mainH + GAP + subH else mainH
+        // 视频画面的宽高要用偶数
+        val h = (kotlin.math.ceil((body + PAD_Y * 2) / 2f).toInt() * 2).coerceAtLeast(MIN_H)
+        val top = (h - body) / 2f
+        return PipLyricLayout(WIDTH, h, main, sub, top, mainH, top + mainH + GAP, subH)
+    }
+
     /** 和应用内歌词、AirPlay 设备微调（#145）共用同一时间轴 */
     fun syncPosMs(trackId: String?, enginePosMs: Long): Long =
         (enginePosMs + if (trackId != null) LyricOffset.of(trackId) else 0L).coerceAtLeast(0L)

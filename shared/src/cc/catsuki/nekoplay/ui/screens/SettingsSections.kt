@@ -151,7 +151,8 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     }
     if (Features.on("desk") && DeskLyric.on) item {
         val style = PluginExtV4.deskLyricOverlays().firstOrNull { it.fullKey == DeskLyric.styleKey }?.title ?: tr("NEKOPLAY 经典")
-        NavRow("桌面歌词设置", "样式、窗口外观、锁定与位置，以及插件样式的选项", style) { nav.push(Page.SetSub("desklyric")) }
+        val own = Plat.impl.deskLyric?.ownWindow != false
+        NavRow("桌面歌词设置", if (own) "样式、窗口外观、锁定与位置，以及插件样式的选项" else null, style.takeIf { own }) { nav.push(Page.SetSub("desklyric")) }
     }
     if (Plat.impl.supportsTaskbarLyric) {
         item {

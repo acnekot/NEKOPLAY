@@ -18,21 +18,22 @@ import platform.darwin.*
 
 /**
  * iOS / iPadOS 画中画桌面歌词（#154）：
- * 使用 AVPictureInPictureController + AVSampleBufferDisplayLayer 渲染低矮双行歌词画面，
+ * 使用 AVPictureInPictureController + AVSampleBufferDisplayLayer 渲染低矮的长条歌词画面（画法见 IosPipPaint.kt），
  * 音频仍由 IosAudio 播放，不启动第二路音频。
  *
  * 时间轴直接读取播放器当前位置 + LyricOffset.of(track.id)（含 #145 AirPlay 设备微调），
  * 暂停 / 缓冲时冻结不自行滚动，关闭画中画只关浮窗不打断音乐。
  */
 object IosPipLyric : DeskLyricHost {
-    private const val W = 900
-    private const val H = 200
-    private const val PAD_X = 36.0
-
     override val unavailableHint: String get() = "当前设备或系统版本不支持画中画"
 
     /** 画中画在应用重开后不会自己出来，重开时开关回到关闭（#220） */
     override val restoresOnLaunch: Boolean get() = false
+
+    override val ownWindow: Boolean get() = false
+
+    /** 藏在界面里的那一小块有多宽，系统照它和画面的宽高比开窗口 */
+    private const val HOST_W = 300.0
 
     private val scope = MainScope()
     private var hostView: UIView? = null
@@ -47,6 +48,7 @@ object IosPipLyric : DeskLyricHost {
     private var lastRenderedKey: String? = null
     private var watchdog: Job? = null
     private var willStart = false
+    private var layoutH = 0
 
     /**
      * 像素缓冲的属性字典只建一次、一直留着。之前每帧用空回调建字典、建完立刻释放，
@@ -70,9 +72,12 @@ object IosPipLyric : DeskLyricHost {
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            NSLog("NEKOPLAY PiP %@ failed: %@", where, t.toString())
+            log("$where failed: $t")
         }
     }
+
+    /** NSLog 是 C 的可变参数，Kotlin 字符串当 %@ 传进去会让整个应用退出，所以先拼成一句再传 */
+    private fun log(s: String) = NSLog("NEKOPLAY PiP " + s.replace("%", "%%"))
 
     /** 系统回调可能不在主线程，界面和画面统一放回主线程处理 */
     private fun onMain(where: String, block: () -> Unit) {
@@ -112,6 +117,7 @@ object IosPipLyric : DeskLyricHost {
         startLoop()
         renderCurrent(force = true)
         val ctrl = pip ?: return false
+        ctrl.canStartPictureInPictureAutomaticallyFromInline = true
         if (!ctrl.pictureInPictureActive) {
             // 系统没接住（既没开始也没报错）时别让开关一直亮着
             watchdog?.cancel()
@@ -151,13 +157,15 @@ object IosPipLyric : DeskLyricHost {
             DeskLyric.save()
         }
         val ctrl = pip
+        // 开关关着时切出应用，别让系统自己把浮窗拉起来：那时画面没人刷新，停在旧的一句，改设置也没反应
+        ctrl?.canStartPictureInPictureAutomaticallyFromInline = false
         if (ctrl != null && ctrl.pictureInPictureActive) {
             ctrl.stopPictureInPicture()
         }
     }
 
     private fun ensureController(win: UIWindow): AVPictureInPictureController? {
-        val hv = hostView ?: UIView(frame = CGRectMake(0.0, 0.0, 300.0, 67.0)).apply {
+        val hv = hostView ?: UIView(frame = CGRectMake(0.0, 0.0, HOST_W, HOST_W / 7)).apply {
             alpha = 0.01
             userInteractionEnabled = false
             backgroundColor = UIColor.clearColor
@@ -181,7 +189,6 @@ object IosPipLyric : DeskLyricHost {
         )
         return AVPictureInPictureController(contentSource = source).apply {
             delegate = del
-            canStartPictureInPictureAutomaticallyFromInline = true
         }.also { pip = it }
     }
 
@@ -243,12 +250,15 @@ object IosPipLyric : DeskLyricHost {
             karaoke = DeskLyric.karaoke,
         )
         val qProg = (frame.progress * 200f).toInt()
-        val key = "${frame.main}|${frame.sub}|$qProg|${DeskLyric.colorIdx}|${DeskLyric.align}|${DeskLyric.bold}"
+        val style = PipStyle.now()
+        val key = "${frame.main}|${frame.sub}|$qProg|$style"
         if (!force && key == lastRenderedKey) return
         lastRenderedKey = key
 
+        fitHost(style.layout)
+
         if (layer.status == AVQueuedSampleBufferRenderingStatusFailed) layer.flush()
-        createSampleBuffer(frame)?.let { sb ->
+        createSampleBuffer(frame, style)?.let { sb ->
             try {
                 layer.enqueueSampleBuffer(sb)
             } finally {
@@ -257,17 +267,23 @@ object IosPipLyric : DeskLyricHost {
         }
     }
 
-    private fun accentUIColor(): UIColor {
-        val col = DeskLyric.COLORS.getOrNull(DeskLyric.colorIdx) ?: return UIColor.colorWithRed(0.36, 0.72, 1.0, 1.0)
-        return UIColor.colorWithRed(col.red.toDouble(), col.green.toDouble(), col.blue.toDouble(), 1.0)
+    /** 字号、行数变了，画面的宽高比跟着变，藏着的那一块也改成一样的比例 */
+    private fun fitHost(l: PipLyricLayout) {
+        if (layoutH == l.height) return
+        val hv = hostView ?: return
+        layoutH = l.height
+        hv.setFrame(CGRectMake(0.0, 0.0, HOST_W, HOST_W * l.height / l.width))
+        displayLayer?.setFrame(hv.bounds)
     }
 
-    private fun createSampleBuffer(frame: PipLyricFrame): CMSampleBufferRef? = memScoped {
+    private fun createSampleBuffer(frame: PipLyricFrame, style: PipStyle): CMSampleBufferRef? = memScoped {
+        val w = style.layout.width.toULong()
+        val h = style.layout.height.toULong()
         val pbVar = alloc<CVPixelBufferRefVar>()
         val status = CVPixelBufferCreate(
             kCFAllocatorDefault,
-            W.toULong(),
-            H.toULong(),
+            w,
+            h,
             kCVPixelFormatType_32BGRA,
             pixelAttrs,
             pbVar.ptr,
@@ -284,11 +300,11 @@ object IosPipLyric : DeskLyricHost {
                 val bpr = CVPixelBufferGetBytesPerRow(pb)
                 val cs = CGColorSpaceCreateDeviceRGB() ?: return null
                 val bitmapInfo = kCGBitmapByteOrder32Little or CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst.value
-                val ctx = CGBitmapContextCreate(base, W.toULong(), H.toULong(), 8uL, bpr, cs, bitmapInfo)
+                val ctx = CGBitmapContextCreate(base, w, h, 8uL, bpr, cs, bitmapInfo)
                 CGColorSpaceRelease(cs)
                 if (ctx == null) return null
                 try {
-                    drawFrame(ctx, frame)
+                    PipPaint.draw(ctx, frame, style)
                 } finally {
                     CGContextRelease(ctx)
                 }
@@ -324,78 +340,6 @@ object IosPipLyric : DeskLyricHost {
         }
     }
 
-    private fun drawFrame(ctx: CGContextRef, frame: PipLyricFrame) {
-        // CoreGraphics 默认原点在左下角；翻转坐标系以便 UIKit NSString 自上而下绘制
-        CGContextTranslateCTM(ctx, 0.0, H.toDouble())
-        CGContextScaleCTM(ctx, 1.0, -1.0)
-        UIGraphicsPushContext(ctx)
-        try {
-            // 深色圆角条底色，浅/深壁纸上均清晰可读
-            UIColor.colorWithRed(0.08, 0.09, 0.12, 1.0).setFill()
-            CGContextFillRect(ctx, CGRectMake(0.0, 0.0, W.toDouble(), H.toDouble()))
-
-            val maxW = W.toDouble() - PAD_X * 2.0
-            val mainFont = if (DeskLyric.bold) UIFont.boldSystemFontOfSize(46.0) else UIFont.systemFontOfSize(46.0)
-            val subFont = UIFont.systemFontOfSize(30.0)
-            val mainNs = NSString.create(string = frame.main)
-            val baseAttrs = mapOf<Any?, Any?>(
-                NSFontAttributeName to mainFont,
-                NSForegroundColorAttributeName to UIColor.colorWithWhite(1.0, if (frame.hasLyrics) 0.45 else 0.72),
-            )
-            val hiAttrs = mapOf<Any?, Any?>(
-                NSFontAttributeName to mainFont,
-                NSForegroundColorAttributeName to accentUIColor(),
-            )
-            val mainSize = mainNs.sizeWithAttributes(baseAttrs)
-            val mw = mainSize.useContents { width }
-            val mh = mainSize.useContents { height }
-
-            val hasSub = frame.sub.isNotEmpty()
-            val mainY = if (hasSub) 38.0 else (H.toDouble() - mh) / 2.0
-            val shift = PipLyricState.scrollOffset(mw.toFloat(), maxW.toFloat(), frame.progress).toDouble()
-            val mainX = if (mw <= maxW) {
-                when (DeskLyric.align) {
-                    1 -> PAD_X
-                    2 -> W.toDouble() - PAD_X - mw
-                    else -> (W.toDouble() - mw) / 2.0
-                }
-            } else {
-                PAD_X - shift
-            }
-
-            // 裁切到水平安全区画底字，再按逐字进度裁切画高亮字
-            CGContextSaveGState(ctx)
-            CGContextClipToRect(ctx, CGRectMake(PAD_X, 0.0, maxW, H.toDouble()))
-            mainNs.drawAtPoint(CGPointMake(mainX, mainY), withAttributes = baseAttrs)
-            if (frame.hasLyrics && frame.progress > 0f) {
-                val clipW = (mw * frame.progress.toDouble()).coerceAtLeast(0.0)
-                CGContextClipToRect(ctx, CGRectMake(mainX, 0.0, clipW, H.toDouble()))
-                mainNs.drawAtPoint(CGPointMake(mainX, mainY), withAttributes = hiAttrs)
-            }
-            CGContextRestoreGState(ctx)
-
-            if (hasSub) {
-                val subNs = NSString.create(string = frame.sub)
-                val para = NSMutableParagraphStyle().apply {
-                    setAlignment(when (DeskLyric.align) {
-                        1 -> NSTextAlignmentLeft
-                        2 -> NSTextAlignmentRight
-                        else -> NSTextAlignmentCenter
-                    })
-                    setLineBreakMode(NSLineBreakByTruncatingTail)
-                }
-                val subAttrs = mapOf<Any?, Any?>(
-                    NSFontAttributeName to subFont,
-                    NSForegroundColorAttributeName to UIColor.colorWithWhite(1.0, 0.58),
-                    NSParagraphStyleAttributeName to para,
-                )
-                subNs.drawInRect(CGRectMake(PAD_X, 118.0, maxW, 48.0), withAttributes = subAttrs)
-            }
-        } finally {
-            UIGraphicsPopContext()
-        }
-    }
-
     private class PipDelegate : NSObject(), AVPictureInPictureControllerDelegateProtocol {
         override fun pictureInPictureControllerWillStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
             onMain("willStart") { willStart = true }
@@ -414,7 +358,7 @@ object IosPipLyric : DeskLyricHost {
             pictureInPictureController: AVPictureInPictureController,
             failedToStartPictureInPictureWithError: NSError,
         ) {
-            NSLog("NEKOPLAY PiP failed to start: %@", failedToStartPictureInPictureWithError.localizedDescription)
+            log("failed to start: ${failedToStartPictureInPictureWithError.localizedDescription}")
             onMain("failedToStart") { stop(updatePref = true) }
         }
     }

@@ -258,6 +258,8 @@ interface DeskLyricHost {
     val unavailableHint: String get() = "请允许 NEKOPLAY 显示在其他应用上层"
     /** 应用重开后浮窗能不能自己恢复；iOS 画中画不行，重开时开关要回到关闭（#220） */
     val restoresOnLaunch: Boolean get() = true
+    /** 自己画悬浮窗的平台能调底板、描边、锁定、位置和插件样式；iOS 画中画的窗口归系统管，这些不显示（#359） */
+    val ownWindow: Boolean get() = true
 }
 
 /** 麦克风录音（#34 听歌识曲） */

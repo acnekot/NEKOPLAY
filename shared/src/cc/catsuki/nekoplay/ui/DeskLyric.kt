@@ -136,7 +136,9 @@ object DeskLyric {
 
 /** 设置 → 歌词 → 桌面歌词设置 子页（#26）：样式、外观、窗口；插件样式的选项由设置页接在后面 */
 fun LazyListScope.deskLyricSettings(p: Pal) {
-    val pluginStyles = PluginExtV4.deskLyricOverlays()
+    // iOS 画中画的窗口是系统的：底板、描边、锁定、位置这些调了也没用，不列出来（#359）
+    val own = Plat.impl.deskLyric?.ownWindow != false
+    val pluginStyles = if (own) PluginExtV4.deskLyricOverlays() else emptyList()
     if (pluginStyles.isNotEmpty()) item { Group("STYLE") }
     if (pluginStyles.isNotEmpty()) item(key = "dl_style_picker") {
         val labels = listOf(tr("NEKOPLAY 经典")) + pluginStyles.map { it.title }
@@ -166,7 +168,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             }
         }
     }
-    item {
+    if (own) item {
         SetLine("常驻背景底板", if (Plat.isDesktop) "0% 表示仅鼠标移上去时显示背景；调高后常驻半透明底条" else "0% 表示仅点按歌词时显示背景；调高后常驻半透明底条") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { NSlider(DeskLyric.bgAlpha, 0f..0.85f, onDone = { DeskLyric.save() }) { DeskLyric.bgAlpha = it } }
@@ -176,7 +178,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
     }
     item { SwitchRow("桌面歌词逐字高亮", "随播放进度平滑染色；关闭后整句以高亮色显示", DeskLyric.karaoke) { DeskLyric.karaoke = it; DeskLyric.save() } }
     item { SwitchRow("字体加粗", "开启使用 800 粗体，关闭使用 500 常规字重", DeskLyric.bold) { DeskLyric.bold = it; DeskLyric.save() } }
-    item { SwitchRow("文字深色描边", "在浅色或复杂壁纸上保持歌词清晰可读", DeskLyric.stroke) { DeskLyric.stroke = it; DeskLyric.save() } }
+    if (own) item { SwitchRow("文字深色描边", "在浅色或复杂壁纸上保持歌词清晰可读", DeskLyric.stroke) { DeskLyric.stroke = it; DeskLyric.save() } }
+    if (!own) return
     item { Group("WINDOW") }
     if (!Plat.isDesktop) item { SwitchRow("在 NEKOPLAY 里隐藏", "回到本应用时先收起桌面歌词，离开后再出现", DeskLyric.hideInApp) { DeskLyric.hideInApp = it; DeskLyric.save() } }
     item {
