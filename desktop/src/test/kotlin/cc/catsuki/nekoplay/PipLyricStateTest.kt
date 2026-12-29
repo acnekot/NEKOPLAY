@@ -1,5 +1,7 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -82,5 +84,58 @@ class PipLyricStateTest {
             assertTrue(s in I18nDict.en, "缺英文：$s")
             assertTrue(s in I18nDict.ja, "缺日文：$s")
         }
+    }
+
+    /** 调字号、行数要改画面（#359）：窗口宽度归系统管，画布越扁窗口占的面积越小 */
+    @Test fun layoutFollowsSizeAndLineCount() {
+        val two = PipLyricState.layout(22, twoLines = true)
+        val one = PipLyricState.layout(22, twoLines = false)
+        assertTrue(two.width / two.height.toFloat() >= 6.5f, "默认双行应当是扁长条：${two.width}×${two.height}")
+        assertTrue(one.height < two.height, "单行比双行矮：$one $two")
+        var last = two
+        for (size in 18..60) for (lines in listOf(true, false)) {
+            val l = PipLyricState.layout(size, lines)
+            assertEquals(0, l.height % 2, "视频画面的高要是偶数：$l")
+            assertTrue(l.top >= 0f && l.top + l.mainH <= l.height + .5f, "主句出界：$l")
+            if (lines) {
+                assertTrue(l.subTop >= l.top + l.mainH && l.subTop + l.subH <= l.height + .5f, "第二行压着主句或出界：$l")
+                if (size > 22) assertTrue(l.main > last.main && l.height >= last.height, "字号变大画面没跟着变：$l")
+                last = l
+            }
+        }
+    }
+
+    @Test fun accentStaysReadableOnDarkBackground() {
+        fun contrast(c: Color) = (c.luminance() + .05f) / (PipLyricColor.BG.luminance() + .05f)
+        for (c in DeskLyric.COLORS.filterNotNull() + listOf(Light.p, Dark.p, Color(0xFF101010), Color.Black)) {
+            assertTrue(contrast(PipLyricColor.readable(c)) >= 4.5f, "看不清：$c → ${PipLyricColor.readable(c)}")
+        }
+        // 本来就够亮的颜色原样用
+        assertEquals(Color(0xFFFFB703), PipLyricColor.readable(Color(0xFFFFB703)))
+        assertEquals(Color.White, PipLyricColor.readable(Color.White))
+    }
+
+    /** 画中画的窗口归系统管：底板、描边、锁定、位置调了没用，设置页里不列 */
+    @Test fun settingsShot() {
+        val dir = System.getenv("SHOT_DIR") ?: return
+        Boot.initFast()
+        val real = Plat.impl
+        val pip = object : DeskLyricHost {
+            @androidx.compose.runtime.Composable override fun toggler(): (Boolean) -> Boolean = { true }
+            override val ownWindow get() = false
+        }
+        try {
+            for (ios in listOf(true, false)) {
+                Plat.impl = object : PlatImpl by real { override val name = if (ios) "ios" else "android"; override val deskLyric get() = if (ios) pip else null }
+                val s = androidx.compose.ui.ImageComposeScene(1194 * 2, 834 * 2, androidx.compose.ui.unit.Density(2f)) { NekoTheme { Root() } }
+                var t = 0L
+                repeat(6) { s.render(t); t += 50_000_000L }
+                Keys.nav?.let { it.stack.clear(); it.push(Page.SetSub("desklyric")) }
+                repeat(40) { s.render(t); t += 50_000_000L }
+                java.io.File(dir).mkdirs()
+                java.io.File(dir, "desklyric-${if (ios) "ios" else "android"}.png").writeBytes(s.render(t).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes)
+                s.close()
+            }
+        } finally { Plat.impl = real }
     }
 }

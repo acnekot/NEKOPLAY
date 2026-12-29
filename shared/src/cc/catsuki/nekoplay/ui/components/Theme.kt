@@ -117,6 +117,8 @@ object LayoutTheme {
 
 object ThemePref {
     var mode by mutableIntStateOf(0)
+    /** 界面现在用的主色，给不在界面里画的地方用（iOS 画中画歌词） */
+    var accent by mutableStateOf(Light.p)
     fun load() { mode = Plat.prefs("ui").getInt("theme", 0) }
     fun set(m: Int) { mode = m; Plat.prefs("ui").edit().putInt("theme", m).apply() }
 }
@@ -171,6 +173,7 @@ object ThemePref {
     val finalScale = (userScale * settledAuto).coerceIn(.6f, 1.6f)
     val dens = remember(d, finalScale) { androidx.compose.ui.unit.Density(d.density * finalScale, d.fontScale) }
     val resolvedPal = if (customPal != null) base else if (Monet.on) Monet.apply(base) else base
+    SideEffect { ThemePref.accent = resolvedPal.p }
     CompositionLocalProvider(LocalPal provides animPal(resolvedPal), androidx.compose.ui.platform.LocalDensity provides dens, content = content)
 }
 

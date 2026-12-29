@@ -229,7 +229,8 @@ object PluginExtV4 {
     fun standaloneOverlays(): List<OverlaySpec> = overlays().filter { it.surface.isEmpty() }
     fun settings(section: String): List<SettingSpec> {
         val styles = deskLyricOverlays()
-        val selected = styles.firstOrNull { it.fullKey == DeskLyric.styleKey }?.pid.orEmpty()
+        // iOS 画中画只有经典样式，选着的插件样式不生效，它的设置也不列（#359）
+        val selected = styles.firstOrNull { it.fullKey == DeskLyric.styleKey }?.pid.orEmpty().takeIf { Plat.impl.deskLyric?.ownWindow != false }.orEmpty()
         return PluginView.settingsOnPage(section, Plugins.enabled.flatMap { settingsOf(it) }, styles.mapTo(HashSet()) { it.pid }, selected)
     }
 
