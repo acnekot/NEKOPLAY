@@ -13,6 +13,8 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 /** 下载好的一首歌：文件路径、格式、大小 */
 data class DlItem(val track: Track, val path: String, val format: String, val bytes: Long, val at: Long)
@@ -98,6 +100,7 @@ object Downloads {
             if (has(t.id) || t.id in reqs) return
             (++reqSeq).also { reqs[t.id] = it }
         }
+        retry.reset() // 用户刚点的：上一次断网等了多久不算
         failed.update { it - t.id }
         active.update { it + (t.id to -1f) }
         hasAny = true
@@ -157,9 +160,43 @@ object Downloads {
     internal fun isHlsUrl(url: String): Boolean =
         url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) || ".m3u8" in url.lowercase()
 
-    private suspend fun runOne(t: Track, quality: Int, seq: Long) {
+    /** 取音频时连接断了：歌没问题，等网络回来再来一次 */
+    private class Cut(e: IOException) : Exception(e.message, e)
+    /** 断开前下到哪了：同一个地址接着要剩下的，不从头来 */
+    private class Part { var url = ""; var got = 0L; var total = -1L }
+    private val GONE = setOf(401, 403, 404, 410, 416)
+    private fun tmpOf(t: Track) = File(dir, ".${safe(t.id)}.part")
+    private inline fun <T> net(block: () -> T): T = try { block() } catch (e: IOException) { throw Cut(e) }
+    /** 整个下载队列共用：断网时排着的歌不会一首一首各等一遍 */
+    private val retry = NetRetry()
+
+    /** internal 只为让测试直接触发 */
+    internal suspend fun runOne(t: Track, quality: Int, seq: Long) {
+        val part = Part()
+        try {
+            while (true) {
+                val e = attempt(t, quality, seq, part)
+                if (e == null) { retry.reset(); return }
+                val cut = e is Cut || NetWait.offline || (e is SourceError && NetWait.down(Plugins.pidOf(t.id)))
+                val step = if (cut) retry.next("", 0, NetWait.offline, System.currentTimeMillis()) else null
+                if (step !is NetRetry.Step.Wait) {
+                    failed.update { it + (t.id to Triple(t, quality, e.message ?: "未知错误")) }
+                    return
+                }
+                active.update { if (t.id in it) it + (t.id to -1f) else it }
+                if (NetWait.pause(step.ms)) retry.kicked()
+            }
+        } catch (_: CancellationException) {
+        } finally {
+            tmpOf(t).delete()
+            finished(t.id, seq)
+        }
+    }
+
+    /** 下一次；成功返回 null，没成返回原因，被取消照常往外抛 */
+    private suspend fun attempt(t: Track, quality: Int, seq: Long, part: Part): Exception? {
         val safeId = safe(t.id)
-        val tmp = File(dir, ".$safeId.part")
+        val tmp = tmpOf(t)
         try {
             val s = SourceApi.stream(t.id, quality)
             if (isHlsUrl(s.url)) {
@@ -169,18 +206,26 @@ object Downloads {
             val base = safe("${t.artist} - ${t.title}")
             var f = File(dir, "$base.$ext")
             if (f.exists()) f = File(dir, "$base ($safeId).$ext")
-            val req = Request.Builder().url(s.url).header("User-Agent", "Mozilla/5.0").apply { MediaHeaders.forUrl(s.url).forEach { (k, v) -> header(k, v) } }.build()
-            SourceApi.http.newCall(req).execute().use { r ->
+            val from = if (part.url == s.url && part.total > 0 && tmp.length() == part.got) part.got else 0L
+            val req = Request.Builder().url(s.url).header("User-Agent", "Mozilla/5.0").apply {
+                MediaHeaders.forUrl(s.url).forEach { (k, v) -> header(k, v) }
+                if (from > 0) header("Range", "bytes=$from-")
+            }.build()
+            net { SourceApi.http.newCall(req).execute() }.use { r ->
+                val more = from > 0 && r.code == 206 && r.header("Content-Range")?.endsWith("/${part.total}") == true
+                // 等网络的时候地址过期了，或者文件换了：重新取地址从头下
+                if (from > 0 && !more && (r.code in GONE || r.code == 206)) { part.url = ""; SourcePlayback.forget(t.id); throw Cut(IOException("HTTP ${r.code}")) }
                 if (!r.isSuccessful) throw Exception("HTTP ${r.code}")
                 val body = r.body ?: throw Exception("空响应")
-                val total = body.contentLength()
-                var got = 0L; var last = 0L; var lastMs = 0L
-                body.byteStream().use { inp -> tmp.outputStream().use { out ->
+                val total = if (more) part.total else body.contentLength()
+                var got = if (more) from else 0L; var last = got; var lastMs = 0L
+                part.url = s.url; part.total = total; part.got = got
+                body.byteStream().use { inp -> FileOutputStream(tmp, more).use { out ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        val n = inp.read(buf); if (n < 0) break
-                        out.write(buf, 0, n); got += n
+                        val n = net { inp.read(buf) }; if (n < 0) break
+                        out.write(buf, 0, n); got += n; part.got = got
                         if (total > 0 && got - last > 256 * 1024) {
                             val nowMs = System.currentTimeMillis()
                             if (nowMs - lastMs >= 120L) {
@@ -203,16 +248,14 @@ object Downloads {
             val keep = synchronized(lock) {
                 (reqs[t.id] == seq).also { ok -> if (ok) setItems(listOf(item) + items.value.filter { it.track.id != t.id }) }
             }
-            if (!keep) { f.delete(); lrc.delete(); return }
+            if (!keep) { f.delete(); lrc.delete(); return null }
             Plat.impl.mediaScan(f)
             save()
+            return null
         } catch (e: CancellationException) {
-            tmp.delete()
+            throw e
         } catch (e: Exception) {
-            tmp.delete()
-            failed.update { it + (t.id to Triple(t, quality, e.message ?: "未知错误")) }
-        } finally {
-            finished(t.id, seq)
+            return e
         }
     }
 

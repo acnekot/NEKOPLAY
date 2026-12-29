@@ -19,7 +19,9 @@ import java.io.File
  */
 object CloudUpload {
     enum class State { WAITING, UPLOADING, DONE, EXISTED, FAILED }
-    data class Item(val track: Track, val pid: String, val state: State, val error: String = "")
+    data class Item(val track: Track, val pid: String, val state: State, val error: String = "") {
+        val busy: Boolean get() = state == State.WAITING || state == State.UPLOADING
+    }
 
     /** 歌曲 id → 这次打开应用以来的上传情况 */
     val items = MutableStateFlow<Map<String, Item>>(emptyMap())
@@ -38,8 +40,7 @@ object CloudUpload {
     fun canUpload(t: Track): Boolean = fileOf(t) != null && targets().isNotEmpty()
 
     fun add(pid: String, t: Track) {
-        val busy = items.value[t.id]?.state
-        if (busy == State.WAITING || busy == State.UPLOADING) return
+        if (items.value[t.id]?.busy == true) return
         put(Item(t, pid, State.WAITING))
         val job = synchronized(jobs) {
             val before = tail

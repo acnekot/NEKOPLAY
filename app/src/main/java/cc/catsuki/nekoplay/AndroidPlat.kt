@@ -67,7 +67,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     init {
         shared = ExoShared(ctx); exoAudio = ExoAudio(ctx, shared, true); exoAux = ExoAudio(ctx, shared, false)
         mixAudio = cc.catsuki.nekoplay.mix.MixAudio(arrayOf(exoAudio, exoAux))
-        LyricNotify.start(ctx) { lead }; WidgetSync.start(ctx); attachTiltSensor(ctx); watchNetwork()
+        LyricNotify.start(ctx) { lead }; WidgetSync.start(ctx); attachTiltSensor(ctx); watchNetwork(); AndroidAwake.start(ctx)
         // 设备面板里显示 / 切换声音从哪出（蓝牙、耳机、扬声器）
         AndroidAudioOut.start(ctx, exoAudio.exo, exoAux.exo)
         // 独占 USB 通道（安卓 14+）：接了 USB 声卡时绕过系统混音和重采样
@@ -86,12 +86,15 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
             // 网络是好的，但系统不让本应用用（安卓 15 起应用进后台会这样，省电、流量限制也会）
             private var blocked = false
+            private var last: android.net.Network? = null
+            /** 换了网络：旧网络上留着备用的连接已经不通了，拿来发请求要等到超时才知道 */
+            private fun drop() { runCatching { Http.client.connectionPool.evictAll() } }
             private fun report(network: android.net.Network, c: android.net.NetworkCapabilities?) =
-                if (blocked) PluginLife.onNetwork(false, "none", blocked = true) else PluginLife.onNetwork(true, kind(c), network.toString())
-            override fun onAvailable(network: android.net.Network) { report(network, cm.getNetworkCapabilities(network)) }
+                if (blocked) PluginLife.onNetwork(false, "none", blocked = true) else PluginLife.onNetwork(true, kind(c), network.toString(), moves = true)
+            override fun onAvailable(network: android.net.Network) { if (last != null && last != network) drop(); last = network; report(network, cm.getNetworkCapabilities(network)) }
             override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) { report(network, c) }
             override fun onBlockedStatusChanged(network: android.net.Network, blocked: Boolean) { this.blocked = blocked; report(network, cm.getNetworkCapabilities(network)) }
-            override fun onLost(network: android.net.Network) { PluginLife.onNetwork(false, "none") }
+            override fun onLost(network: android.net.Network) { drop(); PluginLife.onNetwork(false, "none") }
         })
     }
 

@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- 下载、上传云盘时切到后台不断 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 听歌识曲（#34）：只在用户点开始时录音，录音不离开设备，只上传声纹 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -44,8 +46,8 @@
         <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
         </service>
-        <!-- 插件队列要和别处保持同步时（一起听），在后台不断网、不停计时 -->
-        <service android:name=".SyncHoldService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <!-- 插件队列要和别处保持同步时（一起听）、下载和上传时，在后台不断网、不停计时 -->
+        <service android:name=".SyncHoldService" android:exported="false" android:foregroundServiceType="mediaPlayback|dataSync" />
         <!-- 应用内更新：把缓存目录 update/ 里的 apk 共享给系统安装界面 -->
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.update"

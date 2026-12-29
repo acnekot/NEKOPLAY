@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
@@ -22,6 +23,23 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import java.io.File
+
+/**
+ * 断网时别太快放弃：连不上、读到一半断开的，隔几秒再试，大约一分钟还不行才报错，由 Engine 接着等（[NetRetry]）。
+ * 这期间播放器还在「缓冲」，通知栏照常能暂停，播放服务也还是前台服务。地址过期、文件坏了这些照旧三次就报错。
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal object NetPatience : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
+    private const val NET_TRIES = 12
+    private const val OTHER_TRIES = 3
+    fun network(e: Throwable?): Boolean = generateSequence(e) { it.cause }.take(8)
+        .any { it is HttpDataSource.HttpDataSourceException && it !is HttpDataSource.InvalidResponseCodeException && it !is HttpDataSource.InvalidContentTypeException && it !is HttpDataSource.CleartextNotPermittedException }
+    override fun getMinimumLoadableRetryCount(dataType: Int): Int = NET_TRIES
+    override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        val ms = super.getRetryDelayMsFor(info)
+        return if (ms != C.TIME_UNSET && info.errorCount > OTHER_TRIES && !network(info.exception)) C.TIME_UNSET else ms
+    }
+}
 
 /** 两台播放器共用的东西：1GB 播放缓存、网络数据源、仪表采样，以及「哪台是主播放器」 */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -48,8 +66,8 @@ class ExoShared(c: Context) {
             else s0.withUri(s0.uri.buildUpon().encodedAuthority(s0.uri.encodedAuthority!!.substringAfter('@')).build())
                 .withAdditionalHeaders(mapOf("Authorization" to "Basic " + android.util.Base64.encodeToString(android.net.Uri.decode(ui).toByteArray(), android.util.Base64.NO_WRAP)))
         }
-        hlsFactory = HlsMediaSource.Factory(upstream)
-        onlineFactory = DefaultMediaSourceFactory(upstream)
+        hlsFactory = HlsMediaSource.Factory(upstream).setLoadErrorHandlingPolicy(NetPatience)
+        onlineFactory = DefaultMediaSourceFactory(upstream).setLoadErrorHandlingPolicy(NetPatience)
         cached = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 }
@@ -90,7 +108,10 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
         override fun handleBuffer(buffer: java.nio.ByteBuffer) { if (leading) sh.tap.handleBuffer(buffer) }
     }
     init {
-        val lc = DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 25_000, 1_500, 4_000).setTargetBufferBytes(4 * 1024 * 1024).build()
+        // 多缓冲一点：过隧道、换网络断一会儿也不停；一次多取一些，后台联网的次数反而少。省内存模式照旧
+        val low = c.getSharedPreferences("ui", Context.MODE_PRIVATE).getBoolean("lowMem", false) // 这时界面设置还没读进来
+        val lc = DefaultLoadControl.Builder().setBufferDurationsMs(if (low) 15_000 else 45_000, if (low) 25_000 else 90_000, 1_500, 4_000)
+            .setTargetBufferBytes((if (low) 4 else 12) * 1024 * 1024).build()
         // 音频处理链：混音过渡的低音 / 滤波 → TeeAudioProcessor 给仪表；其余（变速、静音跳过）保持默认
         val rf = object : androidx.media3.exoplayer.DefaultRenderersFactory(c) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
@@ -98,7 +119,9 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
                     .setAudioProcessors(arrayOf(mixFx, norm, androidx.media3.exoplayer.audio.TeeAudioProcessor(tapGate)))
                     .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
         }
-        exo = ExoPlayer.Builder(c, rf).setLoadControl(lc).setMediaSourceFactory(DefaultMediaSourceFactory(sh.cached))
+        exo = ExoPlayer.Builder(c, rf).setLoadControl(lc).setMediaSourceFactory(DefaultMediaSourceFactory(sh.cached).setLoadErrorHandlingPolicy(NetPatience))
+            // 锁屏后缓冲时也别让 CPU 和 Wi-Fi 睡过去；暂停就放开
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .setAudioAttributes(attrs, lead)
             .setHandleAudioBecomingNoisy(true).setLooper(Looper.getMainLooper()).build()
         exo.setAudioSessionId(sessionId)
@@ -108,7 +131,12 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
                 listener?.onBuffering(s == Player.STATE_BUFFERING)
                 if (s == Player.STATE_ENDED) listener?.onEnded()
             }
-            override fun onPlayerError(e: PlaybackException) { listener?.onError(e.errorCodeName) }
+            override fun onPlayerError(e: PlaybackException) { listener?.onError(e.errorCodeName, NetPatience.network(e)) }
+            // 来电、别的应用出声、拔耳机：停着时网络回来不能自己又放起来
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady && leading && (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
+                        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)) Engine.halt()
+            }
             // 无缝播放：自动接到排好的下一首 → 把上一首从播放器里拿掉，告诉 Engine
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && exo.currentMediaItemIndex > 0) {
@@ -123,6 +151,9 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
                 .add(Player.COMMAND_SEEK_TO_NEXT).add(Player.COMMAND_SEEK_TO_PREVIOUS)
                 .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM).add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build()
             override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
+            // 通知栏、锁屏、耳机直接按到播放器上：在等网络时里面还是上一首，要 Engine 来接
+            override fun play() { if (!Engine.systemPlay()) super.play() }
+            override fun pause() { Engine.halt(); super.pause() }
             override fun seekToNext() = Engine.next()
             override fun seekToNextMediaItem() = Engine.next()
             override fun seekToPrevious() = Engine.prev()

@@ -51,6 +51,8 @@ interface Audio {
         fun onAdvanced() {}
         fun onEnded()
         fun onError(msg: String)
+        /** [network]：播放内核知道是网络断了（连不上、读到一半断开），歌本身没问题 */
+        fun onError(msg: String, network: Boolean) = onError(msg)
     }
     var listener: Listener?
     /** url 为空表示读本地缓存（cacheKey 对应的那份）；meta 给通知栏 / 系统媒体控制用 */

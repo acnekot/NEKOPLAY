@@ -194,6 +194,22 @@ class PluginSessionTest {
         } finally { SyncHold.idleMs = idle; QueueSlots.reset() }
     }
 
+    @Test fun changingNetworkReopensAtOnce() = runBlocking<Unit> {
+        val got = LinkedBlockingQueue<String>()
+        server.enqueue(upgrade("one", got)); server.enqueue(upgrade("two", got)); server.start()
+        val s = Plugins.importAll(script)
+        val yes = async { s.call("pair", wsUrl()) }; HostAsk.submit(waitAsk(s.id), JSONObject()); yes.await()
+        try {
+            PluginLife.onNetwork(true, "wifi", "w", moves = true)
+            // 退避很长：换网络不走退避，马上重连
+            PluginSessions.backoff = { 60_000L }
+            s.call("open", wsUrl()); assertEquals("echo:one", got.poll(8, TimeUnit.SECONDS))
+            PluginLife.onNetwork(true, "cellular", "c", moves = true)
+            assertEquals("echo:two", got.poll(8, TimeUnit.SECONDS), "旧网络上的连接不会自己报断，要主动换掉")
+            until("脚本知道重连了") { "close:1006:true" in log(s) }
+        } finally { PluginLife.onNetwork(true, "wifi", "w") }
+    }
+
     @Test fun revokingNetworkClosesSessions() = runBlocking<Unit> {
         val got = LinkedBlockingQueue<String>()
         server.enqueue(upgrade("x", got)); server.start()

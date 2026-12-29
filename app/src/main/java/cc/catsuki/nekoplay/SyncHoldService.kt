@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  *
  * 为什么要单独一个：播放服务只在放歌时是前台服务，暂停十分钟后（没放过歌的话是一开始）就不是了；
  * 安卓 15 起，没有前台服务的应用进后台会被断网，请求报 UnknownHostException，锁屏久了 CPU 也会睡。
- * 通知上写着同步状态，点了回播放页。什么时候开、关由 [SyncHold] 定。
+ * 通知上写着同步状态或下载进度，点了回播放页。什么时候开、关由 [SyncHold] 定。
  */
 class SyncHoldService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -36,16 +36,25 @@ class SyncHoldService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val now = SyncHold.state.value
         // 在后台时系统可能不让变成前台服务：那就算了，回到前台会再试
-        if (now == null || runCatching { front(notice(now)) }.isFailure) { stopSelf(); return START_NOT_STICKY }
+        if (now == null || runCatching { front(now) }.isFailure) { stopSelf(); return START_NOT_STICKY }
         if (cpu == null) {
             lock()
-            scope.launch { SyncHold.state.collect { h -> if (h == null) stopSelf() else runCatching { nm.notify(ID, notice(h)) } } }
+            scope.launch { SyncHold.state.collect { h -> if (h == null) stopSelf() else runCatching { if (h.transfer != type) front(h) else nm.notify(ID, notice(h)) } } }
         }
         return START_NOT_STICKY
     }
 
-    private fun front(n: Notification) =
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(ID, n)
+    /** 现在是按哪种前台服务开的：下载、上传是数据传输，一起听是播放 */
+    private var type: Boolean? = null
+    private fun front(h: SyncHold.Hold) {
+        val n = notice(h)
+        val t = if (h.transfer) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, t) else startForeground(ID, n)
+        type = h.transfer
+    }
+
+    /** 安卓 15 起数据传输类一天最多 6 小时，到点不停会被系统关掉 */
+    override fun onTimeout(startId: Int, fgsType: Int) { stopSelf() }
 
     @Suppress("DEPRECATION") @android.annotation.SuppressLint("WakelockTimeout")
     private fun lock() {
