@@ -1,14 +1,18 @@
 package cc.catsuki.nekoplay
 
 import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** 私信里的一个人；[uid] 带插件前缀，能直接进用户主页 */
 data class DmPeer(val uid: String, val name: String, val avatar: String?)
 
-/** 会话列表的一行 */
-data class DmThread(val peer: DmPeer, val text: String, val time: Long, val unread: Int)
+/** 会话列表的一行。[folder] 不为空时这一行是个文件夹（官方号消息这类），点开是另一个列表，[inside] 是里面的会话；里面的不在外面再列一遍 */
+data class DmThread(val peer: DmPeer, val text: String, val time: Long, val unread: Int, val folder: String = "", val inside: List<DmThread> = emptyList())
 
 /** 一张图；[w]、[h] 是平台给的原始大小，不知道是 0 */
 data class DmPic(val url: String, val w: Int = 0, val h: Int = 0, val gif: Boolean = false)
@@ -40,13 +44,15 @@ data class DmMsg(val id: String, val mine: Boolean, val text: String, val time: 
 /** 传到平台上、还没发给任何人的一张图；[ref] 是插件自己认的东西，原样传回去 */
 class DmUpload(internal val ref: Any)
 
-class DmPage<T>(val items: List<T>, val more: Boolean)
+/** [next] 是下一页从第几条开始；插件没说是 -1，按这一页的条数往后数 */
+class DmPage<T>(val items: List<T>, val more: Boolean, val next: Int = -1)
 
 /**
  * 音源账号的私信（设置 → 尝鲜功能 → 私信）。本体不认识任何平台的格式，都由音源插件实现：
  * messageThreads(offset, limit)、messages(uid, before, limit)、sendMessage(uid, text)（没有就只能看），
  * 可选 messageContacts()、shareMessage(uid, kind, id, text)、messageVideo(id)、sendCard(uid, card)，
- * 以及发图片用的 uploadImage(image)、sendImage(uid, ref)（两个都有才算支持）。
+ * 发图片用的 uploadImage(image)、sendImage(uid, ref)（两个都有才算支持），
+ * 以及 messageFolder(id)（会话列表里的文件夹）、markRead(uid, time)（告诉平台看过了）。
  *
  * 图片、视频和网页只认音源插件在 media 里声明过的域名。只有用户在界面上点了发送才会调 [send]、[share]、[uploadImage] 和 [sendImage]，一次只发给一个人，失败不自动重发；内容只在内存里，不落盘、不进调试记录（见 [PRIVATE_FNS]）。
  */
@@ -54,9 +60,10 @@ object Messages {
     const val LAB = "messages"
 
     /** 参数或返回值里有私信内容的插件方法：调试模式也不记正文 */
-    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts", "shareMessage", "messageVideo", "sendCard", "uploadImage", "sendImage")
+    val PRIVATE_FNS = setOf("messageThreads", "messages", "sendMessage", "messageContacts", "shareMessage", "messageVideo", "sendCard", "uploadImage", "sendImage", "messageFolder", "markRead")
     const val MAX_TEXT = 1000
     private const val REFRESH_MS = 3 * 60_000L
+    private const val MAX_TELL = 3
 
     /** 能用私信的音源：开关开着、插件支持、登录着 */
     fun sources(accounts: Map<String, String> = PluginStore.accounts.value): List<JsSource> =
@@ -132,15 +139,24 @@ object Messages {
             o.optJSONObject("emojis")?.let { e -> e.keys().asSequence().take(20).mapNotNull { k -> safeUrl(pid, e.str(k))?.let { k to it } }.toMap() }.orEmpty(), o.str("debug").take(2000))
     }
 
+    private fun threadOf(pid: String, o: JSONObject): DmThread? {
+        val peer = peerOf(pid, o.optJSONObject("user")) ?: return null
+        val folder = o.str("folder")
+        return DmThread(peer, o.str("text"), o.optLong("time"), o.optInt("unread").coerceAtLeast(0), folder,
+            if (folder.isEmpty()) emptyList() else threadsOf(pid, o))
+    }
+    /** 同一个人只留一行 */
+    private fun threadsOf(pid: String, v: Any?): List<DmThread> = items(v).mapNotNull { threadOf(pid, it) }.distinctBy { it.peer.uid }
+
     suspend fun threads(pid: String, offset: Int = 0, limit: Int = 30): DmPage<DmThread> {
         val r = call(pid, "messageThreads", offset, limit)
-        val l = items(r).mapNotNull { o ->
-            val peer = peerOf(pid, o.optJSONObject("user")) ?: return@mapNotNull null
-            DmThread(peer, o.str("text"), o.optLong("time"), o.optInt("unread").coerceAtLeast(0))
-        }
+        val l = threadsOf(pid, r)
         if (offset == 0) unread[pid] = l.sumOf { left(it) }
-        return DmPage(l, (r as? JSONObject)?.optBoolean("more") == true)
+        return DmPage(l, (r as? JSONObject)?.optBoolean("more") == true, (r as? JSONObject)?.optInt("next", -1) ?: -1)
     }
+
+    /** 文件夹里的会话，[id] 是 [DmThread.folder]；一次给全，不翻页 */
+    suspend fun folder(pid: String, id: String): List<DmThread> = threadsOf(pid, call(pid, "messageFolder", id))
 
     /** 和一个人的对话，新的在前；[before] 是已经有的最早一条的时间，0 表示从最新的开始 */
     suspend fun history(uid: String, before: Long = 0, limit: Int = 30): DmPage<DmMsg> {
@@ -196,7 +212,7 @@ object Messages {
         val s = source(pid)
         val own = if (!s.start() || !s.has("messageContacts")) emptyList()
         else runCatching { items(call(pid, "messageContacts")).mapNotNull { peerOf(pid, it) } }.getOrDefault(emptyList())
-        return own.ifEmpty { if (s.has("messageThreads")) threads(pid).items.map { it.peer } else emptyList() }.distinctBy { it.uid }
+        return own.ifEmpty { if (s.has("messageThreads")) threads(pid).items.filter { it.folder.isEmpty() }.map { it.peer } else emptyList() }.distinctBy { it.uid }
     }
 
     // ---------- 未读 ----------
@@ -206,8 +222,8 @@ object Messages {
     private val seen = mutableStateMapOf<String, Long>()
     private val askedAt = HashMap<String, Long>()
 
-    /** 这个会话还剩几条没看 */
-    fun left(t: DmThread): Int = if ((seen[t.peer.uid] ?: 0L) >= t.time) 0 else t.unread
+    /** 这个会话还剩几条没看；文件夹是里面加起来的 */
+    fun left(t: DmThread): Int = if (t.folder.isNotEmpty()) t.inside.sumOf { left(it) } else if ((seen[t.peer.uid] ?: 0L) >= t.time) 0 else t.unread
 
     /** 看过了和 [uid] 的对话，最后一条是 [time]；[had] 是进来前标着的条数 */
     fun markSeen(uid: String, time: Long, had: Int = 0) {
@@ -217,6 +233,24 @@ object Messages {
         unread[pid]?.let { unread[pid] = (it - had).coerceAtLeast(0) }
     }
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** 已经告诉过平台看到哪一条了，和没成过几次 */
+    private val told = HashMap<String, Long>()
+    private val toldBad = HashMap<String, Int>()
+    private val telling = HashSet<String>()
+
+    /**
+     * 告诉平台和 [uid] 的对话看到 [time] 这一条了，别的设备上也不再标未读。只在对话开着、内容已经显示出来时调；
+     * 离开对话也照样送完。没成不打扰用户，下次读到消息时再试，一个对话最多三次。插件没有 markRead 就什么也不做。
+     */
+    fun tellRead(uid: String, time: Long) {
+        synchronized(told) { if (time <= (told[uid] ?: 0L) || (toldBad[uid] ?: 0) >= MAX_TELL || !telling.add(uid)) return }
+        scope.launch {
+            val ok = runCatching { source(Plugins.pidOf(uid)).let { s -> if (s.start() && s.has("markRead")) s.call("markRead", Plugins.raw(uid), time) } }.isSuccess
+            synchronized(told) { telling -= uid; if (ok) { told[uid] = time; toldBad -= uid } else toldBad[uid] = (toldBad[uid] ?: 0) + 1 }
+        }
+    }
+
     /** 顺带刷新未读数，离上次不到三分钟就不问；问不到不打扰用户 */
     suspend fun refreshUnread(pid: String, now: Long = System.currentTimeMillis()) {
         if (now - (askedAt[pid] ?: 0L) < REFRESH_MS) return
@@ -224,7 +258,10 @@ object Messages {
         runCatching { threads(pid) }.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) { askedAt.remove(pid); throw it } }
     }
 
-    fun reset() { Outbox.reset(); unread.clear(); seen.clear(); askedAt.clear() }
+    fun reset() {
+        Outbox.reset(); unread.clear(); seen.clear(); askedAt.clear()
+        synchronized(told) { told.clear(); toldBad.clear() }
+    }
 }
 
 /**

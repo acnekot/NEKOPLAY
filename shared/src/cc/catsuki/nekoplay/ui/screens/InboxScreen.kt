@@ -44,8 +44,9 @@ internal fun openInbox(nav: Nav, sources: List<JsSource>) { sources.firstOrNull(
     val nav = LocalNav.current
     val accounts by PluginStore.accounts.collectAsState()
     val src = Messages.sources(accounts)
-    val key = "inbox:${pg.pid}"
-    val list = remember(pg) { mutableStateListOf<DmThread>().apply { PageMemo.peek<List<DmThread>>(key)?.let { addAll(it) } } }
+    val folder = pg.folder
+    val key = "inbox:${pg.pid}" + if (folder != null) ":" + folder.folder else ""
+    val list = remember(pg) { mutableStateListOf<DmThread>().apply { addAll(PageMemo.peek<List<DmThread>>(key) ?: folder?.inside.orEmpty()) } }
     // 已经翻过多少条（去重前），下一页从这里开始
     var offset by remember(pg) { mutableIntStateOf(0) }
     var more by remember(pg) { mutableStateOf(false) }
@@ -57,11 +58,12 @@ internal fun openInbox(nav: Nav, sources: List<JsSource>) { sources.firstOrNull(
         busy = true
         scope.launch {
             try {
-                val r = Messages.threads(pg.pid, if (first) 0 else offset)
+                val r = if (folder != null) DmPage(Messages.folder(pg.pid, folder.folder), false) else Messages.threads(pg.pid, if (first) 0 else offset)
                 if (first) { list.clear(); offset = 0 }
-                offset += r.items.size
+                val from = offset
+                offset = if (r.next >= 0) r.next else offset + r.items.size
                 list += r.items.filter { x -> list.none { it.peer.uid == x.peer.uid } }
-                more = r.more && r.items.isNotEmpty(); err = null
+                more = r.more && offset > from; err = null
                 if (first) PageMemo.put(key, list.toList())
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { err = e.message ?: "" }
@@ -71,16 +73,16 @@ internal fun openInbox(nav: Nav, sources: List<JsSource>) { sources.firstOrNull(
     LaunchedEffect(pg) { load(true) }
     val ls = rememberLazyListState()
     val end = ls.nearEnd()
-    LaunchedEffect(end, list.size) { if (end && more && err == null && list.isNotEmpty()) load(false) }
+    LaunchedEffect(end, offset) { if (end && more && err == null && list.isNotEmpty()) load(false) }
     LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
                 Tag("MESSAGES"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    T(tr("私信"), Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
+                    T(folder?.peer?.name ?: tr("私信"), Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
                     LinkBtn("刷新", 14) { load(true) }
                 }
-                if (src.size > 1) Row(Modifier.padding(top = 10.dp).nbf(1.dp, c.k)) {
+                if (src.size > 1 && folder == null) Row(Modifier.padding(top = 10.dp).nbf(1.dp, c.k)) {
                     src.forEach { s ->
                         ChipBtn(s.name, s.id == pg.pid, border = false) { if (s.id != pg.pid && nav.stack.isNotEmpty()) nav.stack[nav.stack.lastIndex] = Page.Inbox(s.id) }
                     }
@@ -88,7 +90,7 @@ internal fun openInbox(nav: Nav, sources: List<JsSource>) { sources.firstOrNull(
                 Spacer(Modifier.height(10.dp)); Rule()
             }
         }
-        items(list, key = { "dm" + it.peer.uid }) { t -> ThreadRow(t) { nav.push(Page.Chat(t.peer, t.time, Messages.left(t))) } }
+        items(list, key = { "dm" + it.peer.uid }) { t -> ThreadRow(t) { nav.push(if (t.folder.isNotEmpty()) Page.Inbox(pg.pid, t) else Page.Chat(t.peer, t.time, Messages.left(t))) } }
         item { ListTail(err, busy, list.isEmpty(), more, emptyTag = "NO MESSAGES") { load(list.isEmpty()) } }
     }
 }
@@ -97,7 +99,7 @@ internal fun openInbox(nav: Nav, sources: List<JsSource>) { sources.firstOrNull(
     val p = c
     val n = Messages.left(t)
     Row(Modifier.fillMaxWidth().height(room.list).press(hover = Hov.ROW, onClick = onClick).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
-        Cover(t.peer.avatar, 52.dp, t.peer.name)
+        if (t.folder.isNotEmpty() && t.peer.avatar == null) IconCover(NIcons.folder, 52.dp) else Cover(t.peer.avatar, 52.dp, t.peer.name)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
