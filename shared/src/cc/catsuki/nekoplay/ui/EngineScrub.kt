@@ -201,7 +201,8 @@ object ScrubController {
     }
     return hoverDim().pointerInput(dir) {
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false)
+            // 按下和松手都吃掉，和普通按钮一样；不吃的话外层也会收到这一次点击，迷你播放条就打开了播放页（#377）
+            awaitFirstDown(requireUnconsumed = false).consume()
             var scrubbing = false
             val holdMs = ScrubController.cfg.holdMs
             val timer = if (latestEnabled) cs.launch {
@@ -213,6 +214,7 @@ object ScrubController {
             } else null
             try {
                 val up = waitForUpOrCancellation()
+                up?.consume()
                 timer?.cancel()
                 if (scrubbing) {
                     scrubbing = false
