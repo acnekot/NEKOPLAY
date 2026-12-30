@@ -154,7 +154,7 @@ internal val TOUCH_SCRUB = 44.dp
                     moreSb.iconSizeDp?.dp ?: 18.dp, moreSb.fg) }
                 ScrubRateTag(1)
             }
-            if (!touch) BarProgress(t, 14.dp)
+            if (!touch) BarProgress(t, 18.dp)
         }
         // 右：喜欢 · 评论 · 歌词 · 队列 · 设备 · 音量（设备名按剩余空间截断，不挤掉音量滑条）
         Row(Modifier.widthIn(min = w.leftDp.dp, max = w.rightMaxDp.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -199,15 +199,28 @@ internal val TOUCH_SCRUB = 44.dp
 /** 全局音量（音量条和快捷键共用） */
 object Vol {
     var v by mutableFloatStateOf(1f)
+    private var preMute = 1f
     /** 音量均衡的增益不在这里乘：播放器在自己的处理链里加（满音量时也能提升） */
     fun effective(): Float = v
     fun reapply() { runCatching { Plat.impl.audio.volume = effective() } }
     fun load() {
         v = Plat.prefs("ui").getFloat("vol", 1f).takeUnless { it.isNaN() }?.coerceIn(0f, 1f) ?: 1f
+        if (v > 0f) preMute = v
         reapply()
     }
     /** NaN（比如拖动时宽度还是 0）不改音量，也不存进配置 */
-    fun set(x: Float, save: Boolean = true) { if (x.isNaN()) return; v = x.coerceIn(0f, 1f); Plat.impl.audio.volume = effective(); if (save) Plat.prefs("ui").edit().putFloat("vol", v).apply() }
+    fun set(x: Float, save: Boolean = true) {
+        if (x.isNaN()) return
+        v = x.coerceIn(0f, 1f)
+        if (v > 0f) preMute = v
+        Plat.impl.audio.volume = effective()
+        if (save) Plat.prefs("ui").edit().putFloat("vol", v).apply()
+    }
+    /** 静音 / 恢复静音前的音量 */
+    fun toggleMute() {
+        if (v > 0.001f) { preMute = v; set(0f) }
+        else set(if (preMute > 0.001f) preMute else 0.5f)
+    }
 }
 
 /**

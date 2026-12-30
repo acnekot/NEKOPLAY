@@ -207,16 +207,22 @@ private val SCRUB_UNSNAP = 9.dp
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val snap = remember(density) { with(density) { ScrubSnap(SCRUB_SNAP.toPx(), SCRUB_UNSNAP.toPx()) } }
+    var hoverFrac by remember(dur) { mutableStateOf<Float?>(null) }
     val p = c
-    Box(Modifier.fillMaxWidth().height(hit).then(if (!interactive) Modifier else Modifier.pointerInput(dur, snap) {
+    Box(Modifier.fillMaxWidth().height(hit).then(if (!interactive) Modifier else Modifier.handCursor().pointerInput(dur, snap) {
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
                 val ch = e.changes.firstOrNull() ?: continue
+                if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Exit) {
+                    hoverFrac = null
+                } else if (Plat.isDesktop && size.width > 0 && !ch.pressed) {
+                    hoverFrac = (ch.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                }
                 if (ch.pressed) {
                     val f = snap.move(ch.position.x, size.width.toFloat(), stops) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                     val first = dragState.value == null
-                    dragState.value = f; curScrub(f); ch.consume()
+                    dragState.value = f; hoverFrac = f; curScrub(f); ch.consume()
                     scope.launch { if (AnimStyle.off) fill.snapTo(f) else fill.animateTo(f, tween(SCRUB_TRAIL_MS, easing = LinearEasing)) }
                     if (first) scope.launch { dragAnim.animateTo(1f, tween(130, easing = LinearEasing)) }
                 } else if (dragState.value != null) {
@@ -231,19 +237,32 @@ private val SCRUB_UNSNAP = 9.dp
         lineW[0] = size.width.toInt()
         val y = size.height / 2f
         val da = dragAnim.value
-        val hp = (4f + 2f * da).dp.toPx()
+        val hovering = Plat.isDesktop && interactive && hoverFrac != null
+        val hp = (if (hovering && da < 0.01f) 5.5f else 4f + 2f * da).dp.toPx()
         val fv = fill.value
         drawRect(p.l3, Offset(0f, y - hp / 2f), Size(size.width, hp))
         if (UiPref.showBuffer && interactive) drawRect(p.k.copy(alpha = .22f), Offset(0f, y - hp / 2f), Size(size.width * bufFrac.floatValue, hp))
         chorusTint(chorus, p.p, y, hp)
         drawRect(p.p, Offset(0f, y - hp / 2f), Size(size.width * fv, hp))
         chorusDots(chorus, p.p, y, hp)
-        if (da > 0.005f) {
-            val s = 12.dp.toPx() * (0.4f + 0.6f * da)
+        val thumbA = if (da > 0.005f) da else if (hovering) 0.9f else 0f
+        if (thumbA > 0.005f) {
+            val s = 12.dp.toPx() * (if (da > 0.005f) 0.4f + 0.6f * da else 0.85f)
             val thumbAt = dragState.value ?: fv
-            drawRect(p.p.copy(alpha = da), Offset(size.width * thumbAt - s / 2f, y - s / 2f), Size(s, s))
+            drawRect(p.p.copy(alpha = thumbA), Offset(size.width * thumbAt - s / 2f, y - s / 2f), Size(s, s))
         }
-    })
+    }) {
+        val tipF = if (Plat.isDesktop && interactive) dragState.value ?: hoverFrac else null
+        if (tipF != null && lineW[0] > 0) {
+            val tipMs = (tipF * dur).toLong()
+            Box(Modifier.align(Alignment.TopStart).graphicsLayer {
+                translationX = (tipF * lineW[0] - size.width / 2f).coerceIn(0f, (lineW[0] - size.width).coerceAtLeast(0f))
+                translationY = -size.height - 4.dp.toPx()
+            }.background(p.k).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                T(fmt(tipMs), 10, p.tagFg, mono = true, lines = 1)
+            }
+        }
+    }
 }
 
 /** 现在播到第几秒，一秒变一次；样式预览里停在固定的地方，不跟播放走 */

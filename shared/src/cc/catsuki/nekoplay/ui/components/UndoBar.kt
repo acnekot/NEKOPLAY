@@ -66,13 +66,18 @@ internal val UNDO_BAR = 55.dp
 
 /** 恢复不了的操作先问一句；[action] 是确认键上的字，[sub] 写对谁做（歌名、主题名） */
 internal fun confirmDanger(nav: Nav, title: String, action: String, sub: String? = null, run: () -> Unit) {
-    nav.sheet = SheetSpec(title, sub, listOf(SheetItem(action, danger = true, run = run)))
+    nav.sheet = SheetSpec(title, sub, emptyList(), body = {
+        androidx.compose.foundation.layout.Box(Modifier.padding(start = Sz.PAGE, end = Sz.PAGE, top = 12.dp, bottom = 8.dp)) {
+            DialogBtns("取消", action, danger = true, onCancel = { nav.sheet = null }, onOk = { nav.sheet = null; run() })
+        }
+    })
 }
 
 /** 编辑到一半要离开：保存、不保存，或者取消继续改 */
 internal fun askSave(nav: Nav, save: () -> Unit, discard: () -> Unit) {
-    nav.sheet = SheetSpec("要保存改动吗？", null, listOf(
-        SheetItem("保存", run = save),
-        SheetItem("不保存", danger = true, run = discard),
-    ))
+    nav.sheet = SheetSpec("要保存改动吗？", null, emptyList(), body = {
+        androidx.compose.foundation.layout.Box(Modifier.padding(start = Sz.PAGE, end = Sz.PAGE, top = 12.dp, bottom = 8.dp)) {
+            DialogBtns("不保存", "保存", onCancel = { nav.sheet = null; discard() }, onOk = { nav.sheet = null; save() })
+        }
+    })
 }

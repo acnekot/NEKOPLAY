@@ -21,6 +21,7 @@ internal object WindowKeys {
         val cmd = e.isCtrlPressed || e.isMetaPressed
         return when {
             e.key == Key.Escape -> DesktopPlat.back()
+            e.isAltPressed && e.key == Key.DirectionLeft -> DesktopPlat.back()
             // 只有 Mac 的 ⌘Q 是退出，其它系统的 Ctrl+Q 是播放队列（见 Keys.HELP）
             mac && e.key == Key.Q && e.isMetaPressed -> { quit(); true }
             Debug.on && e.key == Key.T && e.isCtrlPressed && e.isShiftPressed -> { TrayState.menuAt = java.awt.MouseInfo.getPointerInfo().location; true }

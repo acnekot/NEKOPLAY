@@ -42,7 +42,9 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -91,14 +93,34 @@ import kotlin.math.roundToInt
  */
 enum class Hov { DIM, ROW, FILL, OFF }
 
+/** 电脑右键菜单的位置锚点：只在 rightClick 刚触发时生效，普通确认/选择弹窗仍居中 */
+internal object ContextMenuAnchor {
+    var pos: Offset? = null
+    private var atNs: Long = 0L
+    fun record(p: Offset) { pos = p; atNs = System.nanoTime() }
+    fun takeFresh(): Offset? {
+        val p = pos ?: return null
+        val fresh = System.nanoTime() - atNs < 600_000_000L
+        pos = null
+        return if (fresh) p else null
+    }
+}
+
+/** 电脑上鼠标移到可点击控件上变成手型光标 */
+internal fun Modifier.handCursor(): Modifier = if (Plat.isDesktop) pointerHoverIcon(PointerIcon.Hand) else this
+
 /** 电脑右键：和长按做同一件事。接在点击的后面，先吃掉这次按下，外层能右键的行就不会再弹一次 */
 @Composable internal fun Modifier.rightClick(act: () -> Unit): Modifier {
     val cur by rememberUpdatedState(act)
-    return pointerInput(Unit) {
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    return onPlaced { coords = it }.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
                 if (e.type != PointerEventType.Press || !e.buttons.isSecondaryPressed || e.changes.any { it.isConsumed }) continue
+                e.changes.firstOrNull()?.let { ch ->
+                    coords?.takeIf { it.isAttached }?.let { c -> ContextMenuAnchor.record(c.localToRoot(ch.position)) }
+                }
                 e.changes.forEach { it.consume() }
                 cur()
             }
@@ -141,7 +163,7 @@ enum class Hov { DIM, ROW, FILL, OFF }
     val clickMod = combinedClickable(src, null, onLongClick = long) {
         if (trackOrigin) OriginBus.recordTap(tapRef[0])
         if (haptic) h.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick()
-    }.then(if (long != null && Plat.isDesktop) Modifier.rightClick(long) else Modifier)
+    }.handCursor().then(if (long != null && Plat.isDesktop) Modifier.rightClick(long) else Modifier)
     val placedMod = if (trackOrigin) Modifier.onPlaced { tapRef[0] = it } else Modifier
     if (AnimStyle.off) return this.then(placedMod).then(clickMod)
     val effScale = if (scale != 1f) scale else MotionEffects.pressScale
