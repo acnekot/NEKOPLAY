@@ -104,6 +104,8 @@ sealed interface Page {
     data class StyleZoom(val index: Int) : Page
     /** 个人封面：来源、模糊、渐变、大小和位置 */
     data object ProfileBg : Page
+    /** 底栏放哪些入口、怎么排 */
+    data object NavBar : Page
     data class SongWiki(val t: Track) : Page
     data object Meters : Page
     data class Mix(val index: Int = -1) : Page
@@ -197,7 +199,7 @@ object Boot {
     /** 重新读一遍设置（启动时、从备份恢复后） */
     fun reloadPrefs() {
         I18n.load(); ThemePref.load(); BgColor.load(); SkinStore.load(); Typo.load(); Look.load(); LayoutTheme.load(); LyricPref.load(); AnimStyle.load(); UiPref.load(); Vol.load(); Monet.load(); Sleep.load(); DeskLyric.load(); DiscordPref.load(); Debug.load(); Features.load(); Labs.load(); PlayerLayout.load(); FmDockLayout.load(); SidePref.load(); DlPref.load()
-        NotifyButtons.load(); Onboard.onPrefsReloaded()
+        NavItems.load(); NotifyButtons.load(); Onboard.onPrefsReloaded()
         Perf.overlay.value = Plat.prefs("ui").getBoolean("perf", false)
         AppTheme.load()
         Store.reloadLiked(); FxStore.init(); HomeLayout.init()

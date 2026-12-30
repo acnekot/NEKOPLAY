@@ -51,45 +51,50 @@ import kotlinx.coroutines.launch
     // 按底栏上的视觉位置横移：Spotify / YT Music 的第三个标签排在主页和曲库中间
     val x = animateFloatAsState(tabPos(nav.tab).toFloat(), spF, label = "tab")
     // 去掉 BoxWithConstraints：直接在 graphicsLayer 读 size.width，缩放/切 Tab 全程 0 Subcompose、0 重组
+    val homePos = tabPos(0).toFloat(); val libPos = tabPos(1).toFloat(); val thirdPos = tabPos(2).toFloat()
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * x.value }) { HomePage() }
-        val libPos = tabPos(1).toFloat()
+        Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (homePos - x.value) }) { HomePage() }
         if (libBuilt) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (libPos - x.value) }) { LibraryPage() }
-        if (thirdBuilt && AppTheme.thirdTab) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (1f - x.value) }) {
+        if (thirdBuilt && AppTheme.thirdTab) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (thirdPos - x.value) }) {
             if (AppTheme.spotify) SearchPage() else YtmExplore()
         }
     }
 }
 
-@Composable fun BottomNav() {
-    if (AppTheme.custom) { ThemedBottomNav(); return }
+/** 手机底栏：放哪些入口、按什么顺序看 [NavItems]。[preview] 是编辑页里的样子，点了没反应，主页当选中 */
+@Composable fun BottomNav(preview: Boolean = false) {
+    if (AppTheme.custom) { ThemedBottomNav(preview); return }
     val nav = LocalNav.current
     val p = c
-    val active = nav.stack.isEmpty()
-    val indX = animateFloatAsState(nav.tab.toFloat(), spF, label = "bnx")
+    val items = NavItems.shown
+    val tab = if (preview) 0 else nav.tab
+    // 正在看的标签没放进底栏时（比如把曲库拿掉、从主页点进去），高亮块收起来
+    val at = items.indexOfFirst { it.tab() == tab }
+    val active = (preview || nav.stack.isEmpty()) && at >= 0
+    val indX = animateFloatAsState(at.coerceAtLeast(0).toFloat(), spF, label = "bnx")
     val indA = animateFloatAsState(if (active) 1f else 0f, Motion.quick(), label = "bna")
     val disc = LayoutTheme.disc // 唱片布局：不铺色块，顶上一条细线，选中项染成主题色
     Box(Modifier.fillMaxWidth().background(barBg()).drawBehind {
         if (disc) drawRect(p.l1, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
         else if (!Look.flat) drawRect(p.k, size = androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
-    }.navigationBarsPadding().padding(top = 3.dp).height(56.dp)) {
+    }.then(if (preview) Modifier else Modifier.navigationBarsPadding()).padding(top = 3.dp).height(56.dp)) {
         // 与桌面 Sidebar 统一的连续滑动高亮块：切 Tab 时顺滑横移，0 重组
-        if (!disc) Box(Modifier.fillMaxWidth(.5f).fillMaxHeight().graphicsLayer {
+        if (!disc) Box(Modifier.fillMaxWidth(1f / items.size).fillMaxHeight().graphicsLayer {
             translationX = size.width * indX.value
             alpha = indA.value
         }.background(p.p))
         Row(Modifier.fillMaxSize()) {
-            listOf(Triple(NIcons.home, tr("主页"), 0), Triple(NIcons.library, tr("曲库"), 1)).forEach { (i, l, k) ->
-                val on = nav.tab == k && active
-                val selA = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "bns$k")
+            items.forEachIndexed { k, e ->
+                val on = k == at && active
+                val selA = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "bns${e.id}")
                 val fg = if (disc) (if (on) p.p else p.s) else if (on) Color.White else p.k
-                Column(Modifier.weight(1f).fillMaxHeight().press { nav.stack.clear(); nav.tab = k },
+                Column(Modifier.weight(1f).fillMaxHeight().press { if (!preview) NavItems.open(nav, e) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     val cGain = (MotionEffects.selectCoverScale - 1f).coerceAtLeast(0f)
                     val fGain = (MotionEffects.selectFontScale - 1f).coerceAtLeast(0f)
-                    Box(Modifier.graphicsLayer { val s = 1f + cGain * selA.value; scaleX = s; scaleY = s }) { NIcon(i, 22.dp, fg) }
+                    Box(Modifier.graphicsLayer { val s = 1f + cGain * selA.value; scaleX = s; scaleY = s }) { NIcon(e.icon, 22.dp, fg) }
                     Spacer(Modifier.height(2.dp))
-                    Box(Modifier.graphicsLayer { val s = 1f + fGain * selA.value; scaleX = s; scaleY = s }) { T(l, 11, fg, 700) }
+                    Box(Modifier.graphicsLayer { val s = 1f + fGain * selA.value; scaleX = s; scaleY = s }) { T(tr(e.name), 11, fg, 700, lines = 1) }
                 }
             }
         }
@@ -197,7 +202,7 @@ import kotlinx.coroutines.launch
         ) {
             Row(Modifier.weight(1f).fillMaxHeight().press { nav.pageBack() }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
-                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.CloudUp -> "UPLOAD"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; is Page.Recap -> "RECAP"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "labs" -> "LABS"; "bgcolor" -> "BACKGROUND COLOR"; "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN"; is Page.Inbox -> "MESSAGES"; is Page.Chat -> "CHAT"; is Page.ChatPic -> "IMAGE"; is Page.ChatVideo -> "VIDEO" })
+                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.CloudUp -> "UPLOAD"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; is Page.Recap -> "RECAP"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "labs" -> "LABS"; "bgcolor" -> "BACKGROUND COLOR"; "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"; Page.NavBar -> "TAB BAR"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN"; is Page.Inbox -> "MESSAGES"; is Page.Chat -> "CHAT"; is Page.ChatPic -> "IMAGE"; is Page.ChatVideo -> "VIDEO" })
             }
             // 平板宽屏无全局顶栏、手机关掉了顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
             if (!Plat.isDesktop && (Screen.wide || !UiPref.showTopBar || AppTheme.custom) && page.supportsPageSearch()) {
@@ -259,6 +264,7 @@ import kotlinx.coroutines.launch
                 is Page.StylePick -> if (page.kind == "ctrl") CtrlStylePage() else PlayerStylePage()
                 is Page.StyleZoom -> StyleZoomPage(page.index)
                 Page.ProfileBg -> ProfileBgPage()
+                Page.NavBar -> NavItemsPage()
                 is Page.SongWiki -> SongWikiPage(page.t)
                 Page.CloudUp -> CloudUploadPage()
                 Page.Meters -> MetersPage()

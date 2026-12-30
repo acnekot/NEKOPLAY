@@ -35,9 +35,8 @@ object SpHome {
 /** Spotify 主页顶部渐变的起始色（顶栏和主页共用） */
 internal fun spHomeTint(p: Pal): Color = p.p.copy(alpha = if (p.dark) .22f else .14f)
 
-/** 底栏三项的视觉顺序（tab 值）：Spotify 主页 / 搜索 / 曲库，YT Music 主页 / 探索 / 曲库 */
-internal val themedTabs = listOf(0, 2, 1)
-internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).coerceAtLeast(0) else tab.coerceIn(0, 1)
+/** 标签在底栏上排第几：没改过时 Spotify 是主页 / 搜索 / 曲库，YT Music 是主页 / 探索 / 曲库 */
+internal fun tabPos(tab: Int) = NavItems.tabPos(tab)
 
 // ======================= 顶栏 =======================
 
@@ -90,25 +89,23 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
 
 // ======================= 底栏 =======================
 
-/** Spotify / YT Music 底栏：三项图标 + 小字，选中项变亮，没有色块 */
-@Composable fun ThemedBottomNav() {
+/** Spotify / YT Music 底栏：图标 + 小字，选中项变亮，没有色块 */
+@Composable fun ThemedBottomNav(preview: Boolean = false) {
     val nav = LocalNav.current
     val p = c
-    val active = nav.stack.isEmpty()
-    val items = if (AppTheme.spotify) listOf(Triple(NIcons.home, "主页", 0), Triple(NIcons.search, "搜索", 2), Triple(NIcons.library, "曲库", 1))
-        else listOf(Triple(NIcons.home, "主页", 0), Triple(NIcons.globe, "探索", 2), Triple(NIcons.library, "曲库", 1))
+    val active = preview || nav.stack.isEmpty()
     val bg = if (AppTheme.spotify) p.page else barBg()
     Row(Modifier.fillMaxWidth().background(bg).drawBehind { if (AppTheme.ytm) drawRect(p.l1, size = Size(size.width, 1.dp.toPx())) }
-        .navigationBarsPadding().height(58.dp)) {
-        items.forEach { (icon, label, k) ->
-            val on = nav.tab == k && active
-            val sel = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "tnb$k")
+        .then(if (preview) Modifier else Modifier.navigationBarsPadding()).height(58.dp)) {
+        NavItems.shown.forEach { e ->
+            val on = active && e.tab() == (if (preview) 0 else nav.tab)
+            val sel = animateFloatAsState(if (on) 1f else 0f, Motion.standard(), label = "tnb${e.id}")
             val fg = if (on) p.k else p.s
-            Column(Modifier.weight(1f).fillMaxHeight().press { nav.stack.clear(); nav.tab = k },
+            Column(Modifier.weight(1f).fillMaxHeight().press { if (!preview) NavItems.open(nav, e) },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(Modifier.graphicsLayer { val s = 1f + .08f * sel.value; scaleX = s; scaleY = s }) { NIcon(icon, 23.dp, fg) }
+                Box(Modifier.graphicsLayer { val s = 1f + .08f * sel.value; scaleX = s; scaleY = s }) { NIcon(e.icon, 23.dp, fg) }
                 Spacer(Modifier.height(3.dp))
-                T(tr(label), 11, fg, if (on) 700 else 500)
+                T(tr(e.name), 11, fg, if (on) 700 else 500, lines = 1)
             }
         }
     }
