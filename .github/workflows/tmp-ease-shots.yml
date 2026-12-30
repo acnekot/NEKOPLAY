@@ -5,6 +5,9 @@ on:
     paths-ignore: ['.shots/**']
 permissions:
   contents: write
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -18,18 +21,23 @@ jobs:
       - run: git -C _plugins show 4180a79:osu_motion.js > /tmp/old.js
       - working-directory: desktop
         env: { SHOT_DIR: '${{ github.workspace }}/.shots', OLD_JS: /tmp/old.js, NEW_JS: '${{ github.workspace }}/_plugins/osu_motion.js' }
-        run: chmod +x gradlew && ./gradlew test --tests '*EaseEnterShotTmpTest*' --no-daemon -i | grep -vE '^(Caching|Build cache|file or dir)' | tail -150
-        shell: bash -eo pipefail {0}
-      - name: 新测试（改后）
-        working-directory: desktop
-        run: ./gradlew test --tests '*PageSlideSettleTest*' --tests '*TrackRowBarTest*' --tests '*HomeColorTest*' --no-daemon -i 2>&1 | grep -E 'SLIDE|PASSED|FAILED|AssertionError|error:|^e: ' | cut -c1-900 | sed 's/^/AFTER /'
-        shell: bash -eo pipefail {0}
-      - name: 新测试（改前）
-        working-directory: desktop
-        run: |
-          git fetch -q origin main && git checkout FETCH_HEAD -- ../shared
-          (./gradlew test --tests '*PageSlideSettleTest*' --tests '*TrackRowBarTest*' --no-daemon -i 2>&1 || true) | grep -E 'SLIDE|PASSED|FAILED|AssertionError|^e: ' | cut -c1-900 | sed 's/^/BEFORE /'
-          git checkout HEAD -- ../shared
+        run: chmod +x gradlew && ./gradlew test --tests '*EaseEnterShotTmpTest*' --no-daemon -i | grep -E 'SHOT|KEEP|RESET|PASSED|FAILED|^e:'
       - run: |
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -f .shots && git commit -qm "tmp shots" && git push
+  cmp:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { side: [AFTER, BEFORE] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: '**/*.gradle*' }
+      - if: matrix.side == 'BEFORE'
+        run: git fetch -q origin main && git checkout FETCH_HEAD -- shared
+      - working-directory: desktop
+        run: |
+          chmod +x gradlew
+          (./gradlew test --tests '*PageSlideSettleTest*' --tests '*TrackRowBarTest*' --tests '*HomeColorTest*' --no-daemon -i 2>&1 || true) > /tmp/t.log
+          grep -E 'SLIDE|PASSED|FAILED|AssertionError|^e: |BUILD' /tmp/t.log | cut -c1-1200 | sed 's/^/${{ matrix.side }} /'
