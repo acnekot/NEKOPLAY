@@ -30,7 +30,7 @@ class PageSlideSettleTest {
 
     @AfterTest fun tearDown() { LocalLib.restore(before); Look.style = look; I18n.set(lang) }
 
-    /** 列表区域里几十行像素的亮度，[off] 是整页比终点偏右多少像素 */
+    /** 列表区域里几十行像素的亮度，用来和终点那一帧对位 */
     private fun UiScene.rows(ms: Long): Array<IntArray> = render(ms).use { img ->
         Bitmap.makeFromImage(img).use { b -> Array(ROWS) { r -> val y = 420 + r * 13; IntArray(w) { x -> b.getColor(x, y).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) } } } }
     }
