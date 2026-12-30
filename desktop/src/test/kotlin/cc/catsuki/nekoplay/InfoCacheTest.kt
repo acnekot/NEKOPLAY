@@ -77,8 +77,9 @@ class InfoCacheTest {
     private suspend fun set(k: String, v: Any) { src.call("set", k, v) }
 
     /** 当作关掉应用再打开：内存里的都没了，只剩存在本机的 */
-    private fun restart() {
-        PageMemo.clear(); src.close()
+    private suspend fun restart() {
+        // 关闭在后台做，要等它关完：不等的话可能晚于后面的 start 和 set，脚本又从头跑一遍，刚设的账号和断网都没了
+        PageMemo.clear(); src.close().join()
         Store.profile.value = null; Store.playlists.value = emptyList(); Store.daily.value = emptyList()
         Store.init()
     }
