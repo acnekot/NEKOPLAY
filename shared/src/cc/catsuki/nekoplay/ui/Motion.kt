@@ -1,9 +1,13 @@
 package cc.catsuki.nekoplay
 
+import androidx.compose.animation.core.AnimationVector
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TwoWayConverter
+import androidx.compose.animation.core.VectorizedFiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -109,7 +113,7 @@ object MotionEffects {
     }
 }
 
-/** 内置动效形式（纯基础原语）：0 弹簧 / 1 缓动 / 2 线性 / 3 关闭 / 4 自定义曲线；特色动效（如 osu!lazer）已独立为 @type motion 插件 */
+/** 内置动效形式（纯基础原语）：0 弹簧 / 1 缓动 / 2 线性 / 3 关闭 / 4 自定义曲线；特色动效（如列表瀑布入场）已独立为 @type motion 插件 */
 object AnimStyle {
     val labels = listOf("弹簧", "缓动", "线性", "关闭", "自定义曲线")
     var style by mutableIntStateOf(0)
@@ -264,4 +268,30 @@ object Motion {
 }
 
 val sp: FiniteAnimationSpec<IntOffset> get() = Motion.hero()
-val spF: FiniteAnimationSpec<Float> get() = Motion.hero()
+val spF: FiniteAnimationSpec<Float> get() = fineSpring(Motion.hero())
+
+/**
+ * 弹簧收尾的精度。Compose 的弹簧离终点还差 0.01 就算走完，剩下的一帧跳过去；Float 动画多半是 0 到 1 的比例，
+ * 整页横推时 0.01 就是十来个像素，看着像快到位时顿了一下。收到 0.0005（不到一个像素）再停。
+ */
+private const val SPRING_REST = 0.0005f
+
+/** 比例用的弹簧走到底再停，曲线动画原样返回 */
+internal fun fineSpring(spec: FiniteAnimationSpec<Float>): FiniteAnimationSpec<Float> =
+    if (spec is SpringSpec) FineSpring(spec.dampingRatio, spec.stiffness) else spec
+
+/** 不直接用带精度的 [spring]：animateFloatAsState 见到 SpringSpec 会把精度改回 0.01 */
+private data class FineSpring(val damping: Float, val stiffness: Float) : FiniteAnimationSpec<Float> {
+    override fun <V : AnimationVector> vectorize(converter: TwoWayConverter<Float, V>): VectorizedFiniteAnimationSpec<V> =
+        SpringSpec(damping, stiffness, SPRING_REST).vectorize(converter)
+}
+
+/**
+ * 整页横推时页面离终点还有多远（1 在屏幕右边外面，0 到位）。
+ * 默认弹簧会冲过头不到 1%：页面往左多走几个像素再退回来，右边还露出一条缝，这一小段当作已经到位。弹性调大时多出来的照样弹。
+ */
+internal fun pushRest(open: Float): Float {
+    val rest = 1f - open
+    return if (rest >= 0f) rest else (rest + PUSH_SLACK).coerceAtMost(0f)
+}
+private const val PUSH_SLACK = 0.01f

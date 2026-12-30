@@ -115,7 +115,7 @@ import kotlinx.coroutines.launch
     val containerMod = when {
         geomExp -> Modifier.fillMaxSize().geomContainerReveal { sub.value }
         originExp -> Modifier.fillMaxSize().originContainerExpand({ sub.value }, { OriginBus.activePageOrigin() })
-        else -> Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (1f - sub.value) }.drawBehind {
+        else -> Modifier.fillMaxSize().graphicsLayer { translationX = size.width * pushRest(sub.value) }.drawBehind {
             val edgeW = 14.dp.toPx()
             drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .14f * sub.value)), -edgeW, 0f),
                 Offset(-edgeW, 0f), androidx.compose.ui.geometry.Size(edgeW, size.height))
