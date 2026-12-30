@@ -49,6 +49,8 @@ object PluginFeatures {
         "account.messages",
         // 私信发图片（宿主会调 uploadImage / sendImage）
         "messages.image",
+        // 会话列表里的文件夹（messageThreads 的 folder，宿主会调 messageFolder）
+        "messages.folders",
         // 页面控件 status：状态灯加短字
         "nodes.status",
         // 整页布局 page（钉住的头尾、贴底的对话）、自己的播放队列 queue、一句话 bubble

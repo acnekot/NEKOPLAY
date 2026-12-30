@@ -95,6 +95,7 @@
     "player.matchTrack",
     "account.messages",
     "messages.image",
+    "messages.folders",
     "nodes.status",
     "nodes.page",
     "nodes.queue",

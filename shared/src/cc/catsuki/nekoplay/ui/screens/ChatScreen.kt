@@ -67,9 +67,13 @@ internal fun mergeChat(old: List<DmMsg>, add: List<DmMsg>): List<DmMsg> = (add +
         take(r.items, at)
         if (!asked || gap) more = r.more
         asked = true; ready = true; err = null
+        // 切到后台、被播放页盖住时读到的不算看过，等下一次
+        if (!AppLife.foreground.value || nav.player) return
+        val newest = maxOf(pg.at, msgs.firstOrNull()?.time ?: 0L)
         // 进来前标着的条数只减一次
-        Messages.markSeen(uid, maxOf(pg.at, msgs.firstOrNull()?.time ?: 0L), had)
+        Messages.markSeen(uid, newest, had)
         had = 0
+        if (msgs.isNotEmpty() || pg.at > 0) Messages.tellRead(uid, maxOf(pg.at, msgs.firstOrNull { !it.mine }?.time ?: 0L))
     }
     fun older() {
         val last = msgs.lastOrNull() ?: return
