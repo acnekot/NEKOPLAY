@@ -135,7 +135,9 @@ object ThemePref {
     val customPal = SkinStore.activePal()
     // 设置里自定义的深色 / 浅色背景色在这一层换掉底色，所有页面和播放页样式都读这套配色
     // 外观主题（Spotify / YT Music）自带配色，完整皮肤的配色优先
-    val base = remember(customPal, dark, BgColor.light, BgColor.dark, CustomBg.on, AppTheme.id) { BgColor.apply(customPal ?: AppTheme.pal(dark) ?: if (dark) Dark else Light) }
+    // 装扮开着时整套颜色从画里来，下面这些都不看
+    val outfit = if (Outfit.on) Outfit.pal(dark) else null
+    val base = outfit ?: remember(customPal, dark, BgColor.light, BgColor.dark, CustomBg.on, AppTheme.id) { BgColor.apply(customPal ?: AppTheme.pal(dark) ?: if (dark) Dark else Light) }
     // 全局缩放：拖窗期间通过 UiScalePreview 做纯 GPU 实时响应（0 重组），停手 180ms 后无缝原子落位到原生 LocalDensity
     val d = androidx.compose.ui.platform.LocalDensity.current
     val winInfo = androidx.compose.ui.platform.LocalWindowInfo.current
@@ -172,7 +174,7 @@ object ThemePref {
     }
     val finalScale = (userScale * settledAuto).coerceIn(.6f, 1.6f)
     val dens = remember(d, finalScale) { androidx.compose.ui.unit.Density(d.density * finalScale, d.fontScale) }
-    val resolvedPal = if (customPal != null) base else if (Monet.on) Monet.apply(base) else base
+    val resolvedPal = if (customPal != null || outfit != null) base else if (Monet.on) Monet.apply(base) else base
     SideEffect { ThemePref.accent = resolvedPal.p }
     CompositionLocalProvider(LocalPal provides animPal(resolvedPal), androidx.compose.ui.platform.LocalDensity provides dens, content = content)
 }
@@ -189,7 +191,7 @@ object ThemePref {
 @Composable fun Modifier.backdrop(): Modifier {
     val p = c
     val soft = LocalSoftwareRendering.current
-    if (AppTheme.custom && SkinStore.activePal() == null) return background(p.page)
+    if (Outfit.on || (AppTheme.custom && SkinStore.activePal() == null)) return background(p.page)
     if (SkinStore.activePal() != null || Monet.on || BgColor.active(p.dark) != null) return if (p.dark) background(p.page) else paintOnce(soft) {
         val bg = Brush.linearGradient(listOf(p.bar, p.page, p.sheet), Offset(size.width * .37f, 0f), Offset(size.width * .63f, size.height))
         return@paintOnce { drawRect(bg) }
@@ -258,7 +260,8 @@ object Screen {
 
 /** 操作按钮行：手机占满一行；宽屏靠右，播放全部和随机播放一样大（和列表右侧的时长对齐） */
 
-@Composable fun barBg(): Color = if (Bg.on) c.bar.copy(alpha = UiPref.barAlpha) else c.bar
+/** 装扮的画从顶栏、播放条和底栏后面透出来；字压在上面也够清楚，画那一层已经按次要文字算过 */
+@Composable fun barBg(): Color = if (Outfit.on) c.bar.copy(alpha = .2f) else if (Bg.on) c.bar.copy(alpha = UiPref.barAlpha) else c.bar
 
 /** 细节偏好（详细调整页） */
 object UiPref {

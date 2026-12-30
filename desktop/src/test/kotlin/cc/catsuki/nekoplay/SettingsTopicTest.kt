@@ -63,11 +63,14 @@ class SettingsTopicTest {
         val home = block(layout, "fun LazyListScope.settingsHomeSection", "\n}\n")
         val player = block(layout, "fun LazyListScope.settingsPlayerSection", "\n}\n")
         val look = block(sections, "fun LazyListScope.settingsLookSection", "\n}\n")
+        assertTrue("if (!outfit) settingsBackground(nav, p)" in look, "关着新主题系统时，背景这一组要接在主题与颜色后面")
         val pages = mapOf(
             look to listOf(
-                "主题与颜色", "外观主题", "深色模式", "SkinRow", "MonetRow", "背景", "自定义背景", "BgColorRow", "背景图片", "栏位不透明度",
+                // 「装扮」只在新主题系统开着时出现，顶替皮肤、动态取色和背景这几行
+                "主题与颜色", "外观主题", "深色模式", "装扮", "SkinRow", "MonetRow",
                 "字体与大小", "FontSettings", "界面缩放", "自适应大小", "留白", "动效", "动效",
             ),
+            block(sections, "fun LazyListScope.settingsBackground", "\n}\n") to listOf("背景", "自定义背景", "BgColorRow", "背景图片", "栏位不透明度"),
             block(screen, "\"play\" -> {", "\"storage\" -> {") to listOf(
                 "音质", "音质", "流量音质", "独占 USB 通道", "音效", "音量均衡", "效果器", "VST 插件 (Beta)",
                 "切歌", "淡入淡出", "无缝播放", "混音过渡", "上一首直接切歌", "控制", "耳机线控切歌", "通知栏媒体按钮",
@@ -82,7 +85,7 @@ class SettingsTopicTest {
             block(screen, "\"data\" -> {", "\"adv\" -> ") to listOf("备份 / 导入", "跨端续播", "听歌统计"),
         )
         pages.forEach { (text, want) -> assertEquals(want, rows(text)) }
-        val homeRows = listOf("首页", "首页内容来源", "首页布局", "显示顶栏", "顶栏头像", "曲库", "曲库显示个人资料", "个人封面", "横幅边缘", "歌曲列表", "VIP 标识位置", "歌单显示序号")
+        val homeRows = listOf("首页", "首页内容来源", "首页布局", "底栏", "显示顶栏", "顶栏头像", "曲库", "曲库显示个人资料", "个人封面", "横幅边缘", "歌曲列表", "VIP 标识位置", "歌单显示序号")
         assertEquals(homeRows, rows(home))
         assertEquals(
             listOf(

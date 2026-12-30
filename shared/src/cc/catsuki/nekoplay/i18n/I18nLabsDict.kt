@@ -3,6 +3,10 @@ package cc.catsuki.nekoplay
 /** 尝鲜功能 */
 internal object I18nLabsDict {
     val en: Map<String, String> = mapOf(
+        "新主题系统" to "New theme system", "装扮" to "Outfit", "夜航" to "Night Voyage", "晚霞" to "Sunset", "松雾" to "Misty Pines", "素色" to "Plain", "自己的照片" to "My photo",
+        "虚化" to "Blur", "压底" to "Veil", "底栏" to "Tab bar", "%d 个" to "%d", "读不了这张图片" to "Can't read this image", "恢复默认" to "Restore defaults",
+        "底栏最多放 5 个" to "The tab bar holds up to 5", "底栏至少留 2 个" to "Keep at least 2 in the tab bar", "主页要一直留着" to "Home always stays",
+        "顶栏和曲库都没有时会留着" to "Kept when the top bar and Library are both gone", "现在用不了，不显示" to "Not available now, hidden", "已恢复默认底栏" to "Tab bar restored",
         "尝鲜功能" to "Labs", "一起听" to "Listen Together",
         "账号最近播放" to "Account play history", "账号记录 · 按天划分" to "Account history · by day",
         "副歌标记" to "Chorus markers", "只显示起点" to "Start only", "动态封面" to "Motion cover",
@@ -29,6 +33,10 @@ internal object I18nLabsDict {
         "有消息没发出去" to "Some messages weren't sent",
     )
     val ja: Map<String, String> = mapOf(
+        "新主题系统" to "新しいテーマシステム", "装扮" to "着せ替え", "夜航" to "夜の航海", "晚霞" to "夕焼け", "松雾" to "霧の松林", "素色" to "無地", "自己的照片" to "自分の写真",
+        "虚化" to "ぼかし", "压底" to "下地の濃さ", "底栏" to "下のバー", "%d 个" to "%d 個", "读不了这张图片" to "この画像を読み込めません", "恢复默认" to "既定に戻す",
+        "底栏最多放 5 个" to "下のバーは 5 個までです", "底栏至少留 2 个" to "下のバーには 2 個以上必要です", "主页要一直留着" to "ホームは外せません",
+        "顶栏和曲库都没有时会留着" to "上のバーもライブラリもないときは残します", "现在用不了，不显示" to "今は使えないため表示しません", "已恢复默认底栏" to "下のバーを既定に戻しました",
         "尝鲜功能" to "お試し機能", "一起听" to "一緒に聴く",
         "账号最近播放" to "アカウントの再生履歴", "账号记录 · 按天划分" to "アカウントの履歴 · 日別",
         "副歌标记" to "サビの位置", "只显示起点" to "開始位置だけ表示", "动态封面" to "動くカバー",

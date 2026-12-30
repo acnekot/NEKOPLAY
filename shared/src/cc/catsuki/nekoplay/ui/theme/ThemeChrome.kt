@@ -37,7 +37,7 @@ internal fun spHomeTint(p: Pal): Color = p.p.copy(alpha = if (p.dark) .22f else 
 
 /** 底栏三项的视觉顺序（tab 值）：Spotify 主页 / 搜索 / 曲库，YT Music 主页 / 探索 / 曲库 */
 internal val themedTabs = listOf(0, 2, 1)
-internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).coerceAtLeast(0) else tab.coerceIn(0, 1)
+internal fun tabPos(tab: Int) = if (Outfit.on) NavItems.tabPos(tab) else if (AppTheme.thirdTab) themedTabs.indexOf(tab).coerceAtLeast(0) else tab.coerceIn(0, 1)
 
 // ======================= 顶栏 =======================
 
@@ -45,8 +45,10 @@ internal fun tabPos(tab: Int) = if (AppTheme.thirdTab) themedTabs.indexOf(tab).c
 @Composable fun ThemedTopBar() {
     val nav = LocalNav.current
     val p = c
+    // 装扮的画从顶栏后面透出来，不铺底色
+    val ground = if (Outfit.on) Color.Transparent else p.page
     // Spotify 主页顶上的主色渐变从顶栏就开始，和主页里那层接上
-    val bg = if (AppTheme.spotify && nav.tab == 0 && nav.stack.isEmpty()) spHomeTint(p).compositeOver(p.page) else p.page
+    val bg = if (AppTheme.spotify && nav.tab == 0 && nav.stack.isEmpty()) spHomeTint(p).compositeOver(ground) else ground
     Column(Modifier.fillMaxWidth().background(bg).statusBarsPadding()) {
         AnimatedVisibility(nav.stack.isEmpty(), enter = expandVertically(Motion.standard()) + fadeIn(Motion.quick()), exit = shrinkVertically(Motion.standard()) + fadeOut(Motion.quick())) {
             if (AppTheme.spotify) SpotifyTopRow() else YtmTopRow()

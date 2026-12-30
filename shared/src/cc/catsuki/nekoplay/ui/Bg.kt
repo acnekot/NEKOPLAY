@@ -54,7 +54,7 @@ object Bg {
     var scale by mutableFloatStateOf(1f)     // 1..4
     var ox by mutableFloatStateOf(0f)        // 相对宽度
     var oy by mutableFloatStateOf(0f)        // 相对高度
-    val on get() = Features.on("bg") && image != null && CustomBg.on
+    val on get() = !Labs.on(Labs.OUTFIT) && Features.on("bg") && image != null && CustomBg.on
     private lateinit var file: File
     private lateinit var prefs: KV
 
@@ -136,7 +136,8 @@ object Bg {
 }
 
 /** 背景图层：放在页面最底下。base 是图片下面的底色（图片半透明时透出来）；draft 不为空时画草稿（编辑页预览用，不看「自定义背景」开关） */
-@Composable fun BgLayer(base: Color? = null, draft: BgDraft? = null) {
+@Composable fun BgLayer(base: Color? = null, draft: BgDraft? = null, root: Boolean = false, lyrics: (() -> Float)? = null) {
+    if (Outfit.on && draft == null) { OutfitLayer(root, lyrics); return }
     val img = (if (draft != null) draft.shown ?: draft.src else if (Bg.on) Bg.image else null) ?: return
     val sc = draft?.scale ?: Bg.scale; val x = draft?.ox ?: Bg.ox; val y = draft?.oy ?: Bg.oy; val a = draft?.alpha ?: Bg.alpha
     if (Plat.isDesktop && Screen.wide && !UiPref.lowMem && draft == null && a > 0f) {

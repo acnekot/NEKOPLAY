@@ -32,7 +32,10 @@ object SkinStore {
     /** 现在选着的名字，没选皮肤时是「默认」 */
     val pickedName: String get() = all.firstOrNull { it.id == activeId }?.name ?: "默认"
     /** 当前选中的主题 / 皮肤（含编辑器实时预览） */
-    private val selectedState = derivedStateOf { livePreview ?: if (activeId.isEmpty()) null else BUILTINS.firstOrNull { it.id == activeId } ?: customs.firstOrNull { it.id == activeId } }
+    private val selectedState = derivedStateOf {
+        livePreview ?: if (activeId.isEmpty() || Labs.on(Labs.OUTFIT)) null
+        else BUILTINS.firstOrNull { it.id == activeId } ?: customs.firstOrNull { it.id == activeId }
+    }
     fun selected(): SkinPack? = selectedState.value
     /** 生效的皮肤结构：每个按钮 / 边框 / 封面都会读，缓存起来；只换配色的主题不算皮肤，控件照常按「界面风格」绘制 */
     private val activeState = derivedStateOf { selectedState.value?.takeUnless { it.paletteOnly } }
