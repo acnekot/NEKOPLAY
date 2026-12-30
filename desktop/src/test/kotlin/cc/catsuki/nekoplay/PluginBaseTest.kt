@@ -202,4 +202,24 @@ class PluginBaseTest {
         assertEquals("a/b.mp3", TrackRefs.safeRel("a/b.mp3"))
         listOf("", "/abs.mp3", "../x", "a/../../x", "a/./b", "a\\..\\b", "%2E%2E/x").forEach { assertNull(TrackRefs.safeRel(it), it) }
     }
+
+    @Test fun trackJsonAndTrackFromPreserveArtistsAndAlbumId() = runBlocking {
+        val f = Plugins.importAll(feature)
+        val ncm = Track("500", "歌名", "甲 / 乙", "专辑", 180_000L, "https://img/a.jpg", listOf("10" to "甲", "20" to "乙"), "300", vip = true)
+        val j = PluginBridge.trackJson(ncm)
+        val back = PluginBridge.trackFrom(f, j)
+        assertEquals(ncm.artists, back.artists)
+        assertEquals("300", back.albumId)
+        assertTrue(back.vip)
+
+        // 非音源插件直接转交带原始歌手/专辑 id 的其他音源曲目（如一起听）
+        val raw = JSONObject()
+            .put("id", "@netease_beta:501").put("title", "测试歌").put("artist", "丙").put("album", "新专")
+            .put("duration", 120_000L).put("source", "netease_beta")
+            .put("artists", JSONArray().put(JSONObject().put("id", "99").put("name", "丙")))
+            .put("albumId", "77")
+        val other = PluginBridge.trackFrom(f, raw)
+        assertEquals(listOf("@netease_beta:99" to "丙"), other.artists)
+        assertEquals("@netease_beta:77", other.albumId)
+    }
 }
