@@ -22,7 +22,13 @@ internal fun LazyListScope.settingsLabsSection(nav: Nav) {
             Labs.set(lab.id, on)
             if (on && lab.cap.isNotEmpty() && Plugins.enabledSources.none { it.has(lab.cap) }) nav.toast = tr("要先更新音源插件才能用")
         }
-        if (Labs.on(lab.id)) lab.opts.forEach { o -> SwitchRow(o.name, null, Labs.on(o.id)) { on -> Labs.set(o.id, on) } }
+        if (Labs.on(lab.id)) {
+            lab.opts.forEach { o -> SwitchRow(o.name, null, Labs.on(o.id)) { on -> Labs.set(o.id, on) } }
+            if (lab.id == Labs.OUTFIT) {
+                NavRow("装扮", null, tr(Outfit.name)) { nav.push(Page.Outfit) }
+                if (!Screen.wide) NavRow("底栏", null, tr("%d 个").format(NavItems.shown.size)) { nav.push(Page.NavBar) }
+            }
+        }
     }
     // 订阅平时进插件中心才拉；从这里进来也要能看到还没装的
     item(key = "labs_subs") { LaunchedEffect(Unit) { if (PluginSubs.subs.isEmpty() && !PluginSubs.loading) runCatching { PluginSubs.refresh() } } }

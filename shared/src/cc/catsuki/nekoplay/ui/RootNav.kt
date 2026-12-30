@@ -51,17 +51,18 @@ import kotlinx.coroutines.launch
     // 按底栏上的视觉位置横移：Spotify / YT Music 的第三个标签排在主页和曲库中间
     val x = animateFloatAsState(tabPos(nav.tab).toFloat(), spF, label = "tab")
     // 去掉 BoxWithConstraints：直接在 graphicsLayer 读 size.width，缩放/切 Tab 全程 0 Subcompose、0 重组
+    val homePos = tabPos(0).toFloat(); val libPos = tabPos(1).toFloat(); val thirdPos = tabPos(2).toFloat()
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * x.value }) { HomePage() }
-        val libPos = tabPos(1).toFloat()
+        Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (homePos - x.value) }) { HomePage() }
         if (libBuilt) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (libPos - x.value) }) { LibraryPage() }
-        if (thirdBuilt && AppTheme.thirdTab) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (1f - x.value) }) {
+        if (thirdBuilt && AppTheme.thirdTab) Box(Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (thirdPos - x.value) }) {
             if (AppTheme.spotify) SearchPage() else YtmExplore()
         }
     }
 }
 
 @Composable fun BottomNav() {
+    if (Outfit.on) { OutfitBottomNav(); return }
     if (AppTheme.custom) { ThemedBottomNav(); return }
     val nav = LocalNav.current
     val p = c
@@ -197,7 +198,7 @@ import kotlinx.coroutines.launch
         ) {
             Row(Modifier.weight(1f).fillMaxHeight().press { nav.pageBack() }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
-                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.CloudUp -> "UPLOAD"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; is Page.Recap -> "RECAP"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "labs" -> "LABS"; "bgcolor" -> "BACKGROUND COLOR"; "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN"; is Page.Inbox -> "MESSAGES"; is Page.Chat -> "CHAT"; is Page.ChatPic -> "IMAGE"; is Page.ChatVideo -> "VIDEO" })
+                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.CloudUp -> "UPLOAD"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; is Page.Recap -> "RECAP"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "labs" -> "LABS"; "bgcolor" -> "BACKGROUND COLOR"; "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"; Page.Outfit -> "OUTFIT"; Page.NavBar -> "TAB BAR"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN"; is Page.Inbox -> "MESSAGES"; is Page.Chat -> "CHAT"; is Page.ChatPic -> "IMAGE"; is Page.ChatVideo -> "VIDEO" })
             }
             // 平板宽屏无全局顶栏、手机关掉了顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
             if (!Plat.isDesktop && (Screen.wide || !UiPref.showTopBar || AppTheme.custom) && page.supportsPageSearch()) {
@@ -259,6 +260,8 @@ import kotlinx.coroutines.launch
                 is Page.StylePick -> if (page.kind == "ctrl") CtrlStylePage() else PlayerStylePage()
                 is Page.StyleZoom -> StyleZoomPage(page.index)
                 Page.ProfileBg -> ProfileBgPage()
+                Page.Outfit -> OutfitPage()
+                Page.NavBar -> NavItemsPage()
                 is Page.SongWiki -> SongWikiPage(page.t)
                 Page.CloudUp -> CloudUploadPage()
                 Page.Meters -> MetersPage()

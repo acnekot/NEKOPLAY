@@ -23,7 +23,11 @@ object Labs {
     class Lab(val id: String, val name: String, val cap: String = "", val opts: List<Opt> = emptyList(), val supported: () -> Boolean = { true })
     class Opt(val id: String, val name: String)
 
+    /** 新主题系统：装扮、底栏自定义都归它管（ui/outfit） */
+    const val OUTFIT = "outfit"
+
     private val ALL = listOf(
+        Lab(OUTFIT, "新主题系统"),
         Lab("recent", "账号最近播放", cap = "recentPlays"),
         Lab("cloudUp", "云盘上传", cap = "cloudUpload"),
         Lab(Messages.LAB, "私信", cap = "messageThreads"),

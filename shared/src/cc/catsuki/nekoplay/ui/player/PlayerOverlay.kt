@@ -187,7 +187,7 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 scaleX = sc; scaleY = sc
             }
         }.background(p.page).pointerInput(Unit) { detectTapGestures { } }) {
-            if (!PlayerLayout.tinted) BgLayer()
+            if (!PlayerLayout.tinted) BgLayer(lyrics = if (wideP) ({ 0f }) else ({ ltState.value }))
             val artwork = if (zoom) t?.cover?.let { remember(it) { PlayerArtwork(it) } } else null
             val aside = remember(motion) { { motion.aside.toFloat() } }
             CompositionLocalProvider(

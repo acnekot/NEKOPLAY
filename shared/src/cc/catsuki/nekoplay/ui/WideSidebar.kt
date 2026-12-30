@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** 装扮给主页、曲库、私人 FM 各画了图标，侧栏和手机底栏用同一套 */
+private fun sideIcon(plain: String, id: String) = if (Outfit.on) NavItems.icon(id, Outfit.id) else plain
+
 @Composable internal fun Sidebar() {
     val nav = LocalNav.current
     val p = c
@@ -70,10 +73,10 @@ import kotlinx.coroutines.launch
                 alpha = indA.value
             }.then(if (AppTheme.custom) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(8.dp)) else Modifier).background(sideHighlight(p)))
             Column(Modifier.fillMaxWidth()) {
-                SideItem(NIcons.home, tr("主页"), navIdx == 0, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 0 }
-                SideItem(NIcons.library, tr("曲库"), navIdx == 1, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 1 }
+                SideItem(sideIcon(NIcons.home, "home"), tr("主页"), navIdx == 0, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 0 }
+                SideItem(sideIcon(NIcons.library, "library"), tr("曲库"), navIdx == 1, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 1 }
                 SideItem(NIcons.search, tr("搜索"), navIdx == 2, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.Search) }
-                SideItem(NIcons.radio, tr("私人 FM"), navIdx == 3, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.Fm) }
+                SideItem(sideIcon(NIcons.radio, "fm"), tr("私人 FM"), navIdx == 3, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.Fm) }
                 SideItem(NIcons.chart, tr("发现 · 排行榜"), navIdx == 4, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.Playlists("top", "", "排行榜")) }
                 if (cfOn) SideItem(NIcons.disc, tr("封面墙"), navIdx == 5, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.CoverFlow) }
                 // 插件入口（Plugin API v3 entries，where 含 nav）

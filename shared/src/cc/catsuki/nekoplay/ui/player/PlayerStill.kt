@@ -108,7 +108,7 @@ private val WIDE_H = 660.dp
         StillTheme(style, still) {
             val t = still.track; val st = still.state
             Box(Modifier.fillMaxSize().background(c.page)) {
-                if (!PlayerLayout.tints(style)) BgLayer()
+                if (!PlayerLayout.tints(style)) BgLayer(lyrics = { 0f })
                 when {
                     wide -> WidePlayerBody(t, st, true, style) { }
                     style == 3 -> YtmPlayerBody(t, st, true, ZERO, { }, { }) { }

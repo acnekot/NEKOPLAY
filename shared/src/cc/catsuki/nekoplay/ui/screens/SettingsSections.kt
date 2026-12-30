@@ -29,23 +29,13 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
         }
         SetLine("深色模式", sub) { ChipRow(listOf("跟随系统", "浅色", "深色").map { tr(it) }, ThemePref.mode.coerceIn(0, 2)) { ThemePref.set(it) } }
     }
-    // 这一页只放一排色块；带名字的卡片、制作和导入导出点标题进皮肤工坊
-    item { SkinRow(nav) }
-    if (Features.on("monet")) item { MonetRow(nav) }
+    // 新主题系统开着时配色和背景都由装扮管，皮肤、动态取色和背景几行收起来，值留着
+    val outfit = Outfit.on
+    // 皮肤这一页只放一排色块；带名字的卡片、制作和导入导出点标题进皮肤工坊
+    if (outfit) item { NavRow("装扮", null, tr(Outfit.name)) { nav.push(Page.Outfit) } } else item { SkinRow(nav) }
+    if (!outfit && Features.on("monet")) item { MonetRow(nav) }
 
-    item { Group(tr("背景")) }
-    // 自定义背景总开关：背景色和背景图片一起开关，关掉时设过的值留着
-    item { SwitchRow("自定义背景", null, CustomBg.on) { CustomBg.set(it) } }
-    if (CustomBg.on) item { BgColorRow(nav) }
-    if (Features.on("bg") && CustomBg.on) item { NavRow("背景图片", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
-    if (Features.on("bg") && Bg.on) item {
-        SetLine("栏位不透明度", "有自定义背景时，侧边栏、顶栏、播放条的不透明度") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { NSlider(UiPref.barAlpha, 0f..1f, onDone = { UiPref.save() }) { UiPref.barAlpha = it } }
-                Spacer(Modifier.width(10.dp)); T("%.0f%%".format(UiPref.barAlpha * 100), 14, p.p, 700, mono = true)
-            }
-        }
-    }
+    if (!outfit) settingsBackground(nav, p)
 
     item { Group(tr("字体与大小")) }
     item { FontSettings() }
@@ -84,6 +74,22 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
     if (Features.on("motion")) {
         item { Group(tr("动效")) }
         item { NavRow("动效", "简单配置 / 高级曲线与外置动效插件", "${AnimStyle.activeLabel} · ${Anim.labels[Anim.level]}") { nav.push(Page.Tuning) } }
+    }
+}
+
+private fun LazyListScope.settingsBackground(nav: Nav, p: Pal) {
+    item { Group(tr("背景")) }
+    // 自定义背景总开关：背景色和背景图片一起开关，关掉时设过的值留着
+    item { SwitchRow("自定义背景", null, CustomBg.on) { CustomBg.set(it) } }
+    if (CustomBg.on) item { BgColorRow(nav) }
+    if (Features.on("bg") && CustomBg.on) item { NavRow("背景图片", "选一张图片，可调模糊、透明度、位置和大小", if (Bg.on) "已设置" else "未设置") { nav.push(Page.Background) } }
+    if (Features.on("bg") && Bg.on) item {
+        SetLine("栏位不透明度", "有自定义背景时，侧边栏、顶栏、播放条的不透明度") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { NSlider(UiPref.barAlpha, 0f..1f, onDone = { UiPref.save() }) { UiPref.barAlpha = it } }
+                Spacer(Modifier.width(10.dp)); T("%.0f%%".format(UiPref.barAlpha * 100), 14, p.p, 700, mono = true)
+            }
+        }
     }
 }
 
