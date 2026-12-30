@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
 /**
  * 设置 → 首页与曲库、播放页。东西在哪一页看到，它的设置就放在哪一类，相近的放一起，不按「是颜色还是摆位置」拆：
  * 歌词停在哪、怎么对齐在 设置 → 歌词；手机的仪表带、迷你条波形跟音频仪表一起在 设置 → 播放；
- * 迷你播放条和底栏跟着 设置 → 外观 → 外观主题 一起换，不单独选
+ * 迷你播放条和底栏的样子跟着 设置 → 外观 → 外观主题 一起换，不单独选；底栏放哪些入口在 首页与曲库
  */
 internal fun LazyListScope.settingsHomeSection(nav: Nav) {
     item { Group(tr("首页")) }
@@ -20,6 +20,8 @@ internal fun LazyListScope.settingsHomeSection(nav: Nav) {
         }
     }
     item { NavRow("首页布局", "调整首页模块的顺序，或关掉不需要的", "${HomeLayout.visible.size}/${HomeLayout.ALL.size}") { nav.push(Page.HomeLayout) } }
+    // 宽屏用侧栏，没有底栏
+    if (!Screen.wide) item { NavRow("底栏", null, tr("%d 个").format(NavItems.shown.size)) { nav.push(Page.NavBar) } }
     // 电脑版顶上是自绘标题栏（带窗口按钮），不受这个开关影响
     if (!Plat.isDesktop) item {
         SwitchRow("显示顶栏", "手机竖屏最上面的 NEKOPLAY 顶栏（搜索和设置）；关掉后到曲库最下面进设置和搜索", UiPref.showTopBar) {

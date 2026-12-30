@@ -3,6 +3,8 @@ package cc.catsuki.nekoplay
 /** 设置页、动效、桌面歌词、动态取色、VST、备份及选项条的英日词条；合进 I18nDict */
 internal object I18nSettingsDict {
     val en: Map<String, String> = mapOf(
+        "底栏" to "Tab bar", "%d 个" to "%d", "恢复默认" to "Restore defaults", "已恢复默认底栏" to "Tab bar restored",
+        "底栏最多放 5 个" to "The tab bar holds up to 5", "底栏至少留 2 个" to "Keep at least 2 in the tab bar", "主页要一直留着" to "Home always stays",
         // DeskLyric.kt
         "悬浮歌词主句大小（18–60）" to "Main font size for floating lyrics (18–60)",
         "单行极简、双行优先显示翻译，或双行显示下一句预告" to "Single line, two lines with translation first, or two lines with next line preview",
@@ -301,6 +303,8 @@ internal object I18nSettingsDict {
     )
 
     val ja: Map<String, String> = mapOf(
+        "底栏" to "下のバー", "%d 个" to "%d 個", "恢复默认" to "既定に戻す", "已恢复默认底栏" to "下のバーを既定に戻しました",
+        "底栏最多放 5 个" to "下のバーは 5 個までです", "底栏至少留 2 个" to "下のバーには 2 個以上必要です", "主页要一直留着" to "ホームは外せません",
         // DeskLyric.kt
         "悬浮歌词主句大小（18–60）" to "フローティング歌詞のメイン文字サイズ（18–60）",
         "单行极简、双行优先显示翻译，或双行显示下一句预告" to "1 行表示、翻訳優先の 2 行表示、または次の行プレビューの 2 行表示",
