@@ -150,10 +150,10 @@ private class YtmQueuePull(
     val still = LocalStill.current != null // 样式预览：一直收着，也不去动真播放页的队列
     val q = remember { Animatable(if (still) 0f else YtmPanel.level.toFloat()) }
     if (!still) DisposableEffect(Unit) { onDispose { YtmPanel.level = 0 } }
-    val settle: (Int) -> Unit = { lv -> YtmPanel.level = lv; scope.launch { q.animateTo(lv.toFloat(), Motion.hero()) } }
+    val settle: (Int) -> Unit = { lv -> YtmPanel.level = lv; scope.launch { q.animateTo(lv.toFloat(), spF) } }
     // 返回键、Esc、快捷键只改 level，抽屉在这里跟过去；手势走 settle，目标已经对上就不再动
     if (!still) LaunchedEffect(q) {
-        snapshotFlow { YtmPanel.level }.collectLatest { lv -> if (q.targetValue != lv.toFloat()) q.animateTo(lv.toFloat(), Motion.hero()) }
+        snapshotFlow { YtmPanel.level }.collectLatest { lv -> if (q.targetValue != lv.toFloat()) q.animateTo(lv.toFloat(), spF) }
     }
     CompositionLocalProvider(LocalPal provides ytmPal(c)) {
         val p = c

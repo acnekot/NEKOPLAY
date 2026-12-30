@@ -8,7 +8,11 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
@@ -127,6 +131,8 @@ object ListStagger {
     val inh = remember { OriginBus.activeInherit() }
     val vxDp = inh?.vector?.x ?: slideDp
     val vyDp = inh?.vector?.y ?: 0f
+    // 电脑和 iPhone 上逐笔乘透明度乘不到文字，歌名会先整个冒出来再滑到位，这两端改成整块一起淡入
+    val perDraw = !Plat.isDesktop && Plat.impl.name != "ios"
     return this.onPlaced { coords ->
         if (!ticket.placed) {
             val pos = coords.positionInRoot()
@@ -136,13 +142,31 @@ object ListStagger {
         val p = prog.value; val inv = 1f - p
         val ord = ticket.waveOrder.coerceAtMost(8)
         val slantDp = if (inh == null && vxDp > 0f) ord * (vxDp * 0.22f).coerceIn(6f, 14f) else 0f
-        val startAlpha = if (minAlpha > 0f) (minAlpha * (1f - ord * 0.085f)).coerceAtLeast(minAlpha * 0.35f) else 0f
-        alpha = (startAlpha + (1f - startAlpha) * p).coerceIn(0f, 1f)
         // 透明度直接乘到每一笔上，不开按自身大小裁剪的离屏图层：行里伸出边界外的内容（当前曲目的指示条、高亮底色）淡入时也看得见，
         // 否则要等淡入结束图层撤掉那一帧才突然冒出来
-        compositingStrategy = CompositingStrategy.ModulateAlpha
+        if (perDraw) { alpha = enterAlpha(p, minAlpha, ord); compositingStrategy = CompositingStrategy.ModulateAlpha }
         translationX = inv * (vxDp + slantDp).dp.toPx()
         if (vyDp != 0f) translationY = inv * vyDp.dp.toPx()
         if (inh != null && inv > 0.001f) { val s = 1f - 0.04f * inv; scaleX = s; scaleY = s }
+    }.then(if (perDraw) Modifier else Modifier.fadeWhole { enterAlpha(prog.value, minAlpha, ticket.waveOrder.coerceAtMost(8)) })
+}
+
+/** 入场走到 [p] 时的透明度：从 [minAlpha] 起，越靠后的条目起点越淡；[minAlpha] 为 0 时都从全透明开始 */
+private fun enterAlpha(p: Float, minAlpha: Float, ord: Int): Float {
+    val from = if (minAlpha > 0f) (minAlpha * (1f - ord * 0.085f)).coerceAtLeast(minAlpha * 0.35f) else 0f
+    return (from + (1f - from) * p).coerceIn(0f, 1f)
+}
+
+/** 整块内容一起变透明，图层四周留出余量，伸到边界外的指示条和高亮底色不会被裁掉 */
+private fun Modifier.fadeWhole(alpha: () -> Float): Modifier = drawWithContent {
+    val a = alpha()
+    if (a >= 1f) { drawContent(); return@drawWithContent }
+    if (a <= 0f) return@drawWithContent
+    val out = FADE_OUTSET.toPx()
+    drawIntoCanvas { cv ->
+        cv.saveLayer(Rect(-out, -out, size.width + out, size.height + out), Paint().apply { this.alpha = a })
+        drawContent()
+        cv.restore()
     }
 }
+private val FADE_OUTSET = 24.dp
