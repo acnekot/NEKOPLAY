@@ -86,12 +86,13 @@ internal abstract class PullTrack : NestedScrollConnection {
 
 /**
  * 从底部弹出的面板。[expandable] 的往上拖标题能展开到更高（[expanded]），往下拖先收回原来的高度，再拖才关掉。
+ * [startExpanded] 的一打开就是展开的高度。
  * 关掉后停在松手的位置，由外面的退场动画接着滑下去。
  */
-@Stable internal class PanelPull(scope: CoroutineScope, private val expandable: Boolean, private val close: () -> Unit) : PullTrack() {
+@Stable internal class PanelPull(scope: CoroutineScope, private val expandable: Boolean, private val startExpanded: Boolean, private val close: () -> Unit) : PullTrack() {
     private val motion = PlayerMotion(scope, open = true, push = true)
     private var closing = false
-    var expanded by mutableStateOf(false)
+    var expanded by mutableStateOf(startExpanded)
 
     override val pulled: Float get() = motion.dragPx
     override val takesUp: Boolean get() = expandable && !expanded
@@ -111,7 +112,7 @@ internal abstract class PullTrack : NestedScrollConnection {
     /** 退场走到一半又被打开：回到原位接着用 */
     fun reopen() {
         if (!closing) return
-        closing = false; expanded = false
+        closing = false; expanded = startExpanded
         motion.rebound()
     }
 
@@ -125,10 +126,10 @@ internal abstract class PullTrack : NestedScrollConnection {
 }
 
 /** [key] 换了（同一块面板里换成另一份内容）就从头来；[open] 是外面让不让它开着 */
-@Composable internal fun rememberPanelPull(key: Any?, open: Boolean, expandable: Boolean = false, close: () -> Unit): PanelPull {
+@Composable internal fun rememberPanelPull(key: Any?, open: Boolean, expandable: Boolean = false, startExpanded: Boolean = false, close: () -> Unit): PanelPull {
     val scope = rememberCoroutineScope()
     val act by rememberUpdatedState(close)
-    val pull = remember(key, expandable) { PanelPull(scope, expandable) { act() } }
+    val pull = remember(key, expandable, startExpanded) { PanelPull(scope, expandable, startExpanded) { act() } }
     LaunchedEffect(pull, open) { if (open) pull.reopen() }
     return pull
 }

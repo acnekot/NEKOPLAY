@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -46,6 +47,8 @@ class PanelPullTest {
     private var style = 0
     private val songs = (0 until 60).map { Track("pp$it", "第 $it 首", "白鹭", "专辑", 186_000, null) }
 
+    private val floorOf = Comment(101, "晚风不等人", "u101", "", "前奏一出来就想起那年夏天的海边。", 1286, 0, null, 26)
+
     @BeforeTest fun setUp() {
         TestEnv.init(); Store.init(); Undo.settle(); Remote.reset()
         keep = Engine.state.value; wide = Screen.wide; style = PlayerLayout.style
@@ -61,7 +64,7 @@ class PanelPullTest {
     }
 
     /** 手机上从底部弹出来的每一种 */
-    private enum class Kind { MENU, SONG_MENU, QUEUE, COMMENTS, DEVICES, SLEEP, SP_QUEUE, SHARE, YTM_QUEUE }
+    private enum class Kind { MENU, SONG_MENU, QUEUE, COMMENTS, DEVICES, SLEEP, SP_QUEUE, SHARE, YTM_QUEUE, FLOOR }
 
     private fun open(k: Kind) {
         when (k) {
@@ -74,6 +77,7 @@ class PanelPullTest {
             Kind.SP_QUEUE -> SpPanel.queue = true
             Kind.SHARE -> nav.share = songs[0]
             Kind.YTM_QUEUE -> YtmPanel.open = true
+            Kind.FLOOR -> { nav.comments = songs[0]; nav.floor = CommentFloor(songs[0], floorOf, mutableStateOf(false)) }
         }
     }
 
@@ -85,6 +89,7 @@ class PanelPullTest {
         Kind.SP_QUEUE -> SpPanel.queue
         Kind.SHARE -> nav.share != null
         Kind.YTM_QUEUE -> YtmPanel.open
+        Kind.FLOOR -> nav.floor != null
     }
 
     @Composable private fun Stage(k: Kind) {
@@ -99,6 +104,7 @@ class PanelPullTest {
                     Kind.SP_QUEUE -> Box(Modifier.fillMaxSize()) { SpQueuePanel(st, 40.dp, 0.dp) }
                     Kind.SHARE -> SharePanel(false)
                     Kind.YTM_QUEUE -> PlayerOverlay()
+                    Kind.FLOOR -> CommentFloorSheet(false)
                 }
             }
         }
@@ -113,7 +119,7 @@ class PanelPullTest {
                 settle(); runOnIdle { open(k) }; settle()
                 assertTrue(isOpen(k), "$k 打开了")
                 run(k)
-                runOnIdle { nav.sheet = null; nav.queue = false; nav.comments = null; nav.devices = false; nav.share = null; SpPanel.dismiss(); YtmPanel.open = false }
+                runOnIdle { nav.sheet = null; nav.queue = false; nav.floor = null; nav.comments = null; nav.devices = false; nav.share = null; SpPanel.dismiss(); YtmPanel.open = false }
             }
         }
     }
@@ -179,6 +185,18 @@ class PanelPullTest {
         assertTrue(isOpen(k)); assertTrue(abs(closeBox().top - y) < 1f, "$k 先收回原来的高度")
         pull(title(), 300f)
         assertFalse(isOpen(k))
+    }
+
+    /** 评论的回复面板一打开就是展开的高度；往下先收矮，再拖才关，下次打开还是展开的 */
+    @Test fun floorPanelOpensExpanded() = each(listOf(Kind.FLOOR)) { k ->
+        val y = closeBox().top
+        assertTrue(y in 760f * (1f - SHEET_FULL)..760f * (1f - SHEET_FULL) + 40f, "一打开就接近满屏：$y")
+        pull(title(), 190f)
+        assertTrue(isOpen(k)); assertTrue(closeBox().top > y + 150f, "先收矮一截：$y → ${closeBox().top}")
+        pull(title(), 300f)
+        assertFalse(isOpen(k), "再拖就关掉")
+        runOnIdle { open(k) }; settle()
+        assertTrue(abs(closeBox().top - y) < 1f, "再打开还是展开的高度")
     }
 
     @Test fun wideMenuClosesWithTheSameButton() = runComposeUiTest {

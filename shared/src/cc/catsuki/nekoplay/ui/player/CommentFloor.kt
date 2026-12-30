@@ -45,7 +45,7 @@ class CommentFloor(val track: Track, val parent: Comment, val liked: MutableStat
     ChipRow(CommentBg.REPLY_MODES.map { tr(it) }, CommentBg.reply) { CommentBg.saveReply(it) }
 }
 
-/** 手机从底部滑上来（头部能往上拖展开、往下拖关掉），宽屏在中间弹出，和其它面板一样 */
+/** 手机从底部滑上来，一打开就是展开的高度（往下拖先收矮，再拖关掉），宽屏在中间弹出，和其它面板一样 */
 @Composable fun CommentFloorSheet(wide: Boolean) {
     val nav = LocalNav.current
     var last by remember { mutableStateOf<CommentFloor?>(null) }
@@ -72,7 +72,7 @@ class CommentFloor(val track: Track, val parent: Comment, val liked: MutableStat
             }
         } else AnimatedVisibility(cur != null, Modifier.fillMaxSize(), enter = slideInVertically(sp) { it }, exit = slideOutVertically(sp) { it }) {
             val f = last ?: return@AnimatedVisibility
-            val pull = rememberPanelPull(f, cur != null, expandable = true, close = close)
+            val pull = rememberPanelPull(f, cur != null, expandable = true, startExpanded = true, close = close)
             val frac = rememberSheetFrac(if (pull.expanded) SHEET_FULL else SHEET_HALF)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                 // 高度定死，回复分批加载出来时面板不会一截一截往上长
