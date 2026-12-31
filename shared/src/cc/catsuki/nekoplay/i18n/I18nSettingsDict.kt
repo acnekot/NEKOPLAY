@@ -215,6 +215,11 @@ internal object I18nSettingsDict {
             "No other devices yet. Sign in to the same WebDAV on another device to appear here.",
         "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
             "Sync current track and position across devices so you can resume anytime",
+        "播放、暂停、切歌和拖动进度时自动同步，在另一台设备打开时提示续播" to
+            "Syncs automatically when you play, pause, skip or seek, and offers to resume when you open another device",
+        "重试同步" to "Retry Sync",
+        "同步失败" to "Sync failed",
+        "上次同步" to "Last synced",
         "续播" to "Resume",
         // TaskbarLyricPage.kt
         "菜单栏歌词" to "Menu Bar Lyrics",
@@ -514,6 +519,11 @@ internal object I18nSettingsDict {
             "他の端末はまだありません。別端末で同じ WebDAV を設定すると表示されます。",
         "开启后可在不同设备间同步当前曲目与播放进度，随时一键续播" to
             "端末間で再生中の曲と位置を同期し、いつでもワンタップで続きから再生できます",
+        "播放、暂停、切歌和拖动进度时自动同步，在另一台设备打开时提示续播" to
+            "再生・一時停止・曲送り・シーク時に自動で同期し、別の端末を開くと続きから再生を提案します",
+        "重试同步" to "再同期",
+        "同步失败" to "同期に失敗",
+        "上次同步" to "前回の同期",
         "续播" to "続きから再生",
         // TaskbarLyricPage.kt
         "菜单栏歌词" to "メニューバー歌詞",
