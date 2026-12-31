@@ -69,8 +69,11 @@ class CrossResumeShotTest {
                         nav.stack.clear(); nav.tab = 0; nav.lyrics = false
                         sh.pages.forEach { nav.push(it) }
                     }
-                    s.pump(216, 2_700)
-                    val img = s.render(2_716 * 1_000_000L)
+                    // 进页面时会自动再同步一次：等它结束，拍到的是最后的状态
+                    var t = 216L
+                    while (CrossResume.syncing && t < 30_000L) { s.pump(t, t + 480); t += 496 }
+                    s.pump(t, t + 2_500)
+                    val img = s.render((t + 2_516) * 1_000_000L)
                     File(out, "${sh.name}.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 } finally { s.close() }
             }

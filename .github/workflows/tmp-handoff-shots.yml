@@ -17,6 +17,8 @@ jobs:
           cache-dependency-path: |
             gradle/libs.versions.toml
             desktop/*.gradle.kts
+      - name: fonts
+        run: sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk
       - name: tests and shots
         working-directory: desktop
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
@@ -25,6 +27,6 @@ jobs:
           ./gradlew test --tests 'cc.catsuki.nekoplay.CrossResumeShotTest' --no-daemon
       - name: push shots
         run: |
-          mkdir -p .shots && cp shots/*.png .shots/
+          mkdir -p .shots && cp shots/*.png .shots/ && git pull -q
           git config user.name shots-bot && git config user.email shots-bot@users.noreply.github.com
           git add .shots && git commit -m "tmp shots [skip ci]" && git push
