@@ -105,6 +105,9 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     }
     if (t.albumId.isNotEmpty() && t.albumId != "0") add("album", SheetItem("专辑：${t.album}", icon = NIcons.disc) { nav.player = false; nav.push(Page.Album(t.albumId, t.album, t.cover)) })
     add("comments", SheetItem("查看评论", icon = NIcons.comment) { nav.comments = t })
+    if (Plugins.ofOrNull(t.id)?.has("mvUrl") == true) {
+        add("watchVideo", SheetItem("观看视频", icon = NIcons.monitor) { nav.player = false; nav.push(Page.Mv(t.id, t.title, t.artist)) })
+    }
     if (Messages.canShare(t.id)) add("dmShare", SheetItem("私信给好友", icon = NIcons.send) { dmShare(nav, DmCard.Song(t), "${t.title} · ${t.artist}") })
     if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科", icon = NIcons.doc) { nav.player = false; nav.push(Page.SongWiki(t)) })
     add("similar", SheetItem("相似歌曲", icon = NIcons.radio) { nav.player = false; nav.push(Page.Detail("simi", t.id, "相似：${t.title}", t.cover)) })

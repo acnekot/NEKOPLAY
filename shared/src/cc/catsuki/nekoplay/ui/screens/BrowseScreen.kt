@@ -295,6 +295,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val shown = drag?.let { (it * dur).toLong() } ?: pos
     var tries by remember { mutableIntStateOf(0) }
     var shape by remember { mutableFloatStateOf(ratio) }
+    var full by remember { mutableStateOf(false) }
+    PageLayer(open = full, ownBar = true) { full = false }
     val ctl = remember { VideoControl().apply { onSize = { w, h -> if (resume) shape = (w.toFloat() / h).coerceIn(.4f, 3f) } } }
     val was = remember { Engine.isPlaying }
     LaunchedEffect(id, tries) {
@@ -304,51 +306,78 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     }
     if (resume) DisposableEffect(Unit) { onDispose { if (was && !Engine.state.value.loading) Engine.fadePlay() } }
     val top = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .6f
+    @Composable fun VideoScrub(modifier: Modifier, trackColor: Color) = Box(modifier.height(20.dp).pointerInput(dur) {
+        if (dur <= 0) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            fun at(x: Float) = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+            var to = at(down.position.x)
+            drag = to; down.consume()
+            var up = false
+            try {
+                while (true) {
+                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) { up = true; ch.consume(); break }
+                    to = at(ch.position.x); drag = to; ch.consume()
+                }
+            } finally { drag = null }
+            if (up) { pos = (to * dur).toLong(); ctl.seek(pos) }
+        }
+    }.drawBehind {
+        val y = size.height / 2
+        val pos = shown
+        drawRect(trackColor, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()))
+        if (dur > 0) drawRect(p.p, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width * pos / dur, 4.dp.toPx()))
+        if (dur > 0 && drag != null) {
+            val s = 12.dp.toPx()
+            drawRect(p.p, androidx.compose.ui.geometry.Offset(size.width * pos / dur - s / 2, y - s / 2), androidx.compose.ui.geometry.Size(s, s))
+        }
+    })
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().background(Color.Black).press { ctl.toggle() }, contentAlignment = Alignment.Center) {
-            val fit = if (resume) Modifier.heightIn(max = top).aspectRatio(shape) else Modifier.fillMaxWidth().aspectRatio(16 / 9f)
+        val boxMod = if (full) Modifier.fillMaxSize().background(Color.Black) else Modifier.fillMaxWidth().background(Color.Black)
+        Box(boxMod.press { ctl.toggle() }, contentAlignment = Alignment.Center) {
+            val fit = when {
+                full -> Modifier.fillMaxSize()
+                resume -> Modifier.heightIn(max = top).aspectRatio(shape)
+                else -> Modifier.fillMaxWidth().aspectRatio(16 / 9f)
+            }
             Box(fit) { Plat.impl.VideoPlayer(url, Modifier.matchParentSize(), { pl, ps, d, e -> playing = pl; pos = ps; dur = d; if (e != null) err = e }, ctl) }
             if (err != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(err!!, 13, Color.White, lines = 3, modifier = Modifier.padding(18.dp))
                 SmallBtn("重试", color = Color.White) { url = null; tries++ }
             }
             else if (!playing) NIcon(NIcons.play, 40.dp, Color.White)
-        }
-        // 进度：能点能拖，松手才跳；拖动时下面的时间跟着手指走
-        Box(Modifier.fillMaxWidth().height(20.dp).pointerInput(dur) {
-            if (dur <= 0) return@pointerInput
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                fun at(x: Float) = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                var to = at(down.position.x)
-                drag = to; down.consume()
-                var up = false
-                try {
-                    while (true) {
-                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (!ch.pressed) { up = true; ch.consume(); break }
-                        to = at(ch.position.x); drag = to; ch.consume()
+            if (full) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x88000000)).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    VideoScrub(Modifier.fillMaxWidth(), Color(0x55FFFFFF))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(32.dp).press(.92f) { ctl.toggle() }, contentAlignment = Alignment.Center) {
+                            NIcon(if (playing) NIcons.pause else NIcons.play, 18.dp, Color.White)
+                        }
+                        T("${fmt(shown)} / ${fmt(dur)}", 12, Color.White, mono = true, modifier = Modifier.weight(1f))
+                        SmallBtn("退出全屏", color = Color.White) { full = false }
                     }
-                } finally { drag = null }
-                if (up) { pos = (to * dur).toLong(); ctl.seek(pos) }
+                }
+            } else {
+                Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Color(0x88000000)).press(.92f) { full = true }.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    T(tr("全屏"), 12, Color.White, 700)
+                }
             }
-        }.drawBehind {
-            val y = size.height / 2
-            val pos = shown
-            drawRect(p.l3, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()))
-            if (dur > 0) drawRect(p.p, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width * pos / dur, 4.dp.toPx()))
-            if (dur > 0 && drag != null) {
-                val s = 12.dp.toPx()
-                drawRect(p.p, androidx.compose.ui.geometry.Offset(size.width * pos / dur - s / 2, y - s / 2), androidx.compose.ui.geometry.Size(s, s))
+        }
+        if (!full) {
+            // 进度：能点能拖，松手才跳；拖动时下面的时间跟着手指走
+            VideoScrub(Modifier.fillMaxWidth(), p.l3)
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                Row { T(fmt(shown), 12, p.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(dur), 12, p.s, mono = true) }
+                Spacer(Modifier.height(14.dp)); Tag(tag); Spacer(Modifier.height(8.dp))
+                if (name.isNotEmpty()) T(name, Fs.PAGE, w = 800, lines = 3, lh = 1.25f)
+                if (sub.isNotEmpty()) T(sub, 15, p.s)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrimaryBar(if (playing) "暂停" else "播放", if (playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) { ctl.toggle() }
+                    OutlineBtn("全屏") { full = true }
+                }
             }
-        })
-        Column(Modifier.padding(horizontal = 18.dp)) {
-            Row { T(fmt(shown), 12, p.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(dur), 12, p.s, mono = true) }
-            Spacer(Modifier.height(14.dp)); Tag(tag); Spacer(Modifier.height(8.dp))
-            if (name.isNotEmpty()) T(name, Fs.PAGE, w = 800, lines = 3, lh = 1.25f)
-            if (sub.isNotEmpty()) T(sub, 15, p.s)
-            Spacer(Modifier.height(16.dp))
-            Row { PrimaryBar(if (playing) "暂停" else "播放", if (playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) { ctl.toggle() } }
         }
     }
 }
