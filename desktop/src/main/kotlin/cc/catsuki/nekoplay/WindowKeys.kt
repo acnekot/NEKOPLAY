@@ -15,13 +15,15 @@ import androidx.compose.ui.input.key.type
  * 从 Main.kt 拆出来，测试不用开窗口就能把同样的按键走一遍。
  */
 internal object WindowKeys {
-    /** 输入框之前：返回、退出，以及打字时也要管用的组合键 */
-    fun preview(e: KeyEvent, mac: Boolean = UiPref.isMac, quit: () -> Unit): Boolean {
+    /** 输入框之前：返回、前进、全屏、退出，以及打字时也要管用的组合键 */
+    fun preview(e: KeyEvent, mac: Boolean = UiPref.isMac, quit: () -> Unit, toggleFull: () -> Unit = {}): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
         val cmd = e.isCtrlPressed || e.isMetaPressed
         return when {
             e.key == Key.Escape -> DesktopPlat.back()
             e.isAltPressed && e.key == Key.DirectionLeft -> DesktopPlat.back()
+            e.isAltPressed && e.key == Key.DirectionRight -> Keys.nav?.goForward() == true
+            e.key == Key.F11 -> { toggleFull(); true }
             // 只有 Mac 的 ⌘Q 是退出，其它系统的 Ctrl+Q 是播放队列（见 Keys.HELP）
             mac && e.key == Key.Q && e.isMetaPressed -> { quit(); true }
             Debug.on && e.key == Key.T && e.isCtrlPressed && e.isShiftPressed -> { TrayState.menuAt = java.awt.MouseInfo.getPointerInfo().location; true }

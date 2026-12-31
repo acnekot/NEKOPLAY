@@ -109,6 +109,39 @@ internal object ContextMenuAnchor {
 /** 电脑上鼠标移到可点击控件上变成手型光标 */
 internal fun Modifier.handCursor(): Modifier = if (Plat.isDesktop) pointerHoverIcon(PointerIcon.Hand) else this
 
+/** 桌面端轻量细滚动条（仅在内容超出容器时出现，零布局挤压） */
+@Composable internal fun ThinScrollbar(state: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) {
+    if (!Plat.isDesktop) return
+    val info by remember { derivedStateOf { state.layoutInfo } }
+    val total = info.totalItemsCount
+    val visible = info.visibleItemsInfo.size
+    if (total <= 0 || visible <= 0 || visible >= total) return
+    val frac = (visible.toFloat() / total.toFloat()).coerceIn(0.08f, 1f)
+    val start = (state.firstVisibleItemIndex.toFloat() / (total - visible).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val p = c
+    Box(modifier.width(5.dp).drawBehind {
+        val th = size.height * frac
+        val ty = (size.height - th) * start
+        drawRect(p.k.copy(alpha = 0.22f), Offset(0f, ty), Size(size.width, th))
+    })
+}
+
+/** 桌面端轻量悬停提示气泡 */
+@Composable internal fun TipBox(text: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (!Plat.isDesktop || text.isEmpty()) { Box(modifier) { content() }; return }
+    val src = remember { MutableInteractionSource() }
+    val hov by src.collectIsHoveredAsState()
+    val p = c
+    Box(modifier.hoverable(src), contentAlignment = Alignment.Center) {
+        content()
+        if (hov) {
+            Box(Modifier.align(Alignment.TopCenter).graphicsLayer { translationY = -size.height - 6.dp.toPx() }.background(p.k).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                T(trKnown(text), 10, p.tagFg, lines = 1)
+            }
+        }
+    }
+}
+
 /** 电脑右键：和长按做同一件事。接在点击的后面，先吃掉这次按下，外层能右键的行就不会再弹一次 */
 @Composable internal fun Modifier.rightClick(act: () -> Unit): Modifier {
     val cur by rememberUpdatedState(act)

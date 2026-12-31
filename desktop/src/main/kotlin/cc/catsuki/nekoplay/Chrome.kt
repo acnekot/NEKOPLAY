@@ -85,7 +85,7 @@ import java.awt.MouseInfo
                     if (MacWindowMove.on) MacWindowMove.moveTo(window, nx, ny) else window.setLocation(nx, ny)
                     lastWinX = nx; lastWinY = ny
                 }
-                WinFrame.preview(p0)
+                WinFrame.preview(p0, window)
                 ev.changes.forEach { it.consume() }
             }
             if (moved) {
@@ -306,9 +306,19 @@ object WinFrame {
         normal?.let { n -> w.bounds = if (keepPos) n else java.awt.Rectangle(w.x, w.y, n.width, n.height) }
         maxed = false; half = 0
     }
-    /** 拖动中：暂时不画预览，只记录 */
-    fun preview(p: java.awt.Point) {}
+    /** 拖动中记录当前命中的贴边预览（0 无，1 最大化，-1 左半屏，2 右半屏） */
+    var snapZone by mutableIntStateOf(0)
+    fun preview(p: java.awt.Point, w: java.awt.Window? = null) {
+        val u = usable(p, w)
+        snapZone = when {
+            p.y <= u.y + 2 -> 1
+            p.x <= u.x + 2 -> -1
+            p.x >= u.x + u.width - 3 -> 2
+            else -> 0
+        }
+    }
     fun drop(w: java.awt.Window, p: java.awt.Point) {
+        snapZone = 0
         val u = usable(p, w)
         when {
             p.y <= u.y + 2 -> maximize(w, p)

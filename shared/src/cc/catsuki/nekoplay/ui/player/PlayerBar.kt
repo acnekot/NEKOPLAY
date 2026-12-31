@@ -161,8 +161,8 @@ internal val TOUCH_SCRUB = 44.dp
             val on = t != null && t.id in liked
             BarBtn(if (on) NIcons.heart else NIcons.heartLine, on, haptic = true) { if (t != null) Store.toggleLike(t) { nav.toast = it } }
             BarBtn(NIcons.comment, nav.comments != null) { if (t != null) nav.comments = if (nav.comments != null) null else t }
-            if (Features.on("desk")) { val toggle = rememberDeskToggle(nav); BarText("桌", DeskLyric.on) { toggle(!DeskLyric.on) } }
-            BarText("词", nav.side == 1) { nav.side = if (nav.side == 1) 0 else 1 }
+            if (Features.on("desk")) { val toggle = rememberDeskToggle(nav); TipBox("桌面歌词") { BarText("桌", DeskLyric.on) { toggle(!DeskLyric.on) } } }
+            TipBox("歌词栏") { BarText("词", nav.side == 1) { nav.side = if (nav.side == 1) 0 else 1 } }
             BarBtn(NIcons.queue, nav.side == 2) { nav.side = if (nav.side == 2) 0 else 2 }
             DeviceBtn(36.dp, label = true, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
