@@ -14,8 +14,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -108,7 +110,8 @@ class SettingsScrollKeepTest {
     }
 
     private fun ComposeUiTest.scrollTo(text: String) {
-        onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text)); waitForIdle()
+        // 播放页里还有横着滚的选项条，只找竖着滚的整页列表
+        onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText(text)); waitForIdle()
     }
 
     private fun ComposeUiTest.shot(name: String) {
