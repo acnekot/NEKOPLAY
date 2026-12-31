@@ -29,16 +29,6 @@ object Labs {
         Lab(Messages.LAB, "私信", cap = "messageThreads"),
         Lab(Chorus.LAB, "副歌标记", cap = "songChorus", opts = listOf(Opt(Chorus.START_ONLY, "只显示起点"))),
         Lab("motionCover", "动态封面", cap = "dynamicCover") { Plat.impl.supportsLoopVideo },
-        Lab(
-            "themeDress",
-            "主题装扮（唱片样式）",
-            opts = listOf(
-                Opt("discSnow", "初情雨音 · 冰晶唱片"),
-                Opt("discGlitter", "闪粉唱片"),
-                Opt("discMarble", "大理石唱片"),
-                Opt("discClear", "透明唱片"),
-            ),
-        ),
     )
 
     /** 测试用：临时换一套条目 */
