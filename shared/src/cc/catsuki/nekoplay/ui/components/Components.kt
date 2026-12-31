@@ -521,7 +521,8 @@ fun listMeta(l: List<Track>) = "${two(l.size)} 首 · ${fmt(l.sumOf { it.duratio
 
 @Composable fun Avatar(size: Dp, font: Int) {
     val p by Store.profile.collectAsState()
-    Box(Modifier.size(size).background(c.p).nb(1.dp, c.k), contentAlignment = Alignment.Center) {
+    val frame = ThemeDress.avatarFrameOn()
+    Box(Modifier.size(size).then(if (frame) Modifier.border(2.dp, Color(0xFF7DD3FC), CircleShape).padding(2.dp).clip(CircleShape) else Modifier).background(c.p).nb(1.dp, if (frame) Color(0xFF38BDF8) else c.k), contentAlignment = Alignment.Center) {
         // 「猫」字垫在底下：头像还没加载出来或加载失败时显示它，不留一块空色块
         T("猫", font, Color.White, 900)
         val av = p?.avatar

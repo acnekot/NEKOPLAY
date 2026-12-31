@@ -83,11 +83,11 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
         val opacity = small + large
         if (opacity <= 0f) return@drawBehind
         val r = size.minDimension / 2f * (1f - (1f - PLATTER) * large)
-        val dress = Labs.on("themeDress")
-        val snow = dress && Labs.on("discSnow")
-        val glitter = dress && !snow && Labs.on("discGlitter")
-        val marble = dress && !snow && !glitter && Labs.on("discMarble")
-        val clear = dress && !snow && !glitter && !marble && Labs.on("discClear")
+        val discId = ThemeDress.activeDisc()
+        val snow = discId == "snow"
+        val glitter = discId == "glitter"
+        val marble = discId == "marble"
+        val clear = discId == "clear"
         if (large > 0f) {
             drawCircle(if (snow) Color(0x4438BDF8) else ring, alpha = large)
         }

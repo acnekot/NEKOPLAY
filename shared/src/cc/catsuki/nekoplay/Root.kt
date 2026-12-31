@@ -111,6 +111,7 @@ sealed interface Page {
     data class Mix(val index: Int = -1) : Page
     data object CoverFlow : Page
     data object SkinStudio : Page
+    data object ThemeCenter : Page
     data class PluginPage(val id: String, val route: String = "") : Page
     data class PluginDetail(val id: String) : Page
     /** 音源账号的私信：[pid] 是音源插件 id；[folder] 是点开的那个文件夹（官方号消息这类），null 是全部 */
