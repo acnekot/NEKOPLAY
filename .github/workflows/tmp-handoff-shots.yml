@@ -2,6 +2,8 @@ name: tmp handoff shots
 on:
   push:
     branches: [claude/webdav-resume-sync-hibvq4]
+permissions:
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -20,13 +22,9 @@ jobs:
         env: { SHOT_DIR: "${{ github.workspace }}/shots" }
         run: |
           chmod +x gradlew
-          ./gradlew archCheck ktlintCheck --no-daemon --continue || echo "STYLE_FAILED"
-          ./gradlew test --tests 'cc.catsuki.nekoplay.HandoffSyncTest' --tests 'cc.catsuki.nekoplay.CrossResumeTest' --tests 'cc.catsuki.nekoplay.I18nCoverageTest' --tests 'cc.catsuki.nekoplay.CrossResumeShotTest' --no-daemon
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: shots
-          path: |
-            shots
-            desktop/build/reports/tests
-            desktop/build/test-results
+          ./gradlew test --tests 'cc.catsuki.nekoplay.CrossResumeShotTest' --no-daemon
+      - name: push shots
+        run: |
+          mkdir -p .shots && cp shots/*.png .shots/
+          git config user.name shots-bot && git config user.email shots-bot@users.noreply.github.com
+          git add .shots && git commit -m "tmp shots [skip ci]" && git push
