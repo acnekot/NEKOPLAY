@@ -174,7 +174,7 @@ class DesktopPlat : PlatImpl {
                 val bytes = runCatching { File(dir, file).readBytes() }.getOrNull()
                 if (bytes != null) java.awt.EventQueue.invokeLater { onPick(bytes) }
                 else java.awt.EventQueue.invokeLater { Keys.nav?.toast = "读取文件失败" }
-            }.apply { isDaemon = true; name = "file-pick" }.start()
+            }.apply { isDaemon = true; this.name = "file-pick" }.start()
         }
     }
     @Composable override fun fileSaver(onDone: (String?) -> Unit): ((String, ByteArray) -> Unit)? = { name, bytes ->
@@ -185,7 +185,7 @@ class DesktopPlat : PlatImpl {
             Thread {
                 val ok = runCatching { f.writeBytes(bytes) }.isSuccess
                 java.awt.EventQueue.invokeLater { onDone(if (ok) f.absolutePath else null) }
-            }.apply { isDaemon = true; name = "file-save" }.start()
+            }.apply { isDaemon = true; this.name = "file-save" }.start()
         }
     }
 
