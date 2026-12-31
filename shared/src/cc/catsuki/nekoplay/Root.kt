@@ -350,7 +350,7 @@ object Boot {
             PluginConsentDialog()
             HostAskDialog()
             UpdateDialog(wide)
-            LaunchedEffect(Unit) { if (CrossResume.configured) CrossResume.syncNow() }
+            LaunchedEffect(Unit) { CrossResume.start() }
             cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
             FmUndoHost(wide, chrome != null)
             UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 150.dp else 90.dp, start = 18.dp, end = 18.dp).navigationBarsPadding())
