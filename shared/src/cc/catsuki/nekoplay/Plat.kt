@@ -229,6 +229,8 @@ interface PlatImpl {
     val cd: CdHost? get() = null
     /** 手机桌面歌词（#53）：在其他应用上层显示歌词；电脑版的悬浮窗不走这里，不支持的平台为 null */
     val deskLyric: DeskLyricHost? get() = null
+    /** 视频全屏时切横屏并隐藏系统栏（手机端实现，离开自动还原） */
+    @Composable fun VideoFullscreenEffect(on: Boolean) {}
 }
 
 /** 录本机正在播放的声音（#42）：别的应用放的媒体声音，不含麦克风 */

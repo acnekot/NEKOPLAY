@@ -297,6 +297,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     var shape by remember { mutableFloatStateOf(ratio) }
     var full by remember { mutableStateOf(false) }
     PageLayer(open = full, ownBar = true) { full = false }
+    Plat.impl.VideoFullscreenEffect(full)
     val ctl = remember { VideoControl().apply { onSize = { w, h -> if (resume) shape = (w.toFloat() / h).coerceIn(.4f, 3f) } } }
     val was = remember { Engine.isPlaying }
     LaunchedEffect(id, tries) {
