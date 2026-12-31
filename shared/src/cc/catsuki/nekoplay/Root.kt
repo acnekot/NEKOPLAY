@@ -111,6 +111,7 @@ sealed interface Page {
     data class Mix(val index: Int = -1) : Page
     data object CoverFlow : Page
     data object SkinStudio : Page
+    data object ThemeCenter : Page
     data class PluginPage(val id: String, val route: String = "") : Page
     data class PluginDetail(val id: String) : Page
     /** 音源账号的私信：[pid] 是音源插件 id；[folder] 是点开的那个文件夹（官方号消息这类），null 是全部 */
@@ -127,6 +128,14 @@ sealed interface Page {
 class Nav {
     var tab by mutableIntStateOf(0)
     val stack = mutableStateListOf<Page>()
+    /** 前进历史：后退时记下退掉的页，按前进键或 Alt+→ 再回去；新打开页面时清空 */
+    private val forwardStack = mutableStateListOf<Page>()
+    val canForward: Boolean get() = forwardStack.isNotEmpty()
+    fun goForward(): Boolean {
+        val next = forwardStack.removeLastOrNull() ?: return false
+        clearPageFilter(); queue = false; share = null; stack.add(next)
+        return true
+    }
     var player by mutableStateOf(false)
     var lyrics by mutableStateOf(false)
     var queue by mutableStateOf(false)
@@ -157,7 +166,7 @@ class Nav {
     var input by mutableStateOf<InputSpec?>(null)
     fun clearPageFilter() { pageFilterOn = false; pageFilterQuery = "" }
     fun togglePageFilter() { if (pageFilterOn) clearPageFilter() else pageFilterOn = true }
-    fun push(p: Page) { clearPageFilter(); queue = false; share = null; stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
+    fun push(p: Page) { clearPageFilter(); queue = false; share = null; forwardStack.clear(); stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
     /** 顶栏上的头像 / 菜单图标：进设置。已经在设置里就回到设置首页，连着点不会叠出好几层 */
     fun openSettings() {
         player = false
@@ -175,7 +184,7 @@ class Nav {
     /** 播放页左上角的 ∨：先退歌词或队列，再收起播放页 */
     fun playerBack(): Boolean = perform(playerStep())
     /** 直接离开当前页：页面自己办完事要走（登录成功、关掉开发者选项），不管页里还开着什么 */
-    fun pop() { clearPageFilter(); if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    fun pop() { clearPageFilter(); if (stack.isNotEmpty()) forwardStack.add(stack.removeAt(stack.lastIndex)) }
     /**
      * 关掉某些页面，比如删掉了的歌单：在最上面就退出去，压在别的页下面就抽走，已经离开了就什么都不动。
      * 联网办的事等到结果时，用户可能早就按了返回或打开了别的页，这时用 [pop] 会关错页。

@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
     val liked = pls.firstOrNull { it.liked }
     val top = nav.stack.lastOrNull()
     val skinShell = SkinStore.active()?.shell
-    val sideW = (skinShell?.sidebarWidthDp ?: 232f).dp
+    val sideW = if (Plat.isDesktop && skinShell == null) WidePanePref.sideW.dp else (skinShell?.sidebarWidthDp ?: 232f).dp
     val sideMod = if (skinShell != null) {
         Modifier.width(sideW).fillMaxHeight().skinSurface(null, skinShell.sidebarBorder, null, p, fallbackBg = barBg())
     } else {

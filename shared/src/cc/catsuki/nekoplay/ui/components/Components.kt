@@ -42,7 +42,9 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -91,14 +93,67 @@ import kotlin.math.roundToInt
  */
 enum class Hov { DIM, ROW, FILL, OFF }
 
+/** 电脑右键菜单的位置锚点：只在 rightClick 刚触发时生效，普通确认/选择弹窗仍居中 */
+internal object ContextMenuAnchor {
+    var pos: Offset? = null
+    private var atNs: Long = 0L
+    fun record(p: Offset) { pos = p; atNs = System.nanoTime() }
+    fun takeFresh(): Offset? {
+        val p = pos ?: return null
+        val fresh = System.nanoTime() - atNs < 600_000_000L
+        pos = null
+        return if (fresh) p else null
+    }
+}
+
+/** 电脑上鼠标移到可点击控件上变成手型光标 */
+internal fun Modifier.handCursor(): Modifier = if (Plat.isDesktop) pointerHoverIcon(PointerIcon.Hand) else this
+
+/** 桌面端轻量细滚动条（仅在内容超出容器时出现，零布局挤压） */
+@Composable internal fun ThinScrollbar(state: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) {
+    if (!Plat.isDesktop) return
+    val info by remember { derivedStateOf { state.layoutInfo } }
+    val total = info.totalItemsCount
+    val visible = info.visibleItemsInfo.size
+    if (total <= 0 || visible <= 0 || visible >= total) return
+    val frac = (visible.toFloat() / total.toFloat()).coerceIn(0.08f, 1f)
+    val start = (state.firstVisibleItemIndex.toFloat() / (total - visible).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+    val p = c
+    Box(modifier.width(5.dp).drawBehind {
+        val th = size.height * frac
+        val ty = (size.height - th) * start
+        drawRect(p.k.copy(alpha = 0.22f), Offset(0f, ty), Size(size.width, th))
+    })
+}
+
+/** 桌面端轻量悬停提示气泡 */
+@Composable internal fun TipBox(text: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (!Plat.isDesktop || text.isEmpty()) { Box(modifier) { content() }; return }
+    val src = remember { MutableInteractionSource() }
+    val hov by src.collectIsHoveredAsState()
+    val p = c
+    Box(modifier.hoverable(src), contentAlignment = Alignment.Center) {
+        content()
+        if (hov) {
+            Box(Modifier.align(Alignment.TopCenter).graphicsLayer { translationY = -size.height - 6.dp.toPx() }.background(p.k).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                T(trKnown(text), 10, p.tagFg, lines = 1)
+            }
+        }
+    }
+}
+
 /** 电脑右键：和长按做同一件事。接在点击的后面，先吃掉这次按下，外层能右键的行就不会再弹一次 */
 @Composable internal fun Modifier.rightClick(act: () -> Unit): Modifier {
     val cur by rememberUpdatedState(act)
-    return pointerInput(Unit) {
+    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    return onPlaced { coords = it }.pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
                 if (e.type != PointerEventType.Press || !e.buttons.isSecondaryPressed || e.changes.any { it.isConsumed }) continue
+                e.changes.firstOrNull()?.let { ch ->
+                    coords?.takeIf { it.isAttached }?.let { c -> ContextMenuAnchor.record(c.localToRoot(ch.position)) }
+                }
                 e.changes.forEach { it.consume() }
                 cur()
             }
@@ -141,7 +196,7 @@ enum class Hov { DIM, ROW, FILL, OFF }
     val clickMod = combinedClickable(src, null, onLongClick = long) {
         if (trackOrigin) OriginBus.recordTap(tapRef[0])
         if (haptic) h.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick()
-    }.then(if (long != null && Plat.isDesktop) Modifier.rightClick(long) else Modifier)
+    }.handCursor().then(if (long != null && Plat.isDesktop) Modifier.rightClick(long) else Modifier)
     val placedMod = if (trackOrigin) Modifier.onPlaced { tapRef[0] = it } else Modifier
     if (AnimStyle.off) return this.then(placedMod).then(clickMod)
     val effScale = if (scale != 1f) scale else MotionEffects.pressScale
@@ -466,7 +521,8 @@ fun listMeta(l: List<Track>) = "${two(l.size)} 首 · ${fmt(l.sumOf { it.duratio
 
 @Composable fun Avatar(size: Dp, font: Int) {
     val p by Store.profile.collectAsState()
-    Box(Modifier.size(size).background(c.p).nb(1.dp, c.k), contentAlignment = Alignment.Center) {
+    val frame = ThemeDress.avatarFrameOn()
+    Box(Modifier.size(size).then(if (frame) Modifier.border(2.dp, Color(0xFF7DD3FC), CircleShape).padding(2.dp).clip(CircleShape) else Modifier).background(c.p).nb(1.dp, if (frame) Color(0xFF38BDF8) else c.k), contentAlignment = Alignment.Center) {
         // 「猫」字垫在底下：头像还没加载出来或加载失败时显示它，不留一块空色块
         T("猫", font, Color.White, 900)
         val av = p?.avatar

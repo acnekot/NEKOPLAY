@@ -83,15 +83,43 @@ internal fun discArc(delta: Float, initial: Float = 0f) = delta - 360f * ((delta
         val opacity = small + large
         if (opacity <= 0f) return@drawBehind
         val r = size.minDimension / 2f * (1f - (1f - PLATTER) * large)
-        if (large > 0f) drawCircle(ring, alpha = large)
-        drawCircle(Color(0xFF141414), r, alpha = opacity)
+        val discId = ThemeDress.activeDisc()
+        val snow = discId == "snow"
+        val glitter = discId == "glitter"
+        val marble = discId == "marble"
+        val clear = discId == "clear"
+        if (large > 0f) {
+            drawCircle(if (snow) Color(0x4438BDF8) else ring, alpha = large)
+        }
+        val bodyColor = when {
+            snow -> Color(0xFF0F2636)
+            glitter -> Color(0xFF171636)
+            marble -> Color(0xFF334155)
+            clear -> Color(0x55CBD5E1)
+            else -> Color(0xFF141414)
+        }
+        drawCircle(bodyColor, r, alpha = opacity)
         val stroke = Stroke(1.dp.toPx())
+        val grooveColor = when {
+            snow -> Color(0xFF7DD3FC)
+            glitter -> Color(0xFFC4B5FD)
+            marble -> Color(0xFFE2E8F0)
+            clear -> Color.White
+            else -> Color.White
+        }
+        val grooveAlpha = when {
+            snow -> .22f
+            glitter -> .14f
+            marble -> .18f
+            clear -> .25f
+            else -> .05f
+        }
         var k = MINI_LABEL + (LABEL - MINI_LABEL) * large + .04f
         while (k < .98f) {
-            drawCircle(Color.White, r * k, alpha = .05f * opacity, style = stroke)
+            drawCircle(grooveColor, r * k, alpha = grooveAlpha * opacity, style = stroke)
             k += .06f
         }
-        drawCircle(Color.White, r - stroke.width, alpha = .1f * opacity, style = stroke)
+        drawCircle(grooveColor, r - stroke.width, alpha = (if (snow) .48f else if (clear || marble) .32f else .1f) * opacity, style = stroke)
     }) {
         Box(Modifier.graphicsLayer {
             val p = fraction()
