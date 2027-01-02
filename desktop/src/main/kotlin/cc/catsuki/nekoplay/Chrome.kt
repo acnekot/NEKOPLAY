@@ -126,7 +126,25 @@ import java.awt.MouseInfo
                         if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press && e.buttons.isSecondaryPressed && Features.on("side")) { e.changes.forEach { it.consume() }; SidePref.menu(nav) }
                     }
                 }
-            }.press { nav.player = false; nav.stack.clear(); nav.tab = 0 })
+            }.press { nav.switchRoot(targetTab = 0) })
+            if (Screen.wide && !side && !nav.player) {
+                Spacer(Modifier.width(12.dp))
+                val canBack = nav.canPageBack
+                val canFwd = nav.canForward
+                TipBox(if (canBack) "后退 (Alt+←)" else "", below = true) {
+                    Box(
+                        Modifier.size(30.dp).then(if (canBack) Modifier.press(.92f) { nav.pageBack() } else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) { NIcon(NIcons.back, 16.dp, if (canBack) p.k else p.k.copy(alpha = .26f)) }
+                }
+                Spacer(Modifier.width(2.dp))
+                TipBox(if (canFwd) "前进 (Alt+→)" else "", below = true) {
+                    Box(
+                        Modifier.size(30.dp).then(if (canFwd) Modifier.press(.92f) { nav.goForward() } else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) { NIcon(NIcons.chevronRight, 16.dp, if (canFwd) p.k else p.k.copy(alpha = .26f)) }
+                }
+            }
             Spacer(Modifier.weight(1f))
             TopActions(40.dp, 20.dp, 28.dp)
             if (traffic) {

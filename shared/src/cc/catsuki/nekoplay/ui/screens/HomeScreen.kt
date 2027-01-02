@@ -201,10 +201,13 @@ import kotlin.math.roundToInt
                 if (recPl.isNotEmpty()) {
                     item { Column(Modifier.padding(top = room.s(24.dp), bottom = 12.dp)) { TagRow("FOR YOU", 12.dp) { LinkBtn("全部") { nav.push(Page.Playlists("rec", "", "推荐歌单")) } } } }
                     item {
-                        LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-                            items(recPl.take(12), key = { "rp" + it.id }, contentType = { "card" }) { p ->
-                                CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", {
-                                    playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                        val ls = rememberLazyListState()
+                        DesktopHorizontalArrows(ls, Modifier.layoutNoPad(room.page)) { m ->
+                            LazyRow(Modifier.fillMaxWidth().then(m), ls, contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
+                                items(recPl.take(12), key = { "rp" + it.id }, contentType = { "card" }) { p ->
+                                    CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", {
+                                        playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                            }
                         }
                     }
                 }
@@ -219,19 +222,22 @@ import kotlin.math.roundToInt
                     }
                 }
                 item {
-                    LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-                        likedLists.forEach { (src, lk) ->
-                            val name = if (likedLists.size > 1) "${src.name} 我喜欢" else "我喜欢"
-                            item(key = "lk" + lk.id) { CardItem({ LikedCover(lk.cover, 132.dp, Modifier.heroAnchor("pl:${lk.id}", lk.cover, name)) }, name, "${two(lk.count)} 首", {
-                                playlistActions(nav, lk, name) }) { SharedHero.capture("pl:${lk.id}", lk.cover, name)
-                                nav.push(if (src.id == mainId) Page.Detail("liked", lk.id, name, lk.cover) else Page.Detail("pl", lk.id, name, lk.cover)) } }
+                    val ls = rememberLazyListState()
+                    DesktopHorizontalArrows(ls, Modifier.layoutNoPad(room.page)) { m ->
+                        LazyRow(Modifier.fillMaxWidth().then(m), ls, contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
+                            likedLists.forEach { (src, lk) ->
+                                val name = if (likedLists.size > 1) "${src.name} 我喜欢" else "我喜欢"
+                                item(key = "lk" + lk.id) { CardItem({ LikedCover(lk.cover, 132.dp, Modifier.heroAnchor("pl:${lk.id}", lk.cover, name)) }, name, "${two(lk.count)} 首", {
+                                    playlistActions(nav, lk, name) }) { SharedHero.capture("pl:${lk.id}", lk.cover, name)
+                                    nav.push(if (src.id == mainId) Page.Detail("liked", lk.id, name, lk.cover) else Page.Detail("pl", lk.id, name, lk.cover)) } }
+                            }
+                            item { CardItem({ RecentCover(rec.firstOrNull()?.cover, 132.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") {
+                                SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
+                            val others = homePls.filter { !it.liked }.take(24)
+                            items(others, key = { it.id }, contentType = { "card" }) { p ->
+                                CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) {
+                                    SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
                         }
-                        item { CardItem({ RecentCover(rec.firstOrNull()?.cover, 132.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") {
-                            SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
-                        val others = homePls.filter { !it.liked }.take(24)
-                        items(others, key = { it.id }, contentType = { "card" }) { p ->
-                            CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) {
-                                SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
                     }
                 }
                 }
@@ -263,10 +269,15 @@ import kotlin.math.roundToInt
             err != null -> LoadFail(err) { tries++ }
             l == null -> StatusText("LOADING")
             l.isEmpty() -> StatusText("EMPTY")
-            else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-                items(l, key = { it.id }) { p ->
-                    CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单", {
-                        playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+            else -> {
+                val ls = rememberLazyListState()
+                DesktopHorizontalArrows(ls, Modifier.layoutNoPad(room.page)) { m ->
+                    LazyRow(Modifier.fillMaxWidth().then(m), ls, contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
+                        items(l, key = { it.id }) { p ->
+                            CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单", {
+                                playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                    }
+                }
             }
         }
     }
@@ -307,10 +318,13 @@ object HomeSrc {
     Column(Modifier.padding(top = room.s(28.dp))) {
         TagRow("NEW ALBUMS · " + name.uppercase()); Spacer(Modifier.height(2.dp))
         T(name + "新碟", 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
-        LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-            items(l, key = { it.id }) { a ->
-                CardItem({ Cover(a.pic, 132.dp, a.name, modifier = Modifier.heroAnchor("alb:${a.id}", a.pic, a.name)) }, a.name, a.artist, { albumActions(nav, a) }) {
-                    SharedHero.capture("alb:${a.id}", a.pic, a.name); nav.push(Page.Album(a.id, a.name, a.pic)) } }
+        val ls = rememberLazyListState()
+        DesktopHorizontalArrows(ls, Modifier.layoutNoPad(room.page)) { m ->
+            LazyRow(Modifier.fillMaxWidth().then(m), ls, contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
+                items(l, key = { it.id }) { a ->
+                    CardItem({ Cover(a.pic, 132.dp, a.name, modifier = Modifier.heroAnchor("alb:${a.id}", a.pic, a.name)) }, a.name, a.artist, { albumActions(nav, a) }) {
+                        SharedHero.capture("alb:${a.id}", a.pic, a.name); nav.push(Page.Album(a.id, a.name, a.pic)) } }
+            }
         }
     }
 }

@@ -11,8 +11,8 @@ object Keys {
     val HELP = listOf(
         "空格" to "播放 / 暂停", "Ctrl + →" to "下一首", "Ctrl + ←" to "上一首", "→ / ←" to "快进 / 快退 5 秒",
         "Ctrl + ↑ / ↓" to "音量 + / −", "M" to "静音 / 取消静音", "Ctrl + L" to "喜欢 / 取消喜欢", "Ctrl + P" to "打开 / 收起播放页",
-        "Ctrl + F" to "搜索", "Ctrl + Q" to "播放队列", "Ctrl + D" to "歌词栏", "Ctrl + Z" to "撤销操作", "Ctrl + ," to "设置",
-        "Alt + ← / Esc" to "返回", "鼠标侧键" to "返回",
+        "Ctrl + F / K / /" to "搜索", "Ctrl + Q" to "播放队列", "Ctrl + D" to "歌词栏", "Ctrl + Z" to "撤销操作", "Ctrl + ," to "设置",
+        "Alt + ← / →" to "后退 / 前进", "Esc" to "返回 / 收起面板", "F11" to "全屏", "鼠标侧键" to "后退 / 前进",
         "媒体键" to "播放 / 暂停、上一首、下一首（窗口在前台时）",
     )
 
@@ -41,10 +41,10 @@ object Keys {
             }
             Key.Z -> if (Undo.pending.value != null) { Undo.undo(); return true } else return false
             Key.P -> { if (Now.state.value.current != null) { n.share = null; n.lyrics = false; n.player = !n.player } }
-            Key.F -> n.openSearch()
+            Key.F, Key.K -> n.openSearch()
             Key.Q -> toggleQueue(n)
             Key.D -> toggleLyrics(n)
-            Key.Comma -> { n.player = false; n.stack.clear(); n.push(Page.Settings) }
+            Key.Comma -> n.openSettings()
             else -> return false
         }
         return true
@@ -85,6 +85,7 @@ object Keys {
             Key.DirectionRight -> Ctl.seek(Now.position.value + 5000)
             Key.DirectionLeft -> Ctl.seek((Now.position.value - 5000).coerceAtLeast(0))
             Key.M -> Vol.toggleMute()
+            Key.Slash -> { nav?.openSearch() ?: return false }
             else -> return false
         }
         return true

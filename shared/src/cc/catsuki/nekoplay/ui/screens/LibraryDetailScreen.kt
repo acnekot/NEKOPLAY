@@ -154,14 +154,17 @@ import kotlin.math.roundToInt
                     }
                     if (albumCard && !albumAll) {
                         Spacer(Modifier.height(14.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(room.card - 2.dp)) {
-                            items(albums, key = { "al" + it.id }, contentType = { "albumCard" }) { al ->
-                                Column(Modifier.width(124.dp).press(onLong = { longAl(al) }) { openAl(al) }) {
-                                    Cover(al.pic, 124.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name))
-                                    Spacer(Modifier.height(8.dp))
-                                    T(al.name, 14, w = 700, lines = 1)
-                                    val sub = al.artist.ifEmpty { if (al.size > 0) "${al.size} 首" else "" }
-                                    if (sub.isNotEmpty()) T(sub, 12, c.s, lines = 1, modifier = Modifier.padding(top = 2.dp))
+                        val als = rememberLazyListState()
+                        DesktopHorizontalArrows(als) { m ->
+                            LazyRow(Modifier.fillMaxWidth().then(m), als, horizontalArrangement = Arrangement.spacedBy(room.card - 2.dp)) {
+                                items(albums, key = { "al" + it.id }, contentType = { "albumCard" }) { al ->
+                                    Column(Modifier.width(124.dp).press(onLong = { longAl(al) }) { openAl(al) }) {
+                                        Cover(al.pic, 124.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name))
+                                        Spacer(Modifier.height(8.dp))
+                                        T(al.name, 14, w = 700, lines = 1)
+                                        val sub = al.artist.ifEmpty { if (al.size > 0) "${al.size} 首" else "" }
+                                        if (sub.isNotEmpty()) T(sub, 12, c.s, lines = 1, modifier = Modifier.padding(top = 2.dp))
+                                    }
                                 }
                             }
                         }
@@ -358,11 +361,21 @@ import kotlin.math.roundToInt
                     PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { if (isRecent) playHistory() else Ctl.playList(list, 0) }
                     Spacer(Modifier.width(10.dp))
                     OutlineBtn("随机播放") { if (isRecent) playHistory(shuffle = true) else Ctl.playList(list, 0, shuffle = true) }
+                    if (!isRecent && list.isNotEmpty() && Plat.isDesktop) {
+                        Spacer(Modifier.width(10.dp))
+                        TipBox("排序与多选") {
+                            Box(Modifier.size(48.dp).press(.96f, true) {
+                                manageFrom = ""
+                            }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.sliders, 20.dp) }
+                        }
+                    }
                     if (!isRecent && list.isNotEmpty() && Features.on("dl")) {
                         Spacer(Modifier.width(10.dp))
-                        Box(Modifier.size(48.dp).press(.96f, true) {
-                            downloadSheet(nav, list)
-                        }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.download, 20.dp) }
+                        TipBox("下载全部") {
+                            Box(Modifier.size(48.dp).press(.96f, true) {
+                                downloadSheet(nav, list)
+                            }.nbf(1.dp, c.k), contentAlignment = Alignment.Center) { NIcon(NIcons.download, 20.dp) }
+                        }
                     }
                     if (canEdit) { Spacer(Modifier.width(10.dp)); PlaylistEditBtn { editing = true } }
                     if (p.kind == "cloud" && CloudUpload.targets().isNotEmpty()) { Spacer(Modifier.width(10.dp)); OutlineBtn("上传") { nav.push(Page.CloudUp) } }

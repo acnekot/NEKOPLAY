@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
     Column(sideMod) {
         // 桌面版的名字在标题栏里，侧边栏就不重复了
         if (!Plat.isDesktop) Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("NEKOPLAY", Fs.HEAD, w = 900, ls = .02f, modifier = Modifier.press { nav.player = false; nav.stack.clear(); nav.tab = 0 })
+            T("NEKOPLAY", Fs.HEAD, w = 900, ls = .02f, modifier = Modifier.press { nav.switchRoot(targetTab = 0) })
         } else Spacer(Modifier.height(room.s(10.dp)))
         val allPlugs by Plugins.list.collectAsState()
         val cfOn = remember(allPlugs, Plugins.off) { Plugins.hasFeature("coverflow") }
@@ -70,16 +70,16 @@ import kotlinx.coroutines.launch
                 alpha = indA.value
             }.then(if (AppTheme.custom) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(8.dp)) else Modifier).background(sideHighlight(p)))
             Column(Modifier.fillMaxWidth()) {
-                SideItem(NIcons.home, tr("主页"), navIdx == 0, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 0 }
-                SideItem(NIcons.library, tr("曲库"), navIdx == 1, sliding) { nav.player = false; nav.stack.clear(); nav.tab = 1 }
-                SideItem(NIcons.search, tr("搜索"), navIdx == 2, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.Search) }
-                SideItem(NIcons.radio, tr("私人 FM"), navIdx == 3, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.Fm) }
-                SideItem(NIcons.chart, tr("发现 · 排行榜"), navIdx == 4, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.Playlists("top", "", "排行榜")) }
-                if (cfOn) SideItem(NIcons.disc, tr("封面墙"), navIdx == 5, sliding) { nav.player = false; nav.stack.clear(); nav.push(Page.CoverFlow) }
+                SideItem(NIcons.home, tr("主页"), navIdx == 0, sliding) { nav.switchRoot(targetTab = 0) }
+                SideItem(NIcons.library, tr("曲库"), navIdx == 1, sliding) { nav.switchRoot(targetTab = 1) }
+                SideItem(NIcons.search, tr("搜索"), navIdx == 2, sliding) { nav.switchRoot(page = Page.Search) }
+                SideItem(NIcons.radio, tr("私人 FM"), navIdx == 3, sliding) { nav.switchRoot(page = Page.Fm) }
+                SideItem(NIcons.chart, tr("发现 · 排行榜"), navIdx == 4, sliding) { nav.switchRoot(page = Page.Playlists("top", "", "排行榜")) }
+                if (cfOn) SideItem(NIcons.disc, tr("封面墙"), navIdx == 5, sliding) { nav.switchRoot(page = Page.CoverFlow) }
                 // 插件入口（Plugin API v3 entries，where 含 nav）
                 PluginBridge.entries("nav").forEach { e ->
                     val pg = Page.PluginPage(e.pid, e.route)
-                    SideItem(pluginIcon(e.icon), e.title, nav.stack.lastOrNull() == pg && !nav.player, false) { nav.player = false; nav.stack.clear(); nav.push(pg) }
+                    SideItem(pluginIcon(e.icon), e.title, nav.stack.lastOrNull() == pg && !nav.player, false) { nav.switchRoot(page = pg) }
                 }
             }
         }
@@ -98,8 +98,7 @@ import kotlinx.coroutines.launch
                             onLong = { playlistActions(nav, liked, tr("我喜欢")) },
                         ) {
                             SharedHero.capture("pl:${liked.id}", liked.cover, "我喜欢", tag = "side")
-                            nav.stack.clear()
-                            nav.push(Page.Detail("liked", liked.id, "我喜欢", liked.cover))
+                            nav.switchRoot(page = Page.Detail("liked", liked.id, "我喜欢", liked.cover))
                         }
                     }
                     item {
@@ -109,13 +108,12 @@ import kotlinx.coroutines.launch
                             { RecentCover(rec.firstOrNull()?.cover, 32.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放", tag = "side")) },
                         ) {
                             SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放", tag = "side")
-                            nav.stack.clear()
-                            nav.push(Page.Detail("recent", "recent", "最近播放"))
+                            nav.switchRoot(page = Page.Detail("recent", "recent", "最近播放"))
                         }
                     }
                     // 本地下载并进本地音乐（进去分「全部 / 下载 / 本机」）
                     if (Features.on("local") || Features.on("dl")) item {
-                        SideList(tr("本地音乐"), top == Page.Local || top == Page.DlList, { IconCover(NIcons.disc, 32.dp, iconSize = 16.dp) }) { nav.stack.clear(); nav.push(Page.Local) }
+                        SideList(tr("本地音乐"), top == Page.Local || top == Page.DlList, { IconCover(NIcons.disc, 32.dp, iconSize = 16.dp) }) { nav.switchRoot(page = Page.Local) }
                     }
                     if (Labs.on(Messages.LAB)) item(key = "inbox") {
                         rememberUnread()?.let { (src, n) ->
@@ -123,7 +121,7 @@ import kotlinx.coroutines.launch
                                 tr("私信") + if (n > 0) " · $n" else "",
                                 top is Page.Inbox || top is Page.Chat,
                                 { IconCover(NIcons.comment, 32.dp, iconSize = 16.dp) },
-                            ) { nav.stack.clear(); openInbox(nav, src) }
+                            ) { src.firstOrNull()?.let { nav.switchRoot(page = Page.Inbox(it.id)) } }
                         }
                     }
                     // 电脑有光驱时才有 CD 入口；放进音乐 CD 后显示专辑封面
@@ -133,7 +131,7 @@ import kotlinx.coroutines.launch
                         val cd = cdDiscs.values.firstOrNull()
                         if (cdDrives.isNotEmpty()) SideList(cd?.album?.title?.ifBlank { null } ?: tr("CD"), top == Page.Cd, {
                             if (cd?.cover != null) Cover(cd.cover, 32.dp, cd.title, decodeSize = 64.dp) else IconCover(NIcons.disc, 32.dp, iconSize = 16.dp)
-                        }) { nav.stack.clear(); nav.push(Page.Cd) }
+                        }) { nav.switchRoot(page = Page.Cd) }
                     }
                     items(pls.filter { !it.liked }, key = { "sp" + it.id }, contentType = { "pl" }) { pl ->
                         SideList(
@@ -143,8 +141,7 @@ import kotlinx.coroutines.launch
                             onLong = { playlistActions(nav, pl) },
                         ) {
                             SharedHero.capture("pl:${pl.id}", pl.cover, pl.name, tag = "side")
-                            nav.stack.clear()
-                            nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover))
+                            nav.switchRoot(page = Page.Detail("pl", pl.id, pl.name, pl.cover))
                         }
                     }
                 }
