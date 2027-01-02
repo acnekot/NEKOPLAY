@@ -10,13 +10,13 @@ import kotlin.test.assertTrue
 
 /** 核心修复回归测试：播放倍速、搜索扩展、WebDAV/CD 桥接与本地化 */
 class CoreAuditFixesTest {
-    private val keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+    private var keepLang = I18n.AUTO
     private val keepSpeed = Engine.speed
 
     @AfterTest fun tearDown() {
-        I18n.set(keepLang)
+        runCatching { I18n.set(keepLang) }
         Engine.changeSpeed(keepSpeed)
-        Plugins.delete("_audit_core")
+        runCatching { Plugins.delete("_audit_core") }
         SearchSource.key = ""
     }
 
@@ -67,6 +67,7 @@ class CoreAuditFixesTest {
 
     @Test fun dayLabelAndFmtTimeRespectI18n() {
         TestEnv.init()
+        keepLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
         I18n.set(I18n.ZH_CN)
         assertEquals("更早记录", Store.dayLabel(""))
         assertEquals("1 小时 5 分", Stats.fmtTime(3900))
