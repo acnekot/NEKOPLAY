@@ -31,22 +31,39 @@ import androidx.compose.ui.unit.dp
 // 播放页盖住整个窗口，底栏那条音量够不到，所以每种播放页样式里都要有一条。
 // 手机和平板用机身的音量键，播放页里不放（控制别的设备时在播放设备面板里调）。
 
+internal const val VOL_MUTE_ICON = "s|M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6"
+
 /** 音量条调的是哪台：本机，或者正在控制的远端。远端的先记在 [mine]，松手才发出去 */
-internal class VolumeKnob(private val remote: Remote.Session?, private val mine: MutableFloatState) {
+internal class VolumeKnob(private val remote: Remote.Session?, private val mine: MutableFloatState, private val lastNonZero: MutableFloatState) {
     val key get() = remote?.key
     val supported get() = DeviceVolume.supported(remote)
     val v get() = if (remote == null) Vol.v else mine.floatValue
     fun set(x: Float, done: Boolean) {
-        if (remote != null) mine.floatValue = x.coerceIn(0f, 1f)
-        DeviceVolume.set(remote, x, done)
+        val clamped = x.coerceIn(0f, 1f)
+        if (clamped > 0.001f) lastNonZero.floatValue = clamped
+        if (remote != null) mine.floatValue = clamped
+        DeviceVolume.set(remote, clamped, done)
+    }
+    fun toggleMute() {
+        if (!supported) return
+        if (remote == null) Vol.toggleMute()
+        else if (v > 0.001f) { lastNonZero.floatValue = v; set(0f, true) }
+        else set(if (lastNonZero.floatValue > 0.001f) lastNonZero.floatValue else 0.5f, true)
     }
 }
 
 @Composable internal fun rememberVolumeKnob(): VolumeKnob {
     val remote by Remote.active.collectAsState()
     val mine = remember(remote?.key) { mutableFloatStateOf(DeviceVolume.value(remote)) }
-    LaunchedEffect(remote?.key, remote?.volume) { if (remote != null) mine.floatValue = DeviceVolume.value(remote) }
-    return VolumeKnob(remote, mine)
+    val lastNonZero = remember(remote?.key) { mutableFloatStateOf(DeviceVolume.value(remote).takeIf { it > 0.001f } ?: 0.5f) }
+    LaunchedEffect(remote?.key, remote?.volume) {
+        if (remote != null) {
+            val nv = DeviceVolume.value(remote)
+            mine.floatValue = nv
+            if (nv > 0.001f) lastNonZero.floatValue = nv
+        }
+    }
+    return VolumeKnob(remote, mine, lastNonZero)
 }
 
 /** 滚轮一格 5%，和 Ctrl + ↑ / ↓ 一样；wheelSteps 让平滑滚动别把一格拆碎。触控板一次只给零点几格，按比例走 */
@@ -77,7 +94,7 @@ private fun Modifier.volumeWheel(k: VolumeKnob): Modifier = if (!k.supported) th
             }
         }
     }
-    Box(modifier.height(24.dp).semantics {
+    Box(modifier.height(24.dp).then(if (k.supported) Modifier.handCursor() else Modifier).semantics {
         contentDescription = name
         progressBarRangeInfo = ProgressBarRangeInfo(k.v, 0f..1f)
         if (k.supported) setProgress { k.set(it, true); true } else disabled()
@@ -91,19 +108,32 @@ private fun Modifier.volumeWheel(k: VolumeKnob): Modifier = if (!k.supported) th
     })
 }
 
+@Composable private fun MuteIcon(k: VolumeKnob, sizeDp: androidx.compose.ui.unit.Dp = 18.dp, tint: Color = c.s) {
+    val muted = k.v <= 0.001f
+    val label = tr(if (muted) "取消静音" else "静音")
+    Box(Modifier.size(28.dp).semantics { contentDescription = label }.then(if (k.supported) Modifier.press(.9f) { k.toggleMute() } else Modifier),
+        contentAlignment = Alignment.Center) {
+        NIcon(if (muted) VOL_MUTE_ICON else VOL_ICON, sizeDp, if (muted) c.p else tint)
+    }
+}
+
 /** 底栏的音量条 */
 @Composable internal fun VolumeBar() {
     val k = rememberVolumeKnob()
-    VolumeTrack(k, Modifier.width(90.dp).volumeWheel(k))
+    Row(Modifier.volumeWheel(k), verticalAlignment = Alignment.CenterVertically) {
+        MuteIcon(k)
+        Spacer(Modifier.width(4.dp))
+        VolumeTrack(k, Modifier.width(86.dp))
+    }
 }
 
-/** 播放页里的音量：喇叭 + 音量条，占满给它的宽度；鼠标停在喇叭上滚也行。只在电脑上有 */
+/** 播放页里的音量：喇叭 + 音量条，占满给它的宽度；鼠标停在喇叭上滚也行、点了静音。只在电脑上有 */
 @Composable internal fun VolumeLine(modifier: Modifier = Modifier) {
     if (!Plat.isDesktop) return
     val k = rememberVolumeKnob()
     Row(modifier.height(28.dp).volumeWheel(k), verticalAlignment = Alignment.CenterVertically) {
-        NIcon(VOL_ICON, 18.dp, c.s)
-        Spacer(Modifier.width(8.dp))
+        MuteIcon(k)
+        Spacer(Modifier.width(4.dp))
         VolumeTrack(k, Modifier.weight(1f))
     }
 }

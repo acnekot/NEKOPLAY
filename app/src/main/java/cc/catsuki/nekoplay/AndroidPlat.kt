@@ -610,6 +610,31 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         }
         return sum.entries.sortedByDescending { it.value }.take(7).joinToString("\n") { "${it.key} ${it.value / 1024}M" }
     }
+
+    @Composable override fun VideoFullscreenEffect(on: Boolean) {
+        val c = LocalContext.current
+        DisposableEffect(c, on) {
+            var cur: Context? = c
+            var act: android.app.Activity? = null
+            while (cur != null) {
+                if (cur is android.app.Activity) { act = cur; break }
+                cur = (cur as? android.content.ContextWrapper)?.baseContext
+            }
+            if (act != null && on) {
+                val prev = act.requestedOrientation
+                act.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                val ic = androidx.core.view.WindowCompat.getInsetsController(act.window, act.window.decorView)
+                ic.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                ic.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                onDispose {
+                    act.requestedOrientation = prev
+                    ic.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                }
+            } else {
+                onDispose {}
+            }
+        }
+    }
 }
 
 /** SharedPreferences 套一层 KV */

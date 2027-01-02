@@ -93,8 +93,30 @@ private fun boot() {
 }
 
 @Composable private fun ApplicationScope.MainWindows(w: Int, h: Int) {
-    val state = rememberWindowState(size = DpSize(w.dp, h.dp), position = if (System.getenv("NEKOPLAY_W") != null) androidx.compose.ui.window.WindowPosition(0.dp, 0.dp) else androidx.compose.ui.window.WindowPosition.PlatformDefault)
-    val quit = { CrashLog.left(); Engine.savePosition(); Stats.flushSync(); (Plat.impl.vst as? DesktopVstHost)?.shutdown(); SingleInstance.release(); exitApplication() }
+    val kv = remember { Plat.prefs("ui") }
+    val savedW = remember { kv.getInt("winW", w).coerceIn(360, 4096) }
+    val savedH = remember { kv.getInt("winH", h).coerceIn(560, 2160) }
+    val savedPos = remember {
+        val sx = kv.getInt("winX", Int.MIN_VALUE); val sy = kv.getInt("winY", Int.MIN_VALUE)
+        if (System.getenv("NEKOPLAY_W") != null) androidx.compose.ui.window.WindowPosition(0.dp, 0.dp)
+        else if (sx != Int.MIN_VALUE && sy != Int.MIN_VALUE && sx > -200 && sy > -200) androidx.compose.ui.window.WindowPosition(sx.dp, sy.dp)
+        else androidx.compose.ui.window.WindowPosition.PlatformDefault
+    }
+    val state = rememberWindowState(size = DpSize(savedW.dp, savedH.dp), position = savedPos)
+    val winRef = remember { arrayOfNulls<java.awt.Window>(1) }
+    val saveWinBounds = {
+        winRef[0]?.let { win ->
+            if (!WinFrame.maxed && WinFrame.half == 0 && SidePref.active == 0) {
+                val b = win.bounds
+                if (b.width >= 360 && b.height >= 560) {
+                    kv.edit().putInt("winW", b.width).putInt("winH", b.height).putInt("winX", b.x).putInt("winY", b.y).putBoolean("winMax", false).apply()
+                }
+            } else if (WinFrame.maxed) {
+                kv.edit().putBoolean("winMax", true).apply()
+            }
+        }
+    }
+    val quit = { saveWinBounds(); CrashLog.left(); Engine.savePosition(); Stats.flushSync(); (Plat.impl.vst as? DesktopVstHost)?.shutdown(); SingleInstance.release(); exitApplication() }
     DesktopPlat.quitApp = quit
     var visible by remember { mutableStateOf(true) }
     val appIcon = remember {
@@ -102,7 +124,6 @@ private fun boot() {
         androidx.compose.ui.graphics.painter.BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
     }
     val trayOk = remember { runCatching { java.awt.SystemTray.isSupported() }.getOrDefault(false) }
-    val winRef = remember { arrayOfNulls<java.awt.Window>(1) }
     val show = {
         visible = true
         state.isMinimized = false
@@ -132,7 +153,22 @@ private fun boot() {
         }
     }
     if (UiPref.tray && trayOk) NekoTrayHost(appIcon, show, quit)
-    val close = { if (UiPref.tray && trayOk) { visible = false; if (UiPref.lowMem) Thread { Thread.sleep(1500); System.gc(); WinMem.trim() }.apply { isDaemon = true }.start() } else quit() }
+    val close = { saveWinBounds(); if (UiPref.tray && trayOk) { visible = false; if (UiPref.lowMem) Thread { Thread.sleep(1500); System.gc(); WinMem.trim() }.apply { isDaemon = true }.start() } else quit() }
+    val toggleFull = {
+        state.placement = if (state.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) androidx.compose.ui.window.WindowPlacement.Floating
+        else androidx.compose.ui.window.WindowPlacement.Fullscreen
+    }
+    var prevPlace by remember { mutableStateOf(state.placement) }
+    SideEffect {
+        DesktopPlat.setVideoFullscreen = { on ->
+            if (on) {
+                if (state.placement != androidx.compose.ui.window.WindowPlacement.Fullscreen) prevPlace = state.placement
+                state.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
+            } else if (state.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) {
+                state.placement = prevPlace
+            }
+        }
+    }
     if (DeskLyric.on && Features.on("desk")) UnifiedDeskLyricWindow(appIcon)
     if (TaskbarLyric.on) WinTaskbarLyricWindow()
     PluginOverlayWindows(appIcon)
@@ -141,9 +177,10 @@ private fun boot() {
     if (MeterBar.visible && Plugins.enabledMeters.isNotEmpty()) MeterBarWindow(appIcon)
     val macNativeRound = remember { UiPref.isMac && UiPref.round }
     Window(onCloseRequest = close, state = state, visible = visible, title = "NEKOPLAY", icon = appIcon, undecorated = !macNativeRound, transparent = false,
-        onPreviewKeyEvent = { WindowKeys.preview(it, quit = quit) }, onKeyEvent = { WindowKeys.bubble(it) }) {
+        onPreviewKeyEvent = { WindowKeys.preview(it, quit = quit, toggleFull = toggleFull) }, onKeyEvent = { WindowKeys.bubble(it) }) {
         window.minimumSize = java.awt.Dimension(360, 560)
         winRef[0] = window
+        LaunchedEffect(Unit) { if (kv.getBoolean("winMax", false) && SidePref.active == 0) WinFrame.maximize(window) }
         remember(window) { DesktopFrames.attach(window) }
         var renderer by remember(window) { mutableStateOf(window.renderApi) }
         DisposableEffect(window) {
@@ -175,7 +212,7 @@ private fun boot() {
                 window.background = awtBg
                 window.contentPane?.background = awtBg
             }
-            Box(Modifier.fillMaxSize().mouseBack { DesktopPlat.back() }.nestedScroll(rememberSmoothWheel(window))) {
+            Box(Modifier.fillMaxSize().mouseBack({ DesktopPlat.back() }, { Keys.nav?.goForward() }).nestedScroll(rememberSmoothWheel(window))) {
                 // 以实际渲染器为准，包括驱动不可用时 Skiko 自动回退的软件渲染。
                 val software = renderer == GraphicsApi.SOFTWARE_FAST || renderer == GraphicsApi.SOFTWARE_COMPAT
                 CompositionLocalProvider(LocalSoftwareRendering provides software) {

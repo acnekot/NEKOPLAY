@@ -11,6 +11,9 @@ import platform.MediaPlayer.*
 import platform.UIKit.*
 import platform.darwin.NSObject
 
+/** 找落点最多等这么久，再慢就先按估的放 */
+private const val LOCATE_MS = 6_000L
+
 /** 系统网络错误里算「连不上」的：没网、超时、找不到主机、连不上、断开、解析失败、禁止漫游、不让用数据 */
 private val NET_CODES = setOf(-1009L, -1001L, -1003L, -1004L, -1005L, -1006L, -1018L, -1020L)
 
@@ -28,9 +31,24 @@ class IosAudio(cacheRoot: File) : Audio {
     private var next: AVPlayerItem? = null
     private var curMeta: Track? = null
     private var nextMeta: Track? = null
-    /** 一首歌从哪来、现在放的这份跳转准不准（#360） */
-    private class Src(val url: String?, val key: String?, val ext: String?, val exact: Boolean)
+    /**
+     * 一首歌从哪来、现在放的这份跳转准不准（#360）。
+     * [range] 是跳转时读字节用的；[tail] 是从中间那一帧开始的那份，它的第 0 秒是整首的 [base]，[floor] 是当时要跳到的位置
+     */
+    private class Src(
+        val url: String?, val key: String?, val ext: String?, val exact: Boolean, val range: RangeSource,
+        val tail: IosFlacTail? = null, val base: Long = 0, val floor: Long = 0,
+    ) {
+        /** 读过一次的 flac 文件头，同一首再跳不用重读 */
+        var head: FlacTail.Head? = null
+        /** 认不出文件头、服务器不能分段读：这份不再试 */
+        var noTail = false
+    }
     private var curSrc: Src? = null
+        set(v) { val old = field; field = v; if (old != v) old?.tail?.close() }
+    /** 正在找目标那一帧：这时旧的一份停着，对外算缓冲，[play] 是找到后要不要接着放 */
+    private class Locating(var play: Boolean) { var job: Job? = null }
+    private var locating: Locating? = null
     private var nextSrc: Src? = null
     /** 跳过去的落点是估的：等精确的那份准备好就换上 */
     private var swapWhenReady = false
@@ -90,8 +108,10 @@ class IosAudio(cacheRoot: File) : Audio {
         // 状态轮询：播放 / 缓冲 / 出错
         scope.launch {
             while (isActive) {
-                val playing = player.timeControlStatus == AVPlayerTimeControlStatusPlaying
-                val buffering = player.timeControlStatus == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
+                val l = locating
+                // 找落点时对外算「在缓冲」：播放按钮不会闪一下变成暂停
+                val playing = if (l != null) lastPlaying && l.play else player.timeControlStatus == AVPlayerTimeControlStatusPlaying
+                val buffering = if (l != null) l.play else player.timeControlStatus == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
                 if (playing != lastPlaying) { lastPlaying = playing; listener?.onPlaying(playing); updateNowPlaying() }
                 if (buffering != lastBuffering) { lastBuffering = buffering; listener?.onBuffering(buffering) }
                 val c = cur
@@ -131,11 +151,12 @@ class IosAudio(cacheRoot: File) : Audio {
      */
     private fun guardPosition() {
         val c = cur ?: return
-        if (c.status != AVPlayerItemStatusReadyToPlay) return
+        if (c.status != AVPlayerItemStatusReadyToPlay || locating != null) return
         val now = uptime()
         val pos = position
+        val base = curSrc?.base ?: 0L // 从中间开始的那份，它的开头是整首的 base
         if (suspectAt < 0) {
-            if (pos < 1500 && goodPos > 3000 && now - actedAt > 1.0) suspectAt = now else { goodPos = pos; return }
+            if (pos - base < 1500 && goodPos - base > 3000 && now - actedAt > 1.0) suspectAt = now else { goodPos = pos; return }
         }
         when {
             kotlin.math.abs(routeAt - suspectAt) < 3.0 -> { suspectAt = -1.0; actedAt = now; seek(goodPos) }
@@ -159,22 +180,20 @@ class IosAudio(cacheRoot: File) : Audio {
         }
         if (key != null && f == null && url != null && url.startsWith("http")) fetch(url, key)
         val online = f == null && url != null && url.startsWith("http")
-        val src = Src(url, key, f?.name?.substringAfterLast('.') ?: url?.let(::extOf), exact || !online)
+        val ext = f?.name?.substringAfterLast('.') ?: url?.let(::extOf)
         val options = LinkedHashMap<Any?, Any?>()
-        if (src.exact) options[AVURLAssetPreferPreciseDurationAndTimingKey] = true
+        if (exact || !online) options[AVURLAssetPreferPreciseDurationAndTimingKey] = true
         if (online) {
             val auth = basicOf(url)
             val targetUrl = auth?.first ?: url
             val headers = LinkedHashMap<Any?, Any?>()
             MediaHeaders.forUrl(targetUrl).forEach { (k, v) -> headers[k] = v }
             auth?.let { headers["Authorization"] = it.second }
-            if (headers.isNotEmpty()) {
-                val clean = NSURL.URLWithString(targetUrl) ?: return null
-                options["AVURLAssetHTTPHeaderFieldsKey"] = headers
-                return AVPlayerItem(asset = AVURLAsset(uRL = clean, options = options)) to src
-            }
+            val clean = NSURL.URLWithString(targetUrl) ?: return null
+            if (headers.isNotEmpty()) options["AVURLAssetHTTPHeaderFieldsKey"] = headers
+            return AVPlayerItem(asset = AVURLAsset(uRL = clean, options = options)) to Src(url, key, ext, exact, RangeSource(clean, headers))
         }
-        return AVPlayerItem(asset = AVURLAsset(uRL = u, options = options)) to src
+        return AVPlayerItem(asset = AVURLAsset(uRL = u, options = options)) to Src(url, key, ext, true, RangeSource(u))
     }
 
     /** https://用户:密码@主机/… → (不带账号的地址, "Basic …")；没有账号返回 null */
@@ -235,9 +254,16 @@ class IosAudio(cacheRoot: File) : Audio {
         goodPos = startMs; suspectAt = -1.0; actedAt = uptime()
         if (item == null) { listener?.onError("没有可播放的地址"); return }
         player.insertItem(item, null)
-        if (startMs > 0) {
-            if (seekStep() == SeekExact.Step.SEEK_THEN_SWAP) swapLater()
-            seekItem(item, startMs)
+        when (if (startMs > 0) seekStep() else null) {
+            null -> Unit
+            SeekExact.Step.TAIL -> {
+                if (autoplay) runCatching { AVAudioSession.sharedInstance().setActive(true, null) }
+                toTail(startMs, autoplay)
+                updateNowPlaying()
+                return
+            }
+            SeekExact.Step.SEEK_THEN_SWAP -> { swapLater(); seekItem(item, startMs) }
+            else -> seekItem(item, startMs)
         }
         if (autoplay) {
             runCatching { AVAudioSession.sharedInstance().setActive(true, null) }
@@ -257,14 +283,20 @@ class IosAudio(cacheRoot: File) : Audio {
     }
 
     override fun clearNext() { next?.let { player.removeItem(it) }; next = null; nextMeta = null; nextSrc = null }
-    override fun play() { runCatching { AVAudioSession.sharedInstance().setActive(true, null) }; player.play(); if (desiredRate != 1f) player.rate = desiredRate; updateNowPlaying() }
-    override fun pause() { player.pause(); updateNowPlaying() }
+    override fun play() {
+        runCatching { AVAudioSession.sharedInstance().setActive(true, null) }
+        val l = locating
+        if (l != null) l.play = true else { player.play(); if (desiredRate != 1f) player.rate = desiredRate }
+        updateNowPlaying()
+    }
+    override fun pause() { locating?.play = false; player.pause(); updateNowPlaying() }
     override fun seek(ms: Long) {
         goodPos = ms; suspectAt = -1.0; actedAt = uptime()
         when (seekStep()) {
             SeekExact.Step.SEEK -> Unit
-            SeekExact.Step.SEEK_THEN_SWAP -> swapLater()
+            SeekExact.Step.SEEK_THEN_SWAP -> { seekRough(ms, going()); return }
             SeekExact.Step.SWAP -> if (swapToCached(ms)) return
+            SeekExact.Step.TAIL -> { toTail(ms, going()); return }
         }
         seekItem(cur ?: return, ms)
     }
@@ -279,26 +311,76 @@ class IosAudio(cacheRoot: File) : Audio {
 
     private fun seekStep(): SeekExact.Step {
         val s = curSrc ?: return SeekExact.Step.SEEK
-        return SeekExact.onSeek(s.exact, s.ext, s.key != null && cachedFile(s.key) != null)
+        val cached = s.key?.let(::cachedFile) != null
+        return SeekExact.onSeek(s.exact, s.ext, cached, readable = !s.noTail || (cached && !s.range.local))
     }
 
-    /** 先照估的落点放着。整首正往缓存里下就等它下完，不进缓存的（或下载失败了）在后台另备一份精确的 */
+    /** 该不该出声：找落点时看之前的意思，平时看播放器 */
+    private fun going() = locating?.play ?: (player.timeControlStatus != AVPlayerTimeControlStatusPaused)
+
+    /**
+     * flac：找到 [ms] 所在的那一帧，从那里起另开一份，声音和歌词马上就对得上（#360）。整首下完了就读本地那份，没下完就分段读在线的。
+     * iOS 对 flac 不理会「精确计时」，本地文件跳转也差几秒，所以下载过的歌也走这里。
+     * 找不到（服务器不能分段读、网太慢）就退回按估的落点放
+     */
+    private fun toTail(ms: Long, play: Boolean) {
+        val s = curSrc ?: return
+        val f = s.key?.let(::cachedFile)
+        val range = if (f != null && !s.range.local) RangeSource(NSURL.fileURLWithPath(f.path)) else s.range
+        dropSwap()
+        player.pause()
+        hold.begin(ms, uptimeMs())
+        val l = Locating(play)
+        locating = l
+        l.job = scope.launch {
+            var h = s.head.takeIf { range === s.range }
+            val spot = withTimeoutOrNull(LOCATE_MS) {
+                if (h == null) h = FlacTail.head(range)
+                h?.let { FlacTail.locate(it, ms, range) }
+            }
+            if (locating != l) return@launch
+            val go = l.play
+            locating = null
+            if (spot == null) { s.noTail = true; seekRough(ms, go); return@launch }
+            val tail = IosFlacTail(range, spot)
+            val src = Src(s.url, s.key, s.ext, false, range, tail, spot.ms, ms).also { it.head = h }
+            swapTo(AVPlayerItem(asset = tail.asset), src, ms, go)
+        }
+    }
+
+    /** 先按估的落点放，准备好精确的再换。手上这份是从中间开始的就换回完整的，它没有前半首 */
+    private fun seekRough(ms: Long, going: Boolean) {
+        val s = curSrc ?: return
+        if (s.tail != null) {
+            val (item, src) = itemFor(s.url, s.key) ?: return
+            src.noTail = true
+            swapTo(item, src, ms, going)
+            if (!src.exact) swapLater()
+            return
+        }
+        swapLater()
+        seekItem(cur ?: return, ms)
+        if (going) { player.play(); if (desiredRate != 1f) player.rate = desiredRate }
+    }
+
+    /** 先照估的落点放着。整首正往缓存里下就等它下完，不进缓存的（或下载失败了）在后台另备一份精确的；flac 备了也不准，只能等下完 */
     private fun swapLater() {
         swapWhenReady = true
         val s = curSrc ?: return
-        if ((s.key != null && s.key in downloading) || preparing != null) return
+        if (SeekExact.flac(s.ext) || (s.key != null && s.key in downloading) || preparing != null) return
         val (item, src) = itemFor(s.url, null, exact = true) ?: return
         preparing = item
         item.asset.loadValuesAsynchronouslyForKeys(listOf("duration")) {
             NSOperationQueue.mainQueue.addOperationWithBlock {
                 if (preparing != item) return@addOperationWithBlock
                 preparing = null
-                if (swapWhenReady && item.asset.statusOfValueForKey("duration", null) == AVKeyValueStatusLoaded) swapTo(item, Src(s.url, s.key, src.ext, true), position)
+                if (swapWhenReady && item.asset.statusOfValueForKey("duration", null) == AVKeyValueStatusLoaded) swapTo(item, Src(s.url, s.key, src.ext, true, src.range), position)
             }
         }
     }
 
     private fun dropSwap() {
+        locating?.job?.cancel(); locating = null
         swapWhenReady = false
         preparing?.asset?.cancelLoading(); preparing = null
         hold.cancel()
@@ -312,6 +394,7 @@ class IosAudio(cacheRoot: File) : Audio {
     private fun swapToCached(ms: Long): Boolean {
         val s = curSrc ?: return false
         if (s.key == null || cachedFile(s.key) == null) return false
+        if (SeekExact.flac(s.ext)) { toTail(ms, going()); return true }
         val (item, src) = itemFor(s.url, s.key) ?: return false
         swapTo(item, src, ms)
         return true
@@ -321,25 +404,30 @@ class IosAudio(cacheRoot: File) : Audio {
      * 把正在放的这首换成精确计时的一份，从 [ms] 接着放（#360）。排好的下一首原样接回去。
      * 走和 [openItem] 一样的「清空、插入、跳转、播放」，不用 replaceCurrentItem：那条路在 iOS 18.4 上接着跳转会卡住。
      */
-    private fun swapTo(item: AVPlayerItem, src: Src, ms: Long) {
-        val going = player.timeControlStatus != AVPlayerTimeControlStatusPaused
+    private fun swapTo(item: AVPlayerItem, src: Src, ms: Long, going: Boolean = going()) {
         val nx = next
         player.removeAllItems()
         dropSwap()
-        cur = item; curSrc = src; lastPitchLinked = null; reportedError = null
+        cur = item; curSrc = src; reportedError = null
+        lastPitchLinked?.let { item.audioTimePitchAlgorithm = pitchOf(it) }
         goodPos = ms; suspectAt = -1.0; actedAt = uptime()
         player.insertItem(item, null)
         if (nx != null) { if (player.canInsertItem(nx, item)) player.insertItem(nx, item) else clearNext() }
-        seekItem(item, ms)
+        if (src.tail == null) seekItem(item, ms) // 从中间开始的那份，开头就是要去的地方
         if (going) { player.play(); if (desiredRate != 1f) player.rate = desiredRate }
         updateNowPlaying()
     }
-    override val isPlaying get() = player.timeControlStatus != AVPlayerTimeControlStatusPaused && cur?.status != AVPlayerItemStatusFailed
+    override val isPlaying get() = going() && cur?.status != AVPlayerItemStatusFailed
     override val idle get() = cur == null
-    override val position: Long get() = hold.read(CMTimeGetSeconds(player.currentTime()).let { if (it.isNaN()) 0 else (it * 1000).toLong() }, uptimeMs())
+    override val position: Long get() {
+        val at = CMTimeGetSeconds(player.currentTime()).let { if (it.isNaN()) 0 else (it * 1000).toLong() }
+        val s = curSrc
+        // 那一帧的开头比目标早不到 0.1 秒，这一小段照着目标报，点歌词跳过去不会先亮一下上一句
+        return hold.read(if (s?.tail != null) maxOf(s.floor, s.base + at) else at, uptimeMs())
+    }
     override val buffered: Long get() {
         val r = cur?.loadedTimeRanges?.lastOrNull() as? NSValue ?: return 0
-        return r.CMTimeRangeValue.useContents { (CMTimeGetSeconds(start.readValue()) + CMTimeGetSeconds(duration.readValue())) * 1000 }.toLong()
+        return (curSrc?.base ?: 0L) + r.CMTimeRangeValue.useContents { (CMTimeGetSeconds(start.readValue()) + CMTimeGetSeconds(duration.readValue())) * 1000 }.toLong()
     }
     override fun isCached(key: String) = cachedFile(key) != null
     override fun cacheBytes(): Long = dir.listFiles()?.sumOf { it.length() } ?: 0
@@ -372,13 +460,14 @@ class IosAudio(cacheRoot: File) : Audio {
     }
     private var lastPitchLinked: Boolean? = null
     private var desiredRate: Float = 1f
+    private fun pitchOf(linked: Boolean) = if (linked) AVAudioTimePitchAlgorithmVarispeed else AVAudioTimePitchAlgorithmSpectral
 
     override fun setRate(speed: Float, pitchLinked: Boolean) {
         val s = if (speed.isFinite()) speed.coerceIn(0.25f, 4f) else 1f
         desiredRate = s
         NSOperationQueue.mainQueue.addOperationWithBlock {
             if (lastPitchLinked != pitchLinked) {
-                cur?.audioTimePitchAlgorithm = if (pitchLinked) AVAudioTimePitchAlgorithmVarispeed else AVAudioTimePitchAlgorithmSpectral
+                cur?.audioTimePitchAlgorithm = pitchOf(pitchLinked)
                 lastPitchLinked = pitchLinked
             }
             if (player.rate > 0f) player.rate = s

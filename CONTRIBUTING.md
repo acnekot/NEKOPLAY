@@ -1,5 +1,7 @@
 # 贡献指南
 
+用 AI 写代码时，先让它读 [AGENTS.md](AGENTS.md)。
+
 ## 环境
 
 - JDK 21
@@ -26,7 +28,6 @@ jvm/        用到 iOS 没有的 JVM 类的代码，安卓和桌面一起编译�
 app/        安卓壳（ExoPlayer、通知、WebView）
 desktop/    桌面壳（Compose Desktop、libmpv、WebView2 / JavaFX）和单元测试
 ios/        iOS 壳（AVPlayer、iOS 缺的 JVM 类的替代实现）
-plugins/    官方音源插件和订阅列表 index.json
 docs/       插件接口、架构说明
 ```
 
@@ -67,9 +68,6 @@ cd desktop && ./gradlew compileKotlin test ktlintCheck
 
 # iOS 编译（只能在 macOS 上，CI 打包时会编）
 cd ios && ./gradlew compileKotlinIosArm64
-
-# 插件脚本语法
-for f in plugins/*.js; do node --check "$f"; done
 ```
 
 推送后 GitHub Actions 的「检查」工作流会在 Linux 上自动跑上面除 iOS 外的检查。
@@ -87,7 +85,7 @@ for f in plugins/*.js; do node --check "$f"; done
 ## 插件
 
 - 接口文档：[docs/plugin-api.md](docs/plugin-api.md)
-- 改了插件要升 `@version`，然后运行 `python3 plugins/gen-index.py` 更新 `index.json`（CI 会检查两者是否一致）
+- 官方插件在独立仓库 [acnekot/NEKOPLAY_PLUGINS](https://github.com/acnekot/NEKOPLAY_PLUGINS)：改了插件要升 `@version`，然后在那边运行 `python3 gen-index.py` 更新 `index.json`（CI 会检查两者是否一致）
 - 插件里不要放账号、密钥；登录信息用 `nk.store` 存在用户本机
 
 ## 代码规范检查（`archCheck`）
