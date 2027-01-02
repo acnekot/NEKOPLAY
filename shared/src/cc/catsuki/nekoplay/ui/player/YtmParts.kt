@@ -102,7 +102,7 @@ internal val CHIP_GAP = 8.dp
         val has = t.id in dlIds
         val pr = prog
         val label = when { has -> tr("已下载"); pr != null -> if (pr < 0) "…" else "${(pr * 100f).toInt()}%"; else -> tr("下载") }
-        YChip(NIcons.download, label, also = listOf(tr("下载"), tr("已下载"))) { if (has) nav.toast = tr("已经下载过了") else if (pr == null) downloadSheet(nav, listOf(t)) }
+        YChip(NIcons.download, label, also = listOf(tr("下载"), tr("已下载"), "100%")) { if (has) nav.toast = tr("已经下载过了") else if (pr == null) downloadSheet(nav, listOf(t)) }
     }
     if (!t.local) {
         val info by Engine.info.collectAsState()
