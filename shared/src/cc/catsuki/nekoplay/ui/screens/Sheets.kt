@@ -95,8 +95,6 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
         return items
     }
     add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus, dividerBefore = true) { addToPlaylist(nav, t) })
-    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」", icon = if (liked) NIcons.heart else NIcons.heartLine, on = liked) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
-    if (Features.on("dl") && !Downloads.has(t.id)) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
     if (t.artists.size == 1) {
         val (id, name) = t.artists[0]
         add("artist", SheetItem("歌手：$name", icon = NIcons.user, dividerBefore = true) { nav.player = false; nav.push(Page.Artist(id, name)) })
@@ -104,6 +102,10 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
         add("artist", SheetItem("歌手：${t.artist}", icon = NIcons.user, dividerBefore = true) { openArtists(nav, t) })
     }
     if (t.albumId.isNotEmpty() && t.albumId != "0") add("album", SheetItem("专辑：${t.album}", icon = NIcons.disc) { nav.player = false; nav.push(Page.Album(t.albumId, t.album, t.cover)) })
+    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」", icon = if (liked) NIcons.heart else NIcons.heartLine, on = liked, dividerBefore = true) {
+        Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢"
+    })
+    if (Features.on("dl") && !Downloads.has(t.id)) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
     add("comments", SheetItem("查看评论", icon = NIcons.comment) { nav.comments = t })
     if (Plugins.ofOrNull(t.id)?.has("mvUrl") == true) {
         add("watchVideo", SheetItem("观看视频", icon = NIcons.monitor) { nav.player = false; nav.push(Page.Mv(t.id, t.title, t.artist)) })
