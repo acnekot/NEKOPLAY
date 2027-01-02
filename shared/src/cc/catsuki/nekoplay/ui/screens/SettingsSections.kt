@@ -74,7 +74,8 @@ internal fun LazyListScope.settingsLookSection(nav: Nav, p: Pal, sysDark: Boolea
                     }
                 }
                 Spacer(Modifier.width(10.dp)); T("$draft%", 14, p.p, 700, mono = true)
-                if (draft != 100) { Spacer(Modifier.width(8.dp)); T(tr("重置"), 13, p.s, modifier = Modifier.press { draft = 100; UiScalePreview.liveUserScale = null; UiPref.scale = 100; UiPref.save() }) }
+                if (draft != 100) { Spacer(Modifier.width(8.dp)); T(tr("重置"), 13, p.s, modifier = Modifier.press { draft = 100; UiScalePreview.liveUserScale = null; UiPref.scale = 100
+                UiPref.save() }) }
             }
         }
     }
@@ -93,7 +94,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
         val copy = rememberCopy()
         SetLine("歌词滚动样式", "选择内置滚动风格（含 580ms 平滑跟进与逐字浮光效果），或通过 JSON 导入 / 导出自定义样式") {
             LyricStyleLane()
-            if (LyricPref.customName.isNotBlank()) T("当前导入样式：${LyricPref.customName}", 12, p.p, mono = true, modifier = Modifier.padding(top = 6.dp))
+            if (LyricPref.customName.isNotBlank()) T("${tr("当前导入样式：")}${LyricPref.customName}", 12, p.p, mono = true, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallBtn("导出样式 JSON", hit = false) { copy(LyricPref.exportJson(), "歌词样式 JSON") }
                 SmallBtn("导入样式 JSON", hit = false) {
@@ -114,7 +115,7 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     item { SwitchRow("当前句指示条", "在当前演唱句左侧显示主题色竖条（Hydrogen 风格默认开启）", LyricPref.accentBar) { LyricPref.accentBar = it; LyricPref.save() } }
     item {
         SetLine("歌词字号", "歌词页、播放页右栏") {
-            T("今も頭上を回って輝く", LyricPref.size.toFloat(), p.k, 800)
+            T(LYRIC_DEMO_ORIG, LyricPref.size.toFloat(), p.k, 800)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { NSlider(LyricPref.size.toFloat(), 16f..40f, onDone = { LyricPref.set(LyricPref.size) }) { LyricPref.size = it.toInt() } }
                 Spacer(Modifier.width(10.dp)); T("${LyricPref.size}", 14, p.p, 700, mono = true)
@@ -123,8 +124,8 @@ internal fun LazyListScope.settingsLyricSection(nav: Nav, p: Pal) {
     }
     item {
         SetLine("歌词翻译字号", "只改译文，原文大小不变；拖到最左边是默认大小") {
-            T("今も頭上を回って輝く", LyricPref.size.toFloat(), p.k, 800)
-            T("至今仍在头顶旋转闪耀", LyricPref.trSp(Fs.SUB.toFloat()), p.s, modifier = Modifier.padding(top = 4.dp))
+            T(LYRIC_DEMO_ORIG, LyricPref.size.toFloat(), p.k, 800)
+            T(tr("至今仍在头顶旋转闪耀"), LyricPref.trSp(Fs.SUB.toFloat()), p.s, modifier = Modifier.padding(top = 4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     val v = if (LyricPref.trSize > 0) LyricPref.trSize.toFloat() else LyricPref.TR_MIN - 1f
@@ -331,3 +332,5 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
         }
     }
 }
+
+private const val LYRIC_DEMO_ORIG = "今も頭上を回って輝く"

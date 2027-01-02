@@ -84,7 +84,8 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     // 本地 / WebDAV 的歌：没有在线来源的那几项
     if (t.local) {
         add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus, dividerBefore = true) { addToPlaylist(nav, t) })
-        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = if (liked) NIcons.heart else NIcons.heartLine, on = liked) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
+        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = if (liked) NIcons.heart else NIcons.heartLine, on = liked) { Store.toggleLike(t) { nav.toast = it }
+        nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
         if (CloudUpload.canUpload(t)) add("cloudUpload", SheetItem("上传到云盘", icon = NIcons.cloud) { pickCloud(nav) { CloudUpload.add(it, t); nav.toast = "开始上传「${t.title}」" } })
         if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image, dividerBefore = true) { nav.share = t })
         if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移", icon = NIcons.shift) { offsetSheet(nav, t) })
@@ -115,7 +116,8 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     add("similar", SheetItem("相似歌曲", icon = NIcons.radio) { nav.player = false; nav.push(Page.Detail("simi", t.id, "相似：${t.title}", t.cover)) })
     add("playlists", SheetItem("包含这首歌的歌单", icon = NIcons.library) { nav.player = false; nav.push(Page.Playlists("simi", t.id, "相关歌单")) })
     if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image, dividerBefore = true) { nav.share = t })
-    if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.song(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }, icon = NIcons.shift) { offsetSheet(nav, t) })
+    if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.song(t.id).let {
+        if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }, icon = NIcons.shift) { offsetSheet(nav, t) })
     // 歌词来源：在各个音源里找同一首歌的歌词选一个用，也能手动搜（LyricSourcePanel.kt）
     if (SourceApi.available) add("lyricSource", SheetItem(lyricSourceLabel(t), icon = NIcons.lyric) { lyricSourceSheet(nav, t) })
     add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart, dividerBefore = true) { nav.player = false; nav.push(Page.Effects) })
@@ -202,7 +204,8 @@ data class InputSpec(val title: String, val hint: String, val initial: String = 
                 Box(Modifier.fillMaxWidth().nbf(1.dp, if (focused) p.p else p.k).padding(horizontal = 12.dp, vertical = 12.dp)) {
                     if (text.isEmpty()) T(trKnown(spec.hint), 15, p.s)
                     androidx.compose.foundation.text.BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { focused = it.isFocused }, singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = p.k, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = Typo.family),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = p.k, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            fontFamily = Typo.family),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(p.p),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { done() }))
@@ -443,7 +446,8 @@ internal fun toggleWithUndo(nav: Nav, verb: String, name: String, on: Boolean, o
                     Box(Modifier.padding(top = 14.dp).graphicsLayer { val s2 = ((step.value - 0.18f) * 1.4f).coerceIn(0f, 1f); alpha = s2; translationY = (1f - s2) * 12f }) {
                         ChangeList("更新内容", newChanges(info), maxH = 190.dp)
                     }
-                    Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3; translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(top = 16.dp).graphicsLayer { val s3 = ((step.value - 0.34f) * 1.55f).coerceIn(0f, 1f); alpha = s3
+                    translationY = (1f - s3) * 12f }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         UpdateActions(info) { target -> Updater.dialog = null; runCatching { uri.openUri(target) }.onFailure { nav.toast = "打不开浏览器" } }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlineBtn("查看详情", Btn.M, modifier = Modifier.weight(1f)) { Updater.dialog = null; runCatching { uri.openUri(info.page) } }

@@ -158,7 +158,7 @@ import kotlinx.coroutines.launch
         quote?.let { r ->
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(3.dp).height(30.dp).background(p.p)); Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) { T("回复 @${r.user}", 12, p.p, 700); T(r.content, 12, p.s) }
+                Column(Modifier.weight(1f)) { T("${tr("回复")} @${r.user}", 12, p.p, 700); T(r.content, 12, p.s) }
                 IconHit(NIcons.close, Sz.ICON_ROW) { onUnquote() }
             }
         }
@@ -217,13 +217,13 @@ import kotlinx.coroutines.launch
             // 楼里的回复不再引用原文：回楼主的什么都不加，回楼里别人的只标一行「回复 @某人」
             if (x.reply != null) {
                 if (!nested) T(x.reply, 13, p.s, lines = 4, lh = 1.5f, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().background(p.hl).padding(8.dp))
-                else { val who = x.reply.removePrefix("@").substringBefore("："); if (who != parentUser) T("回复 @$who", 12, p.s, modifier = Modifier.padding(top = 4.dp)) }
+                else { val who = x.reply.removePrefix("@").substringBefore("："); if (who != parentUser) T("${tr("回复")} @$who", 12, p.s, modifier = Modifier.padding(top = 4.dp)) }
             }
             if (!tight) {
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     T(ago, 11, p.s, mono = true, modifier = Modifier.weight(1f))
-                    T("回复", 12, p.s, 600, modifier = Modifier.press(onClick = onReply).padding(vertical = 4.dp, horizontal = 2.dp))
+                    T(tr("回复"), 12, p.s, 600, modifier = Modifier.press(onClick = onReply).padding(vertical = 4.dp, horizontal = 2.dp))
                 }
             }
             if (onFloor != null && x.replies > 0) FloorReplies(x, songId, onUserOf, onReplyOf) { onFloor(likeState) }
@@ -277,7 +277,7 @@ val LikeRed = Color(0xFFE5484D)
                     onReply = { onReplyOf(r) }, onUser = { onUserOf(r) }, onUserOf = onUserOf)
             }
             if (busy) StatusText("LOADING", Modifier.padding(vertical = 8.dp))
-            else if (cursor != -1L) T("加载更多回复", 12, p.s, 600, modifier = Modifier.press { more() }.padding(vertical = 8.dp))
+            else if (cursor != -1L) T(tr("加载更多回复"), 12, p.s, 600, modifier = Modifier.press { more() }.padding(vertical = 8.dp))
         }
         T(tr(if (open) "收起回复" else "${x.replies} 条回复 ›"), 12, p.p, 600, modifier = Modifier.press {
             if (CommentBg.replyPopup) onPopup() else { expanded = !expanded; if (expanded && !loadedOnce) more() }

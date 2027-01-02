@@ -317,7 +317,8 @@ object Plugins {
     fun playlist(pid: String, o: JSONObject) = Playlist(wrap(pid, o.opt("id")), o.optString("name"), o.optInt("count"), o.optString("cover").ifEmpty { null },
         liked = o.optBoolean("liked"), mine = o.optBoolean("mine", false), desc = o.optString("desc"), creator = o.optString("creator"), creatorAvatar = o.optString("creatorAvatar").ifEmpty { null })
     fun album(pid: String, o: JSONObject) = Album(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty { null }, o.optInt("count"), o.optString("year"), o.optString("artist"))
-    fun artistOf(pid: String, o: JSONObject) = Artist(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty { null }, o.optString("desc"), o.optInt("songs"), o.optInt("albums"), emptyList(), o.optBoolean("followed"))
+    fun artistOf(pid: String, o: JSONObject) = Artist(wrap(pid, o.opt("id")), o.optString("name"), o.optString("cover").ifEmpty {
+        null }, o.optString("desc"), o.optInt("songs"), o.optInt("albums"), emptyList(), o.optBoolean("followed"))
         .also { ArtistPics.note(it.id, it.pic) }
     fun userOf(pid: String, o: JSONObject) = User(wrap(pid, o.opt("uid")), o.optString("name"), o.optString("avatar").ifEmpty { null }, o.optString("bg").ifEmpty { null }, o.optString("signature"),
         o.optInt("level"), o.optInt("listened"), o.optInt("follows"), o.optInt("fans"), o.optBoolean("followed"), o.optInt("createDays"),
@@ -369,7 +370,8 @@ object Plugins {
     suspend fun album(id: String): Pair<Album, List<Track>> {
         val pid = pidOf(id); val r = of(id).call("album", raw(id)) as? JSONObject ?: JSONObject()
         val tracks = tracksOf(pid, r)
-        val al = r.optJSONObject("album")?.let { album(pid, it.put("id", it.opt("id") ?: raw(id))) } ?: Album(id, tracks.firstOrNull()?.album ?: "", tracks.firstOrNull()?.cover, tracks.size, "", tracks.firstOrNull()?.artist ?: "")
+        val al = r.optJSONObject("album")?.let {
+            album(pid, it.put("id", it.opt("id") ?: raw(id))) } ?: Album(id, tracks.firstOrNull()?.album ?: "", tracks.firstOrNull()?.cover, tracks.size, "", tracks.firstOrNull()?.artist ?: "")
         return al to tracks
     }
     suspend fun artist(id: String): Artist {

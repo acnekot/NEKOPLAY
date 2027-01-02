@@ -367,13 +367,15 @@ ${PluginAbort.JS.trimIndent().prependIndent("            ")}
               http: async (o) => { const [c, ctl] = __ctl(typeof o === 'string' ? { url: o } : o);
                 const r = JSON.parse(await __later(id => __host.httpStart(id, JSON.stringify(c)), ctl));
                 r.header = (n) => (r.headers[n.toLowerCase()] || [])[0];
-                r.cookies = () => { const m = {}; (r.headers['set-cookie'] || []).forEach(c => { const kv = c.split(';')[0]; const i = kv.indexOf('='); if (i > 0) m[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); }); return m; };
+                r.cookies = () => { const m = {}; (r.headers['set-cookie'] || []).forEach(c => { const kv = c.split(';')[0]; const i = kv.indexOf('=')
+                if (i > 0) m[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); }); return m; };
                 r.json = () => JSON.parse(r.body); return r; },
               md5: (s) => __host.md5(String(s)),
               md5Base64: (b64) => __host.md5b64(b64),
               aes: (o) => __host.aes(JSON.stringify(o)),
               base64: { encode: (s) => __host.b64enc(String(s)), decode: (s) => __host.b64dec(String(s)) },
-              store: { get: (k) => { const v = __host.get(String(k)); return v == null ? null : JSON.parse(v); }, set: (k, v) => __host.set(String(k), v === undefined || v === null ? null : JSON.stringify(v)) },
+              store: { get: (k) => { const v = __host.get(String(k)); return v == null ? null : JSON.parse(v)
+              }, set: (k, v) => __host.set(String(k), v === undefined || v === null ? null : JSON.stringify(v)) },
               log: (...a) => __host.log(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')),
               register: (s) => { globalThis.source = s; },
               registerFeature: (s) => { globalThis.source = s; },

@@ -75,7 +75,8 @@ import kotlinx.coroutines.launch
         item {
             Column {
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.Bottom) { T(pg.title, Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f)); T("${two(list?.size ?: 0)} 个", 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
+                Row(verticalAlignment = Alignment.Bottom) { T(pg.title, Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
+                T(trKnown("${two(list?.size ?: 0)} 个"), 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
                 Spacer(Modifier.height(10.dp))
                 if (cap != null) BrowseSourceBar(cap) { err = null }
                 Rule()
@@ -112,7 +113,7 @@ import kotlinx.coroutines.launch
         item {
             Column {
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
-                T("歌单广场", Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp))
+                T(tr("歌单广场"), Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp))
                 BrowseSourceBar("square") { sel = 0 }
                 ChipRow(cats, sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
@@ -145,14 +146,15 @@ import kotlinx.coroutines.launch
         item {
             Column {
                 Tag("NEW ALBUMS"); Spacer(Modifier.height(4.dp))
-                T("新碟上架", Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp))
+                T(tr("新碟上架"), Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp))
                 BrowseSourceBar("newAlbums")
                 ChipRow(areas.map { it.second }, sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
             }
         }
         items(list, key = { "na" + it.id }) { al ->
-            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist, al.year).filter { it.isNotEmpty() }.joinToString(" · "),
+            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist, al.year).filter {
+                it.isNotEmpty() }.joinToString(" · "),
                 onLong = { albumActions(nav, al) }) {
                 SharedHero.capture("alb:${al.id}", al.pic, al.name)
                 nav.push(Page.Album(al.id, al.name, al.pic))
@@ -173,7 +175,7 @@ import kotlinx.coroutines.launch
         item {
             Column {
                 Tag("HISTORY"); Spacer(Modifier.height(4.dp))
-                T("历史日推", Fs.HERO, w = 800, lh = 1.3f); T("仅保留当前音源支持的最近几天每日推荐", 13, p.s)
+                T(tr("历史日推"), Fs.HERO, w = 800, lh = 1.3f); T(tr("仅保留当前音源支持的最近几天每日推荐"), 13, p.s)
                 Spacer(Modifier.height(12.dp)); Rule()
                 when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
                     dates == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
@@ -211,7 +213,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         item {
             Column {
                 Tag(if (pg.kind == "album") "ALBUMS" else "ARTISTS"); Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.Bottom) { T(if (pg.kind == "album") "收藏的专辑" else "关注的歌手", Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f)); T("${two(n ?: 0)} 个", 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
+                Row(verticalAlignment = Alignment.Bottom) { T(if (pg.kind == "album") "收藏的专辑" else "关注的歌手", Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
+                T(trKnown("${two(n ?: 0)} 个"), 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
                 Spacer(Modifier.height(10.dp)); Rule()
                 when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
                     n == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
@@ -219,7 +222,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             }
         }
         items(albums ?: emptyList(), key = { "a" + it.id }) { al ->
-            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist, if (al.size > 0) "${al.size} 首" else "").filter { it.isNotEmpty() }.joinToString(" · "),
+            ProfileRow({ Cover(al.pic, 56.dp, al.name, modifier = Modifier.heroAnchor("alb:${al.id}", al.pic, al.name)) }, al.name, listOf(al.artist,
+                if (al.size > 0) "${al.size} 首" else "").filter { it.isNotEmpty() }.joinToString(" · "),
                 onLong = { albumActions(nav, al, subbed = true) }) {
                 SharedHero.capture("alb:${al.id}", al.pic, al.name)
                 nav.push(Page.Album(al.id, al.name, al.pic))
@@ -253,7 +257,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         item {
             Column {
                 Tag("RANKING"); Spacer(Modifier.height(4.dp))
-                T("听歌排行", Fs.HERO, w = 800, lh = 1.3f); T(pg.name, 13, p.s)
+                T(tr("听歌排行"), Fs.HERO, w = 800, lh = 1.3f); T(pg.name, 13, p.s)
                 Spacer(Modifier.height(12.dp)); ChipRow(listOf("最近一周", "所有时间").map { tr(it) }, sel) { sel = it }
                 Spacer(Modifier.height(12.dp))
                 ActionRow { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(list, 0) } }
@@ -467,7 +471,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     LazyColumn(Modifier.fillMaxSize(), ls, contentPadding = pagePadding()) {
         item {
             Column {
-                Tag("PODCAST"); Spacer(Modifier.height(4.dp)); T("播客电台", Fs.HERO, w = 800, lh = 1.3f); T("热门电台", 13, p.s)
+                Tag("PODCAST"); Spacer(Modifier.height(4.dp)); T(tr("播客电台"), Fs.HERO, w = 800, lh = 1.3f); T(tr("热门电台"), 13, p.s)
                 Spacer(Modifier.height(12.dp))
                 BrowseSourceBar("hotRadios")
                 Rule()

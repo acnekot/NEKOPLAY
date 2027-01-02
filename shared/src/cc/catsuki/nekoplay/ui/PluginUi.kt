@@ -55,7 +55,8 @@ internal fun kindIcon(kind: String): String = when (kind.lowercase()) { "motion"
                 Tag("PLUGINS"); Spacer(Modifier.height(4.dp))
                 T(tr("插件"), Fs.HERO, w = 800, lh = 1.3f)
                 if (LocalRowSubs.current) T(tr("音源插件提供曲库、搜索和播放；功能插件给播放器加新本事。本体不内置任何在线音源。"), 14, p.s, lines = 3, lh = 1.5f)
-                if (ups.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 16.dp).background(p.p.copy(alpha = .08f)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (ups.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 16.dp).background(p.p.copy(alpha = .08f)).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         T(trKnown("${ups.size} 个插件有新版本"), 15, p.p, 700)
                         T(ups.joinToString("、") { it.name }, 12, p.s, lines = 2)
@@ -140,7 +141,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.pluginLibrary(nav: Nav, excep
                 Column(Modifier.padding(top = 26.dp, bottom = 8.dp)) { TagRow(s.name.uppercase(), 12.dp) { acc[s.id]?.let { T(it, 13, c.s) } } }
                 if (acc[s.id] == null && s.canLogin) ListRow({ IconCover(NIcons.chevronRight, 56.dp) }, "登录${s.name}", "登录后在这里看到它的歌单") { nav.push(Page.PluginLogin(s.id)) }
                 (pls[s.id] ?: emptyList()).forEach { pl ->
-                    ListRow({ if (pl.liked) LikedCover(pl.cover, 56.dp) else PlaylistCover(pl.cover, 56.dp, pl.name, pl.creatorAvatar) }, pl.name, if (pl.liked) "${two(pl.count)} 首" else playlistMeta(pl, acc[s.id]),
+                    ListRow({ if (pl.liked) LikedCover(pl.cover, 56.dp) else PlaylistCover(pl.cover, 56.dp, pl.name, pl.creatorAvatar) }, pl.name,
+                        if (pl.liked) "${two(pl.count)} 首" else playlistMeta(pl, acc[s.id]),
                         onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
                 }
             }

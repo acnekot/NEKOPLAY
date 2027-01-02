@@ -187,7 +187,8 @@ import kotlinx.coroutines.launch
 /** 独立作用域：避免播放状态变动牵连整个 SubLayer 重组 */
 @Composable private fun SubMiniBarHost(allow: Boolean) {
     val hasTrack by remember { Now.state }.collectAsState().let { s -> remember { derivedStateOf { s.value.current != null } } }
-    AnimatedVisibility(allow && hasTrack, enter = expandVertically(Motion.standard()) + fadeIn(Motion.quick()), exit = shrinkVertically(Motion.standard()) + fadeOut(Motion.quick())) { HeroLeavingScope(this) { MiniBar() } }
+    AnimatedVisibility(allow && hasTrack, enter = expandVertically(Motion.standard()) + fadeIn(Motion.quick()), exit = shrinkVertically(Motion.standard()) + fadeOut(Motion.quick())) {
+        HeroLeavingScope(this) { MiniBar() } }
 }
 
 /** 子页面：顶部返回栏 + 页面内容（手机子页面层和宽屏内容区共用） */
@@ -205,7 +206,19 @@ import kotlinx.coroutines.launch
         ) {
             Row(Modifier.weight(1f).fillMaxHeight().press { nav.pageBack() }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { NIcon(NIcons.back, 20.dp) }
-                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"; is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"; Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"; Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"; Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"; Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.CloudUp -> "UPLOAD"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"; Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; is Page.Recap -> "RECAP"; Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "labs" -> "LABS"; "bgcolor" -> "BACKGROUND COLOR"; "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"; Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"; Page.NavBar -> "TAB BAR"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"; is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN"; is Page.Inbox -> "MESSAGES"; is Page.Chat -> "CHAT"; is Page.ChatPic -> "IMAGE"; is Page.ChatVideo -> "VIDEO" })
+                NavLabel(when (page) { is Page.Detail -> "LIST"; Page.Settings -> "SETTINGS"; Page.Login -> "LOGIN"; is Page.Artist -> "ARTIST"; is Page.Album -> "ALBUM"; is Page.User -> "USER"
+                is Page.Follows -> if (page.fans) "FOLLOWERS" else "FOLLOWING"; is Page.Playlists -> "PLAYLISTS"; Page.Square -> "PLAYLISTS"; Page.NewAlbums -> "ALBUMS"; Page.History -> "HISTORY"
+                Page.DailyStyle -> "STYLE MIX"; is Page.Subs -> if (page.kind == "album") "ALBUMS" else "ARTISTS"; is Page.Rank -> "RANKING"; is Page.Mv -> "MV"; Page.Mvs -> "MV"
+                Page.Radios -> "PODCAST"; Page.Background -> "BACKGROUND"; Page.HomeLayout -> "LAYOUT"; Page.Effects -> "EFFECTS"; Page.Vst -> "VST · BETA"; Page.Fm -> "FM"
+                Page.Tuning -> "MOTION"; Page.KeyMap -> "KEYS"; Page.DlList -> "DOWNLOADS"; Page.TaskbarLyric -> "TASKBAR LYRIC"; Page.CrossResume -> "HANDOFF"; Page.VolumeNorm -> "LOUDNESS"
+                Page.StorageMgr -> "STORAGE"; Page.ListenSave -> "LISTEN & SAVE"; Page.Local -> "LOCAL"; Page.CloudUp -> "UPLOAD"; Page.Dav -> "WEBDAV"; Page.Cd -> "CD"; Page.Backup -> "BACKUP"
+                Page.DebugLog -> "DEBUG"; Page.DevTools -> "DEVELOPER"; Page.Crashes -> "CRASH LOG"; is Page.ArtistAlbums -> "ALBUMS"; Page.Stats -> "STATS"; is Page.Recap -> "RECAP"
+                Page.Recognize -> "LISTEN"; is Page.SetSub -> "SETTINGS / " + when (page.sec) { "desklyric" -> "DESK LYRIC"; "layout" -> "PLAYER"; "labs" -> "LABS"; "bgcolor" -> "BACKGROUND COLOR"
+                "monet" -> "DYNAMIC COLOR"; "notify" -> "NOTIFICATION"; else -> page.sec.uppercase() }; Page.Feats -> "FEATURES"; Page.PluginMgr -> "PLUGINS"; is Page.PluginLogin -> "LOGIN"
+                Page.BtnLayout -> "PLAYER LAYOUT"; is Page.StylePick -> if (page.kind == "ctrl") "CONTROLS" else "PLAYER STYLE"; is Page.StyleZoom -> "PREVIEW"; Page.ProfileBg -> "PROFILE"
+                Page.NavBar -> "TAB BAR"; is Page.SongWiki -> "WIKI"; Page.Meters -> "METERS"; is Page.Mix -> "MIX"; Page.CoverFlow -> "COVER FLOW"; Page.SkinStudio -> "SKIN STUDIO"
+                is Page.PluginPage -> (Plugins.get(page.id)?.name ?: page.id).uppercase(); is Page.PluginDetail -> "PLUGIN"; is Page.Inbox -> "MESSAGES"; is Page.Chat -> "CHAT"
+                is Page.ChatPic -> "IMAGE"; is Page.ChatVideo -> "VIDEO" })
             }
             // 平板宽屏无全局顶栏、手机关掉了顶栏：在支持页内搜索的子页右上角提供自适应搜索按钮
             if (!Plat.isDesktop && (Screen.wide || !UiPref.showTopBar || AppTheme.custom) && page.supportsPageSearch()) {

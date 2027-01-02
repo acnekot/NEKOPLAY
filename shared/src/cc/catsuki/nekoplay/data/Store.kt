@@ -387,7 +387,9 @@ object Store {
     internal fun applyPlaylists(fresh: List<Playlist>): List<Playlist> {
         val l = mergeRefreshedPlaylists(playlists.value, fresh, Plugins.main()?.id)
         playlists.value = l
-        runCatching { File(dir, "playlists.json").writeTextAtomic(JSONArray(l.map { JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine).put("u", it.creator).put("ua", it.creatorAvatar ?: "") }).toString()) }.logFailure("Store.playlists")
+        runCatching { File(dir, "playlists.json").writeTextAtomic(JSONArray(l.map {
+            JSONObject().put("id", it.id).put("n", it.name).put("c", it.count).put("cv", it.cover ?: "").put("l", it.liked).put("m", it.mine).put("u", it.creator).put("ua",
+                it.creatorAvatar ?: "") }).toString()) }.logFailure("Store.playlists")
         return l
     }
 

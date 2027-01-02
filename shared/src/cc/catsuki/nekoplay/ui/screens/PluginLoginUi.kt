@@ -147,14 +147,14 @@ import org.json.JSONObject
                     value = runCatching { (s.call("loginWeb", org.json.JSONObject().put("desktop", Plat.isDesktop)) as? org.json.JSONObject)?.optString("url")?.ifEmpty { null } }.getOrNull()
                 }
                 extUrl?.let { u ->
-                    T("当前系统未提供内嵌浏览器，可先在系统浏览器登录，再复制 Cookie 粘贴到下方", 13, p.s, lines = 3, lh = 1.5f)
+                    T(tr("当前系统未提供内嵌浏览器，可先在系统浏览器登录，再复制 Cookie 粘贴到下方"), 13, p.s, lines = 3, lh = 1.5f)
                     Spacer(Modifier.height(10.dp))
                     OutlineBtn("在浏览器打开登录页") { runCatching { uri.openUri(u) }.onFailure { nav.toast = "无法打开浏览器" } }
                 }
             }
             Spacer(Modifier.height(if (cookieTab) 8.dp else 28.dp)); TagRow("COOKIE"); Spacer(Modifier.height(12.dp))
             Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
-                if (ck.isEmpty()) T("粘贴 Cookie", 13, p.s, mono = true)
+                if (ck.isEmpty()) T(tr("粘贴 Cookie"), 13, p.s, mono = true)
                 BasicTextField(ck, { ck = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = Fs.SUB.sp, fontFamily = Mono), cursorBrush = SolidColor(p.p))
             }
             Spacer(Modifier.height(10.dp))
@@ -235,7 +235,8 @@ private suspend fun JsSource.loginCall(fn: String, ctx: JSONObject?, vararg args
                             status = "正在换取凭证…"
                              try { onDone(if (ctx == null) s.call("loginWebDone", u) else s.loginCall("loginWebDone", ctx, u, null)) }
                             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                            catch (e: Exception) { status = "出错了：${e.message}"; busy = false; url = c0.optString("url") + (if ('?' in c0.optString("url")) "&" else "?") + "r=" + System.currentTimeMillis() }
+                            catch (e: Exception) { status = "出错了：${e.message}"; busy = false
+                            url = c0.optString("url") + (if ('?' in c0.optString("url")) "&" else "?") + "r=" + System.currentTimeMillis() }
                         } }
                         true
                     }

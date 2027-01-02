@@ -203,7 +203,7 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
             else -> "当前为默认底部居中位置"
         }
         SetLine("悬浮窗位置", where) {
-            Box(Modifier.press { DeskLyric.resetPos() }.nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 6.dp)) { T("一键回正", 12, p.k, 700) }
+            Box(Modifier.press { DeskLyric.resetPos() }.nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 6.dp)) { T(tr("一键回正"), 12, p.k, 700) }
         }
     }
 }
@@ -266,8 +266,11 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
         // 手机上控制条放在歌词下面：歌词能一直拖到屏幕最上沿，点开控制条也不会把歌词往下挤
         val bar: @Composable ColumnScope.() -> Unit = {
             // 控制条：正常悬停显示完整工具栏；锁定后悬停 3 秒显示解锁与回正，悬停计时期间显示柔和倒计时条
-            Row(Modifier.height(30.dp).align(Alignment.CenterHorizontally).graphicsLayer { alpha = if (showUnlockHint) .9f else panel.value }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                @Composable fun I(icon: String, on: Boolean = false, act: () -> Unit) = Box(Modifier.size(30.dp).press(.92f) { act() }.background(if (on) p.p else Color.Transparent).nbf(1.dp, p.k), contentAlignment = Alignment.Center) { NIcon(icon, 15.dp, if (on) Color.White else p.k) }
+            Row(Modifier.height(30.dp).align(Alignment.CenterHorizontally).graphicsLayer {
+                alpha = if (showUnlockHint) .9f else panel.value }, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                @Composable fun I(icon: String, on: Boolean = false, act: () ->
+                    Unit) = Box(Modifier.size(30.dp).press(.92f) { act() }.background(if (on) p.p else Color.Transparent).nbf(1.dp, p.k), contentAlignment = Alignment.Center) {
+                        NIcon(icon, 15.dp, if (on) Color.White else p.k) }
                 @Composable fun L(label: String, on: Boolean = false, act: () -> Unit) = DeskLabelButton(label, on, act)
                 when {
                     showUnlock || showUnlockHint -> DeskUnlockControls(unlockReady, unlockProgress)
@@ -329,7 +332,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                 var lay by remember { mutableStateOf<TextLayoutResult?>(null) }
                 Box(Modifier.then(if (compact) Modifier.onSizeChanged { if (tx == text) newH = it.height } else Modifier)
                     .padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
-                    if (DeskLyric.stroke) BasicText(tx, style = main.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(mainStrokePx, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = mainMax, overflow = TextOverflow.Ellipsis)
+                    if (DeskLyric.stroke) BasicText(tx, style = main.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(mainStrokePx,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = mainMax, overflow = TextOverflow.Ellipsis)
                     BasicText(tx, style = main.copy(color = Color.White), maxLines = mainMax, overflow = TextOverflow.Ellipsis, onTextLayout = {
                         lay = it
                         if (tx == text) { onMainLines(it.lineCount); sweep.laid(tx, it.inkWidth()) }
@@ -387,7 +391,8 @@ fun LazyListScope.deskLyricSettings(p: Pal) {
                             androidx.compose.animation.fadeOut(Motion.quick())).using(null)
                     }, contentAlignment = contentAlign, label = "dl_sub") { sx ->
                     Box(Modifier.padding(horizontal = inkInset), contentAlignment = Alignment.Center) {
-                        if (DeskLyric.stroke && sx.isNotBlank()) BasicText(sx, style = st2.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(DeskLyric.size * .16f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (DeskLyric.stroke && sx.isNotBlank()) BasicText(sx, style = st2.copy(color = ink, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(DeskLyric.size * .16f,
+                            join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         BasicText(sx, style = st2.copy(color = Color.White.copy(alpha = .9f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

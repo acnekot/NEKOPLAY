@@ -90,14 +90,18 @@ import kotlin.math.roundToInt
                     Column(Modifier.padding(top = if (mi > 0) room.s(32.dp) else 0.dp)) {
                         Tag("CONTINUE LISTENING"); Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }) { Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
+                            Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false
+                            nav.player = true } else if (daily.isNotEmpty()) Ctl.playList(daily, 0, src = QueueSrc.DAILY) }) {
+                                Cover(cur?.cover, 128.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let {
+                                    "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
                             Spacer(Modifier.width(room.s(16.dp)))
                             Column(Modifier.weight(1f)) {
                                 T(cur?.title ?: tr("还没有曲目"), Fs.PAGE, w = 800, lines = 3, lh = 1.1f)
                                 Spacer(Modifier.height(4.dp)); T(cur?.artist ?: tr("选择一首歌开始播放"), 14, c.s2)
                                 Spacer(Modifier.height(16.dp))
                                 if (st.current != null) { TimeRow(st.current!!.durationMs); Spacer(Modifier.height(8.dp)); ScrubBar(st.current!!.durationMs, 4.dp, interactive = false) }
-                                else { Row { T("00:00", 12, c.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(cur?.durationMs ?: 0), 12, c.s, mono = true) }; Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(4.dp).background(c.l3)) }
+                                else { Row { T("00:00", 12, c.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(cur?.durationMs ?: 0), 12, c.s, mono = true) }; Spacer(Modifier.height(8.dp))
+                                Box(Modifier.fillMaxWidth().height(4.dp).background(c.l3)) }
                             }
                         }
                         Spacer(Modifier.height(16.dp))
@@ -119,8 +123,10 @@ import kotlin.math.roundToInt
                         Row(Modifier.padding(top = 10.dp).bottomLine(c.k, 3.dp).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             // 可点的标题块：50% 灰色细框，一看就知道能点进去
                             Row(Modifier.weight(1f)) {
-                                Column(Modifier.border(1.dp, Color.Gray.copy(alpha = .5f)).press { nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) { T(tr("每日推荐"), Fs.PAGE, w = 800, ls = .08f, lh = 1.15f); Spacer(Modifier.width(6.dp)); NIcon(NIcons.chevronRight, 20.dp, c.s) }
+                                Column(Modifier.border(1.dp, Color.Gray.copy(alpha = .5f)).press {
+                                    nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) { T(tr("每日推荐"), Fs.PAGE, w = 800, ls = .08f, lh = 1.15f); Spacer(Modifier.width(6.dp))
+                                    NIcon(NIcons.chevronRight, 20.dp, c.s) }
                                     Spacer(Modifier.height(4.dp))
                                     T(if (daily.isNotEmpty()) "${tr("${daily.size} 首")} · ${tr("全部")}" else "DAILY RECOMMENDATION", 11, c.s, mono = true, ls = .08f)
                                 }
@@ -137,8 +143,10 @@ import kotlin.math.roundToInt
                         if (mix.isEmpty()) StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     }
                 }
-                itemsIndexed(mix, key = { _, t -> "d" + t.id }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, null, onLong = { trackActions(nav, t) }) { Ctl.playList(mix, i) } }
-                if (daily.size > mix.size) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LinkBtn("全部") { nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) } } }
+                itemsIndexed(mix, key = { _, t -> "d" + t.id }, contentType = { _, _ -> "track" }) { i, t ->
+                    TrackRow(t, st.current?.id == t.id, null, onLong = { trackActions(nav, t) }) { Ctl.playList(mix, i) } }
+                if (daily.size > mix.size) item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { LinkBtn("全部") {
+                    nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) } } }
                 }
                 "fm" -> {
                 // ---- PERSONAL FM
@@ -194,7 +202,9 @@ import kotlin.math.roundToInt
                     item { Column(Modifier.padding(top = room.s(24.dp), bottom = 12.dp)) { TagRow("FOR YOU", 12.dp) { LinkBtn("全部") { nav.push(Page.Playlists("rec", "", "推荐歌单")) } } } }
                     item {
                         LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-                            items(recPl.take(12), key = { "rp" + it.id }, contentType = { "card" }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                            items(recPl.take(12), key = { "rp" + it.id }, contentType = { "card" }) { p ->
+                                CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", {
+                                    playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
                         }
                     }
                 }
@@ -212,11 +222,16 @@ import kotlin.math.roundToInt
                     LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
                         likedLists.forEach { (src, lk) ->
                             val name = if (likedLists.size > 1) "${src.name} 我喜欢" else "我喜欢"
-                            item(key = "lk" + lk.id) { CardItem({ LikedCover(lk.cover, 132.dp, Modifier.heroAnchor("pl:${lk.id}", lk.cover, name)) }, name, "${two(lk.count)} 首", { playlistActions(nav, lk, name) }) { SharedHero.capture("pl:${lk.id}", lk.cover, name); nav.push(if (src.id == mainId) Page.Detail("liked", lk.id, name, lk.cover) else Page.Detail("pl", lk.id, name, lk.cover)) } }
+                            item(key = "lk" + lk.id) { CardItem({ LikedCover(lk.cover, 132.dp, Modifier.heroAnchor("pl:${lk.id}", lk.cover, name)) }, name, "${two(lk.count)} 首", {
+                                playlistActions(nav, lk, name) }) { SharedHero.capture("pl:${lk.id}", lk.cover, name)
+                                nav.push(if (src.id == mainId) Page.Detail("liked", lk.id, name, lk.cover) else Page.Detail("pl", lk.id, name, lk.cover)) } }
                         }
-                        item { CardItem({ RecentCover(rec.firstOrNull()?.cover, 132.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") { SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
+                        item { CardItem({ RecentCover(rec.firstOrNull()?.cover, 132.dp, Modifier.heroAnchor("pl:recent", rec.firstOrNull()?.cover, "最近播放")) }, "最近播放", "${two(rec.size)} 首") {
+                            SharedHero.capture("pl:recent", rec.firstOrNull()?.cover, "最近播放"); nav.push(Page.Detail("recent", "recent", "最近播放")) } }
                         val others = homePls.filter { !it.liked }.take(24)
-                        items(others, key = { it.id }, contentType = { "card" }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                        items(others, key = { it.id }, contentType = { "card" }) { p ->
+                            CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, "${two(p.count)} 首", { playlistActions(nav, p) }) {
+                                SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
                     }
                 }
                 }
@@ -249,7 +264,9 @@ import kotlin.math.roundToInt
             l == null -> StatusText("LOADING")
             l.isEmpty() -> StatusText("EMPTY")
             else -> LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-                items(l, key = { it.id }) { p -> CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单", { playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
+                items(l, key = { it.id }) { p ->
+                    CardItem({ Cover(p.cover, 132.dp, p.name, modifier = Modifier.heroAnchor("pl:${p.id}", p.cover, p.name)) }, p.name, if (p.count > 0) "${two(p.count)} 首" else "榜单", {
+                        playlistActions(nav, p) }) { SharedHero.capture("pl:${p.id}", p.cover, p.name); nav.push(Page.Detail("pl", p.id, p.name, p.cover)) } }
             }
         }
     }
@@ -291,7 +308,9 @@ object HomeSrc {
         TagRow("NEW ALBUMS · " + name.uppercase()); Spacer(Modifier.height(2.dp))
         T(name + "新碟", 24, w = 800, lh = 1.4f); Spacer(Modifier.height(10.dp))
         LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-            items(l, key = { it.id }) { a -> CardItem({ Cover(a.pic, 132.dp, a.name, modifier = Modifier.heroAnchor("alb:${a.id}", a.pic, a.name)) }, a.name, a.artist, { albumActions(nav, a) }) { SharedHero.capture("alb:${a.id}", a.pic, a.name); nav.push(Page.Album(a.id, a.name, a.pic)) } }
+            items(l, key = { it.id }) { a ->
+                CardItem({ Cover(a.pic, 132.dp, a.name, modifier = Modifier.heroAnchor("alb:${a.id}", a.pic, a.name)) }, a.name, a.artist, { albumActions(nav, a) }) {
+                    SharedHero.capture("alb:${a.id}", a.pic, a.name); nav.push(Page.Album(a.id, a.name, a.pic)) } }
         }
     }
 }

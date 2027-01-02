@@ -513,7 +513,8 @@ internal val LocalPlayerArtwork = compositionLocalOf<PlayerArtwork?> { null }
 }
 
 fun two(n: Int) = n.toString().padStart(2, '0')
-fun fmt(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600; return if (h > 0) "$h:${two((t % 3600 / 60).toInt())}:${two((t % 60).toInt())}" else "${two((t / 60).toInt())}:${two((t % 60).toInt())}" }
+fun fmt(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); val h = t / 3600
+return if (h > 0) "$h:${two((t % 3600 / 60).toInt())}:${two((t % 60).toInt())}" else "${two((t / 60).toInt())}:${two((t % 60).toInt())}" }
 /** 曲库歌单行的副信息：自建的「72 首 · 创建者」，收藏的「歌单 · 72 首 · 创建者」；插件没给创建者时，自建歌单用账号昵称 */
 fun playlistMeta(pl: Playlist, owner: String? = null) =
     listOf(if (pl.mine) "" else "歌单", "${two(pl.count)} 首", pl.creator.ifEmpty { if (pl.mine) owner.orEmpty() else "" }).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -523,7 +524,7 @@ fun listMeta(l: List<Track>) = "${two(l.size)} 首 · ${fmt(l.sumOf { it.duratio
     val p by Store.profile.collectAsState()
     Box(Modifier.size(size).background(c.p).nb(1.dp, c.k), contentAlignment = Alignment.Center) {
         // 「猫」字垫在底下：头像还没加载出来或加载失败时显示它，不留一块空色块
-        T("猫", font, Color.White, 900)
+        T(NEKO_GLYPH, font, Color.White, 900)
         val av = p?.avatar
         if (!av.isNullOrBlank()) Plat.impl.AnimatedImage(av, Modifier.matchParentSize())
     }
@@ -575,3 +576,5 @@ fun listMeta(l: List<Track>) = "${two(l.size)} 首 · ${fmt(l.sumOf { it.duratio
 
 /** 「最近播放」：最后播放那首的封面 + 时钟角标 */
 @Composable fun RecentCover(url: String?, size: Dp, modifier: Modifier = Modifier) = BadgeCover(url, size, NIcons.clock, false, modifier)
+
+private const val NEKO_GLYPH = "猫"

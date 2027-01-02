@@ -21,7 +21,8 @@ data class Track(
         .put("ar", JSONArray(artists.map { JSONArray().put(it.first).put(it.second) })).put("alid", albumId).apply { if (src != null) put("src", src); if (vip) put("v", true) }
     companion object {
         fun fromJson(o: JSONObject) = Track(o.getString("id"), o.optString("t"), o.optString("a"), o.optString("al"), o.optLong("d"), o.optString("c").ifEmpty { null },
-            o.optJSONArray("ar")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { x -> x.getString(0) to x.getString(1) } } } ?: emptyList(), o.optString("alid"), o.optString("src").ifEmpty { null }, o.optBoolean("v"))
+            o.optJSONArray("ar")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { x ->
+                x.getString(0) to x.getString(1) } } } ?: emptyList(), o.optString("alid"), o.optString("src").ifEmpty { null }, o.optBoolean("v"))
     }
 }
 
@@ -33,7 +34,8 @@ fun rowKey(index: Int, id: String): String = "$index:$id"
 
 data class Artist(val id: String, val name: String, val pic: String?, val brief: String, val songs: Int, val albums: Int, val hot: List<Track>, val followed: Boolean = false)
 data class Album(val id: String, val name: String, val pic: String?, val size: Int, val year: String, val artist: String = "")
-data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int, val followed: Boolean = false, val createDays: Int = 0, val listenedLabel: String = "", val listenedUnit: String = "")
+data class User(val uid: String, val name: String, val avatar: String?, val bg: String?, val signature: String, val level: Int, val listened: Int, val follows: Int, val fans: Int,
+    val followed: Boolean = false, val createDays: Int = 0, val listenedLabel: String = "", val listenedUnit: String = "")
 /** 自己的会员：名字（黑胶 VIP 等）、会员等级、到期时间（毫秒），没有的项是 0 */
 data class VipInfo(val name: String, val level: Int, val expireAt: Long)
 
@@ -55,7 +57,8 @@ data class ProfileInfo(
 )
 /** 地区选择器的一项：省和它下面的市（直辖市下面是区） */
 data class Region(val code: Int, val name: String, val cities: List<Region> = emptyList())
-data class Comment(val id: Long, val user: String, val uid: String, val avatar: String?, val content: String, val liked: Int, val time: Long, val reply: String?, val replies: Int = 0, val likedByMe: Boolean = false)
+data class Comment(val id: Long, val user: String, val uid: String, val avatar: String?, val content: String, val liked: Int, val time: Long, val reply: String?, val replies: Int = 0,
+    val likedByMe: Boolean = false)
 data class Mv(val id: String, val name: String, val cover: String?, val artist: String, val durationMs: Long, val plays: Long)
 data class Radio(val id: String, val name: String, val pic: String?, val desc: String, val count: Int)
 data class LyricData(val lrc: String, val tr: String?, val yrc: String?)

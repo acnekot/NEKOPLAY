@@ -81,7 +81,8 @@ val LocalLyricsActive = compositionLocalOf { true }
     val l = lines
     val p = c
     if (l == null || l.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(top = extraAbove).then(if (onBlank == null) Modifier else Modifier.pointerInput(onBlank) { detectTapGestures { onBlank() } }), contentAlignment = Alignment.Center) { T(if (l == null) "LOADING" else "NO LYRICS", 12, p.s, mono = true, ls = .08f) }
+        Box(Modifier.fillMaxSize().padding(top = extraAbove).then(if (onBlank == null) Modifier else Modifier.pointerInput(onBlank) { detectTapGestures {
+            onBlank() } }), contentAlignment = Alignment.Center) { T(if (l == null) "LOADING" else "NO LYRICS", 12, p.s, mono = true, ls = .08f) }
         return
     }
     val offset = LyricOffset.of(t.id)
@@ -368,13 +369,15 @@ internal fun lyricAlpha(style: Int, band: Int): Float =
     // 复用 Path，避免 120Hz 下每秒分配 120 个 Native Skia Path 对象
     val path = remember { androidx.compose.ui.graphics.Path() }
     val dimSt = remember(LyricPref.size, Typo.family, p.k) {
-        androidx.compose.ui.text.TextStyle(fontSize = LyricPref.size.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(800), fontFamily = Typo.family, lineHeight = (LyricPref.size * 1.25f).sp, color = p.k)
+        androidx.compose.ui.text.TextStyle(fontSize = LyricPref.size.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(800), fontFamily = Typo.family,
+            lineHeight = (LyricPref.size * 1.25f).sp, color = p.k)
     }
     // 刚成为当前句时还没唱的字从整句的亮度慢慢暗到 32%，和放大同一个弹簧；以前一换句就整句先暗一下再亮起来，看着像闪了一下
     val dim = remember(line.t) { Animatable(if (AnimStyle.off) KARAOKE_DIM else 1f) }
     LaunchedEffect(line.t) { dim.animateTo(KARAOKE_DIM, lyricLineSpring(LyricPref.staggerMs, LyricPref.scrollMs).spec()) }
     val litSt = remember(LyricPref.size, Typo.family, p.k) {
-        androidx.compose.ui.text.TextStyle(fontSize = LyricPref.size.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(800), fontFamily = Typo.family, lineHeight = (LyricPref.size * 1.25f).sp, color = p.k)
+        androidx.compose.ui.text.TextStyle(fontSize = LyricPref.size.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(800), fontFamily = Typo.family,
+            lineHeight = (LyricPref.size * 1.25f).sp, color = p.k)
     }
     Box {
         androidx.compose.foundation.text.BasicText(line.text, style = dimSt, maxLines = 6, onTextLayout = { lay = it }, modifier = Modifier.graphicsLayer { alpha = dim.value })

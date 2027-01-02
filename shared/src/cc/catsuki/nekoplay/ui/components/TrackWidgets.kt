@@ -322,7 +322,8 @@ val LOCATE_CLEARANCE = 72.dp
     // 列表第一帧还没排版（可见项为空）时先不显示：以前把这一帧当成「看不到当前曲」，
     // 打开播放列表时按钮会整个冒出来一帧再淡出，看着像样式闪了一下
     val show by remember(target) { derivedStateOf {
-        target >= 0 && ls.layoutInfo.visibleItemsInfo.let { v -> v.isNotEmpty() && (v.none { it.index == target } || v.first { it.index == target }.let { it.offset < 0 || it.offset + it.size > ls.layoutInfo.viewportEndOffset }) }
+        target >= 0 && ls.layoutInfo.visibleItemsInfo.let { v ->
+            v.isNotEmpty() && (v.none { it.index == target } || v.first { it.index == target }.let { it.offset < 0 || it.offset + it.size > ls.layoutInfo.viewportEndOffset }) }
     } }
     AnimatedVisibility(show, Modifier.align(Alignment.BottomEnd).padding(end = end, bottom = bottom),
         enter = fadeIn(Motion.quick()) + scaleIn(Motion.quick(), if (MotionEffects.pageScale) .8f else 1f),

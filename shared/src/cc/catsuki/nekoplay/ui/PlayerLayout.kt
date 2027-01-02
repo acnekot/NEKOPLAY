@@ -213,7 +213,7 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
         PlayerLayout.slots(isPc).forEach { (slot, label) ->
             val ks = if (slot == "hide") PlayerLayout.hidden(isPc) else PlayerLayout.keys(isPc, slot)
             item(key = "$isPc$slot") { Box(Modifier.padding(top = 18.dp, bottom = 6.dp)) { Tag(label.uppercase()) } }
-            if (ks.isEmpty()) item(key = "$isPc$slot-e") { T("空", 13, p.s, modifier = Modifier.padding(vertical = 8.dp)) }
+            if (ks.isEmpty()) item(key = "$isPc$slot-e") { T(tr("空"), 13, p.s, modifier = Modifier.padding(vertical = 8.dp)) }
             ks.forEachIndexed { i, k ->
                 item(key = "$isPc$slot$k") {
                     val b = PlayerLayout.btn(k)
@@ -222,8 +222,10 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
                         Spacer(Modifier.width(12.dp))
                         T(b.name, 16, modifier = Modifier.weight(1f))
                         if (slot != "hide") {
-                            Box(Modifier.size(40.dp).press { PlayerLayout.shift(isPc, k, -1) }, contentAlignment = Alignment.Center) { NIcon(NIcons.up, 16.dp, if (i > 0) p.k else p.s.copy(alpha = .4f)) }
-                            Box(Modifier.size(40.dp).press { PlayerLayout.shift(isPc, k, 1) }, contentAlignment = Alignment.Center) { NIcon(NIcons.down, 16.dp, if (i < ks.size - 1) p.k else p.s.copy(alpha = .4f)) }
+                            Box(Modifier.size(40.dp).press { PlayerLayout.shift(isPc, k, -1) }, contentAlignment = Alignment.Center) {
+                                NIcon(NIcons.up, 16.dp, if (i > 0) p.k else p.s.copy(alpha = .4f)) }
+                            Box(Modifier.size(40.dp).press { PlayerLayout.shift(isPc, k, 1) }, contentAlignment = Alignment.Center) {
+                                NIcon(NIcons.down, 16.dp, if (i < ks.size - 1) p.k else p.s.copy(alpha = .4f)) }
                         }
                         LinkBtn("移到…", 13) {
                             nav.sheet = SheetSpec("「${b.name}」放在", null, PlayerLayout.slots(isPc).map { (s, l) ->
@@ -256,7 +258,8 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Bar(80.dp, 8.dp, .5f); Spacer(Modifier.height(3.dp)); Bar(50.dp) }; MiniRow(false, "title") }
         Spacer(Modifier.height(8.dp)); Bar(154.dp, 2.dp, .4f); Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Bar(14.dp, 14.dp); Spacer(Modifier.width(8.dp)); Box(Modifier.size(16.dp).background(p.p)); Spacer(Modifier.width(8.dp)); Bar(14.dp, 14.dp) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Bar(14.dp, 14.dp); Spacer(Modifier.width(8.dp)); Box(Modifier.size(16.dp).background(p.p))
+        Spacer(Modifier.width(8.dp)); Bar(14.dp, 14.dp) }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) { MiniRow(false, "left"); Spacer(Modifier.weight(1f)); MiniRow(false, "right") }
     }
@@ -271,13 +274,15 @@ class BtnCtx(val t: Track, val st: PlayState, val showTr: Boolean, val toggleTr:
             Spacer(Modifier.height(4.dp))
             Row(Modifier.width(84.dp)) { Column(Modifier.weight(1f)) { Bar(56.dp, 7.dp, .5f); Spacer(Modifier.height(3.dp)); Bar(36.dp) }; MiniCol(true, "info") }
             Spacer(Modifier.height(4.dp)); Bar(84.dp, 2.dp, .4f); Spacer(Modifier.height(4.dp))
-            Row(Modifier.width(84.dp), horizontalArrangement = Arrangement.Center) { Bar(10.dp, 10.dp); Spacer(Modifier.width(5.dp)); Box(Modifier.size(12.dp).background(p.p)); Spacer(Modifier.width(5.dp)); Bar(10.dp, 10.dp) }
+            Row(Modifier.width(84.dp), horizontalArrangement = Arrangement.Center) { Bar(10.dp, 10.dp); Spacer(Modifier.width(5.dp)); Box(Modifier.size(12.dp).background(p.p))
+            Spacer(Modifier.width(5.dp)); Bar(10.dp, 10.dp) }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.width(84.dp), horizontalArrangement = Arrangement.Center) { MiniRow(true, "bottom") }
         }
         Spacer(Modifier.width(6.dp))
         Column(Modifier.width(18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { PlayerLayout.keys(true, "side").forEach { Mini(it) } }
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { Bar(90.dp, 8.dp, .55f); repeat(6) { Bar((70 - it * 6).dp, 6.dp, .2f) } }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { Bar(90.dp, 8.dp, .55f)
+        repeat(6) { Bar((70 - it * 6).dp, 6.dp, .2f) } }
     }
 }
 

@@ -169,7 +169,7 @@ internal fun Modifier.spPull(nav: Nav, scroll: ScrollState, motion: PlayerMotion
                 SpProgress(t)
                 SpControls(st)
                 SpActions(t)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(navDp + 8.dp))
             }
             // 下面的卡片：歌词、歌手、演职人员；没有数据的卡不显示
             if (cards) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

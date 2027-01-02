@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
     val scope = rememberCoroutineScope()
 
     if (host == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { T("当前平台不支持 VST 插件", 14, p.s) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { T(tr("当前平台不支持 VST 插件"), 14, p.s) }
         return
     }
 
@@ -66,7 +66,7 @@ import kotlinx.coroutines.withContext
     LazyColumn(Modifier.fillMaxSize().dragSort(sort), ls, contentPadding = pagePadding(bottom = 120.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T("VST 插件", Fs.PAGE, w = 800)
+                T(tr("VST 插件"), Fs.PAGE, w = 800)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.background(p.p).padding(horizontal = 6.dp, vertical = 2.dp)) {
                     T("BETA", 10, Color.White, 800, mono = true, ls = .06f)
@@ -89,9 +89,9 @@ import kotlinx.coroutines.withContext
         if (!host.available) {
             item {
                 Column(Modifier.fillMaxWidth().background(p.sheet).border(1.dp, p.bad).padding(14.dp)) {
-                    T("未检测到原生 VST 宿主库（libnekoplay_vst）", 14, p.bad, 700)
+                    T(tr("未检测到原生 VST 宿主库（libnekoplay_vst）"), 14, p.bad, 700)
                     host.loadError?.let { T(it, 12, p.s, lines = 4, mono = true, modifier = Modifier.padding(top = 6.dp)) }
-                    T("请确认使用完整桌面安装包，或在源码目录运行 native/vst/build.sh 编译宿主库。", 12, p.s, lines = 3, modifier = Modifier.padding(top = 6.dp))
+                    T(tr("请确认使用完整桌面安装包，或在源码目录运行 native/vst/build.sh 编译宿主库。"), 12, p.s, lines = 3, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             return@LazyColumn
@@ -146,7 +146,7 @@ import kotlinx.coroutines.withContext
                 }
                 if (expandedId == slot.id) {
                     Spacer(Modifier.height(10.dp))
-                    if (params.isEmpty()) T("该插件未暴露可调参数（可直接点击「打开界面」操作）", 12, p.s)
+                    if (params.isEmpty()) T(tr("该插件未暴露可调参数（可直接点击「打开界面」操作）"), 12, p.s)
                     else {
                         var showAllParams by remember(slot.id) { mutableStateOf(false) }
                         val shownParams = if (showAllParams || params.size <= 24) params else params.take(24)
@@ -192,13 +192,13 @@ import kotlinx.coroutines.withContext
             }
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
-                if (filter.isEmpty()) T("搜索已安装的 VST3 / VST2 插件（如 MiniMeters）", 13, p.s)
+                if (filter.isEmpty()) T(tr("搜索已安装的 VST3 / VST2 插件（如 MiniMeters）"), 13, p.s)
                 BasicTextField(filter, { filter = it }, Modifier.fillMaxWidth(), singleLine = true,
                     textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Typo.family), cursorBrush = SolidColor(p.p))
             }
             Spacer(Modifier.height(8.dp))
             if (!scanning && shown.isEmpty()) {
-                T("系统默认 VST3 / VST2 目录中未发现插件；可点击「+ 添加目录」指定你的插件文件夹。", 13, p.s, lines = 3, lh = 1.45f, modifier = Modifier.padding(vertical = 8.dp))
+                T(tr("系统默认 VST3 / VST2 目录中未发现插件；可点击「+ 添加目录」指定你的插件文件夹。"), 13, p.s, lines = 3, lh = 1.45f, modifier = Modifier.padding(vertical = 8.dp))
             }
         }
 
@@ -219,7 +219,7 @@ import kotlinx.coroutines.withContext
                         nav.toast = err ?: "已加载 ${item.name}"
                     }
                 }.nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    T("添加", 12, p.k, 700)
+                    T(tr("添加"), 12, p.k, 700)
                 }
             }
         }

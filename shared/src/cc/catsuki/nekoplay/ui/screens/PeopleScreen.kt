@@ -40,7 +40,8 @@ import kotlinx.coroutines.launch
     var err by remember { mutableStateOf<String?>(null) }
     // 从专辑、MV 返回时先显示上次的结果（PageMemo），不再整页回到 LOADING
     var tries by remember(pg.id) { mutableIntStateOf(0) }
-    val info by rememberPageData<Artist>("artist:${pg.id}", { e, had -> if (artistGone(e)) gone = true else if (!had) err = e.message; null }, tries) { err = null; artistPageFetch(pg.id).also { ArtistFollow.note(pg.id, it.followed) } }
+    val info by rememberPageData<Artist>("artist:${pg.id}", { e, had -> if (artistGone(e)) gone = true else if (!had) err = e.message; null }, tries) { err = null
+    artistPageFetch(pg.id).also { ArtistFollow.note(pg.id, it.followed) } }
     val albums = rememberPageData<List<Album>>("artistAlbums:${pg.id}") { SourceApi.artistAlbums(pg.id) }.value ?: emptyList()
     val mvs = rememberPageData<List<Mv>>("artistMvs:${pg.id}") { SourceApi.artistMvs(pg.id) }.value ?: emptyList()
     val login = SourceApi.loggedIn
@@ -117,7 +118,7 @@ import kotlinx.coroutines.launch
             }
         }
         if (hitMvs.isNotEmpty()) {
-            item { Column(Modifier.padding(top = room.s(26.dp), bottom = 12.dp)) { TagRow("MV", 12.dp) { T("${two(hitMvs.size)} 支", 13, p.s, mono = true) } } }
+            item { Column(Modifier.padding(top = room.s(26.dp), bottom = 12.dp)) { TagRow("MV", 12.dp) { T("${two(hitMvs.size)} ${tr("支")}", 13, p.s, mono = true) } } }
             item {
                 LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
                     items(hitMvs, key = { "mv" + it.id }) { mv -> MvCard(mv, 200.dp) { nav.push(Page.Mv(mv.id, mv.name, mv.artist)) } }
@@ -125,16 +126,17 @@ import kotlinx.coroutines.launch
             }
         }
         if (!filtering && simi.isNotEmpty()) {
-            item { Column(Modifier.padding(top = room.s(26.dp), bottom = 12.dp)) { TagRow("SIMILAR", 12.dp) { T("${two(simi.size)} 位", 13, p.s, mono = true) } } }
+            item { Column(Modifier.padding(top = room.s(26.dp), bottom = 12.dp)) { TagRow("SIMILAR", 12.dp) { T(trKnown("${two(simi.size)} 位"), 13, p.s, mono = true) } } }
             item {
                 LazyRow(Modifier.fillMaxWidth().layoutNoPad(room.page), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(room.card)) {
-                    items(simi, key = { "s" + it.id }) { ar -> Column(Modifier.width(88.dp).press { nav.push(Page.Artist(ar.id, ar.name)) }) { Cover(ar.pic, 88.dp, ar.name); Spacer(Modifier.height(6.dp)); T(ar.name, 13, w = 700) } }
+                    items(simi, key = { "s" + it.id }) { ar -> Column(Modifier.width(88.dp).press { nav.push(Page.Artist(ar.id, ar.name)) }) { Cover(ar.pic, 88.dp, ar.name)
+                    Spacer(Modifier.height(6.dp)); T(ar.name, 13, w = 700) } }
                 }
             }
         }
         val hotRows = hitHot ?: hot.indices.toList()
         if (!filtering || hotRows.isNotEmpty()) {
-            item { Column(Modifier.padding(top = room.s(26.dp), bottom = 8.dp)) { TagRow("HOT SONGS", 12.dp) { T("${two(hotRows.size)} 首", 13, p.s, mono = true) } } }
+            item { Column(Modifier.padding(top = room.s(26.dp), bottom = 8.dp)) { TagRow("HOT SONGS", 12.dp) { T(trKnown("${two(hotRows.size)} 首"), 13, p.s, mono = true) } } }
         }
         if (a == null && err == null) item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
         else if (a != null && hot.isEmpty()) item { StatusText("NO TRACKS", Modifier.padding(vertical = 24.dp)) }
@@ -280,14 +282,16 @@ import kotlinx.coroutines.launch
                             }
                             Row {
                                 UStat("听歌", "${u?.listened ?: 0}", false, true, unit = "首")
-                                UStat("歌单", two(made.size), true, true, unit = "个", onClick = if (!pls.isNullOrEmpty()) ({ nav.push(Page.Playlists("user", pg.uid, if (isMe) "我的歌单" else "TA 的歌单")) }) else null)
+                                UStat("歌单", two(made.size), true, true, unit = "个", onClick = if (!pls.isNullOrEmpty()) ({ nav.push(Page.Playlists("user", pg.uid,
+                                    if (isMe) "我的歌单" else "TA 的歌单")) }) else null)
                             }
                         }
                     }
                 }
             }
         }
-        if (canRecord) item { Box(Modifier.padding(horizontal = room.page)) { ProfileRow({ IconCover(NIcons.chart, 56.dp) }, "听歌排行", "最近一周 / 所有时间") { nav.push(Page.Rank(pg.uid, u?.name ?: pg.name)) } } }
+        if (canRecord) item { Box(Modifier.padding(horizontal = room.page)) { ProfileRow({ IconCover(NIcons.chart, 56.dp) }, "听歌排行", "最近一周 / 所有时间") {
+            nav.push(Page.Rank(pg.uid, u?.name ?: pg.name)) } } }
         if (isMe && canSubArtists) item { Box(Modifier.padding(horizontal = room.page)) { ProfileRow({ IconCover(NIcons.user, 56.dp) }, "关注的歌手", "ARTISTS") { nav.push(Page.Subs("artist")) } } }
         if (liked != null) item {
             Column(Modifier.padding(horizontal = room.page)) {
@@ -297,7 +301,7 @@ import kotlinx.coroutines.launch
             }
         }
         if (made.isNotEmpty()) item {
-            Box(Modifier.padding(start = room.page, end = room.page, top = room.s(22.dp), bottom = 4.dp)) { TagRow("CREATED", 12.dp) { T("${two(made.size)} 个", 13, p.s, mono = true) } }
+            Box(Modifier.padding(start = room.page, end = room.page, top = room.s(22.dp), bottom = 4.dp)) { TagRow("CREATED", 12.dp) { T(trKnown("${two(made.size)} 个"), 13, p.s, mono = true) } }
         }
         items(made, key = { "m" + it.id }) { pl ->
             Box(Modifier.padding(horizontal = room.page)) {
@@ -305,7 +309,7 @@ import kotlinx.coroutines.launch
             }
         }
         if (faved.isNotEmpty()) item {
-            Box(Modifier.padding(start = room.page, end = room.page, top = room.s(22.dp), bottom = 4.dp)) { TagRow("COLLECTED", 12.dp) { T("${two(faved.size)} 个", 13, p.s, mono = true) } }
+            Box(Modifier.padding(start = room.page, end = room.page, top = room.s(22.dp), bottom = 4.dp)) { TagRow("COLLECTED", 12.dp) { T(trKnown("${two(faved.size)} 个"), 13, p.s, mono = true) } }
         }
         items(faved, key = { "f" + it.id }) { pl ->
             Box(Modifier.padding(horizontal = room.page)) {
@@ -366,7 +370,8 @@ private fun Modifier.drawBehindLines(col: Color, left: Boolean, top: Boolean) = 
         contentPadding = PaddingValues(horizontal = room.page, vertical = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(room.card + 2.dp), verticalArrangement = Arrangement.spacedBy(room.s(20.dp))) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-            Column { Tag("ALBUMS"); Spacer(Modifier.height(4.dp)); T(pg.name, Fs.HERO, w = 800, lh = 1.3f); T("${two(list.size)} 张" + if (more) " · 继续加载中" else "", 12, p.s, mono = true); Spacer(Modifier.height(10.dp)); Rule() }
+            Column { Tag("ALBUMS"); Spacer(Modifier.height(4.dp)); T(pg.name, Fs.HERO, w = 800, lh = 1.3f); T(trKnown("${two(list.size)} 张") + if (more) " · 继续加载中" else "", 12, p.s, mono = true)
+            Spacer(Modifier.height(10.dp)); Rule() }
         }
         items(list.size, key = { list[it].id }) { i ->
             val al = list[i]

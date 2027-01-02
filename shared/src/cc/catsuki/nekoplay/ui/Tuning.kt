@@ -55,7 +55,7 @@ private val CURVE_PRESETS = listOf(
         item {
             Column {
                 Tag("MOTION"); Spacer(Modifier.height(4.dp))
-                T("动效与曲线", Fs.HERO, w = 800, lh = 1.3f)
+                T(tr("动效与曲线"), Fs.HERO, w = 800, lh = 1.3f)
                 Spacer(Modifier.height(12.dp))
                 ChipRow(listOf("简单配置", "高级自定义").map { tr(it) }, tab) { tab = it }
                 Spacer(Modifier.height(12.dp)); Rule()
@@ -67,10 +67,10 @@ private val CURVE_PRESETS = listOf(
             val mp = AnimStyle.pluginProfile
             if (mp != null) {
                 Column(Modifier.fillMaxWidth().padding(top = 14.dp).background(p.p.copy(alpha = 0.10f)).nbf(1.dp, p.p.copy(alpha = 0.45f)).padding(14.dp)) {
-                    T("MOTION PLUGIN ACTIVE · 外置动效插件已接管", 10, p.p, 800, mono = true)
+                    T(tr("MOTION PLUGIN ACTIVE · 外置动效插件已接管"), 10, p.p, 800, mono = true)
                     Spacer(Modifier.height(4.dp))
                     T(mp.displayName, 16, p.k, 800)
-                    if (LocalRowSubs.current) T("特色缓动曲线与列表瀑布入场已由该插件独立驱动（仍受全局动效开关与速度倍率控制）", 12, p.s, lines = 2)
+                    if (LocalRowSubs.current) T(tr("特色缓动曲线与列表瀑布入场已由该插件独立驱动（仍受全局动效开关与速度倍率控制）"), 12, p.s, lines = 2)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (Plugins.get(mp.pluginId)?.has("render") == true) SmallBtn("插件设置", on = true, hit = false) { nav.push(Page.PluginPage(mp.pluginId)) }
@@ -79,13 +79,14 @@ private val CURVE_PRESETS = listOf(
                     }
                 }
             } else {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp).press { nav.push(Page.PluginMgr) }.background(p.sheet).nbf(1.dp, p.l2).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp).press {
+                    nav.push(Page.PluginMgr) }.background(p.sheet).nbf(1.dp, p.l2).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        T("主软件默认仅保留简洁基础动效", 13, p.k, 700)
-                        if (LocalRowSubs.current) T("瀑布入场、长留尾缓动等特色动效已剥离为独立动效插件，需要时到插件中心按需安装", 11, p.s, lines = 2)
+                        T(tr("主软件默认仅保留简洁基础动效"), 13, p.k, 700)
+                        if (LocalRowSubs.current) T(tr("瀑布入场、长留尾缓动等特色动效已剥离为独立动效插件，需要时到插件中心按需安装"), 11, p.s, lines = 2)
                     }
                     Spacer(Modifier.width(8.dp))
-                    T("插件中心 →", 11, p.p, 700)
+                    T(tr("插件中心 →"), 11, p.p, 700)
                 }
             }
         }
@@ -152,7 +153,8 @@ private val CURVE_PRESETS = listOf(
             }
             item {
                 SetLine("空间微交互", "悬停位移、底色高亮、按压缩放与切页微缩放（瀑布入场已剥离至外置动效插件）") {
-                    ParamSlider("侧栏 / 列表悬停位移", MotionEffects.hoverShiftDp, 0f..12f, if (MotionEffects.hoverShiftDp < 0.5f) "关" else "${MotionEffects.hoverShiftDp.toInt()} dp", onDone = { MotionEffects.save() }) {
+                    ParamSlider("侧栏 / 列表悬停位移", MotionEffects.hoverShiftDp, 0f..12f, if (MotionEffects.hoverShiftDp < 0.5f) "关" else "${MotionEffects.hoverShiftDp.toInt()} dp", onDone = {
+                        MotionEffects.save() }) {
                         MotionEffects.hoverShiftDp = it.roundToInt().toFloat()
                     }
                     Spacer(Modifier.height(10.dp))
@@ -200,7 +202,7 @@ private val CURVE_PRESETS = listOf(
                 SetLine("导入 / 导出动效配置", "复制或粘贴完整的曲线与时长 JSON，方便跨设备同步或分享") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.press { copy(AnimStyle.exportJson(), "动效配置 JSON") }.nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                            T("导出 JSON", 12, p.k, 700)
+                            T(tr("导出 JSON"), 12, p.k, 700)
                         }
                         Box(Modifier.press {
                             nav.input = InputSpec("导入动效 JSON", "粘贴导出的动效配置 JSON（nekoplay-motion-v2）") { raw ->
@@ -208,7 +210,7 @@ private val CURVE_PRESETS = listOf(
                                 nav.toast = "已导入动效配置"; playPreview()
                             }
                         }.background(p.k).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                            T("导入 JSON", 12, p.tagFg, 700)
+                            T(tr("导入 JSON"), 12, p.tagFg, 700)
                         }
                         Spacer(Modifier.weight(1f))
                         LinkBtn("恢复默认", 12) {
@@ -235,7 +237,7 @@ private val CURVE_PRESETS = listOf(
             }.background(p.p))
         }
         Box(Modifier.press(onClick = onPlay).background(p.p).padding(horizontal = 14.dp, vertical = 8.dp)) {
-            T("试播动效", 12, Color.White, 700)
+            T(tr("试播动效"), 12, Color.White, 700)
         }
     }
 }
@@ -327,7 +329,7 @@ private val CURVE_PRESETS = listOf(
 /** 快捷键一览（桌面） */
 @Composable fun KeysPage() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pagePadding()) {
-        item { Column { Tag("KEYBOARD"); Spacer(Modifier.height(4.dp)); T("快捷键", Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp)); Rule() } }
+        item { Column { Tag("KEYBOARD"); Spacer(Modifier.height(4.dp)); T(tr("快捷键"), Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp)); Rule() } }
         items(Keys.HELP.size) { i -> val (k, d) = Keys.HELP[i]
             Row(Modifier.fillMaxWidth().bottomLine().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(150.dp)) { Tag(k) }; T(d, 14, lines = 2)

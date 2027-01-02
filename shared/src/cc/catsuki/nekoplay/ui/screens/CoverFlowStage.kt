@@ -99,10 +99,12 @@ import kotlin.math.sign
     ) {
         val lidP = { if (isCenter) smoothStep(0.02f, 0.72f, expandState.value) else 0f }
         val heroKey = if (isCenter) when (item.kind) { "album" -> "alb:${item.id}"; "pl", "lpl" -> "pl:${item.id}"; else -> null } else null
-        Box(Modifier.size(caseW, caseH).heroAnchor(heroKey, item.cover, item.title, border = false).cdThicknessEdge({ index - posValue() }, tiltXValue, tiltYValue, cfg.thicknessDp) { if (isCenter) (1f - smoothStep(0f, 0.45f, expandState.value)) else 1f }) {
+        Box(Modifier.size(caseW, caseH).heroAnchor(heroKey, item.cover, item.title, border = false).cdThicknessEdge({ index - posValue() }, tiltXValue, tiltYValue, cfg.thicknessDp) {
+            if (isCenter) (1f - smoothStep(0f, 0.45f, expandState.value)) else 1f }) {
             if (isCenter && showTray) {
                 Box(Modifier.matchParentSize().graphicsLayer { alpha = smoothStep(0.10f, 0.58f, expandState.value) }) {
-                    CdTrayTracklist(item, sideTracks, sideLoading, compact = ls || stageW < 640f * density, openProg = { expandState.value }, onClose = onCloseExpand, onOpenDetail = { onOpenDetail(item) })
+                    CdTrayTracklist(item, sideTracks, sideLoading, compact = ls || stageW < 640f * density, openProg = { expandState.value }, onClose = onCloseExpand, onOpenDetail = {
+                        onOpenDetail(item) })
                 }
             }
             Box(Modifier.matchParentSize()
@@ -130,7 +132,8 @@ import kotlin.math.sign
             Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(caseH).graphicsLayer { scaleY = -1f }.background(Color(0x1CFFFFFF)).border(1.dp, Color(0x38FFFFFF))) {
                 Box(Modifier.width(spineDp).fillMaxHeight().background(Color(0x28FFFFFF)))
                 Box(Modifier.padding(start = spineDp, top = rimDp, end = rimDp, bottom = rimDp)) { Cover(item.cover, coverDp, item.title, border = false, decodeSize = 200.dp) }
-                Box(Modifier.matchParentSize().graphicsLayer { val ad = abs(index - posValue()); val s = kotlin.math.tanh((ad * 1.45f).toDouble()).toFloat(); alpha = (0.14f * s + 0.06f * (ad - 1f).coerceAtLeast(0f)).coerceAtMost(0.45f) }.background(Color.Black))
+                Box(Modifier.matchParentSize().graphicsLayer { val ad = abs(index - posValue()); val s = kotlin.math.tanh((ad * 1.45f).toDouble()).toFloat()
+                alpha = (0.14f * s + 0.06f * (ad - 1f).coerceAtLeast(0f)).coerceAtMost(0.45f) }.background(Color.Black))
             }
         } else Spacer(Modifier.height(reflH))
     }
