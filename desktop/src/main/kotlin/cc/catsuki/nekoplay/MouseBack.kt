@@ -8,7 +8,9 @@ import androidx.compose.ui.input.pointer.isForwardPressed
 import androidx.compose.ui.input.pointer.pointerInput
 
 /** 鼠标侧键（后退 / 前进）= 返回 / 前进，一次走一层。先于页面里的控件接住，光标底下的按钮不会跟着被点 */
-internal fun Modifier.mouseBack(onBack: () -> Unit, onForward: () -> Unit = {}): Modifier = pointerInput(Unit) {
+internal fun Modifier.mouseBack(onBack: () -> Unit): Modifier = mouseBack(onBack, {})
+
+internal fun Modifier.mouseBack(onBack: () -> Unit, onForward: () -> Unit): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         var heldBack = false
         var heldFwd = false

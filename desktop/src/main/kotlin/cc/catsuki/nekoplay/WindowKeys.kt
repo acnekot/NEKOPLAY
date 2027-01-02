@@ -16,7 +16,7 @@ import androidx.compose.ui.input.key.type
  */
 internal object WindowKeys {
     /** 输入框之前：返回、前进、全屏、退出，以及打字时也要管用的组合键 */
-    fun preview(e: KeyEvent, mac: Boolean = UiPref.isMac, quit: () -> Unit, toggleFull: () -> Unit = {}): Boolean {
+    fun preview(e: KeyEvent, mac: Boolean = UiPref.isMac, toggleFull: () -> Unit = {}, quit: () -> Unit): Boolean {
         if (e.type != KeyEventType.KeyDown) return false
         val cmd = e.isCtrlPressed || e.isMetaPressed
         return when {
