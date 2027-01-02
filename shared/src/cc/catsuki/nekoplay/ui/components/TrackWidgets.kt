@@ -142,11 +142,16 @@ import kotlinx.coroutines.launch
         }
         Spacer(Modifier.width(12.dp))
         if (t.vip && UiPref.vipPos == UiPref.VIP_ROW_END) { VipTag(); Spacer(Modifier.width(10.dp)) }
-        HoverMore({ hovered }, onLong) {
+        val durationContent: @Composable () -> Unit = {
             Column(horizontalAlignment = Alignment.End) {
                 T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
                 TrackDownloadLabel(t.id, label ?: if (unplayable) "不可播" else null)
             }
+        }
+        if (Plat.isDesktop && tail == null && onLong != null) {
+            DesktopTrackTail(t, hovered, onLong, durationContent)
+        } else {
+            HoverMore({ hovered }, onLong, durationContent)
         }
         tail?.invoke(this)
     }
@@ -219,11 +224,20 @@ private val SCRUB_UNSNAP = 9.dp
     val snap = remember(density) { with(density) { ScrubSnap(SCRUB_SNAP.toPx(), SCRUB_UNSNAP.toPx()) } }
     var hoverFrac by remember(dur) { mutableStateOf<Float?>(null) }
     val p = c
-    Box(Modifier.fillMaxWidth().height(hit).then(if (!interactive) Modifier else Modifier.handCursor().pointerInput(dur, snap) {
+    Box(Modifier.fillMaxWidth().height(hit).then(if (!interactive) Modifier else Modifier.handCursor().then(if (Plat.isDesktop) Modifier.wheelSteps() else Modifier).pointerInput(dur, snap) {
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
                 val ch = e.changes.firstOrNull() ?: continue
+                if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Scroll && Plat.isDesktop) {
+                    val d = e.changes.fold(0f) { a, c0 -> a + c0.scrollDelta.y + c0.scrollDelta.x }.coerceIn(-2f, 2f)
+                    e.changes.forEach { it.consume() }
+                    if (d != 0f) {
+                        val deltaMs = (-d * 5000f).toLong()
+                        Ctl.seek((Now.position.value + deltaMs).coerceIn(0L, dur))
+                    }
+                    continue
+                }
                 if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Exit) {
                     hoverFrac = null
                 } else if (Plat.isDesktop && size.width > 0 && !ch.pressed) {

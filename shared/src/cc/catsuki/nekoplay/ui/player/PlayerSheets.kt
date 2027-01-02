@@ -68,10 +68,10 @@ import kotlinx.coroutines.launch
 }
 
 /** 评论内容（手机是全屏弹层，[grip] 画出能往下拉的短横条，[lift] 是拉到一半还剩多少；PC 宽屏放在右栏替换歌词）；背景按设置里的「评论区背景」套 */
-@Composable fun CommentsBody(t: Track, grip: Boolean = false, lift: (Float) -> Float = { 1f }, onClose: () -> Unit) =
-    CommentSurface(t, lift) { CommentsInner(t, grip, onClose) }
+@Composable fun CommentsBody(t: Track, grip: Boolean = false, lift: (Float) -> Float = { 1f }, showHead: Boolean = true, onClose: () -> Unit) =
+    CommentSurface(t, lift) { CommentsInner(t, grip, showHead, onClose) }
 
-@Composable private fun CommentsInner(t: Track, grip: Boolean, onClose: () -> Unit) {
+@Composable private fun CommentsInner(t: Track, grip: Boolean, showHead: Boolean, onClose: () -> Unit) {
     val nav = LocalNav.current
     val p = c
     val me = Store.profile.collectAsState().value
@@ -121,10 +121,10 @@ import kotlinx.coroutines.launch
     val onImage = CommentBg.image // 自定义背景图模式：输入栏跟其它栏位一样半透明。底色都由 CommentSurface 画
     Column(Modifier.fillMaxSize().statusBarsPadding().drawBehind { if (!Look.flat) drawRect(p.k, size = Size(size.width, 3.dp.toPx())) }) {
         if (grip) PanelGrip()
-        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = if (grip) 4.dp else 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (showHead) Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = if (grip) 4.dp else 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { TagRow("COMMENTS" + if (total > 0) " · $total" else "", 8.dp) }
             CloseBtn { fm.clearFocus(); onClose() }
-        }
+        } else Spacer(Modifier.height(6.dp))
         Row(Modifier.padding(horizontal = 18.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(true to "热门", false to "最新").forEach { (k, l) ->
                 ChipBtn(l, hot == k) { hot = k }

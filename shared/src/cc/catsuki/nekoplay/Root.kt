@@ -123,16 +123,55 @@ sealed interface Page {
     data class ChatVideo(val uid: String, val video: DmCard.Video) : Page
 }
 
+/** 侧边栏跨根跳转的历史快照：切歌单或切标签后按后退 / 前进能无缝回到刚才看的页面 */
+internal data class NavSnap(val tab: Int, val stack: List<Page>)
+
 /** 全局界面状态 */
 class Nav {
     var tab by mutableIntStateOf(0)
     val stack = mutableStateListOf<Page>()
     /** 前进历史：后退时记下退掉的页，按前进键或 Alt+→ 再回去；新打开页面时清空 */
     private val forwardStack = mutableStateListOf<Page>()
-    val canForward: Boolean get() = forwardStack.isNotEmpty()
+    private val backSnaps = mutableStateListOf<NavSnap>()
+    private val forwardSnaps = mutableStateListOf<NavSnap>()
+    internal val hasBackSnap: Boolean get() = backSnaps.isNotEmpty()
+    val canForward: Boolean get() = forwardStack.isNotEmpty() || forwardSnaps.isNotEmpty()
+    val canPageBack: Boolean get() = pageStep() != null
     fun goForward(): Boolean {
-        val next = forwardStack.removeLastOrNull() ?: return false
-        clearPageFilter(); queue = false; share = null; stack.add(next)
+        val next = forwardStack.removeLastOrNull()
+        if (next != null) {
+            clearPageFilter(); queue = false; share = null; stack.add(next)
+            return true
+        }
+        val snap = forwardSnaps.removeLastOrNull() ?: return false
+        backSnaps.add(NavSnap(tab, stack.toList()))
+        if (backSnaps.size > 32) backSnaps.removeAt(0)
+        clearPageFilter(); queue = false; share = null
+        tab = snap.tab
+        stack.clear(); stack.addAll(snap.stack)
+        return true
+    }
+    /** 侧边栏切换主入口或歌单：保留当前视图快照到历史栈，后退 / 前进不再断链 */
+    fun switchRoot(targetTab: Int = tab, page: Page? = null) {
+        player = false
+        val same = tab == targetTab && ((page == null && stack.isEmpty()) || (page != null && stack.size == 1 && stack[0] == page))
+        if (same) return
+        backSnaps.add(NavSnap(tab, stack.toList()))
+        if (backSnaps.size > 32) backSnaps.removeAt(0)
+        forwardStack.clear(); forwardSnaps.clear()
+        clearPageFilter(); queue = false; share = null
+        tab = targetTab
+        stack.clear()
+        if (page != null) stack.add(page)
+    }
+    internal fun restoreBackSnap(): Boolean {
+        val prev = backSnaps.removeLastOrNull() ?: return false
+        forwardStack.clear()
+        forwardSnaps.add(NavSnap(tab, stack.toList()))
+        if (forwardSnaps.size > 32) forwardSnaps.removeAt(0)
+        clearPageFilter(); queue = false; share = null
+        tab = prev.tab
+        stack.clear(); stack.addAll(prev.stack)
         return true
     }
     var player by mutableStateOf(false)
@@ -167,7 +206,7 @@ class Nav {
     var input by mutableStateOf<InputSpec?>(null)
     fun clearPageFilter() { pageFilterOn = false; pageFilterQuery = "" }
     fun togglePageFilter() { if (pageFilterOn) clearPageFilter() else pageFilterOn = true }
-    fun push(p: Page) { clearPageFilter(); queue = false; share = null; forwardStack.clear(); stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
+    fun push(p: Page) { clearPageFilter(); queue = false; share = null; forwardStack.clear(); forwardSnaps.clear(); stack.add(p) } // 手机的播放列表盖在页面上面，不收起就看不到新开的这页
     /** 顶栏上的头像 / 菜单图标：进设置。已经在设置里就回到设置首页，连着点不会叠出好几层 */
     fun openSettings() {
         player = false

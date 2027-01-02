@@ -61,7 +61,8 @@ internal fun Nav.pageStep(): (() -> Unit)? {
     topLayer()?.let { return it.onBack }
     return when {
         pageFilterOn && top.supportsPageSearch() -> ({ clearPageFilter() })
-        top != null -> ({ pop() })
+        top != null -> ({ if (stack.size == 1 && hasBackSnap) restoreBackSnap() else pop() })
+        hasBackSnap -> ({ restoreBackSnap() })
         tab != 0 -> ({ tab = 0 })
         else -> null
     }

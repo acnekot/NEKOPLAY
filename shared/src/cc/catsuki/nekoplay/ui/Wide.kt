@@ -15,6 +15,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -74,11 +77,27 @@ internal object WidePanePref {
 @Composable private fun PaneSplitter(onDeltaDp: (Float) -> Unit) {
     if (!Plat.isDesktop) return
     val dens = LocalDensity.current
+    val p = c
+    val src = remember { MutableInteractionSource() }
+    val hov by src.collectIsHoveredAsState()
+    var dragging by remember { mutableStateOf(false) }
+    val lineA by animateFloatAsState(if (dragging) .85f else if (hov) .45f else 0f, Motion.quick(), label = "splitA")
     Box(
         Modifier.width(5.dp).fillMaxHeight()
+            .hoverable(src)
             .pointerHoverIcon(PointerIcon.Hand)
+            .drawBehind {
+                if (lineA > 0.01f) {
+                    val w = 2.dp.toPx()
+                    drawRect(p.p.copy(alpha = lineA), Offset((size.width - w) / 2f, 0f), Size(w, size.height))
+                }
+            }
             .pointerInput(Unit) {
-                detectHorizontalDragGestures { _, dragPx ->
+                detectHorizontalDragGestures(
+                    onDragStart = { dragging = true },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false },
+                ) { _, dragPx ->
                     onDeltaDp(dragPx / dens.density.coerceAtLeast(0.5f))
                 }
             },
@@ -148,8 +167,8 @@ internal object WidePanePref {
                     }
                 }
             }
-            // 设置页与看视频时不留底部播放条
-            AnimatedVisibility(!nav.inSettings && !nav.videoFull && !nav.stack.lastOrNull().isVideo()) { HeroLeavingScope(this) { PlayerBar() } }
+            // 手机 / 平板设置页与看视频时不留底部播放条；桌面宽屏进设置保持常驻，方便调音效、VST 与外观时随时控制播放
+            AnimatedVisibility((Plat.isDesktop || !nav.inSettings) && !nav.videoFull && !nav.stack.lastOrNull().isVideo()) { HeroLeavingScope(this) { PlayerBar() } }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
         CompositionLocalProvider(LocalRoom provides Room.TIGHT) { PlayerOverlay(motion) }
@@ -279,32 +298,30 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
     Column(Modifier.width(if (Plat.isDesktop) WidePanePref.panelW.dp else 380.dp).fillMaxHeight().background(p.page.copy(alpha = .94f)).drawBehind {
         if (!Look.flat) drawRect(p.k, Offset.Zero, Size(3.dp.toPx(), size.height))
     }.padding(start = 3.dp)) {
-        AnimatedContent(cm != null, Modifier.fillMaxSize(), transitionSpec = {
-            val dir = if (targetState) 1 else -1
+        val liveMode = if (cm != null) 3 else nav.side
+        var lastMode by remember { mutableIntStateOf(if (liveMode != 0) liveMode else 1) }
+        if (liveMode != 0) lastMode = liveMode
+        var lastCm by remember { mutableStateOf(cm) }
+        if (cm != null) lastCm = cm
+        val mode = if (liveMode != 0) liveMode else lastMode
+        Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            ChipBtn("LYRICS", mode == 1, Modifier.padding(end = 6.dp)) { nav.comments = null; nav.side = 1 }
+            ChipBtn("QUEUE", mode == 2, Modifier.padding(end = 6.dp)) { nav.comments = null; nav.side = 2 }
+            ChipBtn("COMMENTS", mode == 3) { nav.comments = cm ?: t }
+            Spacer(Modifier.weight(1f))
+            CloseBtn { nav.comments = null; nav.side = 0 }
+        }
+        AnimatedContent(mode, Modifier.weight(1f).fillMaxWidth(), transitionSpec = {
+            val dir = if (targetState > initialState) 1 else -1
             val ms = Motion.standardMs; val ease = AnimStyle.activeEasing
             if (AnimStyle.off) fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())
             else (slideInHorizontally(tween(ms, easing = ease)) { (it * .18f * dir).toInt() } + fadeIn(tween(ms, easing = ease))) togetherWith
                 (slideOutHorizontally(tween(ms, easing = ease)) { (-it * .14f * dir).toInt() } + fadeOut(tween((ms * .7f).toInt())))
-        }, label = "sideMode") { isComments ->
-            if (isComments) {
-                val targetTrack = cm ?: t
-                CommentsBody(targetTrack) { nav.comments = null }
-            } else if (nav.side != 0) Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(1 to "LYRICS", 2 to "QUEUE").forEach { (k, l) -> ChipBtn(l, nav.side == k, Modifier.padding(end = 8.dp)) { nav.side = k } }
-                    Spacer(Modifier.weight(1f))
-                    CloseBtn { nav.side = 0 }
-                }
-                AnimatedContent(nav.side, Modifier.weight(1f).fillMaxWidth(), transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
-                    val ms = Motion.standardMs
-                    val ease = AnimStyle.activeEasing
-                    (slideInHorizontally(tween(ms, easing = ease)) { (it * .18f * dir).toInt() } + fadeIn(tween(ms, easing = ease))) togetherWith
-                        (slideOutHorizontally(tween(ms, easing = ease)) { (-it * .14f * dir).toInt() } + fadeOut(tween((ms * .7f).toInt())))
-                }, label = "sideTab") { tab ->
-                    if (tab == 1) Box(Modifier.fillMaxSize()) { Lyrics(t, true) }
-                    else Box(Modifier.fillMaxSize()) { QueueList(st, returning) }
-                }
+        }, label = "sideTab") { tab ->
+            when (tab) {
+                3 -> CommentsBody(lastCm ?: t, showHead = false) { nav.comments = null }
+                1 -> Box(Modifier.fillMaxSize()) { Lyrics(t, true) }
+                else -> Box(Modifier.fillMaxSize()) { QueueList(st, returning) }
             }
         }
     }

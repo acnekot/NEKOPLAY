@@ -126,8 +126,8 @@ internal fun Modifier.handCursor(): Modifier = if (Plat.isDesktop) pointerHoverI
     })
 }
 
-/** 桌面端轻量悬停提示气泡 */
-@Composable internal fun TipBox(text: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+/** 桌面端轻量悬停提示气泡；[below] 为 true 时画在控件下方（用于顶部标题栏，避免超出窗口上沿） */
+@Composable internal fun TipBox(text: String, modifier: Modifier = Modifier, below: Boolean = false, content: @Composable () -> Unit) {
     if (!Plat.isDesktop || text.isEmpty()) { Box(modifier) { content() }; return }
     val src = remember { MutableInteractionSource() }
     val hov by src.collectIsHoveredAsState()
@@ -135,7 +135,9 @@ internal fun Modifier.handCursor(): Modifier = if (Plat.isDesktop) pointerHoverI
     Box(modifier.hoverable(src), contentAlignment = Alignment.Center) {
         content()
         if (hov) {
-            Box(Modifier.align(Alignment.TopCenter).graphicsLayer { translationY = -size.height - 6.dp.toPx() }.background(p.k).padding(horizontal = 6.dp, vertical = 2.dp)) {
+            Box(Modifier.align(if (below) Alignment.BottomCenter else Alignment.TopCenter).graphicsLayer {
+                translationY = if (below) size.height + 6.dp.toPx() else -size.height - 6.dp.toPx()
+            }.background(p.k).padding(horizontal = 6.dp, vertical = 2.dp)) {
                 T(trKnown(text), 10, p.tagFg, lines = 1)
             }
         }

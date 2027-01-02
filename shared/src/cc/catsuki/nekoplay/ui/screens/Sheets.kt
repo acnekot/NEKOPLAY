@@ -289,6 +289,8 @@ internal fun widePopupExit(origin: androidx.compose.ui.graphics.TransformOrigin)
                         when (e.key) {
                             Key.DirectionDown -> { focusIdx = (focusIdx + 1) % s.items.size; true }
                             Key.DirectionUp -> { focusIdx = if (focusIdx <= 0) s.items.lastIndex else focusIdx - 1; true }
+                            Key.MoveHome -> { focusIdx = 0; true }
+                            Key.MoveEnd -> { focusIdx = s.items.lastIndex; true }
                             Key.Enter -> if (focusIdx in s.items.indices) { val act = s.items[focusIdx]; nav.sheet = null; act.run(); true } else false
                             else -> false
                         }
@@ -308,6 +310,7 @@ internal fun widePopupExit(origin: androidx.compose.ui.graphics.TransformOrigin)
                             icons = compact || s.head != null || s.items.any { x -> x.icon != null },
                             compact = compact,
                             focused = idx == focusIdx,
+                            onHover = if (compact) ({ focusIdx = idx }) else null,
                         ) { nav.sheet = null; it.run() }
                     }
                 }

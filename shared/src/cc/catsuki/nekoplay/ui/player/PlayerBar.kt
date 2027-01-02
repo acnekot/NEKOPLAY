@@ -124,34 +124,44 @@ internal val TOUCH_SCRUB = 44.dp
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ScrubRateTag(-1)
                 val modeSb = rememberSkinButton("btn.mode", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
-                Box(Modifier.size(36.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }.then(modeSb.modifier),
-                    contentAlignment = Alignment.Center) {
-                    NIcon(modeSb.iconSpec ?: st.mode.icon(),
-                        modeSb.iconSizeDp?.dp ?: 18.dp, modeSb.fg)
+                TipBox(st.mode.label()) {
+                    Box(Modifier.size(36.dp).press(haptic = true) { Ctl.cycleMode(); nav.toast = Now.state.value.mode.label() }.then(modeSb.modifier),
+                        contentAlignment = Alignment.Center) {
+                        NIcon(modeSb.iconSpec ?: st.mode.icon(),
+                            modeSb.iconSizeDp?.dp ?: 18.dp, modeSb.fg)
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
                 val prevSb = rememberSkinButton("btn.prev", "transport", defaultBg = Color.Transparent, defaultFg = if (ScrubController.dir < 0) p.p else p.k)
-                Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null, haptic = true) { if (st.fm) FmTrash.trashCurrent() else Ctl.prev() }.then(prevSb.modifier),
-                    contentAlignment = Alignment.Center) { NIcon(prevSb.iconSpec ?: if (st.fm) NIcons.trash else NIcons.prev, prevSb.iconSizeDp?.dp ?: 18.dp, prevSb.fg) }
+                TipBox(if (st.fm) "不喜欢" else "上一首 (Ctrl+←)") {
+                    Box(Modifier.size(36.dp).holdScrub(-1, enabled = !st.fm && t != null, haptic = true) { if (st.fm) FmTrash.trashCurrent() else Ctl.prev() }.then(prevSb.modifier),
+                        contentAlignment = Alignment.Center) { NIcon(prevSb.iconSpec ?: if (st.fm) NIcons.trash else NIcons.prev, prevSb.iconSizeDp?.dp ?: 18.dp, prevSb.fg) }
+                }
                 Spacer(Modifier.width(14.dp))
                 val playSb = rememberSkinButton("btn.play", "primary", active = st.playing, defaultBg = p.p, defaultFg = Color.White)
                 val hasSkin = SkinStore.active() != null
-                Box(Modifier.size(40.dp).press(.94f, true) { Ctl.toggle() }.then(if (hasSkin) playSb.modifier else Modifier.background(p.p)), contentAlignment = Alignment.Center) {
-                    AnimatedContent(st.playing, transitionSpec = {
-                        (fadeIn(Motion.quick()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .75f else 1f)) togetherWith
-                            (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.pageScale) .75f else 1f))
-                    }, label = "playIcon") { playing ->
-                        NIcon(playSb.iconSpec ?: if (playing) NIcons.pause else NIcons.play, playSb.iconSizeDp?.dp ?: 18.dp, playSb.fg)
+                TipBox(if (st.playing) "暂停 (空格)" else "播放 (空格)") {
+                    Box(Modifier.size(40.dp).press(.94f, true) { Ctl.toggle() }.then(if (hasSkin) playSb.modifier else Modifier.background(p.p)), contentAlignment = Alignment.Center) {
+                        AnimatedContent(st.playing, transitionSpec = {
+                            (fadeIn(Motion.quick()) + scaleIn(Motion.standard(), initialScale = if (MotionEffects.pageScale) .75f else 1f)) togetherWith
+                                (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.pageScale) .75f else 1f))
+                        }, label = "playIcon") { playing ->
+                            NIcon(playSb.iconSpec ?: if (playing) NIcons.pause else NIcons.play, playSb.iconSizeDp?.dp ?: 18.dp, playSb.fg)
+                        }
                     }
                 }
                 Spacer(Modifier.width(14.dp))
                 val nextSb = rememberSkinButton("btn.next", "transport", defaultBg = Color.Transparent, defaultFg = if (ScrubController.dir > 0) p.p else p.k)
-                Box(Modifier.size(36.dp).holdScrub(1, enabled = t != null, haptic = true) { Ctl.next() }.then(nextSb.modifier),
-                    contentAlignment = Alignment.Center) { NIcon(nextSb.iconSpec ?: NIcons.next, nextSb.iconSizeDp?.dp ?: 18.dp, nextSb.fg) }
+                TipBox("下一首 (Ctrl+→)") {
+                    Box(Modifier.size(36.dp).holdScrub(1, enabled = t != null, haptic = true) { Ctl.next() }.then(nextSb.modifier),
+                        contentAlignment = Alignment.Center) { NIcon(nextSb.iconSpec ?: NIcons.next, nextSb.iconSizeDp?.dp ?: 18.dp, nextSb.fg) }
+                }
                 Spacer(Modifier.width(14.dp))
                 val moreSb = rememberSkinButton("btn.more", "transport", defaultBg = Color.Transparent, defaultFg = p.s)
-                Box(Modifier.size(36.dp).press { if (t != null) playerMore(nav, t) }.then(moreSb.modifier), contentAlignment = Alignment.Center) { NIcon(moreSb.iconSpec ?: NIcons.more,
-                    moreSb.iconSizeDp?.dp ?: 18.dp, moreSb.fg) }
+                TipBox("更多操作") {
+                    Box(Modifier.size(36.dp).press { if (t != null) playerMore(nav, t) }.then(moreSb.modifier), contentAlignment = Alignment.Center) { NIcon(moreSb.iconSpec ?: NIcons.more,
+                        moreSb.iconSizeDp?.dp ?: 18.dp, moreSb.fg) }
+                }
                 ScrubRateTag(1)
             }
             if (!touch) BarProgress(t, 18.dp)
@@ -159,11 +169,18 @@ internal val TOUCH_SCRUB = 44.dp
         // 右：喜欢 · 评论 · 歌词 · 队列 · 设备 · 音量（设备名按剩余空间截断，不挤掉音量滑条）
         Row(Modifier.widthIn(min = w.leftDp.dp, max = w.rightMaxDp.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             val on = t != null && t.id in liked
-            BarBtn(if (on) NIcons.heart else NIcons.heartLine, on, haptic = true) { if (t != null) Store.toggleLike(t) { nav.toast = it } }
-            BarBtn(NIcons.comment, nav.comments != null) { if (t != null) nav.comments = if (nav.comments != null) null else t }
+            TipBox(if (on) "取消喜欢 (Ctrl+L)" else "喜欢 (Ctrl+L)") {
+                BarBtn(if (on) NIcons.heart else NIcons.heartLine, on, haptic = true) {
+                    if (t != null) {
+                        Store.toggleLike(t) { nav.toast = it }
+                        nav.toast = if (on) "已取消喜欢" else "已喜欢"
+                    }
+                }
+            }
+            TipBox("评论") { BarBtn(NIcons.comment, nav.comments != null) { if (t != null) nav.comments = if (nav.comments != null) null else t } }
             if (Features.on("desk")) { val toggle = rememberDeskToggle(nav); TipBox("桌面歌词") { BarText("桌", DeskLyric.on) { toggle(!DeskLyric.on) } } }
-            TipBox("歌词栏") { BarText("词", nav.side == 1) { nav.side = if (nav.side == 1) 0 else 1 } }
-            BarBtn(NIcons.queue, nav.side == 2) { nav.side = if (nav.side == 2) 0 else 2 }
+            TipBox("歌词栏 (Ctrl+D)") { BarText("词", nav.side == 1 && nav.comments == null) { nav.flipSide(1) } }
+            TipBox("播放队列 (Ctrl+Q)") { BarBtn(NIcons.queue, nav.side == 2 && nav.comments == null) { nav.flipSide(2) } }
             DeviceBtn(36.dp, label = true, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.dp))
             VolumeBar()

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -48,7 +49,31 @@ import cc.catsuki.nekoplay.ui.settings.downloadSheet
 import kotlinx.coroutines.delay
 
 /**
- * 歌单管理 / 排列模式（入口在曲目长按菜单「排序与多选」）：
+ * 歌单多选区间连选（桌面端 Shift + 点击）：
+ * 未按 Shift 或没有锚点时切换单项并更新锚点；按住 Shift 时把锚点到当前行之间的曲目一并选中，保留原锚点以便继续延伸。
+ */
+internal fun applyRangeSelection(
+    tracks: List<Track>,
+    current: Set<String>,
+    anchorIndex: Int?,
+    clickedIndex: Int,
+    shift: Boolean,
+): Pair<Set<String>, Int> {
+    if (clickedIndex !in tracks.indices) return current to (anchorIndex ?: -1)
+    if (!shift || anchorIndex == null || anchorIndex !in tracks.indices) {
+        val id = tracks[clickedIndex].id
+        val next = if (id in current) current - id else current + id
+        return next to clickedIndex
+    }
+    val from = minOf(anchorIndex, clickedIndex)
+    val to = maxOf(anchorIndex, clickedIndex)
+    val next = current.toMutableSet()
+    for (i in from..to) next += tracks[i].id
+    return next to anchorIndex
+}
+
+/**
+ * 歌单管理 / 排列模式（入口在曲目长按菜单「排序与多选」或桌面端歌单详情操作栏）：
  * 顶部「已选择 N 项」+「全选」，每行左侧多选框 + 封面 + 歌名/歌手专辑 + 右侧三横线拖拽换位（拖动时整行连封面一起走），
  * 底部「下一首播放 / 添加到歌单 / 下载 / 删除」批量操作栏。
  * initialSelected：从哪首歌长按进来的，进入时默认选中并滚到它那里。
@@ -66,6 +91,8 @@ internal fun PlaylistManageView(
     val p = c
     var working by remember { mutableStateOf(tracks) }
     var selected by remember { mutableStateOf(if (initialSelected != null && tracks.any { it.id == initialSelected }) setOf(initialSelected) else emptySet()) }
+    var lastPicked by remember { mutableStateOf(initialSelected?.let { id -> tracks.indexOfFirst { it.id == id }.takeIf { it >= 0 } }) }
+    var shiftHeld by remember { mutableStateOf(false) }
     var dragTrack by remember { mutableStateOf<Track?>(null) }
     var dragIndex by remember { mutableIntStateOf(-1) }
     var floatingTopY by remember { mutableFloatStateOf(0f) }
@@ -172,6 +199,14 @@ internal fun PlaylistManageView(
                 .weight(1f)
                 .fillMaxWidth()
                 .pointerInput(Unit) {
+                    if (!Plat.isDesktop) return@pointerInput
+                    awaitPointerEventScope {
+                        while (true) {
+                            shiftHeld = awaitPointerEvent(PointerEventPass.Initial).keyboardModifiers.isShiftPressed
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         if (down.position.x < size.width - handleWidthPx) return@awaitEachGesture
@@ -212,7 +247,7 @@ internal fun PlaylistManageView(
                 userScrollEnabled = dragTrack == null,
                 contentPadding = PaddingValues(vertical = 4.dp),
             ) {
-                itemsIndexed(working, key = { _, t -> t.id }) { _, t ->
+                itemsIndexed(working, key = { _, t -> t.id }) { idx, t ->
                     val isChecked = t.id in selected
                     val isDragging = dragTrack?.id == t.id
                     ManageTrackRow(
@@ -224,7 +259,9 @@ internal fun PlaylistManageView(
                             .alpha(if (isDragging) 0f else 1f)
                             .press(.99f) {
                                 if (dragTrack == null) {
-                                    selected = if (isChecked) selected - t.id else selected + t.id
+                                    val (nextSel, nextAnchor) = applyRangeSelection(working, selected, lastPicked, idx, Plat.isDesktop && shiftHeld)
+                                    selected = nextSel
+                                    lastPicked = nextAnchor
                                 }
                             },
                     )

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -168,16 +169,30 @@ internal object ArtistFollow {
 }
 
 /** 面板里的一行：有图标时左边放图标；行尾可以有小按钮，单选菜单里用着的那一项打勾 */
-@Composable fun SheetRow(it: SheetItem, height: Dp, font: Int, icons: Boolean, compact: Boolean = false, focused: Boolean = false, onClick: () -> Unit) {
+@Composable fun SheetRow(
+    it: SheetItem, height: Dp, font: Int, icons: Boolean, compact: Boolean = false, focused: Boolean = false,
+    onHover: (() -> Unit)? = null, onClick: () -> Unit,
+) {
     val p = c
     val col = when { it.danger -> p.bad; it.on -> p.p; else -> p.k }
+    val hoverSync = if (onHover != null && Plat.isDesktop) {
+        val cb by rememberUpdatedState(onHover)
+        Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    if (awaitPointerEvent().type == androidx.compose.ui.input.pointer.PointerEventType.Enter) cb()
+                }
+            }
+        }
+    } else Modifier
     Column(Modifier.fillMaxWidth()) {
         if (compact && it.dividerBefore) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 10.dp).height(1.dp).background(p.l1))
         Row(
             Modifier.fillMaxWidth().height(height)
+                .then(hoverSync)
                 .then(if (focused) Modifier.background(p.hl) else Modifier)
                 .semantics { if (it.on) selected = true }
-                .press(hover = Hov.FILL, onClick = onClick)
+                .press(hover = if (onHover != null) Hov.OFF else Hov.FILL, onClick = onClick)
                 .padding(horizontal = if (compact) 14.dp else Sz.PAGE)
                 .then(when {
                     compact -> Modifier
