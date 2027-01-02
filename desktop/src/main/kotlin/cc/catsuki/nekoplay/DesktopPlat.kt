@@ -95,16 +95,19 @@ class DesktopPlat : PlatImpl {
         val jvm = System.getProperty("java.version") ?: ""
         return "$os $ver ($arch) / JVM $jvm".trim()
     }
-    private val mpvAudio = MpvAudio()
+    private val audioCache = DesktopAudioCache(cacheDir)
+    private val mpvAudio = MpvAudio(cache = audioCache)
     /** 混音过渡用的第二台：平时闲着，过渡时放下一首；原生引擎开着时走第二路管道一起混音 */
-    private val mpvAux = MpvAudio("-b")
+    private val mpvAux = MpvAudio("-b", cache = audioCache)
     override val audio: Audio = cc.catsuki.nekoplay.mix.MixAudio(arrayOf<cc.catsuki.nekoplay.mix.MixDeck>(mpvAudio, mpvAux))
     private val vstHost by lazy { DesktopVstHost { pipe, aux -> mpvAudio.setPcmPipe(pipe); mpvAux.setPcmPipe(aux, required = pipe != null) } }
     override val vst: VstHost get() = vstHost
     override val tap: AudioTap get() = vstHost.tap
     override val mic: Mic get() = DesktopMic
-    override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? = MpvDecode.decode(url, sr, maxMs)
-    override fun decodePcm(url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean = MpvDecode.stream(url, maxMs, sink)
+    override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? =
+        MpvDecode.decode(url ?: audioCache.cachedFile(cacheKey)?.toURI()?.toString(), sr, maxMs)
+    override fun decodePcm(url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean =
+        MpvDecode.stream(url ?: audioCache.cachedFile(cacheKey)?.toURI()?.toString(), maxMs, sink)
     override val lan: LanHost get() = LanServer
     override val cd: CdHost get() = DesktopCd
     override val supportsTaskbarLyric: Boolean
@@ -240,16 +243,27 @@ class DesktopPlat : PlatImpl {
         else FxWebPage(url, modifier, desktopUa, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept)
     }
 
-    /** MV：另开一个 mpv 窗口播放（嵌入播放以后再做） */
+    /** MV：优先用系统 mpv / ffplay 播放并在离开页面时自动回收进程，无自定义请求头时回退系统浏览器 */
     @Composable override fun VideoPlayer(url: String?, modifier: Modifier, onState: (Boolean, Long, Long, String?) -> Unit, control: VideoControl) {
-        LaunchedEffect(url) {
-            if (url == null) return@LaunchedEffect
+        val stateCb by rememberUpdatedState(onState)
+        DisposableEffect(url) {
+            if (url == null) return@DisposableEffect onDispose {}
             val hs = MediaHeaders.forUrl(url)
-            val args = listOf("mpv", "--force-window=yes", "--title=NEKOPLAY MV") +
+            val mpvArgs = listOf("mpv", "--force-window=yes", "--title=NEKOPLAY MV") +
                 listOfNotNull(hs["Referer"]?.let { "--referrer=$it" }, hs["User-Agent"]?.let { "--user-agent=$it" }) +
                 mpvHeaderFields(hs).takeIf { it.isNotEmpty() }?.let { listOf("--http-header-fields=$it") }.orEmpty() + url
-            val ok = runCatching { ProcessBuilder(args).start() }.isSuccess
-            onState(false, 0, 0, if (ok) "已在 mpv 窗口中播放" else "需要安装 mpv 才能播放 MV")
+            val ffHeaders = hs.entries.joinToString("\r\n") { (k, v) -> "$k: $v" }
+            val ffArgs = listOf("ffplay", "-autoexit", "-window_title", "NEKOPLAY MV") +
+                (if (ffHeaders.isNotEmpty()) listOf("-headers", "$ffHeaders\r\n") else emptyList()) + url
+            var proc: Process? = null
+            val msg = when {
+                runCatching { proc = ProcessBuilder(mpvArgs).start() }.isSuccess -> "已在 mpv 窗口中播放"
+                runCatching { proc = ProcessBuilder(ffArgs).start() }.isSuccess -> "已在 ffplay 窗口中播放"
+                hs.isEmpty() && runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) }.isSuccess -> "已在系统浏览器中打开"
+                else -> "需要安装 mpv 或 ffplay 才能播放视频"
+            }
+            stateCb(false, 0, 0, msg)
+            onDispose { runCatching { proc?.destroy() } }
         }
     }
 

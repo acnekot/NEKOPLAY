@@ -18,7 +18,9 @@ internal interface Mpv : Library {
     fun mpv_get_property_string(h: Pointer, name: String): Pointer?
     fun mpv_get_property(h: Pointer, name: String, format: Int, out: DoubleByReference): Int
     fun mpv_free(p: Pointer)
+    fun mpv_observe_property(h: Pointer, replyUserdata: Long, name: String, format: Int): Int
     fun mpv_wait_event(h: Pointer, timeout: Double): Pointer?
+    fun mpv_wakeup(h: Pointer)
     fun mpv_terminate_destroy(h: Pointer)
 }
 
@@ -40,7 +42,7 @@ internal object MpvLib {
  * Windows 需要把 libmpv-2.dll 放在程序目录；macOS / Linux 装 mpv 即可。
  * 加载失败时界面照常可用，只是播放会提示错误。
  */
-internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
+internal class MpvAudio(tag: String = "", private val cache: DesktopAudioCache? = null) : cc.catsuki.nekoplay.mix.MixDeck {
     override var listener: Audio.Listener? = null
     private val logFile = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY/mpv$tag.log" else ".nekoplay/mpv$tag.log").apply {
         parentFile?.mkdirs()
@@ -82,6 +84,10 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
         lib.mpv_set_option_string(h, "audio-buffer", "0.5")
         lib.mpv_set_option_string(h, "log-file", logFile.absolutePath)
         lib.mpv_initialize(h)
+        // 监听关键播放状态属性，配合 mpv_wait_event 替代固定高频轮询
+        listOf("pause", "eof-reached", "paused-for-cache", "playlist-pos", "idle-active", "duration").forEach { prop ->
+            lib.mpv_observe_property(h, 0L, prop, 0)
+        }
     }
     @Volatile private var opened = false
     @Volatile private var playing = false
@@ -122,45 +128,62 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
     }
 
     init {
-        // lastPlaying / lastBuf 仅在 AWT EDT 上读写，避免与 mpv-poll 线程竞争
-        var lastPlaying = false
-        var lastBuf = false
-        Thread {
-            while (true) {
-                Thread.sleep(when { !opened -> 800L; !playing -> 500L; else -> 200L })
-                if (lib == null || h == null || !opened) continue
-                val doReset = resetState
-                if (doReset) resetState = false
-                val paused = str("pause") == "yes"
-                val eof = str("eof-reached") == "yes"
-                val pp = str("playlist-pos")?.toIntOrNull() ?: 0
-                if (pp > 0) {
-                    cmd("playlist-remove", "0"); curSrc = nextSrc; nextSrc = null; dur = 0
-                    // 下一首的增益已经作为单文件选项带上了；排好之后才测完、值变了的，这里补上
-                    curId = nextId; nextId = null; curDb = nextDb
-                    if (!hasGain || nextDb != nextBaked) pushGain()
-                    java.awt.EventQueue.invokeLater { listener?.onAdvanced() }
+        val ll = lib
+        val hh = h
+        if (ll != null && hh != null) {
+            // lastPlaying / lastBuf 仅在 AWT EDT 上读写，避免与 mpv-events 线程竞争
+            var lastPlaying = false
+            var lastBuf = false
+            Thread {
+                while (true) {
+                    val waitSec = when { !opened -> 2.0; !playing -> 1.0; else -> 0.2 }
+                    val first = ll.mpv_wait_event(hh, waitSec)
+                    if (first != null && first.getInt(0) == 1) break
+                    // 排空已就绪事件队列，避免长时间播放堆积内部事件
+                    while (true) {
+                        val ev = ll.mpv_wait_event(hh, 0.0) ?: break
+                        val evId = ev.getInt(0)
+                        if (evId == 0) break
+                        if (evId == 1) return@Thread
+                    }
+                    if (!opened) continue
+                    val doReset = resetState
+                    if (doReset) resetState = false
+                    val paused = str("pause") == "yes"
+                    val eof = str("eof-reached") == "yes"
+                    val pp = str("playlist-pos")?.toIntOrNull() ?: 0
+                    if (pp > 0) {
+                        cmd("playlist-remove", "0"); curSrc = nextSrc; nextSrc = null; dur = 0
+                        // 下一首的增益已经作为单文件选项带上了；排好之后才测完、值变了的，这里补上
+                        curId = nextId; nextId = null; curDb = nextDb
+                        if (!hasGain || nextDb != nextBaked) pushGain()
+                        java.awt.EventQueue.invokeLater { listener?.onAdvanced() }
+                    }
+                    val buf = str("paused-for-cache") == "yes"
+                    if (!failed && System.currentTimeMillis() - openedAt > 4000 && str("idle-active") == "yes" && str("path").isNullOrEmpty()) {
+                        failed = true; opened = false; playing = false
+                        val why = if (onlineOnly) null else lastLogError()
+                        java.awt.EventQueue.invokeLater {
+                            lastPlaying = false; lastBuf = false
+                            listener?.onPlaying(false)
+                            listener?.onError("播放内核打不开这首歌" + (why?.let { "：$it" } ?: "") + "（日志：${logFile.absolutePath}）")
+                        }
+                        continue
+                    }
+                    pos = (num("time-pos") * 1000).toLong()
+                    bufPos = (num("demuxer-cache-time") * 1000).toLong()
+                    if (dur <= 0 && curSrc != null && str("path") == curSrc) dur = (num("duration") * 1000).toLong().coerceAtLeast(0)
+                    val nowPlaying = !paused && !eof
+                    playing = nowPlaying
+                    java.awt.EventQueue.invokeLater {
+                        if (doReset) { lastPlaying = false; lastBuf = false }
+                        if (nowPlaying != lastPlaying) { lastPlaying = nowPlaying; listener?.onPlaying(nowPlaying) }
+                        if (buf != lastBuf) { lastBuf = buf; listener?.onBuffering(buf) }
+                        if (eof && !ended) { ended = true; listener?.onEnded() }
+                    }
                 }
-                val buf = str("paused-for-cache") == "yes"
-                if (!failed && System.currentTimeMillis() - openedAt > 4000 && str("idle-active") == "yes" && str("path").isNullOrEmpty()) {
-                    failed = true; opened = false; playing = false
-                    val why = if (onlineOnly) null else lastLogError()
-                    java.awt.EventQueue.invokeLater { lastPlaying = false; lastBuf = false; listener?.onPlaying(false); listener?.onError("播放内核打不开这首歌" + (why?.let { "：$it" } ?: "") + "（日志：${logFile.absolutePath}）") }
-                    continue
-                }
-                pos = (num("time-pos") * 1000).toLong()
-                bufPos = (num("demuxer-cache-time") * 1000).toLong()
-                if (dur <= 0 && curSrc != null && str("path") == curSrc) dur = (num("duration") * 1000).toLong().coerceAtLeast(0)
-                val nowPlaying = !paused && !eof
-                playing = nowPlaying
-                java.awt.EventQueue.invokeLater {
-                    if (doReset) { lastPlaying = false; lastBuf = false }
-                    if (nowPlaying != lastPlaying) { lastPlaying = nowPlaying; listener?.onPlaying(nowPlaying) }
-                    if (buf != lastBuf) { lastBuf = buf; listener?.onBuffering(buf) }
-                    if (eof && !ended) { ended = true; listener?.onEnded() }
-                }
-            }
-        }.apply { isDaemon = true; name = "mpv-poll" }.start()
+            }.apply { isDaemon = true; name = "mpv-events" }.start()
+        }
     }
 
     override fun info(): AudioInfo? = runCatching {
@@ -183,25 +206,33 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
         lib?.mpv_set_property_string(hh, "http-header-fields", mpvHeaderFields(hs))
     }
 
-    override fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, startMs, autoplay, onlyOnline = true, meta)
+    private fun wake() { h?.let { lib?.mpv_wakeup(it) } }
+
+    override fun openOnline(url: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, "", startMs, autoplay, onlyOnline = true, meta)
     override fun clearOnline() {
         opened = false; playing = false; curSrc = null; nextSrc = null; dur = 0; curId = null; nextId = null
         cmd("stop")
+        wake()
         listener?.onPlaying(false)
     }
 
-    override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, startMs, autoplay, onlyOnline = false, meta)
+    override fun open(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, meta: Track) = openStream(url, cacheKey, startMs, autoplay, onlyOnline = false, meta)
 
-    private fun openStream(url: String?, startMs: Long, autoplay: Boolean, onlyOnline: Boolean, meta: Track) {
+    private fun openStream(url: String?, cacheKey: String, startMs: Long, autoplay: Boolean, onlyOnline: Boolean, meta: Track) {
         if (lib == null || h == null) throw Exception("播放内核 libmpv 加载失败" + if (lib != null) "（mpv_create 失败）" else if (loadErrors.isNotEmpty()) "（可能被安全软件误删，请在保护历史中还原）：" + loadErrors.joinToString("；") else "（程序目录里没有找到 libmpv，可能被安全软件误删）")
-        if (url == null) throw Exception("桌面版暂无本地缓存")
+        val cached = if (!onlyOnline && cacheKey.isNotBlank()) cache?.cachedFile(cacheKey) else null
+        val src = when {
+            cached != null -> cached.absolutePath
+            url == null -> throw Exception("本地缓存已失效")
+            url.startsWith("file:") -> File(java.net.URI(url)).absolutePath
+            else -> url
+        }
         val ll = lib; val hh = h
         if (onlineOnly != onlyOnline) {
             val log = if (onlyOnline) "" else logFile.absolutePath
             check(ll.mpv_set_property_string(hh, "options/log-file", log) >= 0) { "无法切换播放日志" }
             onlineOnly = onlyOnline
         }
-        val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
         ended = false; opened = true; failed = false; playing = false; resetState = true; pos = startMs; openedAt = System.currentTimeMillis()
         curSrc = src; nextSrc = null; dur = 0
         curId = meta.id; nextId = null; curDb = VolumeNorm.gainDbFor(meta)
@@ -217,34 +248,50 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
             }
             lastSpeed = 1f; lastPitchLinked = false
         }
-        applyStreamHeaders(url)
+        if (cached == null && url != null) applyStreamHeaders(url)
         lib.mpv_set_property_string(h, "pause", if (autoplay) "no" else "yes")
         val opts = "start=${startMs / 1000.0}" + (if (onlyOnline) ",cache-on-disk=no" else "") + gainOpt(curDb)
         if (newLoadfile) cmd("loadfile", src, "replace", "-1", opts)
         else cmd("loadfile", src, "replace", opts)
+        wake()
+        if (!onlyOnline && cached == null && url != null && url.startsWith("http", ignoreCase = true) && cacheKey.isNotBlank()) {
+            cache?.fetchAsync(url, cacheKey)
+        }
     }
     override fun queueNext(url: String?, cacheKey: String, meta: Track) {
-        if (lib == null || h == null || url == null) return
+        if (lib == null || h == null) return
+        val cached = if (cacheKey.isNotBlank()) cache?.cachedFile(cacheKey) else null
+        val src = when {
+            cached != null -> cached.absolutePath
+            url == null -> return
+            url.startsWith("file:") -> File(java.net.URI(url)).absolutePath
+            else -> url
+        }
         clearNext()
         // 请求头用 loadfile 的单文件选项带上：改全局选项会让正在放的这首在拖动 / 断线重连时用错 Referer
-        val src = if (url.startsWith("file:")) File(java.net.URI(url)).absolutePath else url
         nextId = meta.id; nextDb = VolumeNorm.gainDbFor(meta); nextBaked = nextDb
-        val opts = mpvFileOptions(MediaHeaders.forUrl(url)) + gainOpt(nextDb)
+        val headerOpts = if (cached == null && url != null) mpvFileOptions(MediaHeaders.forUrl(url)) else ""
+        val opts = (if (headerOpts.isNotEmpty()) headerOpts + gainOpt(nextDb) else gainOpt(nextDb).removePrefix(","))
         nextSrc = src
-        if (newLoadfile) cmd("loadfile", src, "append", "-1", opts) else cmd("loadfile", src, "append", opts)
+        if (opts.isEmpty()) cmd("loadfile", src, "append")
+        else if (newLoadfile) cmd("loadfile", src, "append", "-1", opts)
+        else cmd("loadfile", src, "append", opts)
+        if (cached == null && url != null && url.startsWith("http", ignoreCase = true) && cacheKey.isNotBlank()) {
+            cache?.fetchAsync(url, cacheKey)
+        }
     }
     override fun clearNext() { nextSrc = null; nextId = null; if (lib == null || h == null) return; val n = str("playlist-count")?.toIntOrNull() ?: 0; for (i in n - 1 downTo 1) cmd("playlist-remove", i.toString()) }
-    override fun play() { h?.let { lib!!.mpv_set_property_string(it, "pause", "no") } }
-    override fun pause() { playing = false; h?.let { lib!!.mpv_set_property_string(it, "pause", "yes") } }
-    override fun seek(ms: Long) { cmd("seek", (ms / 1000.0).toString(), "absolute"); pos = ms; ended = false }
+    override fun play() { h?.let { lib!!.mpv_set_property_string(it, "pause", "no"); wake() } }
+    override fun pause() { playing = false; h?.let { lib!!.mpv_set_property_string(it, "pause", "yes"); wake() } }
+    override fun seek(ms: Long) { cmd("seek", (ms / 1000.0).toString(), "absolute"); pos = ms; ended = false; wake() }
     override val isPlaying get() = playing
     override val idle get() = !opened
     override val position get() = pos
     override val buffered get() = bufPos
     override val duration get() = dur
-    override fun isCached(key: String) = false
-    override fun cacheBytes() = 0L
-    override fun clearCache() {}
+    override fun isCached(key: String) = cache?.isCached(key) == true
+    override fun cacheBytes() = cache?.cacheBytes() ?: 0L
+    override fun clearCache() { cache?.clear() }
     override var volume: Float = 1f
         set(v) { field = v; pushVolume() }
 

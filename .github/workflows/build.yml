@@ -264,6 +264,10 @@ jobs:
   canary:
     needs: [plan, android, desktop]
     if: ${{ !cancelled() && needs.plan.outputs.canary == 'true' && (needs.android.result == 'success' || needs.desktop.result == 'success') }}
+    # 并行构建彼此不取消，但向同一个 canary Release 上传资产时串行排队，避免后发并发覆写冲突
+    concurrency:
+      group: canary-release-upload
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -326,6 +330,9 @@ jobs:
   canary-mac-add:
     needs: [plan, canary, canary-mac, canary-mac-2, canary-mac-3]
     if: ${{ !cancelled() && (needs.canary-mac.result == 'success' || needs.canary-mac-2.result == 'success' || needs.canary-mac-3.result == 'success') }}
+    concurrency:
+      group: canary-release-upload
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
