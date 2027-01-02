@@ -42,6 +42,7 @@ import cc.catsuki.nekoplay.fieldBox
 import cc.catsuki.nekoplay.nbf
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.rememberFileQuality
+import cc.catsuki.nekoplay.tr
 import cc.catsuki.nekoplay.trackActions
 
 /** 曲库 → WebDAV 音乐：没配置时先填地址；配好后逐级浏览文件夹 */
