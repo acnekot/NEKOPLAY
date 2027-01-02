@@ -262,7 +262,8 @@ object Boot {
     val canBack by remember(hasTrack) { derivedStateOf { nav.backStep() != null } }
     Plat.impl.BackHandler(canBack) { nav.back() }
 
-    CompositionLocalProvider(LocalNav provides nav) {
+    // 各页的界面状态（设置里返回停在原位，#365）放在宽窄屏两套布局外面
+    CompositionLocalProvider(LocalNav provides nav) { ProvidePageStates(nav) {
         val dens = LocalDensity.current
         var showSplash by remember { mutableStateOf(LaunchSplashState.shouldPlay()) }
         val splashReveal = remember { Animatable(if (showSplash) 0f else 1f) }
@@ -369,7 +370,7 @@ object Boot {
             PerfOverlay(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 6.dp, bottom = 140.dp))
             if (showSplash) MobileLaunchCover(splashReveal) { showSplash = false }
         }
-    }
+    } }
 }
 
 /** 全局提示弹窗：闪两下进场、常亮停留，到时间缩小淡出；连弹时文字平滑切换并重新计时，底部高度随迷你播放条平滑移动 */
