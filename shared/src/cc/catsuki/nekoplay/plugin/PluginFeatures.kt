@@ -75,11 +75,13 @@ object PluginFeatures {
         // nk.auth.profile：独立会话是哪个账号（音源实现 sessionProfile，只交回名字和头像）
         Cond("auth.profile", all, "有系统密钥库") { vault },
         Cond("source.resolvePlayback", all, "有系统密钥库") { vault },
-        Cond("auth.slot.web", listOf("android", "ios"), "有系统密钥库，且有隔离的 WebView（安卓要 MULTI_PROFILE）") { vault && Plat.impl.hasIsolatedWebView },
-        Cond("lan.serve", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
-        Cond("lan.discover", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
+        Cond("auth.slot.web", all, "有系统密钥库，且有隔离的 WebView（安卓要 MULTI_PROFILE，桌面支持 macOS 与 Linux）") {
+            vault && Plat.impl.hasIsolatedWebView
+        },
+        Cond("lan.serve", listOf("desktop", "android"), "桌面端与安卓端") { Plat.impl.lan != null },
+        Cond("lan.discover", listOf("desktop", "android"), "桌面端与安卓端") { Plat.impl.lan != null },
         // #114：nk.lan.serve 也能投没下载的在线歌（本机代取音频）
-        Cond("lan.serveOnline", listOf("desktop"), "桌面端") { Plat.impl.lan != null },
+        Cond("lan.serveOnline", listOf("desktop", "android"), "桌面端与安卓端") { Plat.impl.lan != null },
         // nk.lan.serve 的 accept：设备不收原格式时本机转码成 MP3 / WAV / L16（要有能用的播放内核）
         Cond("lan.transcode", listOf("desktop"), "桌面端，播放内核可用") { Plat.impl.lan?.canTranscode == true },
     )

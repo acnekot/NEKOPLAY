@@ -54,6 +54,7 @@
 	<key>UIFileSharingEnabled</key><true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+	<key>NSMicrophoneUsageDescription</key><string>听歌识曲时录一段声音，识别是哪首歌</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>保存歌词卡片、二维码等图片到相册</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>选择图片作为背景</string>
 	<key>DTPlatformName</key><string>iphoneos</string>

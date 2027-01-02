@@ -71,7 +71,16 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
         // 设备面板里显示 / 切换声音从哪出（蓝牙、耳机、扬声器）
         AndroidAudioOut.start(ctx, exoAudio.exo, exoAux.exo)
         // 独占 USB 通道（安卓 14+）：接了 USB 声卡时绕过系统混音和重采样
-        AndroidUsbExclusive.start(ctx, { lead.exo }, exoAudio.exo, exoAux.exo) }
+        AndroidUsbExclusive.start(ctx, { lead.exo }, exoAudio.exo, exoAux.exo)
+        // DLNA SSDP 局域网发现需要短暂持有 Wi-Fi 组播锁，避免系统过滤多播回包
+        LanServer.multicastLockHook = { acquireMulticastLock() }
+    }
+
+    private fun acquireMulticastLock(): (() -> Unit)? {
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return null
+        val lock = runCatching { wm.createMulticastLock("nekoplay-ssdp").apply { setReferenceCounted(false); acquire() } }.getOrNull() ?: return null
+        return { runCatching { if (lock.isHeld) lock.release() } }
+    }
 
     /** 网络变化告诉插件（PluginLife.onNetwork）：断网、恢复、换 Wi-Fi / 移动网络、系统在后台不让联网 */
     private fun watchNetwork() = runCatching {
@@ -199,6 +208,7 @@ class AndroidPlat(private val ctx: Context) : PlatImpl {
     /** #42 内录：安卓 10+ 才有 AudioPlaybackCapture */
     override val deviceAudio: DeviceAudio? by lazy { if (android.os.Build.VERSION.SDK_INT >= 29) AndroidDeviceAudio(ctx) else null }
     override val floatRecognize: FloatRecognize by lazy { AndroidFloat(ctx) }
+    override val lan: LanHost get() = LanServer
     override val deskLyric: DeskLyricHost get() = AndroidDeskLyric
 
     override fun decodeImage(path: String, maxSide: Int) = decodeSampled(maxSide) { BitmapFactory.decodeFile(path, it) }

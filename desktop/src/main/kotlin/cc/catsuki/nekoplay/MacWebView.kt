@@ -109,6 +109,7 @@ internal object MacWebView {
         private val onCookie: (String) -> Unit,
         private val onUrl: (String) -> Unit,
         private val onOpen: (Boolean) -> Unit,
+        private val isolated: Boolean = false,
     ) {
         private val stopRe = stopOn?.let { runCatching { Regex(it) }.getOrNull() }
         private val cookieHost = cookieUrl?.let { runCatching { java.net.URI(it).host.orEmpty().lowercase() }.getOrDefault("") }.orEmpty()
@@ -157,6 +158,11 @@ internal object MacWebView {
             handler = h
             sessions[Pointer.nativeValue(h)] = this
             val cfg = MacObjC.msg(MacObjC.msg(MacObjC.cls("WKWebViewConfiguration"), "alloc"), "init") ?: return false
+            if (isolated) {
+                MacObjC.msg(MacObjC.cls("WKWebsiteDataStore"), "nonPersistentDataStore")?.let { ds ->
+                    MacObjC.msgVoid(cfg, "setWebsiteDataStore:", ds)
+                }
+            }
             val ucc = MacObjC.msg(cfg, "userContentController")
             MacObjC.msgVoid(ucc, "addScriptMessageHandler:name:", h, MacObjC.str("nk"))
             val us = MacObjC.msg(MacObjC.msg(MacObjC.cls("WKUserScript"), "alloc"), "initWithSource:injectionTime:forMainFrameOnly:", MacObjC.str(initJs()), 0L, 1)
@@ -247,6 +253,7 @@ internal object MacWebView {
     onCookie: (String) -> Unit,
     onInfo: (String) -> Unit,
     intercept: (String) -> Boolean,
+    isolated: Boolean = false,
 ) {
     val cb by rememberUpdatedState(intercept)
     val info by rememberUpdatedState(onInfo)
@@ -258,6 +265,7 @@ internal object MacWebView {
             onCookie = { ck -> java.awt.EventQueue.invokeLater { cookieCb(ck) } },
             onUrl = { u -> java.awt.EventQueue.invokeLater { info(u.take(120)); cb(u) } },
             onOpen = { v -> java.awt.EventQueue.invokeLater { open = v } },
+            isolated = isolated,
         )
     }
     LaunchedEffect(url) { s.load(url) }

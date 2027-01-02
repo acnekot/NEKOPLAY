@@ -59,4 +59,50 @@ internal object IosDecode {
         } finally { reader.cancelReading() }
         return frames > 0
     }
+
+    /** 混音过渡：AVAssetReader 把本地 / 缓存音频解成指定采样率的单声道 float PCM */
+    fun decodeMono(path: String, sr: Int, maxMs: Long): FloatArray? {
+        if (sr <= 0 || maxMs <= 0L) return null
+        val asset = AVURLAsset(uRL = NSURL.fileURLWithPath(path), options = null)
+        val track = asset.tracksWithMediaType(AVMediaTypeAudio).firstOrNull() as? AVAssetTrack ?: return null
+        val reader = AVAssetReader.assetReaderWithAsset(asset, null) ?: return null
+        val settings = mapOf<Any?, Any?>(
+            AVFormatIDKey to NSNumber(unsignedInt = kAudioFormatLinearPCM),
+            AVLinearPCMBitDepthKey to NSNumber(int = 32),
+            AVLinearPCMIsFloatKey to NSNumber(bool = true),
+            AVLinearPCMIsNonInterleaved to NSNumber(bool = false),
+            AVLinearPCMIsBigEndianKey to NSNumber(bool = false),
+            AVSampleRateKey to NSNumber(int = sr),
+            AVNumberOfChannelsKey to NSNumber(int = 1),
+        )
+        val out = AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(track, settings)
+        if (!reader.canAddOutput(out)) return null
+        reader.addOutput(out)
+        if (!reader.startReading()) return null
+        val maxSamples = ((maxMs * sr) / 1000L).coerceIn(1L, 16_000_000L).toInt()
+        var acc = FloatArray(minOf(maxSamples, sr * 10))
+        var pos = 0
+        try {
+            while (pos < maxSamples) {
+                val got = autoreleasepool {
+                    val sb = out.copyNextSampleBuffer()
+                    if (sb == null) -1 else try {
+                        val bb = CMSampleBufferGetDataBuffer(sb)
+                        val len = if (bb == null) 0 else CMBlockBufferGetDataLength(bb).toInt()
+                        val n = minOf(len / 4, maxSamples - pos)
+                        if (n > 0) {
+                            if (pos + n > acc.size) {
+                                acc = acc.copyOf(minOf(maxSamples, maxOf(acc.size * 2, pos + n)))
+                            }
+                            acc.usePinned { CMBlockBufferCopyDataBytes(bb, 0.convert(), (n * 4).convert(), it.addressOf(pos)) }
+                            pos += n
+                        }
+                        n
+                    } finally { CFRelease(sb) }
+                }
+                if (got < 0) break
+            }
+        } finally { reader.cancelReading() }
+        return if (pos > 0) acc.copyOf(pos) else null
+    }
 }

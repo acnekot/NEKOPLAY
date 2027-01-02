@@ -27,6 +27,7 @@ object FxWebView {
     onCookie: (String) -> Unit,
     onInfo: (String) -> Unit,
     intercept: (String) -> Boolean,
+    isolated: Boolean = false,
 ) {
     val cb by rememberUpdatedState(intercept)
     val info by rememberUpdatedState(onInfo)
@@ -62,6 +63,13 @@ object FxWebView {
         javafx.embed.swing.JFXPanel().also { p ->
             javafx.application.Platform.setImplicitExit(false)
             javafx.application.Platform.runLater {
+                if (isolated) {
+                    val prev = java.net.CookieHandler.getDefault()
+                    val cm = java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL)
+                    holder.prevCookieHandler = prev
+                    holder.isolatedCookies = cm
+                    java.net.CookieHandler.setDefault(cm)
+                }
                 val stack = javafx.scene.layout.StackPane()
                 val wv = javafx.scene.web.WebView()
                 val e = wv.engine
@@ -89,8 +97,30 @@ object FxWebView {
         }
     }
     LaunchedEffect(url) { javafx.application.Platform.runLater { holder.engine?.load(url) ?: run { holder.pending = url } } }
-    DisposableEffect(Unit) { onDispose { javafx.application.Platform.runLater { holder.engine?.load("about:blank"); holder.engine = null } } }
+    DisposableEffect(Unit) {
+        onDispose {
+            javafx.application.Platform.runLater {
+                holder.engine?.load("about:blank")
+                holder.engine = null
+                holder.isolatedCookies?.let { cm ->
+                    runCatching { cm.cookieStore.removeAll() }
+                    if (java.net.CookieHandler.getDefault() === cm) {
+                        java.net.CookieHandler.setDefault(holder.prevCookieHandler)
+                    }
+                    holder.isolatedCookies = null
+                    holder.prevCookieHandler = null
+                }
+            }
+        }
+    }
     SwingPanel(factory = { panel }, modifier = modifier)
 }
 
-private class FxHolder { var engine: javafx.scene.web.WebEngine? = null; var pending: String? = null; var stopped = false; var cleared = true }
+private class FxHolder {
+    var engine: javafx.scene.web.WebEngine? = null
+    var pending: String? = null
+    var stopped = false
+    var cleared = true
+    var prevCookieHandler: java.net.CookieHandler? = null
+    var isolatedCookies: java.net.CookieManager? = null
+}
