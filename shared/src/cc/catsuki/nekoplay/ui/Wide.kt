@@ -112,10 +112,10 @@ internal object WidePanePref {
             }
         }) {
             // 平板（iPad、安卓平板）横竖屏都把内容放到状态栏下面；背景层在外面，照样铺到状态栏底下（#135）
-            Row(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+            Row(Modifier.weight(1f).fillMaxWidth().then(if (nav.videoFull) Modifier else Modifier.statusBarsPadding())) {
                 val skinShell = SkinStore.active()?.shell
                 val sidePos = skinShell?.sidebarPos ?: "left"
-                val showSidebar = sidePos != "hidden" && !(nav.stack.lastOrNull() == Page.CoverFlow && nav.hideSidebar)
+                val showSidebar = !nav.videoFull && sidePos != "hidden" && !(nav.stack.lastOrNull() == Page.CoverFlow && nav.hideSidebar)
                 if (sidePos == "left") AnimatedVisibility(showSidebar,
                     enter = expandHorizontally(Motion.page()) + fadeIn(Motion.standard()),
                     exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) {
@@ -126,10 +126,10 @@ internal object WidePanePref {
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { Room.contentPx = it.width }) {
                     WideContent()
-                    if (!Plat.isDesktop) WideSidePanel(covered, hasTrack)
+                    if (!Plat.isDesktop && !nav.videoFull) WideSidePanel(covered, hasTrack)
                 }
                 if (Plat.isDesktop) {
-                    val panelOpen = (nav.side != 0 || nav.comments != null) && hasTrack && !covered
+                    val panelOpen = !nav.videoFull && (nav.side != 0 || nav.comments != null) && hasTrack && !covered
                     AnimatedVisibility(panelOpen,
                         enter = expandHorizontally(Motion.page(), expandFrom = Alignment.Start) + fadeIn(Motion.standard()),
                         exit = shrinkHorizontally(Motion.standard(), shrinkTowards = Alignment.Start) + fadeOut(Motion.quick())) {
@@ -148,8 +148,8 @@ internal object WidePanePref {
                     }
                 }
             }
-            // 设置页里不留底部播放条
-            AnimatedVisibility(!nav.inSettings) { HeroLeavingScope(this) { PlayerBar() } }
+            // 设置页与视频真全屏里不留底部播放条
+            AnimatedVisibility(!nav.inSettings && !nav.videoFull) { HeroLeavingScope(this) { PlayerBar() } }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
         CompositionLocalProvider(LocalRoom provides Room.TIGHT) { PlayerOverlay(motion) }

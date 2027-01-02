@@ -158,6 +158,17 @@ private fun boot() {
         state.placement = if (state.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) androidx.compose.ui.window.WindowPlacement.Floating
         else androidx.compose.ui.window.WindowPlacement.Fullscreen
     }
+    var prevPlace by remember { mutableStateOf(state.placement) }
+    SideEffect {
+        DesktopPlat.setVideoFullscreen = { on ->
+            if (on) {
+                if (state.placement != androidx.compose.ui.window.WindowPlacement.Fullscreen) prevPlace = state.placement
+                state.placement = androidx.compose.ui.window.WindowPlacement.Fullscreen
+            } else if (state.placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) {
+                state.placement = prevPlace
+            }
+        }
+    }
     if (DeskLyric.on && Features.on("desk")) UnifiedDeskLyricWindow(appIcon)
     if (TaskbarLyric.on) WinTaskbarLyricWindow()
     PluginOverlayWindows(appIcon)

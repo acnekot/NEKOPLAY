@@ -159,6 +159,8 @@ class Nav {
     var side by mutableIntStateOf(0) // 默认不打开
     /** 封面墙宽屏模式下是否收起左侧边栏 */
     var hideSidebar by mutableStateOf(false)
+    /** MV / 视频真全屏：藏起标题栏、侧边栏、底栏与迷你播放条，且横竖屏切换时不丢失状态 */
+    var videoFull by mutableStateOf(false)
     /** 当前子页的自适应页内搜索开关与关键词（切页时自动重置） */
     var pageFilterOn by mutableStateOf(false)
     var pageFilterQuery by mutableStateOf("")
@@ -241,7 +243,8 @@ object Boot {
     LaunchedEffect(Plugins.rev, Features.off) { AnimStyle.applyPlugin(if (Features.on("motion")) Plugins.activeMotionProfile() else null) }
     val cfEnabled = remember(allPlugs, Plugins.off) { Plugins.hasFeature("coverflow") }
     var autoCf by remember { mutableStateOf(false) }
-    LaunchedEffect(Screen.landscape, cfEnabled) {
+    LaunchedEffect(Screen.landscape, cfEnabled, nav.videoFull) {
+        if (nav.videoFull) return@LaunchedEffect
         if (Screen.landscape && cfEnabled) {
             if (nav.stack.lastOrNull() != Page.CoverFlow) { nav.player = false; nav.push(Page.CoverFlow); autoCf = true }
         } else if (!Screen.landscape && autoCf) {
@@ -298,7 +301,7 @@ object Boot {
             BgLayer()
             SkinLayersOverlay("global", 0f..99f)
             Column(Modifier.fillMaxSize()) {
-            if (chrome != null) ChromeTint(chrome)
+            if (chrome != null && !nav.videoFull) ChromeTint(chrome)
             Box(Modifier.weight(1f).fillMaxWidth()) {
             // 宽窄屏切换直接切树（取消双树并发 AnimatedContent 淡入淡出，避免拖窗越过 900dp 断点时同时渲染两套播放页/评论页导致卡顿与花屏）
             val phonePane = if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = PHONE_PANE).clipToBounds() else Modifier

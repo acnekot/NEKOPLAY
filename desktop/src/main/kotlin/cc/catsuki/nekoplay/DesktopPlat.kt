@@ -30,6 +30,8 @@ class DesktopPlat : PlatImpl {
         fun back(): Boolean { val h = backStack.lastOrNull { it.first() } ?: return false; h.second(); return true }
         /** 正常退出（保存进度、释放单实例锁）；Main 里设置，应用内更新交给 Windows 安装程序后用 */
         @Volatile var quitApp: (() -> Unit)? = null
+        /** 桌面端视频全屏切换（由 Main 挂载） */
+        @Volatile var setVideoFullscreen: ((Boolean) -> Unit)? = null
         /** 数据根目录（设置、文件、缓存都在这下面）；崩溃记录在 DesktopPlat 创建之前就要用 */
         fun homeDir(): File = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY" else ".nekoplay")
     }
@@ -186,6 +188,17 @@ class DesktopPlat : PlatImpl {
                 val ok = runCatching { f.writeBytes(bytes) }.isSuccess
                 java.awt.EventQueue.invokeLater { onDone(if (ok) f.absolutePath else null) }
             }.apply { isDaemon = true; this.name = "file-save" }.start()
+        }
+    }
+
+    @Composable override fun VideoFullscreenEffect(on: Boolean) {
+        DisposableEffect(on) {
+            if (on) {
+                setVideoFullscreen?.invoke(true)
+                onDispose { setVideoFullscreen?.invoke(false) }
+            } else {
+                onDispose {}
+            }
         }
     }
 

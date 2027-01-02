@@ -285,6 +285,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
  * [ratio] 是画面宽高比，竖着的最高占屏幕六成；[resume] 为 true 时离开后接着放原来的音乐
  */
 @Composable internal fun VideoPage(id: String, tag: String, name: String, sub: String, ratio: Float = 16 / 9f, resume: Boolean = false, load: suspend () -> String?) {
+    val nav = LocalNav.current
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf<String?>(null) }
@@ -295,9 +296,17 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val shown = drag?.let { (it * dur).toLong() } ?: pos
     var tries by remember { mutableIntStateOf(0) }
     var shape by remember { mutableFloatStateOf(ratio) }
-    var full by remember { mutableStateOf(false) }
-    PageLayer(open = full, ownBar = true) { full = false }
+    val full = nav.videoFull
+    var hud by remember { mutableStateOf(true) }
+    PageLayer(open = full, ownBar = true) { nav.videoFull = false }
     Plat.impl.VideoFullscreenEffect(full)
+    DisposableEffect(Unit) { onDispose { nav.videoFull = false } }
+    LaunchedEffect(full, hud, playing, drag) {
+        if (full && hud && playing && drag == null) {
+            kotlinx.coroutines.delay(3000)
+            hud = false
+        }
+    }
     val ctl = remember { VideoControl().apply { onSize = { w, h -> if (resume) shape = (w.toFloat() / h).coerceIn(.4f, 3f) } } }
     val was = remember { Engine.isPlaying }
     LaunchedEffect(id, tries) {
@@ -307,7 +316,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     }
     if (resume) DisposableEffect(Unit) { onDispose { if (was && !Engine.state.value.loading) Engine.fadePlay() } }
     val top = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .6f
-    @Composable fun VideoScrub(modifier: Modifier, trackColor: Color) = Box(modifier.height(20.dp).pointerInput(dur) {
+    @Composable fun VideoScrub(modifier: Modifier, trackColor: Color) = Box(modifier.height(22.dp).pointerInput(dur) {
         if (dur <= 0) return@pointerInput
         awaitEachGesture {
             val down = awaitFirstDown()
@@ -334,9 +343,18 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             drawRect(p.p, androidx.compose.ui.geometry.Offset(size.width * pos / dur - s / 2, y - s / 2), androidx.compose.ui.geometry.Size(s, s))
         }
     })
-    Column(Modifier.fillMaxSize()) {
-        val boxMod = if (full) Modifier.fillMaxSize().background(Color.Black) else Modifier.fillMaxWidth().background(Color.Black)
-        Box(boxMod.press { ctl.toggle() }, contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxSize().then(if (full) Modifier.background(Color.Black) else Modifier)) {
+        val boxMod = if (full) {
+            Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectTapGestures(
+                    onTap = { hud = !hud },
+                    onDoubleTap = { ctl.toggle(); hud = true },
+                )
+            }
+        } else {
+            Modifier.fillMaxWidth().background(Color.Black).press { ctl.toggle() }
+        }
+        Box(boxMod, contentAlignment = Alignment.Center) {
             val fit = when {
                 full -> Modifier.fillMaxSize()
                 resume -> Modifier.heightIn(max = top).aspectRatio(shape)
@@ -347,20 +365,48 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 T(err!!, 13, Color.White, lines = 3, modifier = Modifier.padding(18.dp))
                 SmallBtn("重试", color = Color.White) { url = null; tries++ }
             }
-            else if (!playing) NIcon(NIcons.play, 40.dp, Color.White)
+            else if (!playing && (!full || hud)) {
+                Box(Modifier.size(56.dp).background(Color(0x66000000)).press(.92f) { ctl.toggle() }, contentAlignment = Alignment.Center) {
+                    NIcon(NIcons.play, 32.dp, Color.White)
+                }
+            }
             if (full) {
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x88000000)).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    VideoScrub(Modifier.fillMaxWidth(), Color(0x55FFFFFF))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(32.dp).press(.92f) { ctl.toggle() }, contentAlignment = Alignment.Center) {
-                            NIcon(if (playing) NIcons.pause else NIcons.play, 18.dp, Color.White)
+                if (hud) {
+                    // 顶部返回 + 标题渐变栏
+                    Row(
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent)))
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(Modifier.size(40.dp).press(.9f) { nav.videoFull = false }, contentAlignment = Alignment.Center) {
+                            NIcon(NIcons.back, 22.dp, Color.White)
                         }
-                        T("${fmt(shown)} / ${fmt(dur)}", 12, Color.White, mono = true, modifier = Modifier.weight(1f))
-                        SmallBtn("退出全屏", color = Color.White) { full = false }
+                        Column(Modifier.weight(1f)) {
+                            if (name.isNotEmpty()) T(name, 16, Color.White, 700, lines = 1)
+                            if (sub.isNotEmpty()) T(sub, 12, Color(0xCCFFFFFF), 400, lines = 1)
+                        }
+                    }
+                    // 底部播放控制 + 进度条 + 退出全屏渐变栏
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(36.dp).press(.92f) { ctl.toggle() }, contentAlignment = Alignment.Center) {
+                                NIcon(if (playing) NIcons.pause else NIcons.play, 20.dp, Color.White)
+                            }
+                            T(fmt(shown), 12, Color.White, mono = true)
+                            VideoScrub(Modifier.weight(1f), Color(0x55FFFFFF))
+                            T(fmt(dur), 12, Color(0xCCFFFFFF), mono = true)
+                            SmallBtn("退出全屏", color = Color.White) { nav.videoFull = false }
+                        }
                     }
                 }
             } else {
-                Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Color(0x88000000)).press(.92f) { full = true }.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Color(0x88000000)).press(.92f) { hud = true; nav.videoFull = true }.padding(horizontal = 10.dp, vertical = 5.dp)) {
                     T(tr("全屏"), 12, Color.White, 700)
                 }
             }
@@ -376,7 +422,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryBar(if (playing) "暂停" else "播放", if (playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) { ctl.toggle() }
-                    OutlineBtn("全屏") { full = true }
+                    OutlineBtn("全屏") { hud = true; nav.videoFull = true }
                 }
             }
         }
