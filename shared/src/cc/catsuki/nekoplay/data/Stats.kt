@@ -107,7 +107,7 @@ object Stats {
     private fun scheduleSave() {
         saveJob?.cancel()
         saveJob = io.launch {
-            delay(250L)
+            delay(2_000L)
             runCatching { writeLatest() }.logFailure("Stats.save")
         }
     }

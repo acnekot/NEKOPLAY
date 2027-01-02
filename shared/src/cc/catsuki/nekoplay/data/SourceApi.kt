@@ -103,6 +103,8 @@ object SourceApi {
     val loggedIn get() = Plugins.main()?.let { PluginStore.accounts.value.containsKey(it.id) } ?: false
 
     private suspend fun need(cap: String, what: String): JsSource = Plugins.provider(cap) ?: throw SourceError("没有提供「$what」的插件：到 设置 → 插件 导入", ErrCode.NOT_FOUND)
+    private suspend fun browse(cap: String, what: String): JsSource =
+        BrowseSource.resolve(cap) ?: throw SourceError("没有提供「$what」的插件：到 设置 → 插件 导入", ErrCode.NOT_FOUND)
     private suspend fun mainCall(fn: String, vararg a: Any?): Any? { val m = Plugins.main() ?: return null; return if (running(m).has(fn)) m.call(fn, *a) else null }
     /** 脚本没跑起来（订阅更新正在替换等）算这次没查成，不能当成没登录、没有内容 */
     private suspend fun running(m: JsSource): JsSource { if (!m.start()) throw SourceError("音源「${m.name}」加载失败", ErrCode.FAILED); return m }
@@ -202,8 +204,12 @@ object SourceApi {
         }
     }
 
-    // ---------- 发现（交给提供这个功能的插件） ----------
+    // ---------- 发现（支持在发现页手动切换音源；未切换时沿用主插件优先） ----------
     private suspend fun listFrom(cap: String, what: String, vararg a: Any?): Pair<String, Any?> { val s = need(cap, what); return s.id to s.call(cap, *a) }
+    private suspend fun browseList(cap: String, what: String, vararg a: Any?): Pair<String, Any?> {
+        val s = browse(cap, what)
+        return s.id to s.call(cap, *a)
+    }
     suspend fun daily(): List<Track> = listFrom("daily", "每日推荐").let { (p, v) -> tracks(p, v) }
     /** 私人 FM：插件给了电台模式（fmModes）时，把选中的模式 id 传给 fm(mode)；没选或插件没有模式就照旧调 fm() */
     suspend fun fm(): List<Track> {
@@ -220,17 +226,17 @@ object SourceApi {
         return s.id to l
     }
     suspend fun fmTrash(id: String) { Plugins.callFor(id, "fmTrash", Plugins.raw(id)) }
-    suspend fun toplists(): List<Playlist> = listFrom("toplists", "排行榜").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
-    suspend fun recPlaylists(): List<Playlist> = listFrom("recPlaylists", "推荐歌单").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
-    suspend fun categories(): List<String> = (need("categories", "歌单分类").call("categories") as? JSONArray)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+    suspend fun toplists(): List<Playlist> = browseList("toplists", "排行榜").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
+    suspend fun recPlaylists(): List<Playlist> = browseList("recPlaylists", "推荐歌单").let { (p, v) -> arr(v).map { Plugins.playlist(p, it) } }
+    suspend fun categories(): List<String> = (browse("categories", "歌单分类").call("categories") as? JSONArray)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     suspend fun square(cat: String, offset: Int): Pair<List<Playlist>, Boolean> {
-        val s = need("square", "歌单广场"); val r = s.call("square", cat, offset) as? JSONObject ?: JSONObject()
+        val s = browse("square", "歌单广场"); val r = s.call("square", cat, offset) as? JSONObject ?: JSONObject()
         return arr(r.opt("items")).map { Plugins.playlist(s.id, it) } to r.optBoolean("more")
     }
     /** 新碟：ALL / ZH / EA / KR / JP */
-    suspend fun newAlbums(area: String, offset: Int): List<Album> = listFrom("newAlbums", "新碟", area, offset).let { (p, v) -> arr(v).map { Plugins.album(p, it) } }
+    suspend fun newAlbums(area: String, offset: Int): List<Album> = browseList("newAlbums", "新碟", area, offset).let { (p, v) -> arr(v).map { Plugins.album(p, it) } }
     /** 新歌速递：0 全部 / 7 华语 / 96 欧美 / 8 日本 / 16 韩国 */
-    suspend fun newSongs(area: Int): List<Track> = listFrom("newSongs", "新歌速递", area).let { (p, v) -> tracks(p, v) }
+    suspend fun newSongs(area: Int): List<Track> = browseList("newSongs", "新歌速递", area).let { (p, v) -> tracks(p, v) }
     suspend fun historyDates(): List<String> = (need("historyDates", "历史日推").call("historyDates") as? JSONArray)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     suspend fun historySongs(date: String): List<Track> = listFrom("historySongs", "历史日推", date).let { (p, v) -> tracks(p, v) }
     // 风格日推：主插件把风格分成几组（曲风、情绪、场景…），一次只能选同一组里的几个标签，选择存在账号上
@@ -375,10 +381,10 @@ object SourceApi {
 
     // ---------- MV / 电台 ----------
     suspend fun artistMvs(id: String): List<Mv> = arr(Plugins.callFor(id, "artistMvs", Plugins.raw(id))).map { Plugins.mvOf(Plugins.pidOf(id), it) }
-    suspend fun recMvs(): List<Mv> = listFrom("recMvs", "推荐 MV").let { (p, v) -> arr(v).map { Plugins.mvOf(p, it) } }
-    suspend fun topMvs(): List<Mv> = listFrom("topMvs", "MV 排行").let { (p, v) -> arr(v).map { Plugins.mvOf(p, it) } }
+    suspend fun recMvs(): List<Mv> = browseList("recMvs", "推荐 MV").let { (p, v) -> arr(v).map { Plugins.mvOf(p, it) } }
+    suspend fun topMvs(): List<Mv> = browseList("topMvs", "MV 排行").let { (p, v) -> arr(v).map { Plugins.mvOf(p, it) } }
     suspend fun mvUrl(id: String): String = Plugins.callFor(id, "mvUrl", Plugins.raw(id))?.toString() ?: throw SourceError("拿不到 MV 地址", ErrCode.NOT_FOUND)
-    suspend fun hotRadios(offset: Int): List<Radio> = listFrom("hotRadios", "播客电台", offset).let { (p, v) -> arr(v).map { Plugins.radioOf(p, it) } }
+    suspend fun hotRadios(offset: Int): List<Radio> = browseList("hotRadios", "播客电台", offset).let { (p, v) -> arr(v).map { Plugins.radioOf(p, it) } }
     /** 电台节目：每期节目背后是一首「歌」 */
     suspend fun radioPrograms(rid: String): List<Track> = tracks(Plugins.pidOf(rid), Plugins.callFor(rid, "radioPrograms", Plugins.raw(rid)))
 

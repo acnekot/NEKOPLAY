@@ -281,6 +281,8 @@ object Plugins {
         id.startsWith("@") -> heirOf(id.removePrefix("@").substringBefore(':'))
         else -> LEGACY.entries.firstOrNull { id.startsWith(it.key) }?.value ?: "netease"
     }
+    /** 仅对真正的在线插件 id 返回所属插件 id；local:/dav:/cd:/lpl: 等非插件 id 返回 null，避免误落到 netease */
+    fun pidOfOrNull(id: String): String? = if (isPlugin(id)) pidOf(id) else null
     fun raw(id: String): String = when {
         id.startsWith("@") -> id.substringAfter(':')
         else -> LEGACY.keys.firstOrNull { id.startsWith(it) }?.let { id.removePrefix(it) } ?: id
@@ -290,7 +292,7 @@ object Plugins {
     fun nameOf(pid: String) = get(pid)?.name ?: NAMES[pid] ?: pid
     /** id 所属的插件；没装或关着时报错（提示去导入） */
     fun of(id: String): JsSource = get(pidOf(id))?.takeIf { on(it.id) } ?: throw SourceError("需要「${nameOf(pidOf(id))}」插件：到 设置 → 插件 导入或打开", ErrCode.NOT_FOUND)
-    fun ofOrNull(id: String): JsSource? = get(pidOf(id))?.takeIf { on(it.id) }
+    fun ofOrNull(id: String): JsSource? = pidOfOrNull(id)?.let { get(it) }?.takeIf { on(it.id) }
     /** 调 id 所属插件的方法；插件没实现时返回 null */
     suspend fun callFor(id: String, fn: String, vararg args: Any?): Any? { val s = ofOrNull(id) ?: return null; if (!s.start() || !s.has(fn)) return null; return s.call(fn, *args) }
 

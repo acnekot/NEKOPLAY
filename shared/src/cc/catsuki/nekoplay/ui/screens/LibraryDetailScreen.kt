@@ -234,8 +234,9 @@ import kotlin.math.roundToInt
     var tries by remember(p.id) { mutableIntStateOf(0) }
     // 最近播放看的是哪个账号的；null 是本机记录
     val recentPid = p.id.takeIf { p.kind == "recent" && it != "recent" }
+    val newSongSrc = if (p.kind == "newsong") BrowseSource.plugin("newSongs") else null
     var accountPlays by remember(p.id) { mutableStateOf<List<RecentEntry>?>(null) }
-    val tracks by produceState<List<Track>?>(null, p, ver, tries) {
+    val tracks by produceState<List<Track>?>(null, p, ver, tries, newSongSrc) {
         err = null
         // 先显示存下的，联网拿到再换；没拿到又什么都没有才写「加载失败」
         suspend fun keep(load: suspend () -> List<Track>) =
@@ -298,6 +299,11 @@ import kotlin.math.roundToInt
     }
     val dls = rememberLazyListState()
     if (Plat.isDesktop && !isRecent && !UiPref.lowMem && list.isNotEmpty()) PrefetchTrackCovers(dls, list, hitIdx)
+    LaunchedEffect(list, p.kind) {
+        if (!isRecent && p.kind != "llike" && p.kind != "lpl" && list.isNotEmpty()) {
+            TrackPrivilegeCache.prefetch(list.take(200).map { it.id })
+        }
+    }
     LaunchedEffect(filterOn) { if (filterOn && dls.firstVisibleItemIndex > 0) dls.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
     // 底部留出右下角定位按钮的高度，翻到底时最后一行不被压住
@@ -306,6 +312,7 @@ import kotlin.math.roundToInt
             Column {
                 if (p.kind == "daily") { DailyTabs(nav, 0); Spacer(Modifier.height(18.dp)) }
                 if (isRecent) RecentTabs(nav, p.id, Modifier.padding(bottom = 18.dp))
+                if (p.kind == "newsong") BrowseSourceBar("newSongs")
                 Tag(when (p.kind) { "daily" -> "DAILY MIX"; "pl" -> "PLAYLIST"; "recent" -> "RECENT HISTORY"; "simi" -> "SIMILAR"; "newsong" -> "NEW SONGS"; "hist" -> "DAILY MIX"; "cloud" -> "CLOUD"; "radio" -> "PODCAST"; else -> "COLLECTION" })
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.height(112.dp)) {

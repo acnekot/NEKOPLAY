@@ -46,7 +46,14 @@ import kotlinx.coroutines.launch
     tail: (@Composable RowScope.() -> Unit)? = null, onClick: () -> Unit,
 ) {
     val p = c
-    val fg = if (current) p.p else p.k
+    val unplayable = remember(t.id, TrackPrivilegeCache.version) {
+        !t.local && Plugins.isPlugin(t.id) && TrackPrivilegeCache.isUnplayable(t.id)
+    }
+    val fg = when {
+        current -> p.p
+        unplayable -> p.k.copy(alpha = 0.45f)
+        else -> p.k
+    }
     // 懒分配选中动效与悬停动效：未选中且未悬停的普通曲目行 0 Animatable / 0 协程，消除切页首帧协程风暴
     var everCur by remember { mutableStateOf(current) }
     if (current) everCur = true
@@ -107,9 +114,12 @@ import kotlinx.coroutines.launch
         }
         val coverGain = (MotionEffects.selectCoverScale - 1f).coerceAtLeast(0f)
         val fontGain = (MotionEffects.selectFontScale - 1f).coerceAtLeast(0f)
-        Box(if (curAnim != null) Modifier.graphicsLayer {
-            val s = 1f + coverGain * curAnim.value
-            scaleX = s; scaleY = s
+        Box(if (curAnim != null || unplayable) Modifier.graphicsLayer {
+            if (curAnim != null) {
+                val s = 1f + coverGain * curAnim.value
+                scaleX = s; scaleY = s
+            }
+            if (unplayable && !current) alpha = 0.45f
         } else Modifier) { Cover(t.cover, 44.dp, t.title) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).then(if (curAnim != null) Modifier.graphicsLayer {
@@ -135,7 +145,7 @@ import kotlinx.coroutines.launch
         HoverMore({ hovered }, onLong) {
             Column(horizontalAlignment = Alignment.End) {
                 T(if (t.durationMs > 0) fmt(t.durationMs) else "--:--", 12, fg, mono = true)
-                TrackDownloadLabel(t.id, label)
+                TrackDownloadLabel(t.id, label ?: if (unplayable) "不可播" else null)
             }
         }
         tail?.invoke(this)
