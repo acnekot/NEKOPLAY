@@ -125,7 +125,7 @@ private fun applyConfig(root: JSONObject, done: (Throwable?) -> Unit) = keepGoin
                         }
                     }
                 }
-                if (Backup.last > 0) T("上次备份：" + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(java.util.Date(Backup.last)), 12, p.s, mono = true, modifier = Modifier.padding(top = 10.dp))
+                if (Backup.last > 0) T(tr("上次备份：") + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(java.util.Date(Backup.last)), 12, p.s, mono = true, modifier = Modifier.padding(top = 10.dp))
             }
         }
         item { LocalBackup() }
@@ -167,14 +167,14 @@ private fun applyConfig(root: JSONObject, done: (Throwable?) -> Unit) = keepGoin
     val picker = Plat.impl.filePicker { bytes -> importText(bytes.decodeToString()) }
     Column(Modifier.padding(top = 30.dp)) {
         Tag("LOCAL"); Spacer(Modifier.height(4.dp))
-        T("配置备份 / 导入", Fs.HERO, w = 800, lh = 1.3f)
-        if (LocalRowSubs.current) T("将设置、主题、首页布局、效果器、听歌统计、喜欢和最近播放导出为文件或文本，支持跨设备导入", 13, p.s, lines = 3)
+        T(tr("配置备份 / 导入"), Fs.HERO, w = 800, lh = 1.3f)
+        if (LocalRowSubs.current) T(tr("将设置、主题、首页布局、效果器、听歌统计、喜欢和最近播放导出为文件或文本，支持跨设备导入"), 13, p.s, lines = 3)
         Spacer(Modifier.height(6.dp))
         SwitchRow("包含账号登录", "已安装音源插件与网盘的登录凭证将写入备份，建议下方设置加密口令并妥善保管", login) { login = it }
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            T("导出加密口令（可选，AES-256）", 13, p.s); Spacer(Modifier.height(4.dp))
+            T(tr("导出加密口令（可选，AES-256）"), 13, p.s); Spacer(Modifier.height(4.dp))
             Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
-                if (pwd.isEmpty()) T("留空则导出明文 JSON", 13, p.s, mono = true)
+                if (pwd.isEmpty()) T(tr("留空则导出明文 JSON"), 13, p.s, mono = true)
                 BasicTextField(pwd, { pwd = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = p.k, fontSize = 13.sp, fontFamily = Mono),
                     cursorBrush = SolidColor(p.p), visualTransformation = PasswordVisualTransformation())
             }

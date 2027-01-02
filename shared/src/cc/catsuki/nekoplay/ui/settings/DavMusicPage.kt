@@ -73,10 +73,10 @@ import cc.catsuki.nekoplay.trackActions
             Column {
                 Tag("WEBDAV"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    T("WebDAV 音乐", Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
+                    T(tr("WebDAV 音乐"), Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f))
                     if (!editing) LinkBtn("设置", 14) { editing = true }
                 }
-                if (LocalRowSubs.current) T("直接播放网盘里的歌，文件名「歌手 - 歌名」会自动拆开，同名 .lrc 当作歌词", 13, p.s, lines = 2, lh = 1.4f)
+                if (LocalRowSubs.current) T(tr("直接播放网盘里的歌，文件名「歌手 - 歌名」会自动拆开，同名 .lrc 当作歌词"), 13, p.s, lines = 2, lh = 1.4f)
                 Spacer(Modifier.height(12.dp)); Rule()
             }
         }

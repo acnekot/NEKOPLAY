@@ -21,6 +21,8 @@ import cc.catsuki.nekoplay.c
 import cc.catsuki.nekoplay.pagePadding
 import cc.catsuki.nekoplay.press
 import cc.catsuki.nekoplay.rememberCopy
+import cc.catsuki.nekoplay.tr
+import cc.catsuki.nekoplay.trKnown
 
 @Composable fun DebugPage() {
     val p = c
@@ -31,11 +33,11 @@ import cc.catsuki.nekoplay.rememberCopy
         item {
             Column {
                 Tag("DEBUG"); Spacer(Modifier.height(4.dp))
-                T("调试", Fs.HERO, w = 800, lh = 1.3f)
-                if (LocalRowSubs.current) T("最近 80 次接口请求的真实返回；长按一条复制全部内容", 13, p.s)
+                T(tr("调试"), Fs.HERO, w = 800, lh = 1.3f)
+                if (LocalRowSubs.current) T(tr("最近 80 次接口请求的真实返回；长按一条复制全部内容"), 13, p.s)
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    T("${reqs.size} 条", 12, p.s, mono = true, modifier = Modifier.weight(1f))
+                    T(trKnown("${reqs.size} 条"), 12, p.s, mono = true, modifier = Modifier.weight(1f))
                     LinkBtn("清空", 13) { Debug.reqs.value = emptyList() }
                 }
                 Spacer(Modifier.height(8.dp)); Rule()

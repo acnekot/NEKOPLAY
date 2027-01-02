@@ -42,7 +42,8 @@ import kotlinx.coroutines.withContext
         item {
             Row(Modifier.fillMaxWidth().bottomLine(p.k, 2.dp).press { prof?.let { nav.push(Page.User(it.uid, it.name)) } }.padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(54.dp, 24); Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) { T(prof?.name ?: tr("本地用户"), 20, w = 800); T(if (prof == null) "LOCAL ACCOUNT" else (Plugins.main()?.name ?: "").uppercase(), 11, p.s, mono = true, ls = .08f) }
+                Column(Modifier.weight(1f)) { T(prof?.name ?: tr("本地用户"), 20, w = 800)
+                T(if (prof == null) "LOCAL ACCOUNT" else (Plugins.main()?.name ?: "").uppercase(), 11, p.s, mono = true, ls = .08f) }
                 if (prof != null) NIcon(NIcons.chevronRight, 16.dp, p.s)
             }
         }
@@ -125,7 +126,8 @@ import kotlinx.coroutines.withContext
         item { NavRow("音量均衡", "播放不同歌曲与播客时自动平衡响度", if (VolumeNorm.anyOn) "开" else "关") { nav.push(Page.VolumeNorm) } }
         if (Features.on("fx")) item { NavRow("效果器", "10 段均衡器、低音增强、环绕、响度", if (FxStore.fx.on) FxStore.fx.preset else "关") { nav.push(Page.Effects) } }
         if (Features.on("vst")) Plat.impl.vst?.let { v ->
-            item { NavRow("VST 插件 (Beta)", "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗", if (v.enabled) "${v.chain.size} 个运行中" else if (v.chain.isNotEmpty()) "已停用（${v.chain.size}）" else "关") { nav.push(Page.Vst) } }
+            item { NavRow("VST 插件 (Beta)", "实验性：加载 VST3 / VST2 音效与可视化仪（如 MiniMeters），支持置顶浮窗",
+                if (v.enabled) "${v.chain.size} 个运行中" else if (v.chain.isNotEmpty()) "已停用（${v.chain.size}）" else "关") { nav.push(Page.Vst) } }
         }
         item { Group(tr("切歌")) }
         item {
@@ -205,7 +207,9 @@ import kotlinx.coroutines.withContext
         }
         item { Group(tr("其他")) }
         item { NavRow("快捷键", "播放、切歌、音量等键盘操作", "${Keys.HELP.size} 个") { nav.push(Page.KeyMap) } }
-        if (Features.on("discord")) item { SwitchRow("Discord 状态", "在 Discord 上显示正在听的歌（需要打开 Discord 客户端）" + if (DiscordPref.status.isNotEmpty()) " · ${DiscordPref.status}" else "", DiscordPref.on) { DiscordPref.on = it; DiscordPref.save() } }
+        if (Features.on("discord")) item {
+            SwitchRow("Discord 状态", "在 Discord 上显示正在听的歌（需要打开 Discord 客户端）" + if (DiscordPref.status.isNotEmpty()) " · ${DiscordPref.status}" else "", DiscordPref.on) { DiscordPref.on = it
+            DiscordPref.save() } }
         if (Features.on("discord") && DiscordPref.on) item {
             SetLine("Discord Client ID", "在 discord.com/developers 新建一个应用（名字会显示成「正在听 xxx」），把 Application ID 填这里") {
                 Box(Modifier.fieldBox(), contentAlignment = Alignment.CenterStart) {
@@ -217,7 +221,8 @@ import kotlinx.coroutines.withContext
         }
        }
        "data" -> {
-        item { NavRow("备份 / 导入", "导出配置文件、从文件或剪贴板导入" + if (Features.on("webdav")) "，或备份到 WebDAV 网盘" else "", if (Backup.last > 0) java.text.SimpleDateFormat("MM-dd").format(java.util.Date(Backup.last)) else null) { nav.push(Page.Backup) } }
+        item { NavRow("备份 / 导入", "导出配置文件、从文件或剪贴板导入" + if (Features.on("webdav")) "，或备份到 WebDAV 网盘" else "",
+            if (Backup.last > 0) java.text.SimpleDateFormat("MM-dd").format(java.util.Date(Backup.last)) else null) { nav.push(Page.Backup) } }
         item { NavRow("跨端续播", "在不同设备间同步播放进度并一键续播", if (CrossResume.configured) "已配置" else null) { nav.push(Page.CrossResume) } }
         if (Features.on("stats")) item { NavRow("听歌统计", "本机的播放次数和时长", null) { nav.push(Page.Stats) } }
        }

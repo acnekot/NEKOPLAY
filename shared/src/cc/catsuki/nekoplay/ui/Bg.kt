@@ -318,7 +318,7 @@ internal suspend fun AwaitPointerEventScope.awaitHold(down: PointerInputChange, 
         item {
             Column {
                 Tag("BACKGROUND"); Spacer(Modifier.height(4.dp))
-                T("自定义背景", Fs.HERO, w = 800, lh = 1.3f)
+                T(tr("自定义背景"), Fs.HERO, w = 800, lh = 1.3f)
                 T(if (has) "先在预览里调好（可双指缩放、拖动），满意了再点「应用」" else "选一张图片作为全局背景", 13, p.s, lines = 2)
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -332,9 +332,10 @@ internal suspend fun AwaitPointerEventScope.awaitHold(down: PointerInputChange, 
                     }) {
                         BgLayer(draft = dr)
                         PreviewSkeleton(has)
-                        if (!has) Box(Modifier.matchParentSize().press { pick() }, contentAlignment = Alignment.Center) { Box(Modifier.background(p.k).padding(horizontal = 12.dp, vertical = 7.dp)) { T("点击选择图片", 13, p.page, 700) } }
+                        if (!has) Box(Modifier.matchParentSize().press { pick() }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.background(p.k).padding(horizontal = 12.dp, vertical = 7.dp)) { T(tr("点击选择图片"), 13, p.page, 700) } }
                         Box(Modifier.matchParentSize().border(2.dp, p.k))
-                        if (dr.changed) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).background(p.p).padding(horizontal = 6.dp, vertical = 2.dp)) { T("预览中", 11, Color.White, 700) }
+                        if (dr.changed) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).background(p.p).padding(horizontal = 6.dp, vertical = 2.dp)) { T(tr("预览中"), 11, Color.White, 700) }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -346,7 +347,7 @@ internal suspend fun AwaitPointerEventScope.awaitHold(down: PointerInputChange, 
                     Box(Modifier.press(.96f, true) {
                         if (!dr.changed) return@press
                         scope.launch { runCatching { Bg.apply(dr) }.onSuccess { d = BgDraft(); nav.toast = "背景已应用" }.onFailure { nav.toast = "应用失败：${it.message}" } }
-                    }.height(48.dp).background(if (dr.changed) p.p else p.l3).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) { T("应用", 15, Color.White, 700) }
+                    }.height(48.dp).background(if (dr.changed) p.p else p.l3).padding(horizontal = 22.dp), contentAlignment = Alignment.Center) { T(tr("应用"), 15, Color.White, 700) }
                 }
             }
         }
@@ -385,7 +386,8 @@ internal suspend fun AwaitPointerEventScope.awaitHold(down: PointerInputChange, 
     @Composable fun Bar(w: Float, h: Dp = 6.dp, col: Color = txt) = Box(Modifier.fillMaxWidth(w).height(h).background(col))
     Column(Modifier.fillMaxSize()) {
         // 顶栏
-        Row(Modifier.fillMaxWidth().background(bar).drawBehind { drawRect(line, Offset(0f, size.height - 1f), Size(size.width, 1f)) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(bar).drawBehind {
+            drawRect(line, Offset(0f, size.height - 1f), Size(size.width, 1f)) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             T("NEKOPLAY", 10, w = 900, modifier = Modifier.weight(1f))
             Box(Modifier.size(9.dp).border(1.dp, txt)); Spacer(Modifier.width(7.dp))
             Box(Modifier.size(14.dp).background(blk))

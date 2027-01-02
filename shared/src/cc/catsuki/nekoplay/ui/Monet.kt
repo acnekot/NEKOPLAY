@@ -231,7 +231,7 @@ object Monet {
     SetLine("动态取色", "用一个颜色生成背景、栏位和主色：系统壁纸、自定义背景图、正在播放的封面，或者自己选") {
         val modes = Monet.availableModes
         ChipRow(modes.map { tr(Monet.MODES[it]) }, modes.indexOf(Monet.mode).coerceAtLeast(0)) { Monet.set(modes[it]) }
-        if (Monet.mode == 2 && !Bg.on) T("还没有设置自定义背景图", 13, p.s, modifier = Modifier.padding(top = 8.dp))
+        if (Monet.mode == 2 && !Bg.on) T(tr("还没有设置自定义背景图"), 13, p.s, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(12.dp))
         T(tr("取色算法"), 14, modifier = Modifier.padding(bottom = 8.dp))
         ChipRow(Monet.ALGOS.map { tr(it) }, Monet.algo) { Monet.chooseAlgo(it) }
@@ -246,7 +246,7 @@ object Monet {
         if (Monet.mode != 0) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T("浓淡", 14, modifier = Modifier.width(52.dp))
+                T(tr("浓淡"), 14, modifier = Modifier.width(52.dp))
                 Box(Modifier.weight(1f)) { NSlider(Monet.strength, 0f..1f, onDone = { Monet.save() }) { Monet.strength = it } }
                 Spacer(Modifier.width(10.dp)); T("%.0f%%".format(Monet.strength * 100), 14, p.p, 700, mono = true)
             }
@@ -255,7 +255,7 @@ object Monet {
             Spacer(Modifier.height(10.dp))
             // 色相条 + 当前颜色
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T("色相", 14, modifier = Modifier.width(52.dp))
+                T(tr("色相"), 14, modifier = Modifier.width(52.dp))
                 Box(Modifier.weight(1f)) {
                     Row(Modifier.fillMaxWidth().height(6.dp).align(Alignment.Center)) { repeat(24) { Box(Modifier.weight(1f).fillMaxHeight().background(Monet.hsl(it * 15f, .6f, .55f))) } }
                     NSlider(Monet.hue, 0f..359f, onDone = { Monet.save() }) { Monet.hue = it }
@@ -266,7 +266,8 @@ object Monet {
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Monet.HUES.forEach { hh ->
-                    Box(Modifier.weight(1f).aspectRatio(1f).background(Monet.hsl(hh, .6f, .55f)).then(if (abs(Monet.hue - hh) < 3) Modifier.border(2.dp, p.k) else Modifier).press { Monet.hue = hh; Monet.save() }) {}
+                    Box(Modifier.weight(1f).aspectRatio(1f).background(Monet.hsl(hh, .6f, .55f)).then(if (abs(Monet.hue - hh) < 3) Modifier.border(2.dp, p.k) else Modifier).press { Monet.hue = hh
+                    Monet.save() }) {}
                 }
             }
         }

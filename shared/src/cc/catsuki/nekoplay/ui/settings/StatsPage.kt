@@ -107,7 +107,8 @@ import cc.catsuki.nekoplay.two
                 Box(Modifier.weight(1f)) { TrackRow(s.t, st.current?.id == s.t.id, "${s.plays} 次", onLong = { trackActions(nav, s.t) }) { Ctl.playList(top.map { it.t }, i) } }
             }
         }
-        if (top.isNotEmpty()) item { Box(Modifier.padding(top = 16.dp)) { LinkBtn("清空统计", 13, p.bad) { nav.sheet = SheetSpec("清空听歌统计？", "清空后无法恢复", listOf(SheetItem("清空", danger = true) { Stats.clear() })) } } }
+        if (top.isNotEmpty()) item { Box(Modifier.padding(top = 16.dp)) { LinkBtn("清空统计", 13, p.bad) { nav.sheet = SheetSpec("清空听歌统计？", "清空后无法恢复", listOf(SheetItem("清空", danger = true) {
+            Stats.clear() })) } } }
     }
     LocateBtn(ls, top.indexOfFirst { it.t.id == st.current?.id }.let { if (it < 0) -1 else it + 1 })
     }

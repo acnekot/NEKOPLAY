@@ -89,12 +89,14 @@ object DavMusic {
     fun dec(s: String): String {
         val out = ArrayList<Byte>(s.length); val b = s.encodeToByteArray(); var i = 0
         while (i < b.size) {
-            if (b[i] == '%'.code.toByte() && i + 2 < b.size) { val h = "${b[i + 1].toInt().toChar()}${b[i + 2].toInt().toChar()}".toIntOrNull(16); if (h != null) { out.add(h.toByte()); i += 3; continue } }
+            if (b[i] == '%'.code.toByte() && i + 2 < b.size) { val h = "${b[i + 1].toInt().toChar()}${b[i + 2].toInt().toChar()}".toIntOrNull(16); if (h != null) { out.add(h.toByte()); i += 3
+            continue } }
             out.add(b[i]); i++
         }
         return out.toByteArray().decodeToString()
     }
-    private fun enc(s: String) = buildString { s.encodeToByteArray().forEach { b -> val ch = (b.toInt() and 0xff).toChar(); if ((ch.isLetterOrDigit() && ch.code < 128) || ch in "-._~") append(ch) else append(pct(ch.code)) } }
+    private fun enc(s: String) = buildString { s.encodeToByteArray().forEach { b -> val ch = (b.toInt() and 0xff).toChar()
+    if ((ch.isLetterOrDigit() && ch.code < 128) || ch in "-._~") append(ch) else append(pct(ch.code)) } }
     private fun pct(v: Int) = "%" + "0123456789ABCDEF"[v shr 4] + "0123456789ABCDEF"[v and 15]
 
     /** 路径里的中文、空格等换成百分号写法；已经是 %XX 的原样留着，不会编两遍 */

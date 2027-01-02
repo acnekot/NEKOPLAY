@@ -110,7 +110,8 @@ object PluginSubs {
                                     val imgBase = synchronized(okMirror) { okMirror[u] } ?: u
                                     val sa = p.optJSONArray("screenshots")
                                     val shots = (0 until (sa?.length() ?: 0)).mapNotNull { sa?.optString(it)?.takeIf { x -> x.isNotBlank() } }.map { resolve(imgBase, it) }
-                                    Item(id, p.optString("name").ifEmpty { id }, p.optString("version", "0"), p.optString("author"), p.optString("desc"), resolve(u, url), name, p.optString("type", "source"),
+                                    Item(id, p.optString("name").ifEmpty {
+                                        id }, p.optString("version", "0"), p.optString("author"), p.optString("desc"), resolve(u, url), name, p.optString("type", "source"),
                                         p.optString("details"), shots, p.optString("minHost"), p.optString("permissions"), p.optInt("api", 1), p.optString("sha256").lowercase(),
                                         PluginI18n.fromJson(p.optJSONObject("i18n")),
                                         p.optString("requires").split(',').map { it.trim() }.filter { it.isNotEmpty() }, p.optBoolean("labs"),
@@ -173,14 +174,16 @@ object LegacyLogin {
     fun migrate() {
         val done = Plat.prefs("plugins")
         if (done.getBoolean("migrated", false)) return
-        fun put(pid: String, key: String, json: org.json.JSONObject?) { val v = json ?: return; val st = Plat.prefs("plugin_$pid"); if (st.getString(key, null) == null) st.edit().putString(key, v.toString()).apply() }
+        fun put(pid: String, key: String, json: org.json.JSONObject?) { val v = json ?: return; val st = Plat.prefs("plugin_$pid")
+        if (st.getString(key, null) == null) st.edit().putString(key, v.toString()).apply() }
         Plat.prefs("ncm").getString("cookie", "")?.takeIf { it.isNotEmpty() }?.let { ck ->
             val st = Plat.prefs("plugin_netease"); if (st.getString("cookie", null) == null) st.edit().putString("cookie", org.json.JSONObject.quote(ck)).apply()
         }
         Plat.prefs("qq").let { q -> val id = q.getLong("musicid", 0); val k = q.getString("musickey", "") ?: ""
             if (id > 0 && k.isNotEmpty()) put("qqmusic", "cred", org.json.JSONObject().put("id", id).put("key", k).put("type", q.getInt("loginType", 2)).put("nick", q.getString("nick", "") ?: "")) }
         Plat.prefs("kugou").let { g -> val id = g.getLong("userid", 0); val t = g.getString("token", "") ?: ""
-            if (id > 0 && t.isNotEmpty()) put("kugou", "cred", org.json.JSONObject().put("userid", id).put("token", t).put("nick", g.getString("nick", "") ?: "").put("avatar", g.getString("avatar", "") ?: ""))
+            if (id > 0 && t.isNotEmpty()) put("kugou", "cred", org.json.JSONObject().put("userid", id).put("token", t).put("nick", g.getString("nick", "") ?: "").put("avatar", g.getString("avatar",
+                "") ?: ""))
             g.getString("guid", null)?.let { gu -> val st = Plat.prefs("plugin_kugou"); if (st.getString("guid", null) == null) st.edit().putString("guid", org.json.JSONObject.quote(gu)).apply() } }
         done.edit().putBoolean("migrated", true).apply()
     }

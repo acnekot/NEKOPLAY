@@ -96,12 +96,15 @@ internal fun Modifier.cdThicknessEdge(dist: () -> Float, tiltX: () -> Float, til
             drawRect(Brush.horizontalGradient(listOf(Color(0x3EFFFFFF), Color(0x16FFFFFF), Color(0x2C000000), Color(0x44FFFFFF)), 0f, spW), size = Size(spW, h))
             drawRect(Color(0x52000000), Offset(spW - 1.5f, 0f), Size(1.5f, h)); drawRect(Color(0x52FFFFFF), Offset(spW, 0f), Size(1.2f, h))
             for (r in 1..4) drawRect(Color(0x28FFFFFF), Offset(spW * r / 5f, rm), Size(1f, h - rm * 2f))
-            listOf(0.14f, 0.86f).forEach { fy -> val hy = h * fy; drawRect(Color(0x54000000), Offset(2f, hy - 3f), Size(spW - 4.5f, 3f)); drawRect(Color(0x6EFFFFFF), Offset(2f, hy), Size(spW - 4.5f, 2f)) }
-            listOf(0.28f, 0.72f).forEach { fx -> val tx = spW + (w - spW - rm) * fx; drawRect(Color(0x55FFFFFF), Offset(tx - 6f, 0f), Size(12f, rm)); drawRect(Color(0x44FFFFFF), Offset(tx - 6f, h - rm), Size(12f, rm)) }
+            listOf(0.14f, 0.86f).forEach { fy -> val hy = h * fy; drawRect(Color(0x54000000), Offset(2f, hy - 3f), Size(spW - 4.5f, 3f))
+            drawRect(Color(0x6EFFFFFF), Offset(2f, hy), Size(spW - 4.5f, 2f)) }
+            listOf(0.28f, 0.72f).forEach { fx -> val tx = spW + (w - spW - rm) * fx; drawRect(Color(0x55FFFFFF), Offset(tx - 6f, 0f), Size(12f, rm))
+            drawRect(Color(0x44FFFFFF), Offset(tx - 6f, h - rm), Size(12f, rm)) }
             if (ad < 2.6f) {
                 val cw = (1f - kotlin.math.tanh((ad * 1.45f).toDouble()).toFloat()).coerceIn(0f, 1f)
                 val sh = (-tiltX() * 0.28f - d.coerceIn(-1f, 1f) * 0.16f + sw * 0.35f) * w
-                drawRect(Brush.linearGradient(0f to Color.Transparent, 0.38f to Color.Transparent, 0.50f to Color.White.copy(alpha = 0.04f + 0.08f * cw + 0.14f * sw), 0.57f to Color.White.copy(alpha = 0.02f + 0.03f * cw + 0.06f * sw), 0.68f to Color.Transparent, 1f to Color.Transparent,
+                drawRect(Brush.linearGradient(0f to Color.Transparent, 0.38f to Color.Transparent, 0.50f to Color.White.copy(alpha = 0.04f + 0.08f * cw + 0.14f * sw),
+                    0.57f to Color.White.copy(alpha = 0.02f + 0.03f * cw + 0.06f * sw), 0.68f to Color.Transparent, 1f to Color.Transparent,
                     start = Offset(sh - w * 0.15f, -tiltY() * h * 0.2f), end = Offset(sh + w * 1.05f, h * 0.85f - tiltY() * h * 0.2f)))
             }
             drawRect(Color(0x62FFFFFF), size = Size(w, 1.8f)); drawRect(Color(0x4CFFFFFF), Offset(w - 1.8f, 0f), Size(1.8f, h)); drawRect(Color(0x4C000000), Offset(0f, h - 2f), Size(w, 2f))
@@ -127,8 +130,10 @@ internal fun Modifier.cdThicknessEdge(dist: () -> Float, tiltX: () -> Float, til
             drawRect(Brush.horizontalGradient(listOf(Color(0x44FFFFFF), Color(0x2A000000), Color(0x18FFFFFF), Color(0x3EFFFFFF)), sx, w), Offset(sx, 0f), Size(spW, h))
             drawRect(Color(0x52000000), Offset(sx, 0f), Size(1.5f, h))
             for (r in 1..4) drawRect(Color(0x28FFFFFF), Offset(sx + spW * r / 5f, rm), Size(1f, h - rm * 2f))
-            listOf(0.28f, 0.72f).forEach { fx -> val tx = rm + (w - spW - rm) * fx; drawRect(Color(0x66FFFFFF), Offset(tx - 8f, 0f), Size(16f, rm + 1.5f)); drawRect(Color(0x55FFFFFF), Offset(tx - 8f, h - rm - 1.5f), Size(16f, rm + 1.5f)) }
-            if (sw > 0.01f) drawRect(Brush.linearGradient(0f to Color.Transparent, 0.36f to Color.Transparent, 0.52f to Color.White.copy(alpha = 0.16f * sw), 0.68f to Color.Transparent, 1f to Color.Transparent, start = Offset(-w * 0.1f + sw * w * 0.3f, 0f), end = Offset(w * 0.9f + sw * w * 0.3f, h)))
+            listOf(0.28f, 0.72f).forEach { fx -> val tx = rm + (w - spW - rm) * fx; drawRect(Color(0x66FFFFFF), Offset(tx - 8f, 0f), Size(16f, rm + 1.5f))
+            drawRect(Color(0x55FFFFFF), Offset(tx - 8f, h - rm - 1.5f), Size(16f, rm + 1.5f)) }
+            if (sw > 0.01f) drawRect(Brush.linearGradient(0f to Color.Transparent, 0.36f to Color.Transparent, 0.52f to Color.White.copy(alpha = 0.16f * sw), 0.68f to Color.Transparent,
+                1f to Color.Transparent, start = Offset(-w * 0.1f + sw * w * 0.3f, 0f), end = Offset(w * 0.9f + sw * w * 0.3f, h)))
             drawRect(Color(0x58FFFFFF), size = Size(w, 1.8f)); drawRect(Color(0x44000000), Offset(0f, h - 2f), Size(w, 2f))
         })
     }
@@ -169,7 +174,7 @@ internal fun Modifier.cdThicknessEdge(dist: () -> Float, tiltX: () -> Float, til
                 T(item.title, if (compact) 10 else 11, p.k, 800, lines = 1)
                 if (metaLine.isNotEmpty()) T(metaLine, if (compact) 8 else 9, p.s, 500, lines = 1, mono = false)
             }
-            if (item.kind != "tracks") Box(Modifier.padding(start = 4.dp).press(onClick = onOpenDetail).nbf(0.8.dp, p.l2).padding(horizontal = 5.dp, vertical = 2.dp)) { T("详情", 8, p.k, 600) }
+            if (item.kind != "tracks") Box(Modifier.padding(start = 4.dp).press(onClick = onOpenDetail).nbf(0.8.dp, p.l2).padding(horizontal = 5.dp, vertical = 2.dp)) { T(tr("详情"), 8, p.k, 600) }
             Box(Modifier.padding(start = 4.dp).press(onClick = onClose).nbf(0.8.dp, p.l2).padding(horizontal = 5.dp, vertical = 2.dp)) { T("×", 9, p.k, 700) }
         }
         Spacer(Modifier.height(4.dp)); Box(Modifier.fillMaxWidth().height(0.8.dp).background(p.l1))
@@ -222,7 +227,7 @@ internal fun Modifier.cdThicknessEdge(dist: () -> Float, tiltX: () -> Float, til
             T(curItem.sub, 11, p.s, lines = 1, align = TextAlign.Center)
         }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.press(onClick = onPlay).background(p.p).padding(horizontal = 12.dp, vertical = 5.dp)) { T("播放", 11, Color.White, 700) }
+            Box(Modifier.press(onClick = onPlay).background(p.p).padding(horizontal = 12.dp, vertical = 5.dp)) { T(tr("播放"), 11, Color.White, 700) }
             Box(Modifier.press(onClick = onToggleLandscapeExpand).nbf(1.dp, p.k).padding(horizontal = 10.dp, vertical = 5.dp)) { T(if (isExpanded) "合上" else "翻开", 11, p.k, 600) }
         }
     } else Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -233,9 +238,9 @@ internal fun Modifier.cdThicknessEdge(dist: () -> Float, tiltX: () -> Float, til
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.press(onClick = onPlay).background(p.p).padding(horizontal = 16.dp, vertical = 7.dp)) { T("立即播放", 12, Color.White, 700) }
+            Box(Modifier.press(onClick = onPlay).background(p.p).padding(horizontal = 16.dp, vertical = 7.dp)) { T(tr("立即播放"), 12, Color.White, 700) }
             if (canExpand) Box(Modifier.press(onClick = onToggleExpand).nbf(1.dp, p.k).padding(horizontal = 14.dp, vertical = 7.dp)) { T(if (isExpanded) "合上 CD 盒" else "翻开 CD 盒", 12, p.k, 600) }
-            if (curItem.kind != "tracks") Box(Modifier.press(onClick = onOpenDetail).nbf(1.dp, p.l2).padding(horizontal = 14.dp, vertical = 7.dp)) { T("进入详情", 12, p.k, 600) }
+            if (curItem.kind != "tracks") Box(Modifier.press(onClick = onOpenDetail).nbf(1.dp, p.l2).padding(horizontal = 14.dp, vertical = 7.dp)) { T(tr("进入详情"), 12, p.k, 600) }
         }
         if (itemCount > 1) {
             Spacer(Modifier.height(10.dp))

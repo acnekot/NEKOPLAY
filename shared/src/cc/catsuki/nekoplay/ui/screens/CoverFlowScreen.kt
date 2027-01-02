@@ -158,7 +158,9 @@ private suspend fun flowTracks(it: FlowItem): List<Track> = runCatching {
         sideLoading = false
     }
 
-    val reflMask = remember(cfg.reflectionAlpha) { val a = cfg.reflectionAlpha; Brush.verticalGradient(0f to Color.Black.copy(alpha = a), 0.18f to Color.Black.copy(alpha = a * 0.46f), 0.42f to Color.Black.copy(alpha = a * 0.10f), 0.68f to Color.Transparent, 1f to Color.Transparent) }
+    val reflMask = remember(cfg.reflectionAlpha) { val a = cfg.reflectionAlpha
+    Brush.verticalGradient(0f to Color.Black.copy(alpha = a), 0.18f to Color.Black.copy(alpha = a * 0.46f), 0.42f to Color.Black.copy(alpha = a * 0.10f), 0.68f to Color.Transparent,
+        1f to Color.Transparent) }
 
     Column(Modifier.fillMaxSize().then(if (ls) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)) {
         // 顶部筛选条（手机横屏时自带返回键并极致压缩高度，把全部视野留给 3D 封面）

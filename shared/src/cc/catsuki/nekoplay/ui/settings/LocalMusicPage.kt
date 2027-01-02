@@ -130,7 +130,8 @@ fun localAll(dls: List<cc.catsuki.nekoplay.DlItem>, scanned: List<Track>): List<
                             if (!granted) PrimaryBar("允许读取音乐", NIcons.check, Modifier.weight(1f)) { ask() }
                             else {
                                 if (scanned.isNotEmpty()) { PrimaryBar("播放", NIcons.play, Modifier.weight(1f)) { Ctl.playList(scanned, 0) }; Spacer(Modifier.width(10.dp)) }
-                                OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure { nav.toast = "扫描失败：${it.message}" }.onSuccess { nav.toast = "找到 ${LocalMusic.list.value.size} 首" } } }
+                                OutlineBtn(if (LocalMusic.scanning) "扫描中…" else "重新扫描") { if (!LocalMusic.scanning) scope.launch { runCatching { LocalMusic.scan() }.onFailure {
+                                    nav.toast = "扫描失败：${it.message}" }.onSuccess { nav.toast = "找到 ${LocalMusic.list.value.size} 首" } } }
                             }
                         }
                         Spacer(Modifier.height(12.dp)); Rule()

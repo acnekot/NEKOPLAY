@@ -71,7 +71,8 @@ import kotlinx.coroutines.launch
             Cover(t.cover, 40.dp, t.title, modifier = Modifier.heroAnchor("now:${t.id}", t.cover, t.title, tag = "mini", priority = 2, unclipped = true).geomReveal(t.id))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { T(t.title, 15, w = 700, lh = 1.3f); T(playbackArtist(t.artist, st.playbackBadge), 12, p.s, lh = 1.3f) }; DeviceBtn(40.dp, mini = true)
-            Box(Modifier.size(40.dp, 48.dp).holdScrub(-1, enabled = !st.fm, haptic = true) { if (st.fm) FmTrash.trashCurrent() else Ctl.prev() }, contentAlignment = Alignment.Center) { NIcon(if (st.fm) NIcons.trash else NIcons.prev, 19.dp, if (ScrubController.dir < 0) p.p else p.k) }
+            Box(Modifier.size(40.dp, 48.dp).holdScrub(-1, enabled = !st.fm, haptic = true) { if (st.fm) FmTrash.trashCurrent() else Ctl.prev() }, contentAlignment = Alignment.Center) {
+                NIcon(if (st.fm) NIcons.trash else NIcons.prev, 19.dp, if (ScrubController.dir < 0) p.p else p.k) }
             Box(Modifier.size(44.dp, 48.dp).press(haptic = true) { Ctl.toggle() }, contentAlignment = Alignment.Center) { NIcon(if (st.playing) NIcons.pause else NIcons.play, 21.dp) }
             Box(Modifier.size(40.dp, 48.dp).holdScrub(1, haptic = true) { Ctl.next() }, contentAlignment = Alignment.Center) { NIcon(NIcons.next, 19.dp, if (ScrubController.dir > 0) p.p else p.k) }
         }
@@ -128,7 +129,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
             SharedHero.reopenPlayer()
         }
         wasOpen = nav.player
-        if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs, easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
+        if (customExp) originProg.animateTo(if (nav.player) 1f else 0f, if (geomExp) tween(Motion.pageMs,
+            easing = androidx.compose.animation.core.LinearEasing) else if (nav.player) Motion.page() else Motion.standard())
         else originProg.snapTo(if (nav.player) 1f else 0f)
     }
     val showOriginPlayer by remember(customExp) { derivedStateOf { customExp && (nav.player || originProg.value > 0.002f) } }
@@ -179,7 +181,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
         Box(Modifier.fillMaxSize().swipeUpOpen(swipeCm, onOpen = openCm).pullToClose(sheet && !wideP && !nav.lyrics && !(ytmOn && YtmPanel.open) && !spOn,
             motion::moveBy, ::release)
             .then(if (spScroll != null) Modifier.spPull(nav, spScroll, motion, ::release) else Modifier)
-            .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() }); else -> Modifier }).graphicsLayer {
+            .then(when { geomExp -> Modifier.geomContainerReveal { originProg.value }; originExp -> Modifier.originContainerExpand({ originProg.value }, { OriginBus.activePlayerOrigin() })
+            else -> Modifier }).graphicsLayer {
             val dv = motion.topPx(size.height)
             translationY = dv
             if (dv > 0.5f && zoom && MotionEffects.pageScale && !sheet) {
@@ -222,7 +225,11 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                 })
                 if (t == null) { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StatusText("NO TRACK") }; return@Column }
                 // 宽窗口（PC / 平板横屏）：左边封面和控制键，右边歌词，五种样式都在 WidePlayer.kt
-                if (wideP) { Box(Modifier.weight(1f).fillMaxWidth()) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }; return@Column }
+                if (wideP) {
+                    val safeMod = if (Plat.isDesktop) Modifier else Modifier.navigationBarsPadding()
+                    Box(Modifier.weight(1f).fillMaxWidth().then(safeMod)) { WidePlayerBody(t, st, showTr) { showTr = !showTr } }
+                    return@Column
+                }
                 if (coverOn) { Box(Modifier.weight(1f).fillMaxWidth()) { CoverPlayerBody(t, st, showTr, { ltState.value }) { showTr = !showTr } }; return@Column }
                 if (ytmOn || spScroll != null) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -304,7 +311,8 @@ private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
                         val cl = lerp((w - coverNow) / 2, 18 * dp, lt)
                         val ct = lerp(nowTop, 8 * dp, lt)
                         translationX = cl + cs + 12 * dp; translationY = ct + (cs - 38 * dp) / 2; alpha = ((lt - .75f) / .25f).coerceIn(0f, 1f)
-                    }) { T(t.title, 16, w = 800, lh = 1.25f, lines = 2, modifier = Modifier.press(onLong = { copy(t.title, "歌名") }) { playerMore(nav, t) }); T(t.artist, 13, p.s, lh = 1.3f, modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) }) }
+                    }) { T(t.title, 16, w = 800, lh = 1.25f, lines = 2, modifier = Modifier.press(onLong = { copy(t.title, "歌名") }) { playerMore(nav, t) })
+                    T(t.artist, 13, p.s, lh = 1.3f, modifier = Modifier.press(onLong = { copy(t.artist, "歌手") }) { openArtists(nav, t) }) }
                     PlayerMeterStrip(Modifier.align(Alignment.BottomCenter), ctrlH, free - nowTop - coverNow) { ltState.value } // 仪表带：在歌名和控制组之间居中
                     val bx = BtnCtx(t, st, showTr) { showTr = !showTr }
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(d) { ctrlH.toDp() }).skinNode("player.controls")

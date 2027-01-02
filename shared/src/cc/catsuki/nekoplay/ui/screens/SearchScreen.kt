@@ -190,7 +190,8 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         val searching = r != null || busy
         // 结果类型切换
         // 搜索来源：网易云 / QQ 音乐
-        if (SearchSource.labels.size > 1) LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = room.page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (SearchSource.labels.size > 1) LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = room.page),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(SearchSource.options) { _, (l, key) ->
                 val on = key == SearchSource.plugin
                 ChipBtn(l, on) {
@@ -225,7 +226,8 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                 if (history.isEmpty()) item { StatusText("NO HISTORY", Modifier.padding(vertical = 18.dp)) }
                 items(history, key = { "h$it" }) { h ->
                     Row(Modifier.fillMaxWidth().height(48.dp).bottomLine(), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).fillMaxHeight().press { go(h) }, verticalAlignment = Alignment.CenterVertically) { NIcon(NIcons.clockSmall, 14.dp, p.s); Spacer(Modifier.width(10.dp)); T(h, 16) }
+                        Row(Modifier.weight(1f).fillMaxHeight().press { go(h) }, verticalAlignment = Alignment.CenterVertically) { NIcon(NIcons.clockSmall, 14.dp, p.s)
+                        Spacer(Modifier.width(10.dp)); T(h, 16) }
                         IconHit(NIcons.close, Sz.ICON_ROW) { saveHistory(history - h) }
                     }
                 }
@@ -253,11 +255,14 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                 else if (fail != null && r?.empty != false) item { LoadFail(fail, Modifier.padding(vertical = 24.dp)) { run(q.trim(), type) } }
                 else if (r != null && r.empty) item { StatusText("NO RESULTS", Modifier.padding(vertical = 24.dp)) }
                 if (r != null) {
-                    itemsIndexed(r.tracks, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "track" }) { i, t -> TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(r.tracks, i, src = QueueSrc("search", q, q)) } }
+                    itemsIndexed(r.tracks, key = { i, t -> rowKey(i, t.id) }, contentType = { _, _ -> "track" }) { i, t ->
+                        TrackRow(t, st.current?.id == t.id, onLong = { trackActions(nav, t) }) { Ctl.playList(r.tracks, i, src = QueueSrc("search", q, q)) } }
                     items(r.albums, key = { "a" + it.id }, contentType = { "row" }) { al -> AlbumHit(al, nav) }
-                    items(r.artists, key = { "r" + it.id }, contentType = { "row" }) { ar -> ListRow({ Cover(ar.pic, 56.dp, ar.name) }, ar.name, "${two(ar.songs)} 首 · ${two(ar.albums)} 张专辑") { nav.push(Page.Artist(ar.id, ar.name)) } }
+                    items(r.artists, key = { "r" + it.id }, contentType = { "row" }) { ar ->
+                        ListRow({ Cover(ar.pic, 56.dp, ar.name) }, ar.name, "${two(ar.songs)} 首 · ${two(ar.albums)} 张专辑") { nav.push(Page.Artist(ar.id, ar.name)) } }
                     items(r.playlists, key = { "p" + it.id }, contentType = { "row" }) { pl -> PlaylistHit(pl, nav) }
-                    items(r.users, key = { "u" + it.uid }, contentType = { "row" }) { u -> ListRow({ Cover(u.avatar, 56.dp, u.name) }, u.name, u.signature.ifBlank { "${Plugins.sourceName(u.uid) ?: "在线"}用户" }) { nav.push(Page.User(u.uid, u.name)) } }
+                    items(r.users, key = { "u" + it.uid }, contentType = { "row" }) { u ->
+                        ListRow({ Cover(u.avatar, 56.dp, u.name) }, u.name, u.signature.ifBlank { "${Plugins.sourceName(u.uid) ?: "在线"}用户" }) { nav.push(Page.User(u.uid, u.name)) } }
                     items(r.radios, key = { "v" + it.id }, contentType = { "row" }) { rd ->
                         val sub = listOf("${two(rd.count)} ${tr("期")}", rd.desc).filter { it.isNotBlank() }.joinToString(" · ")
                         ListRow({ Cover(rd.pic, 56.dp, rd.name) }, rd.name, sub) { nav.push(Page.Detail("radio", rd.id, rd.name, rd.pic)) }

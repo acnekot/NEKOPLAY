@@ -109,7 +109,7 @@ import cc.catsuki.nekoplay.trKnown
                         T("$extOn/${extFeatures.size}", 11, if (extOn > 0) p.p else p.s, 700, mono = true)
                     }
                     if (LocalRowSubs.current) Spacer(Modifier.height(4.dp))
-                    if (LocalRowSubs.current) T("通过插件中心按需安装的可插拔扩展（如 3D 封面墙、长按变速、外置动效引擎）", 12, p.s, lines = 2)
+                    if (LocalRowSubs.current) T(tr("通过插件中心按需安装的可插拔扩展（如 3D 封面墙、长按变速、外置动效引擎）"), 12, p.s, lines = 2)
                 }
                 Spacer(Modifier.width(8.dp))
                 LinkBtn("插件中心 →", 12) { nav.push(Page.PluginMgr) }
@@ -121,7 +121,7 @@ import cc.catsuki.nekoplay.trKnown
         }
         if (extFeatures.isEmpty()) {
             item(key = "ext_empty") {
-                T("当前未安装外置功能插件，可前往「插件中心」按需订阅安装", 12, p.s, modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp))
+                T(tr("当前未安装外置功能插件，可前往「插件中心」按需订阅安装"), 12, p.s, modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp))
             }
         } else {
             items(extFeatures, key = { "ext_${it.id}" }) { s ->

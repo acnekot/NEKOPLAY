@@ -30,7 +30,8 @@ object HomeLayout {
     private val OFF_BY_DEFAULT = emptySet<String>()
     private val names = ALL.toMap()
     /** 并排组合：「pair:左+右」，两块各占一半 */
-    fun pairOf(id: String): Pair<String, String>? = id.takeIf { it.startsWith("pair:") }?.removePrefix("pair:")?.split('+')?.takeIf { it.size == 2 && it.all { x -> x in names } }?.let { it[0] to it[1] }
+    fun pairOf(id: String): Pair<String, String>? = id.takeIf { it.startsWith("pair:") }?.removePrefix("pair:")?.split('+')?.takeIf { it.size == 2 && it.all { x ->
+        x in names } }?.let { it[0] to it[1] }
     fun label(id: String) = pairOf(id)?.let { (a, b) -> "${names[a]} ＋ ${names[b]}" } ?: names[id] ?: id
     val items = mutableStateListOf<Pair<String, Boolean>>()
     val visible: List<String> get() = items.filter { it.second }.map { it.first }
@@ -90,7 +91,7 @@ object HomeLayout {
         item {
             Column {
                 Tag("HOME LAYOUT"); Spacer(Modifier.height(4.dp))
-                T("首页布局", Fs.HERO, w = 800, lh = 1.3f); T("开关控制显示；按住左边的把手上下拖动排序", 13, p.s)
+                T(tr("首页布局"), Fs.HERO, w = 800, lh = 1.3f); T(tr("开关控制显示；按住左边的把手上下拖动排序"), 13, p.s)
                 Spacer(Modifier.height(12.dp)); Rule()
             }
         }
@@ -102,10 +103,11 @@ object HomeLayout {
                 T(two(at + 1), 13, if (on) p.p else p.s, 700, mono = true, modifier = Modifier.width(32.dp))
                 Column(Modifier.weight(1f).fillMaxHeight().switchRow(on) { HomeLayout.toggle(i) }, verticalArrangement = Arrangement.Center) {
                     T(HomeLayout.label(id), 16, if (on) p.k else p.s, 700, lines = 2)
-                    if (!HomeLayout.availableNow(id)) T("当前首页来源没有这个，不显示", 11, p.s)
-                    else if (HomeLayout.pairOf(id) != null) T("并排 · 各占一半", 11, p.s, mono = true)
+                    if (!HomeLayout.availableNow(id)) T(tr("当前首页来源没有这个，不显示"), 11, p.s)
+                    else if (HomeLayout.pairOf(id) != null) T(tr("并排 · 各占一半"), 11, p.s, mono = true)
                 }
-                if (HomeLayout.pairOf(id) != null) Box(Modifier.size(40.dp).press { HomeLayout.remove(HomeLayout.items.indexOfFirst { it.first == id }) }, contentAlignment = Alignment.Center) { NIcon(NIcons.close, 12.dp, p.s) }
+                if (HomeLayout.pairOf(id) != null) Box(Modifier.size(40.dp).press { HomeLayout.remove(HomeLayout.items.indexOfFirst { it.first == id }) }, contentAlignment = Alignment.Center) {
+                    NIcon(NIcons.close, 12.dp, p.s) }
                 NSwitch(on) { HomeLayout.toggle(i) }
             }
             if (id == "continue" && on) Row(Modifier.padding(start = 72.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,8 +123,10 @@ object HomeLayout {
                     // 先选左边，再选右边
                     // 只列出当前首页来源有的模块（比如 QQ 音乐没有日推、私人 FM）
                     val opts = HomeLayout.ALL.filter { HomeLayout.availableNow(it.first) }
-                    fun pickRight(a: String) { nav.sheet = SheetSpec("右边放什么", "左边：${HomeLayout.label(a)}", opts.filter { it.first != a }.map { (id, n) -> SheetItem(n) { HomeLayout.addPair(a, id) } }) }
-                    nav.sheet = SheetSpec("左边放什么", "两块并排各占一半；只列出当前首页来源（${HomeSrc.options.firstOrNull { it.second == HomeSrc.current }?.first ?: ""}）有的模块", opts.map { (id, n) -> SheetItem(n) { pickRight(id) } })
+                    fun pickRight(a: String) { nav.sheet = SheetSpec("右边放什么", "左边：${HomeLayout.label(a)}", opts.filter { it.first != a }.map { (id, n) ->
+                        SheetItem(n) { HomeLayout.addPair(a, id) } }) }
+                    nav.sheet = SheetSpec("左边放什么", "两块并排各占一半；只列出当前首页来源（${HomeSrc.options.firstOrNull { it.second == HomeSrc.current }?.first ?: ""}）有的模块", opts.map { (id, n) ->
+                        SheetItem(n) { pickRight(id) } })
                 }
                 Spacer(Modifier.width(10.dp)); OutlineBtn("恢复默认") { Undo.offer("已恢复默认布局", undo = HomeLayout.reset()) }
             }

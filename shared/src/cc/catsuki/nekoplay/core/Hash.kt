@@ -40,7 +40,8 @@ object Hash {
       /** 吃掉 msg 开头 [size] 个字节，要是 64 的倍数 */
       fun blocks(msg: ByteArray, size: Int) {
         for (off in 0 until size step 64) {
-            for (i in 0 until 16) m[i] = (msg[off + i * 4].toInt() and 0xff) or ((msg[off + i * 4 + 1].toInt() and 0xff) shl 8) or ((msg[off + i * 4 + 2].toInt() and 0xff) shl 16) or ((msg[off + i * 4 + 3].toInt() and 0xff) shl 24)
+            for (i in 0 until 16) m[i] = (msg[off + i * 4].toInt() and 0xff) or ((msg[off + i * 4 + 1].toInt() and 0xff) shl 8) or ((msg[off + i * 4 + 2].toInt() and 0xff) shl 16) or ((msg[off +
+                i * 4 + 3].toInt() and 0xff) shl 24)
             var a = a0; var b = b0; var c = c0; var d = d0
             for (i in 0 until 64) {
                 var f: Int; val g: Int
@@ -57,7 +58,8 @@ object Hash {
             a0 += a; b0 += b; c0 += c; d0 += d
         }
       }
-      fun hex(): String = buildString { for (v in intArrayOf(a0, b0, c0, d0)) for (i in 0 until 4) { val x = (v ushr (8 * i)) and 0xff; append("0123456789abcdef"[x shr 4]); append("0123456789abcdef"[x and 15]) } }
+      fun hex(): String = buildString { for (v in intArrayOf(a0, b0, c0, d0)) for (i in 0 until 4) { val x = (v ushr (8 * i)) and 0xff; append("0123456789abcdef"[x shr 4])
+      append("0123456789abcdef"[x and 15]) } }
     }
 }
 

@@ -36,7 +36,9 @@ import java.util.Calendar
             "continue" -> {
                 val cur = st.current ?: daily.firstOrNull() ?: rec.firstOrNull()
                 Tag("CONTINUE"); Spacer(Modifier.height(10.dp))
-                Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false; nav.player = true } }) { Cover(cur?.cover, 64.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let { "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
+                Box(Modifier.press { if (st.current != null) { SharedHero.capture("now:${st.current!!.id}", st.current!!.cover, st.current!!.title, tag = "home"); nav.lyrics = false
+                nav.player = true } }) { Cover(cur?.cover, 64.dp, cur?.title ?: "", modifier = Modifier.heroAnchor(st.current?.let {
+                    "now:${it.id}" }, cur?.cover, cur?.title ?: "", tag = "home", priority = 1)) }
                 Spacer(Modifier.height(8.dp))
                 T(cur?.title ?: "还没有曲目", 15, w = 800, lines = 2, lh = 1.2f); T(cur?.artist ?: "", 12, p.s)
                 Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
@@ -49,7 +51,7 @@ import java.util.Calendar
                 Tag("DAILY MIX"); Spacer(Modifier.height(10.dp))
                 Column(Modifier.press { nav.push(Page.Detail("daily", "daily", "每日推荐", daily.firstOrNull()?.cover)) }) {
                     T("${two(now.get(Calendar.MONTH) + 1)}/${two(now.get(Calendar.DAY_OF_MONTH))}", 30, p.p, 600, mono = true, lh = 1f)
-                    Row(verticalAlignment = Alignment.CenterVertically) { T("每日推荐", 15, w = 800); NIcon(NIcons.chevronRight, 16.dp, p.s) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { T(tr("每日推荐"), 15, w = 800); NIcon(NIcons.chevronRight, 16.dp, p.s) }
                     T(if (daily.isEmpty()) "LOADING" else "${daily.size} 首", 11, p.s, mono = true)
                 }
                 Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
@@ -59,7 +61,7 @@ import java.util.Calendar
                 Tag("PERSONAL FM"); Spacer(Modifier.height(10.dp))
                 Column(Modifier.press { nav.push(Page.Fm) }) {
                     if (st.fm && st.current != null) Cover(st.current!!.cover, 64.dp, st.current!!.title) else IconCover(NIcons.radio, 64.dp, true)
-                    Spacer(Modifier.height(8.dp)); T("私人 FM", 15, w = 800)
+                    Spacer(Modifier.height(8.dp)); T(tr("私人 FM"), 15, w = 800)
                     T(if (st.fm && st.current != null) st.current!!.title else "按口味无限连播", 12, p.s)
                 }
                 Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
@@ -77,7 +79,8 @@ import java.util.Calendar
                     if (Features.on("local")) add("本地音乐" to { nav.push(Page.Local) })
                     PluginBridge.entries("home").forEach { e -> add(e.title to { nav.push(Page.PluginPage(e.pid, e.route)) }) }
                 }.forEach { (t, go) ->
-                    Row(Modifier.fillMaxWidth().press(onClick = go).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { T(t, 14, w = 700, modifier = Modifier.weight(1f)); NIcon(NIcons.chevronRight, 14.dp, p.s) }
+                    Row(Modifier.fillMaxWidth().press(onClick = go).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { T(t, 14, w = 700, modifier = Modifier.weight(1f))
+                    NIcon(NIcons.chevronRight, 14.dp, p.s) }
                 }
             }
             "foryou" -> {
@@ -101,13 +104,14 @@ import java.util.Calendar
                 val lk = HomeSrc.plugins.mapNotNull { s -> allPls[s.id]?.firstOrNull { it.liked }?.let { s to it } }
                 lk.forEach { (src, pl) ->
                     val name = if (lk.size > 1) "${src.name} 我喜欢" else "我喜欢"
-                    Row(Modifier.fillMaxWidth().press(onLong = { playlistActions(nav, pl, name) }) { nav.push(Page.Detail(if (src.id == mainId) "liked" else "pl", pl.id, name, pl.cover)) }.padding(vertical = 4.dp),
+                    Row(Modifier.fillMaxWidth().press(onLong = { playlistActions(nav, pl, name) }) {
+                        nav.push(Page.Detail(if (src.id == mainId) "liked" else "pl", pl.id, name, pl.cover)) }.padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        LikedCover(pl.cover, 40.dp); Spacer(Modifier.width(8.dp)); Column { T(name, 14, w = 700); T("${two(pl.count)} 首", 11, p.s, mono = true) }
+                        LikedCover(pl.cover, 40.dp); Spacer(Modifier.width(8.dp)); Column { T(name, 14, w = 700); T(trKnown("${two(pl.count)} 首"), 11, p.s, mono = true) }
                     }
                 }
                 Row(Modifier.fillMaxWidth().press { nav.push(Page.Detail("recent", "recent", "最近播放")) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RecentCover(rec.firstOrNull()?.cover, 40.dp); Spacer(Modifier.width(8.dp)); Column { T("最近播放", 14, w = 700); T("${two(rec.size)} 首", 11, p.s, mono = true) }
+                    RecentCover(rec.firstOrNull()?.cover, 40.dp); Spacer(Modifier.width(8.dp)); Column { T(tr("最近播放"), 14, w = 700); T(trKnown("${two(rec.size)} 首"), 11, p.s, mono = true) }
                 }
             }
             "charts" -> {
