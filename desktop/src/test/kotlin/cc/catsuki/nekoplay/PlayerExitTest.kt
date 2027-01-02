@@ -233,13 +233,16 @@ class PlayerExitTest {
         assertEquals(emptyList(), bad.toList())
     }
 
-    @Test fun wideSettingsDoNotReceiveTheCover() {
+    @Test fun wideSettingsKeepPlayerBarAndHiddenBarSkipsCoverFlight() {
         app(1280, 800) {
             assertTrue(Screen.wide)
             assertEquals(56f, openAndClose().single().lastTo.width, 1f)
             nav.push(Page.Settings); nav.push(Page.SetSub("update"))
             advance(60)
-            assertEquals(emptyList(), openAndClose("wide").map { it.lastTo }, "宽屏设置页没有播放条，封面不该飞")
+            assertEquals(56f, openAndClose().single().lastTo.width, 1f, "桌面宽屏设置页保留播放条，封面应落回 56dp 播放条")
+            nav.videoFull = true
+            advance(60)
+            assertEquals(emptyList(), openAndClose("wide").map { it.lastTo }, "宽屏播放条收起后，封面不该飞")
         }
     }
 
