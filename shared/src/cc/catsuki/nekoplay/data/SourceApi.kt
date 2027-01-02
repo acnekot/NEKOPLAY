@@ -274,6 +274,18 @@ object SourceApi {
     private suspend fun searchPlugin(cap: String): JsSource? = SearchSource.plugin?.let { Plugins.get(it) }?.takeIf { it.start() && it.has(cap) } ?: Plugins.provider(cap)
     suspend fun suggest(q: String): List<String> = (searchPlugin("suggest")?.call("suggest", q) as? JSONArray)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     suspend fun hotSearch(): List<String> = (searchPlugin("hotSearch")?.call("hotSearch") as? JSONArray)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+    /** 默认搜索建议词（展示词 to 实际搜索词），音源未实现时返回 null */
+    suspend fun defaultSearchKeyword(): Pair<String, String>? {
+        val o = searchPlugin("defaultSearchKeyword")?.call("defaultSearchKeyword") as? JSONObject ?: return null
+        val show = o.optString("show").trim()
+        val kw = o.optString("keyword").trim().ifEmpty { show }
+        return if (show.isNotEmpty() || kw.isNotEmpty()) show.ifEmpty { kw } to kw else null
+    }
+    /** 播客声音搜索（对应网易云 9.6.48 searchVoices） */
+    suspend fun searchVoices(pid: String, q: String, page: Int = 1): List<Radio> {
+        val s = Plugins.get(pid)?.takeIf { Plugins.on(pid) && it.start() && it.has("searchVoices") } ?: return emptyList()
+        return arr(s.call("searchVoices", q, page)).map { Plugins.radioOf(pid, it) }
+    }
 
     // ---------- 评论 ----------
     /** 歌曲评论：hot=true 热门，false 最新 → (评论, 总数) */

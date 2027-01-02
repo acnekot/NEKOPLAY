@@ -23,7 +23,7 @@ data class SheetAction(val id: String, val label: String, val icon: String, val 
 data class SheetChip(val label: String, val onLabel: String = label, val on: () -> Boolean = { false }, val run: () -> Unit)
 
 /** 播放页「更多」里排在最前面的内置项：先是和长按菜单一样的开头，再是播放相关的；其余项按长按菜单的顺序跟在后面 */
-internal val PLAYER_MORE_ORDER = TRACK_MENU_HEAD + listOf("similar", "quality", "usbExclusive", "effects", "style", "mix", "sleep", "playSettings")
+internal val PLAYER_MORE_ORDER = TRACK_MENU_HEAD + listOf("similar", "quality", "usbExclusive", "effects", "style", "mix", "sleep", "playSettings", "speed")
 /** 放进头部大按钮、不再在列表里重复的项 */
 internal val PLAYER_MORE_BIG = setOf("addToPlaylist", "download", "deleteDownload")
 
@@ -77,6 +77,7 @@ private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = bu
     if (cc.catsuki.nekoplay.mix.MixPlanner.supported && hasNext) add("mix" to SheetItem("混音过渡", icon = NIcons.disc) { nav.player = false; nav.push(Page.Mix()) })
     if (Features.on("sleep")) add("sleep" to SheetItem("定时关闭" + if (Sleep.active) " · ${Sleep.left()}" else "", icon = NIcons.moon) { sleepSheet(nav) })
     add("playSettings" to SheetItem("播放设置", icon = NIcons.gear) { nav.player = false; nav.push(Page.SetSub("play")) })
+    add("speed" to SheetItem("${tr("倍速")}：${formatSpeed(Engine.speed)}", icon = NIcons.clockSmall) { speedSheet(nav) })
     // iOS 播放页「更多」菜单提供桌面歌词（画中画）入口（#154）
     val deskHost = Plat.impl.deskLyric
     if (deskHost != null && Plat.impl.name == "ios" && Features.on("desk")) {
@@ -86,6 +87,33 @@ private fun playerExtras(nav: Nav, t: Track): List<Pair<String, SheetItem>> = bu
             nav.toast = when { !ok -> deskHost.unavailableHint; next -> "已打开桌面歌词"; else -> "已关闭桌面歌词" }
         })
     }
+}
+
+private val SPEED_STEPS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+
+internal fun formatSpeed(v: Float): String {
+    val scaled = (v * 100f + 0.5f).toInt()
+    val whole = scaled / 100
+    val frac = scaled % 100
+    return when {
+        frac == 0 -> "$whole.0×"
+        frac % 10 == 0 -> "$whole.${frac / 10}×"
+        else -> "$whole.${frac.toString().padStart(2, '0')}×"
+    }
+}
+
+internal fun speedSheet(nav: Nav) {
+    nav.sheet = SheetSpec(
+        tr("播放倍速"),
+        formatSpeed(Engine.speed),
+        SPEED_STEPS.map { s ->
+            val label = formatSpeed(s) + if (s == 1f) " · ${tr("默认")}" else ""
+            SheetItem(label, on = kotlin.math.abs(Engine.speed - s) < 0.01f) {
+                Engine.changeSpeed(s)
+                nav.toast = "${tr("倍速")}：${formatSpeed(s)}"
+            }
+        },
+    )
 }
 
 /** 歌手行的「关注 / 已关注」：登录了、这首歌的音源支持 followArtist 才有；关没关注没查过的现查，查到了按钮自己变 */

@@ -163,6 +163,19 @@ object Engine {
         if (s.fm && ni + 3 >= s.queue.size) fmFill()
     }
 
+    /** 播放倍速（0.5x–2.0x，跨切歌持久生效） */
+    var speed by androidx.compose.runtime.mutableFloatStateOf(1f)
+    fun changeSpeed(v: Float) {
+        val s = v.coerceIn(0.5f, 2.0f)
+        speed = s
+        prefs?.edit()?.putFloat("speed", s)?.apply()
+        if (opened && !audio.idle) audio.setRate(s, false)
+    }
+
+    /** 音源已登录且属于在线插件时才上报听歌记录，支持多音源分别上报 */
+    private fun canScrobble(t: Track): Boolean =
+        !t.local && Plugins.isPlugin(t.id) && PluginStore.accounts.value.containsKey(Plugins.pidOf(t.id))
+
     private fun trackLoaded(t: Track, media: EngineMedia, at: Long) {
         opened = true
         streaming = NetWait.remote(media.url); openedAt = System.currentTimeMillis()
@@ -173,7 +186,8 @@ object Engine {
         position.value = at
         val s = state.value
         state.value = s.copy(loading = false, format = media.format, kbps = media.kbps, cached = media.cached, level = media.level, playbackBadge = borrowed?.badge)
-        if (!again && s.want && SourceApi.loggedIn && !t.local) scope.launch { SourceApi.scrobbleStart(t.id) }
+        if (speed != 1f) audio.setRate(speed, false)
+        if (!again && s.want && canScrobble(t)) scope.launch { SourceApi.scrobbleStart(t.id) }
         VolumeNorm.onTrackLoaded(t, media.url, media.key)
         media.trial?.let { error.value = it }
         if (!again) Store.addRecent(t)
@@ -196,6 +210,7 @@ object Engine {
         fade.load(prefs); Mix.load()
         gapless = prefs!!.getBoolean("gapless", true)
         prevSkipsDirect = prefs!!.getBoolean("prevDirect", false)
+        speed = prefs!!.getFloat("speed", 1f).coerceIn(0.5f, 2.0f)
         scope.launch {
             SourceSessions.changes.collect {
                 if (borrowed?.current() == false) load(state.value.index, audio.isPlaying && state.value.want, position.value)
@@ -300,7 +315,7 @@ object Engine {
         if (sec >= 30 || (t.durationMs > 0 && sec * 2000 >= t.durationMs)) {
             ListenSave.onTrackPlayed(t, restricted = retryOnline || borrowed != null || reportTrial, quality = q)
         }
-        if (sec >= 30 && SourceApi.loggedIn && !id.startsWith("local:") && !id.startsWith("cd:")) scope.launch { SourceApi.scrobble(id, sec) }
+        if (sec >= 30 && canScrobble(t)) scope.launch { SourceApi.scrobble(id, sec) }
     }
 
     /** [checkQuality] ≥ 0：用户刚手动切到这一档，只认同档缓存，放起来后核对实际档位；[again]：断网后接着放同一首，不算又听了一次 */
@@ -460,16 +475,25 @@ object Engine {
     }
 
     private fun onEnded() {
-        // 有的播放内核断网时当成放完了：离结尾还远又没网，就不是真放完
+        // 有的播放内核断网时当成放完了：离结尾还远又没网，就不是真放完（试听片段本身会在 30 秒处结束，不误判为断网）
         val total = audio.duration.takeIf { it > 0 } ?: state.value.current?.durationMs ?: 0L
-        if (streaming && NetWait.offline && total - position.value > 5_000 && netFailed("")) return
+        if (streaming && !reportTrial && NetWait.offline && total - position.value > 5_000 && netFailed("")) return
         // 下一首由插件定的队列：停在这里等它；定时关闭到点了就不算放完，插件不会接着放
         if (QueueSlots.stepped) { QueueSlots.ended = !Sleep.stopAtEnd(); state.value = state.value.copy(playing = false); return }
         // 定时关闭：停在这里，顺手把下一首准备好（不自动播）
         if (Sleep.stopAtEnd()) { val s = state.value; if (s.mode != Mode.LOOP_ONE && s.queue.size > 1 && !s.fm) load((s.index + 1) % s.queue.size, false) else seek(0); return }
         if (state.value.mode != Mode.LOOP_ONE) next()
         else if (borrowed?.current() == false) load(state.value.index, true)
-        else { seek(0); audio.play() }
+        else {
+            val t = state.value.current
+            reportPrev()
+            if (t != null) {
+                reportTrack = t
+                Store.addRecent(t)
+                if (canScrobble(t)) scope.launch { SourceApi.scrobbleStart(t.id) }
+            }
+            seek(0); audio.play()
+        }
     }
 
     fun setMode(m: Mode) {

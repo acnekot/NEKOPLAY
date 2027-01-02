@@ -429,6 +429,11 @@ class IosAudio(cacheRoot: File) : Audio {
         val r = cur?.loadedTimeRanges?.lastOrNull() as? NSValue ?: return 0
         return (curSrc?.base ?: 0L) + r.CMTimeRangeValue.useContents { (CMTimeGetSeconds(start.readValue()) + CMTimeGetSeconds(duration.readValue())) * 1000 }.toLong()
     }
+    override val duration: Long get() {
+        val d = cur?.duration?.let { CMTimeGetSeconds(it) } ?: return 0L
+        return if (!d.isNaN() && d > 0) (d * 1000.0).toLong() else 0L
+    }
+    override fun livePosition(): Long = position
     override fun isCached(key: String) = cachedFile(key) != null
     override fun cacheBytes(): Long = dir.listFiles()?.sumOf { it.length() } ?: 0
     override fun clearCache() { dir.listFiles()?.forEach { it.delete() } }

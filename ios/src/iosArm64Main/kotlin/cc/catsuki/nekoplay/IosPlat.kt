@@ -49,6 +49,7 @@ class IosPlat : PlatImpl {
     }
 
     override val name = "ios"
+    override fun metered(): Boolean = IosNet.metered
     override fun deviceName(): String = UIDevice.currentDevice.name
     override val supportsFx: Boolean = false
     override val filesDir: File = File(support, "files").apply { mkdirs() }
@@ -133,13 +134,30 @@ class IosPlat : PlatImpl {
         return "相册"
     }
 
-    /** 扫「文件」App 里本 App 的文件夹（用户可以把音乐拖进来） */
+    /** 扫「文件」App 里本 App 的文件夹（用户可以把音乐拖进来），读取内嵌标签与时长 */
     override fun scanLocal(): List<LocalSong> {
         val exts = setOf("mp3", "flac", "m4a", "aac", "wav", "alac", "aiff", "caf")
         return docs.walk().filter { it.isFile && it.extension.lowercase() in exts && it.length() > 0 }.map { f ->
             val n = f.nameWithoutExtension
-            val (ar, ti) = if (" - " in n) n.substringBefore(" - ").trim() to n.substringAfter(" - ").trim() else "未知歌手" to n
-            LocalSong(f.path, ti, ar, f.parentFile?.name ?: "", 0)
+            val (fAr, fTi) = if (" - " in n) n.substringBefore(" - ").trim() to n.substringAfter(" - ").trim() else "未知歌手" to n
+            var ti = fTi
+            var ar = fAr
+            var al = f.parentFile?.name ?: ""
+            var dur = 0L
+            runCatching {
+                val asset = AVURLAsset(uRL = NSURL.fileURLWithPath(f.path), options = null)
+                val sec = CMTimeGetSeconds(asset.duration)
+                if (!sec.isNaN() && sec > 0) dur = (sec * 1000.0).toLong()
+                asset.commonMetadata.mapNotNull { it as? AVMetadataItem }.forEach { m ->
+                    val v = m.stringValue?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
+                    when (m.commonKey) {
+                        AVMetadataCommonKeyTitle -> ti = v
+                        AVMetadataCommonKeyArtist -> ar = v
+                        AVMetadataCommonKeyAlbumName -> al = v
+                    }
+                }
+            }
+            LocalSong(f.path, ti, ar, al, dur)
         }.toList()
     }
 
@@ -176,6 +194,34 @@ class IosPlat : PlatImpl {
         }
     }
 
+    @Composable override fun VideoFullscreenEffect(on: Boolean) {
+        DisposableEffect(on) {
+            if (on) {
+                requestOrientation(landscape = true)
+                onDispose { requestOrientation(landscape = false) }
+            } else {
+                onDispose {}
+            }
+        }
+    }
+
+    private fun requestOrientation(landscape: Boolean) {
+        runCatching {
+            val major = UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0
+            if (major >= 16) {
+                val mask = if (landscape) UIInterfaceOrientationMaskLandscapeRight else UIInterfaceOrientationMaskPortrait
+                val scene = UIApplication.sharedApplication.connectedScenes.mapNotNull { it as? UIWindowScene }
+                    .firstOrNull { it.activationState == UISceneActivationStateForegroundActive }
+                    ?: UIApplication.sharedApplication.connectedScenes.mapNotNull { it as? UIWindowScene }.firstOrNull()
+                scene?.requestGeometryUpdateWithPreferences(UIWindowSceneGeometryPreferencesIOS(interfaceOrientations = mask), errorHandler = null)
+            } else {
+                val ori = if (landscape) UIInterfaceOrientationLandscapeRight else UIInterfaceOrientationPortrait
+                UIDevice.currentDevice.setValue(NSNumber.numberWithLong(ori), forKey = "orientation")
+                UIViewController.attemptRotationToDeviceOrientation()
+            }
+        }
+    }
+
     /** MV：系统播放器 */
     @Composable override fun VideoPlayer(url: String?, modifier: Modifier, onState: (Boolean, Long, Long, String?) -> Unit, control: VideoControl) {
         val player = remember { AVPlayer() }
@@ -192,8 +238,14 @@ class IosPlat : PlatImpl {
             player.replaceCurrentItemWithPlayerItem(item); player.play()
         }
         LaunchedEffect(Unit) {
+            var lastSize = 0 to 0
             while (true) {
                 val it = player.currentItem
+                val sz = it?.presentationSize?.useContents { width.toInt() to height.toInt() }
+                if (sz != null && sz.first > 0 && sz.second > 0 && sz != lastSize) {
+                    lastSize = sz
+                    control.onSize(sz.first, sz.second)
+                }
                 val dur = it?.duration?.let { d -> CMTimeGetSeconds(d) }?.takeIf { d -> !d.isNaN() && d > 0 } ?: 0.0
                 val err = if (it?.status == AVPlayerItemStatusFailed) "播放失败：" + (it.error?.localizedDescription ?: "") else null
                 onState(player.rate != 0f, (CMTimeGetSeconds(player.currentTime()).takeIf { d -> !d.isNaN() } ?: 0.0).times(1000).toLong(), (dur * 1000).toLong(), err)
@@ -359,9 +411,11 @@ private class JsonKV(val f: File) : KV {
         }
     }
     private fun save() {
-        val o = JSONObject()
-        synchronized(m) { for ((k, v) in m) o.put(k, if (v is Set<*>) JSONArray(v.toList()) else v) }
-        runCatching { f.writeText(o.toString()) }
+        synchronized(m) {
+            val o = JSONObject()
+            for ((k, v) in m) o.put(k, if (v is Set<*>) JSONArray(v.toList()) else v)
+            runCatching { f.writeTextAtomic(o.toString()) }
+        }
     }
     private fun raw(k: String) = synchronized(m) { m[k] }
     override fun getString(k: String, d: String?) = raw(k)?.let { if (it is Set<*>) it.joinToString("\u0001") else it.toString() } ?: d

@@ -145,13 +145,15 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     private suspend fun startNow(): Boolean = lock.withLock {
         lastUsedAt = System.currentTimeMillis()
         if (js != null) return true
+        var q: QuickJs? = null
+        var watchJob: kotlinx.coroutines.Job? = null
         try {
-            val q = QuickJs.create(Dispatchers.Default)
+            q = QuickJs.create(Dispatchers.Default)
             q.memoryLimit = MEMORY_LIMIT
             installHost(q)
             PluginBridge.install(this, q)
             PluginBase.install(this, q)
-            watch(q)
+            watchJob = watch(q)
             runJs(q, prelude(), "prelude.js")
             runJs(q, PluginBridge.prelude, "prelude3.js")
             runJs(q, PluginBase.prelude, "prelude5.js")
@@ -165,6 +167,7 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
             if (!isolated) Plugins.bump()
             true
         } catch (e: Throwable) {
+            watchJob?.cancel(); runCatching { q?.close() }
             error = if (isolated) "独立会话脚本加载失败" else e.message ?: e.toString()
             if (!isolated) Debug.log("js:$id", 0, 0, "start", error ?: "")
             false
@@ -177,9 +180,9 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
      */
     @kotlin.concurrent.Volatile private var evalSince = 0L
     @kotlin.concurrent.Volatile private var killed = false
-    private fun watch(q: QuickJs) {
+    private fun watch(q: QuickJs): kotlinx.coroutines.Job {
         killed = false
-        scope.launch {
+        return scope.launch {
             while (true) {
                 kotlinx.coroutines.delay(1000)
                 val t = evalSince
@@ -327,8 +330,8 @@ class JsSource(val file: File, internal val isolated: Boolean = false, private v
     }
 
     companion object {
-        /** 每个插件的 JS 内存上限、同步代码单次最长运行时间、单个存储值上限 */
-        const val MEMORY_LIMIT = 256L shl 20
+        /** 每个插件的 JS 内存上限（桌面 256MB，移动/iOS 96MB）、同步代码单次最长运行时间、单个存储值上限 */
+        val MEMORY_LIMIT: Long get() = if (Plat.isDesktop) 256L shl 20 else 96L shl 20
         @Volatile var SYNC_LIMIT = 8_000L
         const val STORE_VALUE_MAX = 1 shl 20
         /** 插件方法调用超时：登录轮询 / 拉全部歌单这类长操作放宽 */

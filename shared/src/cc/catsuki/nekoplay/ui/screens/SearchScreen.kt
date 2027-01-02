@@ -48,8 +48,8 @@ import java.util.Calendar
 import kotlin.math.roundToInt
 
 /** 底部细线 */
-private val SEARCH_TYPES = listOf("单曲", "专辑", "歌手", "歌单", "用户", "歌词")
-private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user", "lyric")
+private val SEARCH_TYPES = listOf("单曲", "专辑", "歌手", "歌单", "用户", "歌词", "播客声音")
+private val SEARCH_KINDS = listOf("track", "album", "artist", "playlist", "user", "lyric", "voice")
 /** 不选类型时的综合页：几类一起搜，每类先列几条 */
 internal const val SEARCH_ALL = -1
 internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "playlist" to 3, "user" to 3)
@@ -68,7 +68,14 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     /** 搜索失败的原因；有部分结果时不显示 */
     var fail by remember { mutableStateOf<String?>(null) }
     var sugg by remember { mutableStateOf<List<String>>(emptyList()) }
-    val hot by produceState<List<String>>(emptyList()) { runCatching { value = SourceApi.hotSearch() } }
+    val hot by produceState<List<String>>(emptyList(), SearchSource.key) {
+        value = emptyList()
+        runCatching { value = SourceApi.hotSearch().distinct() }
+    }
+    val defaultKw by produceState<Pair<String, String>?>(null, SearchSource.key) {
+        value = null
+        runCatching { value = SourceApi.defaultSearchKeyword() }
+    }
     val scope = rememberCoroutineScope()
     val fr = remember { FocusRequester() }
     val fm = LocalFocusManager.current
@@ -77,7 +84,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     // 输入时 250ms 防抖取联想词
     LaunchedEffect(q, res) {
         if (res != null || q.isBlank()) { sugg = emptyList(); return@LaunchedEffect }
-        delay(250); runCatching { sugg = SourceApi.suggest(q.trim()).take(10) }
+        delay(250); runCatching { sugg = SourceApi.suggest(q.trim()).distinct().take(10) }
     }
     fun saveHistory(l: List<String>) { history = l; prefs.edit().putString("history", l.joinToString("\n")).apply() }
     /** 综合：音源支持的几类同时搜，哪类先回来先显示；全失败才提示 */
@@ -113,11 +120,12 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         val initial = SearchRes(type, mine = if (kind == "playlist") myPlaylists(k) else emptyList())
         res = initial
         busy = false
-        if (pid == null || kind !in Plugins.get(pid)?.searchTypes.orEmpty()) return
+        if (pid == null || !supportsKind(kind, pid) || (kind == "playlist" && "playlist" !in Plugins.get(pid)?.searchTypes.orEmpty())) return
         busy = true
         job = scope.launch {
             try {
-                @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind) as List<Any>
+                @Suppress("UNCHECKED_CAST")
+                val v = if (kind == "voice") SourceApi.searchVoices(pid, k, 1) as List<Any> else Plugins.search(pid, k, kind) as List<Any>
                 if (isActive) res = initial.plus(v, kind, 1)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (isActive) fail = e.message ?: tr("未知错误") }
             if (isActive) busy = false
@@ -129,14 +137,19 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         val pid = SearchSource.plugin ?: return; val kind = SEARCH_KINDS[r.type]; val k = q.trim()
         busy = true
         job = scope.launch {
-            try { @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind, r.page + 1) as List<Any>; if (res === r) res = r.plus(v, kind, r.page + 1) }
+            try {
+                @Suppress("UNCHECKED_CAST")
+                val v = if (kind == "voice") SourceApi.searchVoices(pid, k, r.page + 1) as List<Any> else Plugins.search(pid, k, kind, r.page + 1) as List<Any>
+                if (res === r) res = r.plus(v, kind, r.page + 1)
+            }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { if (res === r) res = r.stopped() }
             if (isActive) busy = false
         }
     }
     fun go(text: String = q) {
-        val k = text.trim(); if (k.isEmpty()) return
+        val k = text.trim().ifEmpty { defaultKw?.second?.trim().orEmpty() }
+        if (k.isEmpty()) return
         q = k; fm.clearFocus(); sugg = emptyList()
         saveHistory((listOf(k) + history.filter { it != k }).take(10))
         run(k, type)
@@ -147,7 +160,10 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = room.page), verticalAlignment = Alignment.CenterVertically) {
             // 不要外框：只留文字输入，下方的分隔线就是边界
             Box(Modifier.weight(1f).height(44.dp), contentAlignment = Alignment.CenterStart) {
-                if (q.isEmpty()) T("SEARCH", 13, p.s, mono = true, ls = .08f)
+                if (q.isEmpty()) {
+                    val hint = defaultKw?.first?.ifBlank { null }
+                    T(hint ?: "SEARCH", 13, p.s, mono = hint == null, ls = if (hint == null) .08f else 0f)
+                }
                 BasicTextField(q, { q = it; res = null; busy = false; pending = emptySet(); job?.cancel() }, Modifier.fillMaxWidth().focusRequester(fr), singleLine = true,
                     textStyle = TextStyle(color = p.k, fontSize = Fs.SUB.sp, fontFamily = Mono, letterSpacing = (Fs.SUB * .08f).sp), cursorBrush = SolidColor(p.p),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { go() }))
@@ -174,7 +190,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
             val cur = usableType(type, SearchSource.plugin)
             fun pick(i: Int) { if (searching && q.isNotBlank()) run(q.trim(), i) else type = i }
             if (kinds.isNotEmpty()) item { ChipBtn(tr("综合"), cur == SEARCH_ALL) { if (cur != SEARCH_ALL) pick(SEARCH_ALL) } }
-            items(SEARCH_TYPES.indices.filter { SEARCH_KINDS[it] == "playlist" || SEARCH_KINDS[it] in kinds }) { i ->
+            items(SEARCH_TYPES.indices.filter { supportsKind(SEARCH_KINDS[it], SearchSource.plugin) }) { i ->
                 val l = SEARCH_TYPES[i]
                 val on = i == cur
                 ChipBtn(tr(l), on) { if (!on) pick(i) }
@@ -185,7 +201,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         LaunchedEffect(atEnd, res) { if (atEnd) more() }
         LazyColumn(Modifier.weight(1f), state = ls, contentPadding = PaddingValues(start = room.page, end = room.page, top = room.s(8.dp), bottom = 24.dp)) {
             if (!searching && q.isNotBlank() && sugg.isNotEmpty()) {
-                items(sugg, key = { "s$it" }) { k ->
+                itemsIndexed(sugg, key = { i, k -> "s$i:$k" }) { _, k ->
                     Row(Modifier.fillMaxWidth().height(48.dp).press { go(k) }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
                         NIcon(NIcons.search, 14.dp, p.s); Spacer(Modifier.width(10.dp)); T(k, 16)
                     }
@@ -201,7 +217,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                 }
                 if (hot.isNotEmpty()) {
                     item { Box(Modifier.padding(top = room.s(26.dp), bottom = 4.dp)) { TagRow("TRENDING", 12.dp) } }
-                    itemsIndexed(hot.take(20), key = { _, h -> "t$h" }) { i, h ->
+                    itemsIndexed(hot.take(20), key = { i, h -> "t$i:$h" }) { i, h ->
                         Row(Modifier.fillMaxWidth().height(48.dp).press { go(h) }.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
                             T(two(i + 1), 13, if (i < 3) p.p else p.s, 700, mono = true, modifier = Modifier.width(34.dp)); T(h, 16, w = if (i < 3) 700 else 400)
                         }
@@ -228,6 +244,10 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     items(r.artists, key = { "r" + it.id }, contentType = { "row" }) { ar -> ListRow({ Cover(ar.pic, 56.dp, ar.name) }, ar.name, "${two(ar.songs)} 首 · ${two(ar.albums)} 张专辑") { nav.push(Page.Artist(ar.id, ar.name)) } }
                     items(r.playlists, key = { "p" + it.id }, contentType = { "row" }) { pl -> PlaylistHit(pl, nav) }
                     items(r.users, key = { "u" + it.uid }, contentType = { "row" }) { u -> ListRow({ Cover(u.avatar, 56.dp, u.name) }, u.name, u.signature.ifBlank { "${Plugins.sourceName(u.uid) ?: "在线"}用户" }) { nav.push(Page.User(u.uid, u.name)) } }
+                    items(r.radios, key = { "v" + it.id }, contentType = { "row" }) { rd ->
+                        val sub = listOf("${two(rd.count)} ${tr("期")}", rd.desc).filter { it.isNotBlank() }.joinToString(" · ")
+                        ListRow({ Cover(rd.pic, 56.dp, rd.name) }, rd.name, sub) { nav.push(Page.Detail("radio", rd.id, rd.name, rd.pic)) }
+                    }
                     if (busy && !r.empty) item { StatusText("LOADING", Modifier.padding(vertical = 24.dp)) }
                 }
             }
@@ -243,10 +263,16 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     ListRow({ Cover(pl.cover, 56.dp, pl.name) }, pl.name, "${two(pl.count)} 首",
         onLong = { playlistActions(nav, pl) }) { nav.push(Page.Detail("pl", pl.id, pl.name, pl.cover)) }
 
+private fun supportsKind(kind: String, pid: String?): Boolean {
+    if (kind == "playlist") return true
+    val s = pid?.let { Plugins.get(it) } ?: return false
+    return if (kind == "voice") "voice" in s.searchTypes || s.has("searchVoices") else kind in s.searchTypes
+}
+
 /** 选的类型在这个音源上能不能用：音源不支持就回到综合，没有音源只能搜本机歌单 */
 private fun usableType(t: Int, pid: String?) = when {
     pid == null -> SEARCH_KINDS.indexOf("playlist")
-    t == SEARCH_ALL || SEARCH_KINDS[t] == "playlist" || SEARCH_KINDS[t] in Plugins.get(pid)?.searchTypes.orEmpty() -> t
+    t == SEARCH_ALL || supportsKind(SEARCH_KINDS[t], pid) -> t
     else -> SEARCH_ALL
 }
 

@@ -40,7 +40,7 @@ object PluginBridge {
     /** 曲目菜单内置项的 id（插件用 after / before 定位，用 menu.hide 隐藏）；只增不减 */
     val TRACK_MENU_IDS = listOf("next", "queue", "like", "artist", "album", "addToPlaylist", "removeFromPlaylist", "download", "deleteDownload",
         "comments", "wiki", "card", "offset", "lyricSource", "effects", "vst", "similar", "playlists", "quality", "style", "mix", "sleep", "playSettings", "pinTop", "manage",
-        "usbExclusive", "cloudUpload", "dmShare")
+        "usbExclusive", "cloudUpload", "dmShare", "watchVideo", "speed")
     /** 歌的来源：插件 id，本地 / WebDAV 的歌是 "local" */
     fun sourceOf(t: Track) = if (t.local) "local" else if (Plugins.isPlugin(t.id)) Plugins.pidOf(t.id) else ""
 
@@ -85,6 +85,7 @@ object PluginBridge {
         .apply {
             if (t.artists.isNotEmpty()) put("artists", JSONArray().apply { t.artists.forEach { (aid, name) -> put(JSONObject().put("id", aid).put("name", name)) } })
             if (t.albumId.isNotEmpty()) put("albumId", t.albumId)
+            if (t.src != null && (t.id.startsWith("dav:") || t.id.startsWith("cd:"))) put("src", t.src)
             if (t.vip) put("vip", true)
         }
     fun tracksJson(l: List<Track>, max: Int = Int.MAX_VALUE) = JSONArray().apply { (if (max < l.size) l.take(max) else l).forEach { put(trackJson(it)) } }
@@ -92,10 +93,13 @@ object PluginBridge {
     /** 插件给宿主的曲目：音源插件给的是自己的原始 id，自动加上「@插件id:」；其它插件给的是宿主 id，原样用 */
     internal fun trackFrom(s: JsSource, o: JSONObject): Track {
         val id = o.optString("id")
-        val own = s.isSource && !id.startsWith("@") && !id.startsWith("local:") && !id.startsWith("dav:")
+        val own = s.isSource && !id.startsWith("@") && !id.startsWith("local:") && !id.startsWith("dav:") && !id.startsWith("cd:")
         if (own) return Plugins.track(s.id, o)
-        // 宿主 id：本地歌要带上文件地址才能放，优先用宿主已知的那份
-        (if (id.startsWith("local:")) LocalMusic.byId(id) else null)?.let { return it }
+        // 宿主 id：本地 / CD 歌要带上文件或音轨地址才能放，优先用宿主已知的那份
+        when {
+            id.startsWith("local:") -> LocalMusic.byId(id)?.let { return it }
+            id.startsWith("cd:") -> CdLib.byId(id)?.let { return it }
+        }
         // 保留插件传入的歌手 / 专辑 id / vip，避免一起听等非音源插件中转曲目时点歌手提示「没有歌手信息」
         val pid = o.optString("source").takeIf { it.isNotEmpty() && it != "local" }
             ?: id.takeIf { Plugins.isPlugin(it) }?.let { Plugins.pidOf(it) }
@@ -114,8 +118,9 @@ object PluginBridge {
                 cached.copy(artists = cached.artists.ifEmpty { artists }, albumId = cached.albumId.ifEmpty { albumId }, vip = cached.vip || vip)
             } else cached
         }
+        val src = o.optString("src").ifEmpty { if (id.startsWith("dav:") || id.startsWith("cd:")) id else null }
         return Track(id, o.optString("title"), o.optString("artist").ifEmpty { "未知艺人" }, o.optString("album"),
-            o.optLong("duration"), o.optString("cover").ifEmpty { null }, artists, albumId, vip = vip)
+            o.optLong("duration"), o.optString("cover").ifEmpty { null }, artists, albumId, src = src, vip = vip)
     }
 
     private val REF_KINDS = setOf("plugin", "webdav", "local")

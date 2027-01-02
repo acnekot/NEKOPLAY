@@ -169,26 +169,35 @@ class DesktopPlat : PlatImpl {
         java.awt.Frame.getFrames().firstOrNull { it.isActive } ?: java.awt.Frame.getFrames().firstOrNull { it.isVisible }
 
     @Composable override fun filePicker(onPick: (ByteArray) -> Unit): (() -> Unit)? = {
-        val d = java.awt.FileDialog(ownerFrame(), "选择文件", java.awt.FileDialog.LOAD); d.isVisible = true
-        val dir = d.directory; val file = d.file
-        if (dir != null && file != null) {
-            Thread {
+        val owner = ownerFrame()
+        Thread {
+            val d = java.awt.FileDialog(owner, "选择文件", java.awt.FileDialog.LOAD)
+            d.isVisible = true
+            val dir = d.directory
+            val file = d.file
+            if (dir != null && file != null) {
                 val bytes = runCatching { File(dir, file).readBytes() }.getOrNull()
                 if (bytes != null) java.awt.EventQueue.invokeLater { onPick(bytes) }
                 else java.awt.EventQueue.invokeLater { Keys.nav?.toast = "读取文件失败" }
-            }.apply { isDaemon = true; this.name = "file-pick" }.start()
-        }
+            }
+        }.apply { isDaemon = true; name = "file-pick" }.start()
     }
     @Composable override fun fileSaver(onDone: (String?) -> Unit): ((String, ByteArray) -> Unit)? = { name, bytes ->
-        val d = java.awt.FileDialog(ownerFrame(), "保存", java.awt.FileDialog.SAVE); d.file = name; d.isVisible = true
-        val dir = d.directory; val file = d.file
-        if (dir == null || file == null) onDone(null) else {
-            val f = File(dir, file)
-            Thread {
+        val owner = ownerFrame()
+        Thread {
+            val d = java.awt.FileDialog(owner, "保存", java.awt.FileDialog.SAVE)
+            d.file = name
+            d.isVisible = true
+            val dir = d.directory
+            val file = d.file
+            if (dir == null || file == null) {
+                java.awt.EventQueue.invokeLater { onDone(null) }
+            } else {
+                val f = File(dir, file)
                 val ok = runCatching { f.writeBytes(bytes) }.isSuccess
                 java.awt.EventQueue.invokeLater { onDone(if (ok) f.absolutePath else null) }
-            }.apply { isDaemon = true; this.name = "file-save" }.start()
-        }
+            }
+        }.apply { isDaemon = true; this.name = "file-save" }.start()
     }
 
     @Composable override fun VideoFullscreenEffect(on: Boolean) {

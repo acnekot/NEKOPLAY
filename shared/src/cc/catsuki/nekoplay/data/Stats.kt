@@ -132,5 +132,9 @@ object Stats {
     }
     /** 歌手栏拆成一个个名字：「甲 / 乙」是两个人 */
     fun artistsOf(t: Track): List<String> = t.artist.split(" / ").map { it.trim() }.filter { it.isNotEmpty() }
-    fun fmtTime(sec: Long): String = when { sec >= 3600 -> "%d 小时 %d 分".format(sec / 3600, sec % 3600 / 60); sec >= 60 -> "${sec / 60} 分钟"; else -> "$sec 秒" }
+    fun fmtTime(sec: Long): String = when {
+        sec >= 3600 -> tr("%d 小时 %d 分").replaceFirst("%d", (sec / 3600).toString()).replaceFirst("%d", (sec % 3600 / 60).toString())
+        sec >= 60 -> tr("%d 分钟").replaceFirst("%d", (sec / 60).toString())
+        else -> tr("%d 秒").replaceFirst("%d", sec.toString())
+    }
 }

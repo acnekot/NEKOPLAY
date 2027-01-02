@@ -66,20 +66,20 @@ object Store {
     fun dayKey(ms: Long): String = if (ms <= 0L) "" else dayFmt().format(java.util.Date(ms))
     fun timeLabel(ms: Long): String? = if (ms <= 0L) null else timeFmt().format(java.util.Date(ms))
     fun dayLabel(day: String, nowMs: Long = System.currentTimeMillis()): String {
-        if (day.isEmpty()) return "更早记录"
-        if (day == dayKey(nowMs)) return "今天 · $day"
+        if (day.isEmpty()) return tr("更早记录")
+        if (day == dayKey(nowMs)) return "${tr("今天")} · $day"
         val yest = java.util.Calendar.getInstance().apply { timeInMillis = nowMs; add(java.util.Calendar.DAY_OF_YEAR, -1) }
-        if (day == dayKey(yest.timeInMillis)) return "昨天 · $day"
+        if (day == dayKey(yest.timeInMillis)) return "${tr("昨天")} · $day"
         val parsed = runCatching { dayFmt().parse(day) }.getOrNull() ?: return day
         val c = java.util.Calendar.getInstance().apply { timeInMillis = parsed.time }
         val wd = when (c.get(java.util.Calendar.DAY_OF_WEEK)) {
-            java.util.Calendar.SUNDAY -> "周日"
-            java.util.Calendar.MONDAY -> "周一"
-            java.util.Calendar.SATURDAY -> "周六"
-            3 -> "周二"
-            4 -> "周三"
-            5 -> "周四"
-            6 -> "周五"
+            java.util.Calendar.SUNDAY -> tr("周日")
+            java.util.Calendar.MONDAY -> tr("周一")
+            java.util.Calendar.SATURDAY -> tr("周六")
+            3 -> tr("周二")
+            4 -> tr("周三")
+            5 -> tr("周四")
+            6 -> tr("周五")
             else -> ""
         }
         return if (wd.isNotEmpty()) "$day · $wd" else day
@@ -331,7 +331,9 @@ object Store {
         val l = SourceApi.playlistTracks(id)
         writeTracks("pl_$id", l)
         if (playlists.value.firstOrNull { it.liked }?.id == id) {
-            likedIds.value = l.map { it.id }.toSet() + LocalLib.liked.value.map { it.id }
+            val pid = Plugins.pidOf(id)
+            val other = likedIds.value.filter { Plugins.isPlugin(it) && Plugins.pidOf(it) != pid }
+            likedIds.value = l.map { it.id }.toSet() + other + LocalLib.liked.value.map { it.id }
             prefs.edit().putStringSet("liked", likedIds.value).apply()
         }
         PlaylistTrash.visible(id, l)
@@ -359,7 +361,15 @@ object Store {
         Plugins.emitEvent("onLikeChange", PluginBridge.trackJson(t).put("liked", like))
         // 本机喜欢里有它（或者同步不了）就改本机的
         if (LocalLib.isLiked(t.id) != like && (LocalLib.isLiked(t.id) || !cloudLike(t))) { LocalLib.toggleLike(t); return }
-        io.launch { runCatching { SourceApi.like(t.id, like) }.onFailure { onError("云端同步失败：${it.message}") } }
+        io.launch {
+            runCatching { SourceApi.like(t.id, like) }.onFailure {
+                // 云端同步失败时回滚红心状态，避免界面与实际不一致
+                likedIds.value = if (like) likedIds.value - t.id else likedIds.value + t.id
+                prefs.edit().putStringSet("liked", likedIds.value).apply()
+                Plugins.emitEvent("onLikeChange", PluginBridge.trackJson(t).put("liked", !like))
+                onError("云端同步失败：${it.message}")
+            }
+        }
     }
 
     /** 写入一条播放历史：按本地日期分天保留、无条数上限；同日重复播放同一首歌置顶并刷新播放时间 */
