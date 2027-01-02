@@ -152,6 +152,14 @@ object CrossResume {
             } ?: return@launch
             if (ok.current?.id == t.id && kotlin.math.abs(Engine.position.value - target) > 3_000L) Engine.seek(target)
         }
+        // 续播曲目若缺封面或时长，后台批量调用 SourceApi.details 补齐元信息
+        if (queue.any { !it.local && Plugins.isPlugin(it.id) && (it.cover.isNullOrEmpty() || it.durationMs <= 0L) }) {
+            scope.launch {
+                val refreshed = withContext(Dispatchers.IO) { Store.refreshTracksMeta(queue) }
+                val patch = refreshed.associateBy { it.id }
+                Engine.patchQueueMeta(patch)
+            }
+        }
         request(debounceMs)
     }
 

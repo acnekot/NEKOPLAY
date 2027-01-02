@@ -109,6 +109,13 @@ internal val CHIP_GAP = 8.dp
         val ql = AudioQuality.shortLabel(st, info, Engine.quality)
         YChip(NIcons.cloud, ql, also = listOf(ql)) { qualitySheet(nav) }
     }
+    if (!t.local && Plugins.ofOrNull(t.id)?.has("mvUrl") == true) {
+        YChip(NIcons.monitor, tr("视频")) { nav.player = false; nav.push(Page.Mv(t.id, t.title, t.artist)) }
+    }
+    if (kotlin.math.abs(Engine.speed - 1f) >= 0.01f) {
+        val spLabel = formatSpeed(Engine.speed)
+        YChip(NIcons.clockSmall, spLabel, on = true, also = listOf(spLabel)) { speedSheet(nav) }
+    }
     val hbOn = st.mode == Mode.HEARTBEAT
     if (hbOn || (!Now.remote && Heartbeat.available(t))) YChip(NIcons.radio, tr("心动模式"), hbOn) {
         Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式")

@@ -33,12 +33,39 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** 多音源切换胶囊行：同一发现能力有 2 个及以上已启用音源时显示，点击即刻切换并刷新页面 */
+@Composable internal fun BrowseSourceBar(cap: String, onPick: () -> Unit = {}) {
+    val opts = remember(cap, Plugins.rev) { BrowseSource.options(cap) }
+    if (opts.size <= 1) return
+    val active = BrowseSource.plugin(cap)
+    LazyRow(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(opts, key = { it.second }) { (label, pid) ->
+            val on = pid == active
+            ChipBtn(label, on) {
+                if (!on) {
+                    BrowseSource.key = pid
+                    onPick()
+                }
+            }
+        }
+    }
+}
+
 // ======================= 操作菜单（底部弹出） =======================
 @Composable fun PlaylistsPage(pg: Page.Playlists) {
     val nav = LocalNav.current
     var err by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val key = when (pg.kind) { "simi" -> "plsSimi:${pg.arg}"; "rec" -> srcKey("rec"); else -> srcKey("pls:${pg.kind}") }
+    val cap = when (pg.kind) { "top" -> "toplists"; "rec" -> "recPlaylists"; else -> null }
+    val key = when (pg.kind) {
+        "simi" -> "plsSimi:${pg.arg}"
+        "rec" -> browseKey("rec", "recPlaylists")
+        "top" -> browseKey("pls:top", "toplists")
+        else -> srcKey("pls:${pg.kind}")
+    }
     val list by rememberPageData<List<Playlist>>(key, { e, had -> if (!had) err = e.message ?: "$e"; null }, tries) {
         err = null
         if (pg.kind == "simi") SourceApi.simiPlaylists(pg.arg) else loadPlaylists(pg.kind, pg.arg)
@@ -49,7 +76,9 @@ import kotlinx.coroutines.launch
             Column {
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.Bottom) { T(pg.title, Fs.HERO, w = 800, lh = 1.3f, modifier = Modifier.weight(1f)); T("${two(list?.size ?: 0)} 个", 13, p.s, mono = true, modifier = Modifier.padding(bottom = 6.dp)) }
-                Spacer(Modifier.height(10.dp)); Rule()
+                Spacer(Modifier.height(10.dp))
+                if (cap != null) BrowseSourceBar(cap) { err = null }
+                Rule()
                 when { err != null -> LoadFail(err, Modifier.padding(vertical = 24.dp)) { tries++ }
                     list == null -> StatusText("LOADING", Modifier.padding(vertical = 24.dp))
                     list!!.isEmpty() -> StatusText("EMPTY", Modifier.padding(vertical = 24.dp)) }
@@ -71,10 +100,11 @@ import kotlinx.coroutines.launch
 @Composable fun SquarePage() {
     val nav = LocalNav.current
     val p = c
-    val cats = rememberPageData<List<String>>(srcKey("cats")) { SourceApi.categories() }.value ?: listOf("全部")
-    var sel by remember { mutableIntStateOf(0) }
+    val srcPid = BrowseSource.plugin("square")
+    val cats = rememberPageData<List<String>>(browseKey("cats", "square")) { SourceApi.categories() }.value ?: listOf("全部")
+    var sel by remember(srcPid) { mutableIntStateOf(0) }
     val cat = cats.getOrElse(sel) { "全部" }
-    val pages = remember(cat) { PagedList<Playlist>({ it.id }) { SourceApi.square(cat, it) } }
+    val pages = remember(cat, srcPid) { PagedList<Playlist>({ it.id }) { SourceApi.square(cat, it) } }
     val list = pages.list
     val ls = rememberLazyListState()
     PagedLoad(pages, ls)
@@ -83,6 +113,7 @@ import kotlinx.coroutines.launch
             Column {
                 Tag("PLAYLISTS"); Spacer(Modifier.height(4.dp))
                 T("歌单广场", Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp))
+                BrowseSourceBar("square") { sel = 0 }
                 ChipRow(cats, sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
             }
@@ -102,10 +133,11 @@ import kotlinx.coroutines.launch
 @Composable fun NewAlbumsPage() {
     val nav = LocalNav.current
     val p = c
+    val srcPid = BrowseSource.plugin("newAlbums")
     val areas = listOf("ALL" to "全部", "ZH" to "华语", "EA" to "欧美", "KR" to "韩国", "JP" to "日本")
     var sel by remember { mutableIntStateOf(0) }
     val area = areas[sel].first
-    val pages = remember(area) { PagedList<Album>({ it.id }) { SourceApi.newAlbums(area, it) to true } }
+    val pages = remember(area, srcPid) { PagedList<Album>({ it.id }) { SourceApi.newAlbums(area, it) to true } }
     val list = pages.list
     val ls = rememberLazyListState()
     PagedLoad(pages, ls)
@@ -114,6 +146,7 @@ import kotlinx.coroutines.launch
             Column {
                 Tag("NEW ALBUMS"); Spacer(Modifier.height(4.dp))
                 T("新碟上架", Fs.HERO, w = 800, lh = 1.3f); Spacer(Modifier.height(12.dp))
+                BrowseSourceBar("newAlbums")
                 ChipRow(areas.map { it.second }, sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
             }
@@ -259,7 +292,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     var sel by remember { mutableIntStateOf(0) }
     var err by remember(sel) { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    val list by rememberPageData<List<Mv>>(srcKey("mvs$sel"), { e, had -> if (!had) err = e.message ?: "$e"; null }, tries) {
+    val cap = if (sel == 0) "recMvs" else "topMvs"
+    val list by rememberPageData<List<Mv>>(browseKey("mvs$sel", cap), { e, had -> if (!had) err = e.message ?: "$e"; null }, tries) {
         err = null
         if (sel == 0) SourceApi.recMvs() else SourceApi.topMvs()
     }
@@ -267,7 +301,9 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         item {
             Column {
                 Tag("MUSIC VIDEO"); Spacer(Modifier.height(4.dp)); T(tr("MV 精选"), Fs.HERO, w = 800, lh = 1.3f)
-                Spacer(Modifier.height(12.dp)); ChipRow(listOf("推荐", "排行榜").map { tr(it) }, sel) { sel = it }
+                Spacer(Modifier.height(12.dp))
+                BrowseSourceBar(cap) { err = null }
+                ChipRow(listOf("推荐", "排行榜").map { tr(it) }, sel) { sel = it }
                 Spacer(Modifier.height(12.dp)); Rule()
                 when { err != null -> LoadFail(err, Modifier.padding(top = 20.dp)) { tries++ }
                     list == null -> StatusText("LOADING", Modifier.padding(top = 20.dp))
@@ -423,7 +459,8 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
 @Composable fun RadiosPage() {
     val nav = LocalNav.current
     val p = c
-    val pages = remember { PagedList<Radio>({ it.id }) { SourceApi.hotRadios(it) to true } }
+    val srcPid = BrowseSource.plugin("hotRadios")
+    val pages = remember(srcPid) { PagedList<Radio>({ it.id }) { SourceApi.hotRadios(it) to true } }
     val list = pages.list
     val ls = rememberLazyListState()
     PagedLoad(pages, ls)
@@ -431,7 +468,9 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
         item {
             Column {
                 Tag("PODCAST"); Spacer(Modifier.height(4.dp)); T("播客电台", Fs.HERO, w = 800, lh = 1.3f); T("热门电台", 13, p.s)
-                Spacer(Modifier.height(12.dp)); Rule()
+                Spacer(Modifier.height(12.dp))
+                BrowseSourceBar("hotRadios")
+                Rule()
             }
         }
         items(list, key = { "r" + it.id }) { r -> ProfileRow({ Cover(r.pic, 56.dp, r.name) }, r.name, "${two(r.count)} 期 · ${r.desc}") { nav.push(Page.Detail("radio", r.id, r.name, r.pic)) } }

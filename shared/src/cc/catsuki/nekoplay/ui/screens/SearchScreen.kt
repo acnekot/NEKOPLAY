@@ -131,7 +131,11 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         job = scope.launch {
             try {
                 @Suppress("UNCHECKED_CAST")
-                val v = if (kind == "voice") SourceApi.searchVoices(pid, k, 1) as List<Any> else Plugins.search(pid, k, kind) as List<Any>
+                val v = when (kind) {
+                    "voice" -> SourceApi.searchVoices(pid, k, 1) as List<Any>
+                    "lyric" -> SourceApi.searchLyric(pid, k, 1) as List<Any>
+                    else -> Plugins.search(pid, k, kind) as List<Any>
+                }
                 if (isActive) updateRes(initial.plus(v, kind, 1), k)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (isActive) fail = e.message ?: tr("未知错误") }
             if (isActive) busy = false
@@ -145,7 +149,11 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         job = scope.launch {
             try {
                 @Suppress("UNCHECKED_CAST")
-                val v = if (kind == "voice") SourceApi.searchVoices(pid, k, r.page + 1) as List<Any> else Plugins.search(pid, k, kind, r.page + 1) as List<Any>
+                val v = when (kind) {
+                    "voice" -> SourceApi.searchVoices(pid, k, r.page + 1) as List<Any>
+                    "lyric" -> SourceApi.searchLyric(pid, k, r.page + 1) as List<Any>
+                    else -> Plugins.search(pid, k, kind, r.page + 1) as List<Any>
+                }
                 if (res === r) updateRes(r.plus(v, kind, r.page + 1), k)
             }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -272,7 +280,11 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
 private fun supportsKind(kind: String, pid: String?): Boolean {
     if (kind == "playlist") return true
     val s = pid?.let { Plugins.get(it) } ?: return false
-    return if (kind == "voice") "voice" in s.searchTypes || s.has("searchVoices") else kind in s.searchTypes
+    return when (kind) {
+        "voice" -> "voice" in s.searchTypes || s.has("searchVoices")
+        "lyric" -> "lyric" in s.searchTypes || s.has("searchLyric")
+        else -> kind in s.searchTypes
+    }
 }
 
 /** 选的类型在这个音源上能不能用：音源不支持就回到综合，没有音源只能搜本机歌单 */

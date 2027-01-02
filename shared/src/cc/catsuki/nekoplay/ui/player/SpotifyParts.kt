@@ -165,6 +165,19 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
             ) { T(ql, 11, p.k, 700) }
             Spacer(Modifier.width(4.dp))
         }
+        if (kotlin.math.abs(Engine.speed - 1f) >= 0.01f) {
+            Box(
+                Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(p.l3)
+                    .press(.92f, true) { speedSheet(nav) }.padding(horizontal = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) { T(formatSpeed(Engine.speed), 11, LocalSp.current.accent, 700, mono = true) }
+            Spacer(Modifier.width(4.dp))
+        }
+        if (!t.local && Plugins.ofOrNull(t.id)?.has("mvUrl") == true) {
+            Box(Modifier.size(40.dp).press(.9f, true) { nav.player = false; nav.push(Page.Mv(t.id, t.title, t.artist)) }, contentAlignment = Alignment.Center) {
+                NIcon(NIcons.monitor, 20.dp, p.k)
+            }
+        }
         if (wide) comment()
         if (Features.on("card")) Box(Modifier.size(44.dp).press(.9f, true) { nav.share = t }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
         Box(Modifier.size(44.dp).press(.9f, true) { if (wide) nav.queue = true else SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }

@@ -513,6 +513,18 @@ object Engine {
     /** 换掉队列但不打断正在放的歌（心动模式用）：[index] 必须指向当前这首 */
     internal fun replaceQueue(q: List<Track>, index: Int) { if (q.getOrNull(index)?.id == state.value.current?.id) { dropNext(); state.value = state.value.copy(queue = q, index = index) } }
 
+    /** 原地补全队列曲目元信息（封面 / 时长等），不打断播放且不递增 queueGen */
+    internal fun patchQueueMeta(updated: Map<String, Track>) {
+        if (updated.isEmpty()) return
+        val s = state.value
+        var changed = false
+        val next = s.queue.map { cur ->
+            val fresh = updated[cur.id] ?: return@map cur
+            if (fresh == cur) cur else { changed = true; fresh }
+        }
+        if (changed) state.value = s.copy(queue = next)
+    }
+
     /** 把第 [from] 首挪到第 [to] 首的位置，正在放的歌不打断。[queue] 是界面上看到的那份，已经换过就不动，返回 false */
     internal fun moveInQueue(queue: List<Track>, from: Int, to: Int): Boolean {
         val s = state.value

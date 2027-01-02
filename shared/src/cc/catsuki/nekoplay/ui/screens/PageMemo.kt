@@ -152,6 +152,9 @@ internal const val HOME_KEEP_MS = 30 * 60_000L
 /** 日推、收藏、排行榜这类没有 id 的数据在缓存里的位置：按现在的首页来源分开 */
 internal fun srcKey(name: String): String = name + "@" + Plugins.main()?.id.orEmpty()
 
+/** 发现页（支持多音源胶囊切换）数据的缓存键：按当前选中的发现音源分开 */
+internal fun browseKey(name: String, cap: String): String = name + "@" + (BrowseSource.plugin(cap) ?: Plugins.main()?.id.orEmpty())
+
 /**
  * 一页页往下翻的列表：第一页先显示上次存在本机的，联网拿到新的整页换掉，再接着往下翻。
  * [fetch] 按已有条数取下一页，返回（这一页，还有没有更多）。

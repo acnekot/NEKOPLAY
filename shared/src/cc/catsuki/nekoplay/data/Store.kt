@@ -53,6 +53,7 @@ object Store {
     val playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val daily = MutableStateFlow<List<Track>>(emptyList())
     val likedIds = MutableStateFlow<Set<String>>(emptySet())
+    private val likedBySource = LinkedHashMap<String, Set<String>>()
     val recentEntries = MutableStateFlow<List<RecentEntry>>(emptyList())
     val recents = MutableStateFlow<List<Track>>(emptyList())
     val loading = MutableStateFlow(false)
@@ -115,7 +116,7 @@ object Store {
         dir = File(Plat.impl.filesDir, "cache").apply { mkdirs() }
         prefs = Plat.prefs("store")
         prefs.getString("profile", null)?.let { val o = JSONObject(it); profile.value = Profile(o.getString("u"), o.getString("n"), o.getString("a")) }
-        likedIds.value = prefs.getStringSet("liked", emptySet())!!
+        loadLikedBuckets(prefs.getStringSet("liked", emptySet()).orEmpty())
         historyArchive = RecentPages.Archive(File(dir, "recent-pages"))
         val pages = runCatching { historyArchive.read() }.logFailure("Store.history").getOrNull()
         val legacy = if (pages == null) readRecentEntries() else null
@@ -190,7 +191,72 @@ object Store {
         }
     }
 
-    fun reloadLiked() { likedIds.value = prefs.getStringSet("liked", emptySet())!! + LocalLib.liked.value.map { it.id } }
+    @Synchronized private fun loadLikedBuckets(saved: Set<String>) {
+        likedBySource.clear()
+        for (id in saved) {
+            val pid = Plugins.pidOfOrNull(id) ?: continue
+            likedBySource[pid] = likedBySource[pid].orEmpty() + id
+        }
+        publishLikedLocked(persist = false)
+    }
+
+    @Synchronized private fun publishLikedLocked(persist: Boolean) {
+        val online = LinkedHashSet<String>()
+        likedBySource.values.forEach { online.addAll(it) }
+        val local = LocalLib.liked.value.map { it.id }
+        val merged = online + local
+        likedIds.value = merged
+        if (persist && ::prefs.isInitialized) prefs.edit().putStringSet("liked", merged).apply()
+    }
+
+    /** 仅替换单个音源 [pid] 的喜欢集合，不抹掉其他音源和本机喜欢 */
+    @Synchronized internal fun syncSourceLikes(pid: String, ids: Set<String>) {
+        if (ids.isEmpty()) likedBySource.remove(pid) else likedBySource[pid] = ids
+        publishLikedLocked(persist = true)
+    }
+
+    @Synchronized private fun setTrackLiked(id: String, like: Boolean) {
+        val pid = Plugins.pidOfOrNull(id)
+        if (pid != null) {
+            val next = if (like) likedBySource[pid].orEmpty() + id else likedBySource[pid].orEmpty() - id
+            if (next.isEmpty()) likedBySource.remove(pid) else likedBySource[pid] = next
+            publishLikedLocked(persist = true)
+        } else {
+            likedIds.value = if (like) likedIds.value + id else likedIds.value - id
+            if (::prefs.isInitialized) prefs.edit().putStringSet("liked", likedIds.value).apply()
+        }
+    }
+
+    fun reloadLiked() {
+        val saved = if (::prefs.isInitialized) prefs.getStringSet("liked", emptySet()).orEmpty() else emptySet()
+        loadLikedBuckets(saved)
+    }
+
+    /** 批量补全缺失封面或时长的在线曲目元信息（跨端续播 / 旧缓存恢复用） */
+    suspend fun refreshTracksMeta(tracks: List<Track>): List<Track> {
+        val need = tracks.filter {
+            !it.local && Plugins.isPlugin(it.id) && (it.cover.isNullOrEmpty() || it.durationMs <= 0L || it.title.isBlank())
+        }.map { it.id }.distinct()
+        if (need.isEmpty()) return tracks
+        val fetched = HashMap<String, Track>()
+        for (chunk in need.chunked(100)) {
+            runCatching { SourceApi.details(chunk) }.getOrNull().orEmpty().forEach { fetched[it.id] = it }
+        }
+        if (fetched.isEmpty()) return tracks
+        return tracks.map { old ->
+            val fresh = fetched[old.id] ?: return@map old
+            old.copy(
+                title = fresh.title.ifBlank { old.title },
+                artist = fresh.artist.ifBlank { old.artist },
+                album = fresh.album.ifBlank { old.album },
+                durationMs = if (fresh.durationMs > 0L) fresh.durationMs else old.durationMs,
+                cover = fresh.cover ?: old.cover,
+                artists = fresh.artists.ifEmpty { old.artists },
+                albumId = fresh.albumId.ifEmpty { old.albumId },
+                vip = fresh.vip,
+            )
+        }
+    }
     fun restoreRecentEntries(l: List<RecentEntry>) = setRecentEntries(l, save = true)
     fun clearRecents() = setRecentEntries(emptyList(), save = true)
     /**
@@ -310,11 +376,11 @@ object Store {
     internal fun forgetSource(pid: String) {
         if (!::dir.isInitialized) return
         trackFiles().filter { Plugins.pidOf(it.name.removePrefix("pl_").replaceFirst('~', ':')) == pid }.forEach { it.deleteAsLatest() }
+        syncSourceLikes(pid, emptySet())
         if (Plugins.main()?.id != pid) return
         setProfile(null)
         playlists.value = emptyList(); File(dir, "playlists.json").deleteAsLatest()
         daily.value = emptyList(); tracksFile("daily").deleteAsLatest()
-        prefs.edit().remove("liked").apply(); reloadLiked()
     }
 
     /** 刷新拿到的歌单列表：残缺的结果（#35）不覆盖已有的「我喜欢」，缓存里写合并后的 */
@@ -330,11 +396,10 @@ object Store {
         if (!refresh) readTracks("pl_$id")?.let { return@withContext PlaylistTrash.visible(id, it) }
         val l = SourceApi.playlistTracks(id)
         writeTracks("pl_$id", l)
-        if (playlists.value.firstOrNull { it.liked }?.id == id) {
-            val pid = Plugins.pidOf(id)
-            val other = likedIds.value.filter { Plugins.isPlugin(it) && Plugins.pidOf(it) != pid }
-            likedIds.value = l.map { it.id }.toSet() + other + LocalLib.liked.value.map { it.id }
-            prefs.edit().putStringSet("liked", likedIds.value).apply()
+        val isLikedPl = playlists.value.firstOrNull { it.liked }?.id == id ||
+            PluginStore.playlists.value.values.any { list -> list.any { it.liked && it.id == id } }
+        if (isLikedPl) {
+            syncSourceLikes(Plugins.pidOf(id), l.map { it.id }.toSet())
         }
         PlaylistTrash.visible(id, l)
     }
@@ -356,16 +421,14 @@ object Store {
     }
     fun toggleLike(t: Track, onError: (String) -> Unit) {
         val like = t.id !in likedIds.value
-        likedIds.value = if (like) likedIds.value + t.id else likedIds.value - t.id
-        prefs.edit().putStringSet("liked", likedIds.value).apply()
+        setTrackLiked(t.id, like)
         Plugins.emitEvent("onLikeChange", PluginBridge.trackJson(t).put("liked", like))
         // 本机喜欢里有它（或者同步不了）就改本机的
         if (LocalLib.isLiked(t.id) != like && (LocalLib.isLiked(t.id) || !cloudLike(t))) { LocalLib.toggleLike(t); return }
         io.launch {
             runCatching { SourceApi.like(t.id, like) }.onFailure {
                 // 云端同步失败时回滚红心状态，避免界面与实际不一致
-                likedIds.value = if (like) likedIds.value - t.id else likedIds.value + t.id
-                prefs.edit().putStringSet("liked", likedIds.value).apply()
+                setTrackLiked(t.id, !like)
                 Plugins.emitEvent("onLikeChange", PluginBridge.trackJson(t).put("liked", !like))
                 onError("云端同步失败：${it.message}")
             }
