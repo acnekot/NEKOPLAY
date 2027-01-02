@@ -32,13 +32,16 @@ fun playerMore(nav: Nav, t: Track) {
     val hidden = PluginBridge.menuHidden()
     val base = trackItems(nav, t)
     base.addAll(playerExtras(nav, t))
-    // 歌手行加「关注」。长按菜单里多位歌手合成一行，这里每位一行，不然只能关注第一位
-    val at = base.indexOfFirst { it.first == "artist" }
-    if (at >= 0) {
-        base.removeAt(at)
-        base.addAll(at, t.artists.map { (aid, an) ->
-            "artist" to SheetItem("歌手：$an", icon = NIcons.user, chip = followChip(nav, t, aid, an)) { nav.player = false; nav.push(Page.Artist(aid, an)) }
-        })
+    // 播放页「更多」里把多位歌手逐个展开并附带「关注」按钮，便于分别关注
+    val artistIdx = base.indexOfFirst { it.first == "artist" }
+    if (artistIdx >= 0 && t.artists.isNotEmpty()) {
+        base.removeAll { it.first == "artist" }
+        val expanded = t.artists.mapIndexed { idx, (aid, an) ->
+            "artist" to SheetItem("歌手：$an", icon = NIcons.user, chip = followChip(nav, t, aid, an), dividerBefore = idx == 0) {
+                nav.player = false; nav.push(Page.Artist(aid, an))
+            }
+        }
+        base.addAll(artistIdx, expanded)
     }
     val byId = base.groupBy { it.first }
     val ordered = (PLAYER_MORE_ORDER - PLAYER_MORE_BIG).flatMap { byId[it].orEmpty() } +
