@@ -352,7 +352,9 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                 )
             }
         } else {
-            Modifier.fillMaxWidth().background(Color.Black).press { ctl.toggle() }
+            Modifier.fillMaxWidth().background(Color.Black).pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectTapGestures { ctl.toggle() }
+            }
         }
         Box(boxMod, contentAlignment = Alignment.Center) {
             val fit = when {
