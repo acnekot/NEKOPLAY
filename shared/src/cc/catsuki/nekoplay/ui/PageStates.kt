@@ -10,28 +10,23 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * 设置里点进下一级再返回，上一级要停在离开时的位置（#365）。
+ * 导航栈里点进下一级再返回，上一级停在离开时的位置与界面状态（#365 及全局页面状态保持）。
  *
- * 子页面层和宽屏内容区都只画栈顶那一页，下面的页离开组合时，列表的滚动位置跟着丢了，回来就从顶上重新开始。
- * 这里给栈里的每一页存一份界面状态：键是「第几层 + 哪一页」，所以同一页在不同层各记各的；
- * 页从栈里拿掉（返回、清栈）就把它那份删掉，下次再点进来从头开始。
- *
- * 只管设置这一路：栈里这一页和它下面有设置首页时才记。别的页面（歌单、歌手……）照旧每次进来从顶上开始。
+ * 子页面层和宽屏内容区都只画栈顶那一页，下面的页离开组合时，列表滚动位置和输入状态会跟着丢掉。
+ * 这里给栈里的每一页按「第几层 + 哪一页」存一份状态，同一页在不同层各记各的；
+ * 页从栈里拿掉（返回、清栈）就把它那份删掉，下次重新打开从头开始。
  */
 object PageStates {
-    /** [page] 刚推上来、栈是 [stack] 时它那份状态的键；不在设置这一路里返回 null */
+    /** [page] 刚推上来、栈是 [stack] 时它那份状态的键；不在栈里返回 null */
     fun keyFor(stack: List<Page>, page: Page): String? {
         val at = stack.lastIndexOf(page)
         if (at < 0) return null
         return keyAt(stack, at)
     }
 
-    /** 栈里第 [at] 层的键；它和它下面都没有设置首页时返回 null */
-    fun keyAt(stack: List<Page>, at: Int): String? {
-        val home = stack.indexOf(Page.Settings)
-        if (home < 0 || home > at) return null
-        return "$at:${stack[at]}"
-    }
+    /** 栈里第 [at] 层的键；越界返回 null */
+    fun keyAt(stack: List<Page>, at: Int): String? =
+        if (at in stack.indices) "$at:${stack[at]}" else null
 
     /** 现在栈里还用得着的键 */
     fun live(stack: List<Page>): Set<String> = stack.indices.mapNotNull { keyAt(stack, it) }.toSet()

@@ -25,7 +25,14 @@ import kotlin.random.Random
  * - 支持可选口令 AES-256-CBC + 完整性校验加密（跨 Desktop / Android / iOS 全端互通），兼容旧版明文 v1 备份。
  */
 object Backup {
-    private val SETS = listOf("ui", "store", "fx", "lyricOffset", "plugins")
+    private val SETS = listOf(
+        "ui", "store", "fx", "lyricOffset", "plugins",
+        "bg", "lyricPick", "mix", "meters", "play", "plugin_overlays", "plugin_perms", "update", "vst", "local",
+    )
+    /** 属于插件元数据而非账号凭证的 plugin_* 配置表 */
+    private val PLUGIN_META_SETS = setOf("plugin_overlays", "plugin_perms")
+    private const val KDF_V3 = "pbkdf2-sha256"
+    private const val PBKDF2_ITERS = 60_000
     private val kv by lazy { Plat.prefs("webdav") }
     var url by mutableStateOf(""); var user by mutableStateOf(""); var pass by mutableStateOf("")
     var cryptPass by mutableStateOf("")
@@ -73,12 +80,15 @@ object Backup {
     }
 
     private val LOGINS get() = Plugins.list.value.map { "plugin_" + it.id } + "davmusic"
-    fun hasLogin(root: JSONObject) = root.keys().asSequence().any { it in setOf("ncm", "qq", "kugou", "davmusic") || it.startsWith("plugin_") }
+    fun hasLogin(root: JSONObject) = root.keys().asSequence().any {
+        it in setOf("ncm", "qq", "kugou", "davmusic") || (it.startsWith("plugin_") && it !in PLUGIN_META_SETS)
+    }
     fun isEncrypted(root: JSONObject) = root.optString("enc") == "aes256-cbc" && root.has("data")
 
     private fun hexBytes(hex: String): ByteArray = ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
 
-    private fun deriveKeys(password: String, salt: ByteArray): Pair<ByteArray, String> {
+    /** 旧版 v2 备份密钥派生（仅用于解密兼容历史备份） */
+    private fun deriveKeysV2(password: String, salt: ByteArray): Pair<ByteArray, String> {
         val base = password.encodeToByteArray() + byteArrayOf(0) + salt
         var h1 = hexBytes(Hash.md5(base + "k1".encodeToByteArray()))
         var h2 = hexBytes(Hash.md5(base + "k2".encodeToByteArray()))
@@ -91,23 +101,33 @@ object Backup {
         return key to macKey
     }
 
-    /** 使用口令将备份 JSON 封装为 AES-256-CBC 密文信封（口令为空时原样返回） */
+    /** v3 备份密钥派生：PBKDF2-HMAC-SHA256 + 域分离的加密密钥与认证密钥 */
+    private fun deriveKeysV3(password: String, salt: ByteArray, iter: Int): Pair<ByteArray, ByteArray> {
+        val master = Sha.pbkdf2Sha256(password.encodeToByteArray(), salt, iter, 32)
+        val encKey = Sha.hmac("sha256", master, "nekoplay-backup-enc".encodeToByteArray())
+        val macKey = Sha.hmac("sha256", master, "nekoplay-backup-mac".encodeToByteArray())
+        return encKey to macKey
+    }
+
+    /** 使用口令将备份 JSON 封装为 v3 AES-256-CBC + HMAC-SHA256 密文信封（口令为空时原样返回） */
     @OptIn(ExperimentalEncodingApi::class)
     fun seal(root: JSONObject, password: String): JSONObject {
         val pwd = password.trim()
         if (pwd.isEmpty()) return root
         val salt = Random.nextBytes(16)
         val iv = Random.nextBytes(16)
-        val (key, macKey) = deriveKeys(pwd, salt)
+        val (key, macKey) = deriveKeysV3(pwd, salt, PBKDF2_ITERS)
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
         val ct = cipher.doFinal(root.toString().encodeToByteArray())
         val ctB64 = Base64.encode(ct)
         val saltB64 = Base64.encode(salt)
         val ivB64 = Base64.encode(iv)
-        val mac = Hash.md5("$macKey|$saltB64|$ivB64|$ctB64")
+        val mac = Sha.hex(Sha.hmac("sha256", macKey, "$KDF_V3|$PBKDF2_ITERS|$saltB64|$ivB64|$ctB64".encodeToByteArray()))
         return JSONObject()
-            .put("v", 2)
+            .put("v", 3)
+            .put("kdf", KDF_V3)
+            .put("iter", PBKDF2_ITERS)
             .put("enc", "aes256-cbc")
             .put("login", hasLogin(root))
             .put("at", root.optLong("at"))
@@ -117,7 +137,7 @@ object Backup {
             .put("data", ctB64)
     }
 
-    /** 解密密文备份信封并校验完整性 */
+    /** 解密密文备份信封并校验完整性（兼容 v3 PBKDF2-HMAC-SHA256 与旧版 v2 MD5 备份） */
     @OptIn(ExperimentalEncodingApi::class)
     fun unseal(root: JSONObject, password: String): JSONObject {
         if (!isEncrypted(root)) return root
@@ -129,9 +149,19 @@ object Backup {
         val expectMac = root.optString("mac")
         val salt = Base64.decode(saltB64)
         val iv = Base64.decode(ivB64)
-        val (key, macKey) = deriveKeys(pwd, salt)
-        val actualMac = Hash.md5("$macKey|$saltB64|$ivB64|$ctB64")
-        if (expectMac.isEmpty() || actualMac != expectMac) throw Exception("备份密码不正确或文件已损坏")
+        val key = if (root.optInt("v", 2) >= 3 || root.optString("kdf") == KDF_V3) {
+            val iter = root.optInt("iter", PBKDF2_ITERS)
+            if (iter !in 10_000..500_000) throw Exception("备份密码不正确或文件已损坏")
+            val (encKey, macKey) = deriveKeysV3(pwd, salt, iter)
+            val actualMac = Sha.hex(Sha.hmac("sha256", macKey, "$KDF_V3|$iter|$saltB64|$ivB64|$ctB64".encodeToByteArray()))
+            if (expectMac.isEmpty() || !Sha.constantTimeEquals(actualMac, expectMac)) throw Exception("备份密码不正确或文件已损坏")
+            encKey
+        } else {
+            val (encKey, macKey) = deriveKeysV2(pwd, salt)
+            val actualMac = Hash.md5("$macKey|$saltB64|$ivB64|$ctB64")
+            if (expectMac.isEmpty() || !Sha.constantTimeEquals(actualMac, expectMac)) throw Exception("备份密码不正确或文件已损坏")
+            encKey
+        }
         val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(iv))
         val plain = runCatching { cipher.doFinal(Base64.decode(ctB64)).decodeToString() }.getOrElse { throw Exception("备份密码不正确或文件已损坏") }
@@ -145,6 +175,8 @@ object Backup {
         root.put("scripts", JSONObject().apply { Plugins.list.value.forEach { put(it.id, it.file.readText()) } })
         root.put("locallib", LocalLib.dump())
         root.put("stats", Stats.dump())
+        val skins = SkinStore.exportBackupPacks()
+        if (skins.length() > 0) root.put("skinPacks", skins)
         return root
     }
 
@@ -196,20 +228,34 @@ object Backup {
 
     suspend fun apply(root: JSONObject): Long = withContext(Dispatchers.IO) {
         requireConfig(root)
+        // 先恢复插件权限记录，再导入脚本，防止恢复脚本时无条件放行高风险权限
+        val hasPerms = root.optJSONObject("plugin_perms") != null
+        root.optJSONObject("plugin_perms")?.let { writePrefs("plugin_perms", it) }
         root.optJSONObject("scripts")?.let { sc ->
             sc.keys().forEach { id ->
-                runCatching { sc.getString(id).let { t -> Plugins.import(t, PluginPerms.declaredIn(t), "restore") } }.logFailure("Backup.script $id")
+                runCatching {
+                    val t = sc.getString(id)
+                    val declared = PluginPerms.declaredIn(t)
+                    val prev = (PluginPerms.granted(id) ?: emptySet()) intersect declared
+                    val low = declared.filter { PluginPerms.risk(it) == PluginPerms.Risk.LOW }.toSet()
+                    val allow = if (hasPerms) prev + low else declared.filter { PluginPerms.risk(it) != PluginPerms.Risk.HIGH }.toSet() + prev
+                    Plugins.import(t, allow, "restore")
+                }.logFailure("Backup.script $id")
             }
         }
-        for (name in SETS + listOf("ncm", "qq", "kugou", "davmusic") + root.keys().asSequence().filter { it.startsWith("plugin_") }) {
+        val names = (SETS + listOf("ncm", "qq", "kugou", "davmusic") + root.keys().asSequence().filter { it.startsWith("plugin_") })
+            .distinct()
+            .filter { it != "plugin_perms" }
+        for (name in names) {
             val o = root.optJSONObject(name) ?: continue
             writePrefs(name, o)
         }
+        root.optJSONArray("skinPacks")?.let { SkinStore.restoreBackupPacks(it) }
         root.optJSONArray("recents")?.let { a -> val l = (0 until a.length()).map { RecentEntry.fromJson(a.getJSONObject(it)) }; withContext(Dispatchers.Main) { Store.restoreRecentEntries(l) } }
         if (listOf("ncm", "qq", "kugou").any { root.has(it) }) { Plat.prefs("plugins").edit().putBoolean("migrated", false).apply(); LegacyLogin.migrate() }
         root.optString("locallib").takeIf { it.isNotEmpty() }?.let { LocalLib.restore(it) }
         root.optString("stats").takeIf { it.isNotEmpty() }?.let { Stats.restore(it) }
-        withContext(Dispatchers.Main) { LocalIds().migrate() }
+        withContext(Dispatchers.Main) { LocalIds().migrate(); SkinStore.load() }
         DavMusic.load()
         Plugins.list.value.forEach { it.close() }; Plugins.load(); Store.reloadLiked(); Store.refreshAll()
         root.optLong("at")

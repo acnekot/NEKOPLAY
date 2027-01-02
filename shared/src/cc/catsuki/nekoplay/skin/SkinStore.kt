@@ -197,6 +197,38 @@ object SkinStore {
         }
     }).toJson().toString(2)
 
+    /** 备份导出自定义皮肤列表（含内嵌贴纸资源），供 Backup.dump 使用 */
+    fun exportBackupPacks(): JSONArray = JSONArray().apply {
+        customs.forEach { pack -> runCatching { put(JSONObject(exportJson(pack))) } }
+    }
+
+    /** 备份恢复自定义皮肤与内嵌贴纸资源（同步落盘且不改 active_skin），供 Backup.apply 使用 */
+    fun restoreBackupPacks(arr: JSONArray) {
+        if (arr.length() == 0) return
+        val restored = ArrayList<SkinPack>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            runCatching {
+                val p = SkinPack.fromJson(o, builtin = false)
+                val safeId = if (BUILTINS.any { it.id == p.id }) "custom_${p.id}" else p.id
+                restored += p.copy(id = safeId, builtin = false, layers = p.layers.map { l ->
+                    if (l.type != "image" || l.asset.isEmpty()) l else l.copy(asset = importAsset(safeId, l.asset))
+                })
+            }
+        }
+        if (restored.isEmpty()) return
+        val byId = LinkedHashMap<String, SkinPack>()
+        val existing = runCatching {
+            val raw = JSONArray(k.getString("custom_skins", "[]") ?: "[]")
+            (0 until raw.length()).mapNotNull { runCatching { SkinPack.fromJson(raw.getJSONObject(it), builtin = false) }.getOrNull() }
+        }.getOrDefault(emptyList())
+        existing.forEach { byId[it.id] = it }
+        restored.forEach { byId[it.id] = it }
+        val out = JSONArray()
+        byId.values.forEach { out.put(it.toJson()) }
+        k.edit().putString("custom_skins", out.toString()).apply()
+    }
+
     /** 保存皮肤贴纸图片到本地目录，返回可供 AsyncImage / SkinLayer 加载的路径 */
     fun saveAsset(skinId: String, bytes: ByteArray): String {
         val safeId = skinId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifEmpty { "custom" }

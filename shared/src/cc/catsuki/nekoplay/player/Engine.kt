@@ -170,6 +170,13 @@ object Engine {
         speed = s
         prefs?.edit()?.putFloat("speed", s)?.apply()
         if (opened && !audio.idle) audio.setRate(s, false)
+        val cur = state.value.current
+        if (cur != null && !cur.local && Plugins.isPlugin(cur.id)) {
+            val pid = Plugins.pidOf(cur.id)
+            if (Plugins.get(pid)?.has("setPodcastSpeed") == true) {
+                scope.launch { runCatching { SourceApi.setPodcastSpeed(pid, s) } }
+            }
+        }
     }
 
     /** 音源已登录且属于在线插件时才上报听歌记录，支持多音源分别上报 */

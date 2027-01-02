@@ -381,7 +381,74 @@ object SourceApi {
     suspend fun hotRadios(offset: Int): List<Radio> = listFrom("hotRadios", "播客电台", offset).let { (p, v) -> arr(v).map { Plugins.radioOf(p, it) } }
     /** 电台节目：每期节目背后是一首「歌」 */
     suspend fun radioPrograms(rid: String): List<Track> = tracks(Plugins.pidOf(rid), Plugins.callFor(rid, "radioPrograms", Plugins.raw(rid)))
+
+    // ---------- 9.6.48 扩展能力：批量权限预检 / 共享歌单协作 / 播客倍速同步 ----------
+    /** 批量查询曲目音质与播放权限（按所在音源插件分组调用） */
+    suspend fun songPrivileges(ids: List<String>): Map<String, SongPrivilege> {
+        val out = LinkedHashMap<String, SongPrivilege>()
+        ids.filter { Plugins.isPlugin(it) }.groupBy { Plugins.pidOf(it) }.forEach { (pid, group) ->
+            val s = Plugins.get(pid)?.takeIf { Plugins.on(pid) && it.start() && it.has("songPrivileges") } ?: return@forEach
+            val rawIds = JSONArray(group.map { Plugins.raw(it) })
+            arr(s.call("songPrivileges", rawIds)).forEach { o ->
+                val rawId = o.optString("id").ifEmpty { o.optLong("id").takeIf { it > 0 }?.toString().orEmpty() }
+                if (rawId.isEmpty()) return@forEach
+                val fullId = Plugins.wrap(pid, rawId)
+                out[fullId] = SongPrivilege(
+                    id = fullId,
+                    fee = o.optInt("fee"),
+                    st = o.optInt("st"),
+                    maxBr = o.optInt("maxbr"),
+                    playMaxLevel = o.optString("playMaxLevel"),
+                    downloadMaxLevel = o.optString("downloadMaxLevel"),
+                    playable = o.optBoolean("playable", true),
+                )
+            }
+        }
+        return out
+    }
+
+    /** 共享歌单协作者列表 */
+    suspend fun sharedPlaylistContributors(id: String): List<UserBrief> {
+        val pid = Plugins.pidOf(id)
+        return arr(Plugins.callFor(id, "sharedPlaylistContributors", Plugins.raw(id))).map { Plugins.userBriefOf(pid, it) }
+    }
+
+    /** 邀请协作者加入共享歌单 */
+    suspend fun sharedPlaylistInvite(id: String, userIds: List<String>) {
+        val raw = JSONArray(userIds.map { Plugins.raw(it) }.filter { it.isNotBlank() })
+        Plugins.callFor(id, "sharedPlaylistInvite", Plugins.raw(id), raw)
+            ?: throw SourceError("这个音源不支持共享歌单邀请", ErrCode.UNSUPPORTED)
+    }
+
+    /** 退出共享歌单 */
+    suspend fun sharedPlaylistQuit(id: String) {
+        Plugins.callFor(id, "sharedPlaylistQuit", Plugins.raw(id))
+            ?: throw SourceError("这个音源不支持退出共享歌单", ErrCode.UNSUPPORTED)
+    }
+
+    /** 读取指定音源插件保存的播客播放倍速；不支持时返回 null */
+    suspend fun podcastSpeed(pid: String): Float? {
+        val s = Plugins.get(pid)?.takeIf { Plugins.on(pid) && it.start() && it.has("podcastSpeed") } ?: return null
+        return (s.call("podcastSpeed") as? Number)?.toFloat()?.takeIf { it.isFinite() && it > 0f }
+    }
+
+    /** 将播客播放倍速同步回指定音源插件 */
+    suspend fun setPodcastSpeed(pid: String, speed: Float): Float? {
+        val s = Plugins.get(pid)?.takeIf { Plugins.on(pid) && it.start() && it.has("setPodcastSpeed") } ?: return null
+        return (s.call("setPodcastSpeed", speed.toDouble()) as? Number)?.toFloat()
+    }
 }
+
+/** 曲目批量音质与版权权限预检结果 */
+data class SongPrivilege(
+    val id: String,
+    val fee: Int = 0,
+    val st: Int = 0,
+    val maxBr: Int = 0,
+    val playMaxLevel: String = "",
+    val downloadMaxLevel: String = "",
+    val playable: Boolean = true,
+)
 
 /** 歌曲百科的一项：标题 + 若干短值（标签、语种…）或一段长文字（简介） */
 class PlaylistInfo(val name: String, val cover: String?, val desc: String)

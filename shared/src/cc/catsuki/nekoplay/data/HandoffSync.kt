@@ -48,7 +48,8 @@ class HandoffSync(
                 known = merged
                 return Result(merged, wrote)
             }
-            val out = merged + (self.id to self.copy(syncedAt = clock()))
+            val now = clock()
+            val out = prune(merged + (self.id to self.copy(syncedAt = now)), now, keepId = self.id)
             // 最后一次不带条件：碰上不认 If-Match 的服务器也能写进去，写完照样核对
             val conditional = attempt < ATTEMPTS - 1
             when (write(ep, out, remote, conditional)) {
@@ -109,12 +110,32 @@ class HandoffSync(
 
     companion object {
         const val ATTEMPTS = 4
+        const val MAX_DEVICES = 10
+        const val STALE_MS = 30L * 86_400_000L
+        private const val REAL_EPOCH_FLOOR = 1_000_000_000_000L
 
-        /** 本机这条要不要写：远端没有、播放活动更新，或者设备名 / 曲目 / 进度跟远端不一样 */
+        /** 本机这条要不要写：远端没有、播放活动更新，或者设备名 / 曲目 / 进度 / 队列 / 模式跟远端不一样 */
         fun needsWrite(self: HandoffDevice, remote: HandoffDevice?): Boolean {
             if (remote == null) return true
             if (self.updatedAt != remote.updatedAt) return self.updatedAt > remote.updatedAt
-            return self.name != remote.name || self.posMs != remote.posMs || self.track?.id != remote.track?.id || self.playing != remote.playing
+            return self.name != remote.name ||
+                self.posMs != remote.posMs ||
+                self.track?.id != remote.track?.id ||
+                self.playing != remote.playing ||
+                self.mode != remote.mode ||
+                self.queueIndex != remote.queueIndex ||
+                self.queue.size != remote.queue.size ||
+                self.queue.map { it.id } != remote.queue.map { it.id }
+        }
+
+        /** 清理超过 30 天未活跃且超过 10 台上限的旧设备记录（保留本机与最新活跃设备） */
+        fun prune(map: Map<String, HandoffDevice>, now: Long, keepId: String? = null): Map<String, HandoffDevice> {
+            val fresh = map.filterValues { d ->
+                d.id == keepId || !(d.updatedAt >= REAL_EPOCH_FLOOR && now >= REAL_EPOCH_FLOOR && now - d.updatedAt > STALE_MS)
+            }
+            if (fresh.size <= MAX_DEVICES) return fresh
+            val sorted = fresh.values.sortedWith(compareByDescending<HandoffDevice> { it.id == keepId }.thenByDescending { it.updatedAt })
+            return LinkedHashMap<String, HandoffDevice>().apply { sorted.take(MAX_DEVICES).forEach { put(it.id, it) } }
         }
 
         /** 同一台设备留播放活动更新的那条（一样新就留后写进文件的）；谁都不删 */

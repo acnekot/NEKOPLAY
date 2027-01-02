@@ -35,6 +35,12 @@ data class HandoffDevice(
     val updatedAt: Long,
     /** 这条写进文件的时间，只用来排查 */
     val syncedAt: Long = 0L,
+    /** 播放队列快照（仅在线与 WebDAV 曲目，最多 200 首） */
+    val queue: List<Track> = emptyList(),
+    /** 当前曲目在 [queue] 中的下标 */
+    val queueIndex: Int = 0,
+    /** 播放模式（LOOP_ALL / LOOP_ONE / SHUFFLE） */
+    val mode: Mode = Mode.LOOP_ALL,
 ) {
     val isMobile: Boolean get() = platform == "android" || platform == "ios"
 }
@@ -135,7 +141,9 @@ object CrossResume {
         candidate.value = null
         markActive(force = true)
         val target = dev.posMs.coerceAtLeast(0L)
-        Ctl.playList(listOf(t), 0)
+        val (queue, startIndex) = resolveResumeQueue(dev, t)
+        Ctl.playList(queue, startIndex)
+        Ctl.setMode(syncMode(dev.mode))
         if (target > 0L) Engine.seek(target)
         // 打开以后核对一下位置：有的音源打开时会从头放，偏了就再跳一次
         if (target > 0L) scope.launch {
@@ -145,6 +153,16 @@ object CrossResume {
             if (ok.current?.id == t.id && kotlin.math.abs(Engine.position.value - target) > 3_000L) Engine.seek(target)
         }
         request(debounceMs)
+    }
+
+    internal fun resolveResumeQueue(dev: HandoffDevice, fallback: Track): Pair<List<Track>, Int> {
+        val q = dev.queue.filter { isSyncableTrack(it) }
+        if (q.isEmpty()) return listOf(fallback) to 0
+        val idx = when {
+            dev.queueIndex in q.indices && q[dev.queueIndex].id == fallback.id -> dev.queueIndex
+            else -> q.indexOfFirst { it.id == fallback.id }
+        }
+        return if (idx >= 0) q to idx else listOf(fallback) to 0
     }
 
     /** 开始自动同步（主界面调一次；没配置 WebDAV 时只是挂着，配好后下次检查就开始） */
@@ -169,21 +187,27 @@ object CrossResume {
         request(0L)
     }
 
+    private data class WatchSnap(val id: String?, val playing: Boolean, val mode: Mode, val queueGen: Int)
+
     private suspend fun watchPlayback() {
-        var prev: Pair<String?, Boolean>? = null
-        combine(Engine.state.map { it.current?.id to it.playing }.distinctUntilChanged(), Engine.seekRev) { a, b -> a to b }
+        var prev: WatchSnap? = null
+        combine(
+            Engine.state.map { WatchSnap(it.current?.id, it.playing, syncMode(it.mode), it.queueGen) }.distinctUntilChanged(),
+            Engine.seekRev,
+        ) { a, b -> a to b }
             .distinctUntilChanged()
             .collect { (cur, rev) ->
-                val (id, playing) = cur
                 val p = prev
                 prev = cur
                 if (p == null) { lastRev = rev; return@collect }
                 val seeked = rev != lastRev
                 lastRev = rev
                 val want = Engine.state.value.want
-                val changedTrack = id != p.first && id != null && want
-                val toggled = id == p.first && id != null && playing != p.second
-                if (changedTrack || toggled || (seeked && id != null)) {
+                val changedTrack = cur.id != p.id && cur.id != null && want
+                val toggled = cur.id == p.id && cur.id != null && cur.playing != p.playing
+                val changedMode = cur.id != null && cur.mode != p.mode
+                val changedQueue = cur.id != null && cur.queueGen != p.queueGen
+                if (changedTrack || toggled || changedMode || changedQueue || (seeked && cur.id != null)) {
                     markActive(force = true)
                     request(debounceMs)
                 }
@@ -223,16 +247,53 @@ object CrossResume {
         }
     }
 
+    /** 仅在线曲目与 WebDAV 可跨设备播放；本机文件与 CD 无法在另一台设备打开 */
+    internal fun isSyncableTrack(t: Track): Boolean {
+        if (t.id.startsWith("dav:") || t.src?.startsWith("dav:", ignoreCase = true) == true) return true
+        if (t.local || t.id.startsWith("local:") || t.id.startsWith("cd:")) return false
+        val s = t.src.orEmpty()
+        return !s.startsWith("file:", ignoreCase = true) && !s.startsWith("content:", ignoreCase = true) && !s.startsWith("cd:", ignoreCase = true)
+    }
+
+    internal fun syncMode(m: Mode): Mode = if (m == Mode.HEARTBEAT) Mode.LOOP_ALL else m
+
+    /** 过滤不可跨端曲目并以当前播放为中心截断至最多 [limit] 首，返回 (新队列, 新下标) */
+    internal fun sliceQueue(queue: List<Track>, curIndex: Int, limit: Int = 200): Pair<List<Track>, Int> {
+        if (queue.isEmpty() || limit <= 0) return emptyList<Track>() to 0
+        val filtered = ArrayList<Track>(minOf(queue.size, limit))
+        var mapped = -1
+        for (i in queue.indices) {
+            val t = queue[i]
+            if (!isSyncableTrack(t)) continue
+            if (i == curIndex) mapped = filtered.size
+            filtered += t
+        }
+        if (filtered.isEmpty()) return emptyList<Track>() to 0
+        if (mapped < 0) {
+            val curId = queue.getOrNull(curIndex)?.id
+            mapped = if (curId != null) filtered.indexOfFirst { it.id == curId }.coerceAtLeast(0) else 0
+        }
+        if (filtered.size <= limit) return filtered to mapped
+        val start = (mapped - limit / 2).coerceIn(0, filtered.size - limit)
+        return filtered.subList(start, start + limit).toList() to (mapped - start)
+    }
+
     private fun self(): HandoffDevice? {
-        val cur = Engine.state.value.current ?: return null
+        val st = Engine.state.value
+        val cur = st.current ?: return null
+        if (!isSyncableTrack(cur)) return null
+        val (q, qIdx) = sliceQueue(st.queue, st.index)
         return HandoffDevice(
             id = deviceId(),
             name = Plat.impl.deviceName().ifBlank { Plat.impl.name },
             platform = Plat.impl.name,
             track = cur,
             posMs = Engine.position.value,
-            playing = Engine.state.value.playing,
+            playing = st.playing,
             updatedAt = localActiveAt,
+            queue = q,
+            queueIndex = qIdx,
+            mode = syncMode(st.mode),
         )
     }
 
@@ -302,7 +363,12 @@ object CrossResume {
                 .put("playing", d.playing)
                 .put("updatedAt", d.updatedAt)
                 .put("syncedAt", d.syncedAt)
+                .put("mode", syncMode(d.mode).name)
             if (d.track != null) o.put("track", d.track.toJson())
+            if (d.queue.isNotEmpty()) {
+                o.put("queue", JSONArray(d.queue.map { it.toJson() }))
+                o.put("queueIndex", d.queueIndex)
+            }
             arr.put(o)
         }
         return JSONObject().put("devices", arr).toString()
@@ -321,6 +387,11 @@ object CrossResume {
             if (id.isEmpty()) continue
             val track = o.optJSONObject("track")?.let { runCatching { Track.fromJson(it) }.getOrNull() }
             val updated = o.optLong("updatedAt", 0L)
+            val queue = o.optJSONArray("queue")?.let { qa ->
+                (0 until qa.length()).mapNotNull { j -> qa.optJSONObject(j)?.let { runCatching { Track.fromJson(it) }.getOrNull() } }
+            }.orEmpty()
+            val queueIndex = if (queue.isEmpty()) 0 else o.optInt("queueIndex", 0).coerceIn(0, queue.lastIndex)
+            val mode = runCatching { Mode.valueOf(o.optString("mode", Mode.LOOP_ALL.name)) }.getOrDefault(Mode.LOOP_ALL)
             out[id] = HandoffDevice(
                 id = id,
                 name = o.optString("name", id),
@@ -330,6 +401,9 @@ object CrossResume {
                 playing = o.optBoolean("playing", false),
                 updatedAt = updated,
                 syncedAt = o.optLong("syncedAt", updated),
+                queue = queue,
+                queueIndex = queueIndex,
+                mode = syncMode(mode),
             )
         }
         out
