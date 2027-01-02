@@ -25,6 +25,7 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.*
 import platform.PhotosUI.*
 import platform.UIKit.*
+import platform.UniformTypeIdentifiers.UTTypeItem
 import platform.darwin.*
 import platform.posix.memcpy
 
@@ -134,6 +135,37 @@ class IosPlat : PlatImpl {
         return "相册"
     }
 
+    override val canSharePicture: Boolean get() = true
+
+    override suspend fun sharePicture(img: ImageBitmap, text: String) {
+        val data = org.jetbrains.skia.Image.makeFromBitmap(img.asSkiaBitmap())
+            .encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG) ?: throw Exception("编码失败")
+        val ui = UIImage.imageWithData(data.bytes.toNSData()) ?: throw Exception("编码失败")
+        val items = buildList<Any> {
+            add(ui)
+            if (text.isNotBlank()) add(text)
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            val host = topController() ?: throw Exception("无法打开系统分享面板")
+            val act = UIActivityViewController(activityItems = items, applicationActivities = null)
+            act.popoverPresentationController?.let { pop ->
+                pop.sourceView = host.view
+                pop.sourceRect = platform.CoreGraphics.CGRectMake(
+                    host.view.bounds.useContents { size.width / 2.0 },
+                    host.view.bounds.useContents { size.height / 2.0 },
+                    1.0,
+                    1.0,
+                )
+            }
+            host.presentViewController(act, animated = true, completion = null)
+        }
+    }
+
+    override fun fontFrom(file: File): FontFamily? = runCatching {
+        val b = file.readBytes()
+        FontFamily(Font("nekoplay-custom-" + b.contentHashCode(), b, FontWeight.W400))
+    }.getOrNull()
+
     /** 扫「文件」App 里本 App 的文件夹（用户可以把音乐拖进来），读取内嵌标签与时长 */
     override fun scanLocal(): List<LocalSong> {
         val exts = setOf("mp3", "flac", "m4a", "aac", "wav", "alac", "aiff", "caf")
@@ -183,6 +215,80 @@ class IosPlat : PlatImpl {
             pickerDelegate = d
             p.delegate = d
             topController()?.presentViewController(p, true, null)
+        }
+    }
+
+    // ---------- 选文件 / 导出文件：系统文件选择器（iOS 14+） ----------
+    private var docDelegate: DocDelegate? = null
+    private class DocDelegate(
+        val onUrls: (List<NSURL>) -> Unit,
+        val onCancel: () -> Unit,
+        val done: () -> Unit,
+    ) : NSObject(), UIDocumentPickerDelegateProtocol {
+        override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
+            val urls = didPickDocumentsAtURLs.mapNotNull { it as? NSURL }
+            done()
+            if (urls.isNotEmpty()) onUrls(urls) else onCancel()
+        }
+
+        override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
+            done()
+            onCancel()
+        }
+    }
+
+    @Composable override fun filePicker(onPick: (ByteArray) -> Unit): (() -> Unit) {
+        val cb by rememberUpdatedState(onPick)
+        return {
+            val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeItem), asCopy = true)
+            picker.allowsMultipleSelection = false
+            val d = DocDelegate(
+                onUrls = { urls ->
+                    val u = urls.first()
+                    val accessed = u.startAccessingSecurityScopedResource()
+                    val bytes = try {
+                        NSData.dataWithContentsOfURL(u)?.toByteArray()
+                    } finally {
+                        if (accessed) u.stopAccessingSecurityScopedResource()
+                    }
+                    if (bytes != null) cb(bytes)
+                },
+                onCancel = {},
+                done = { docDelegate = null },
+            )
+            docDelegate = d
+            picker.delegate = d
+            topController()?.presentViewController(picker, true, null)
+        }
+    }
+
+    @Composable override fun fileSaver(onDone: (String?) -> Unit): ((String, ByteArray) -> Unit) {
+        val cb by rememberUpdatedState(onDone)
+        return { name, bytes ->
+            val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "export.dat" }
+            val tmpDir = File(cacheDir, "export").apply { mkdirs() }
+            val tmp = File(tmpDir, safe)
+            if (runCatching { tmp.writeBytes(bytes) }.isFailure) {
+                cb(null)
+            } else {
+                val url = NSURL.fileURLWithPath(tmp.path)
+                val picker = UIDocumentPickerViewController(forExportingURLs = listOf(url), asCopy = true)
+                val d = DocDelegate(
+                    onUrls = { urls ->
+                        runCatching { tmp.delete() }
+                        cb(urls.firstOrNull()?.lastPathComponent ?: safe)
+                    },
+                    onCancel = {
+                        runCatching { tmp.delete() }
+                        cb(null)
+                    },
+                    done = { docDelegate = null },
+                )
+                docDelegate = d
+                picker.delegate = d
+                val host = topController()
+                if (host != null) host.presentViewController(picker, true, null) else { runCatching { tmp.delete() }; cb(null) }
+            }
         }
     }
 

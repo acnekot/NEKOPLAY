@@ -29,7 +29,7 @@ internal object EngineOnline {
         val track = state.queue[(state.index + 1) % state.queue.size]
         scope.launch {
             // 下一首的响度趁这首刚开始放就测好，接上时直接用准确值
-            val local = EngineMedia.local(track, cached(track.id).takeUnless { Plat.isDesktop })
+            val local = EngineMedia.local(track, cached(track.id))
             if (local != null) { VolumeNorm.prepare(track, local.url, local.key); return@launch }
             if (track.src == null && Downloads.file(track.id) == null && cached(track.id) == null) {
                 val r = runCatching { SourcePlayback.resolve(track.id, quality, MediaPurpose.PRELOAD) }.getOrNull() ?: return@launch

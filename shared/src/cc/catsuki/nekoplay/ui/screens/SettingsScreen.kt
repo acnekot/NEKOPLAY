@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
     val prof by Store.profile.collectAsState()
     val prefs = remember { Plat.prefs("ui") }
     var cacheSize by remember { mutableStateOf(0L) }
-    LaunchedEffect(nav.sheet) { if (!Plat.isDesktop) cacheSize = withContext(Dispatchers.IO) { Engine.cacheBytes() } }
+    LaunchedEffect(nav.sheet) { cacheSize = withContext(Dispatchers.IO) { Engine.cacheBytes() } }
     var mem by remember { mutableStateOf("") }
     var analysis by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -167,7 +167,7 @@ import kotlinx.coroutines.withContext
         if (Features.on("dl")) item { NavRow("边听边存", "播放时自动保存已缓存的歌曲到本地", if (ListenSave.anyOn) "开" else "关") { nav.push(Page.ListenSave) } }
         item { Group(tr("占用空间")) }
         item { NavRow("存储空间管理", "查看缓存与下载占用的空间，一键清理", null) { nav.push(Page.StorageMgr) } }
-        if (!Plat.isDesktop) item {
+        item {
             ActRow("播放缓存", "听过的歌存在本地，再听不用重新下载（上限 1GB）", "%.0f MB".format(cacheSize / 1048576.0), "清空") {
                 nav.sheet = SheetSpec("播放缓存", null, listOf(SheetItem("清空播放缓存", danger = true) {
                     scope.launch { withContext(Dispatchers.IO) { Engine.clearCache() }; cacheSize = 0; nav.toast = "已清空播放缓存" }

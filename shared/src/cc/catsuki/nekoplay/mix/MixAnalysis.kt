@@ -128,7 +128,7 @@ object MixAnalysis {
         }
         Downloads.file(t.id)?.let { return it.toURI().toString() to "dl_${t.id}" }
         val hit = EngineCache.cachedLevel(t.id, Engine.q, Plat.impl.audio, Plat.prefs("ui"))
-        if (hit != null && !Plat.isDesktop) return null to EngineCache.key(t.id, hit.first)
+        if (hit != null) return null to EngineCache.key(t.id, hit.first)
         val r = runCatching { SourcePlayback.resolve(t.id, Engine.q, MediaPurpose.PRELOAD) }.getOrNull() ?: return null
         if (r.restricted || r.borrowed != null) return null
         val st = r.stream ?: return null

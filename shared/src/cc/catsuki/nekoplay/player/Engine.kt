@@ -134,7 +134,7 @@ object Engine {
         val gen = queueGen
         scope.launch {
             try {
-                val media = EngineMedia.local(nt, cachedLevel(nt.id).takeUnless { Plat.isDesktop })
+                val media = EngineMedia.local(nt, cachedLevel(nt.id))
                 val next = if (media == null) SourcePlayback.resolve(nt.id, q, MediaPurpose.PRELOAD) else null
                 if (gen != queueGen || state.value.current?.id != cur.id) return@launch
                 queuedMedia = if (media != null) {
