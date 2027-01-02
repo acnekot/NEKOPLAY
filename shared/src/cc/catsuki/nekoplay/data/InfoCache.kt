@@ -31,6 +31,7 @@ object InfoCache {
         "account" to -1, "user" to -1, "vipInfo" to -1, "userPlaylists" to -1, "myPlaylists" to -1, "userFollows" to 1, "userFans" to 1,
         "subAlbums" to -1, "subArtists" to -1, "playRecord" to -1, "recentPlays" to -1, "cloud" to -1,
         "album" to -1, "artist" to -1, "artistAlbums" to 1, "artistMvs" to -1, "simiArtists" to -1, "simiSongs" to -1, "simiPlaylists" to -1, "songWiki" to -1,
+        "songChorus" to -1, "fmModes" to -1, "playlistInfo" to -1, "profileInfo" to -1, "regions" to -1,
         "daily" to -1, "dailyStyles" to -1, "dailyStyleSongs" to -1, "historyDates" to -1, "historySongs" to -1,
         "toplists" to -1, "recPlaylists" to -1, "categories" to -1, "square" to 1, "newAlbums" to 1, "newSongs" to -1,
         "recMvs" to -1, "topMvs" to -1, "hotRadios" to 0, "radioPrograms" to -1,
@@ -38,7 +39,8 @@ object InfoCache {
 
     /** 属于登录账号自己的：没登录时不拿存下的出来显示 */
     private val PERSONAL = setOf(
-        "account", "vipInfo", "myPlaylists", "subAlbums", "subArtists", "recentPlays", "cloud", "daily", "dailyStyles", "dailyStyleSongs", "historyDates", "historySongs",
+        "account", "vipInfo", "myPlaylists", "subAlbums", "subArtists", "playRecord", "recentPlays", "cloud",
+        "daily", "dailyStyles", "dailyStyleSongs", "historyDates", "historySongs",
     )
 
     /** 单份、总大小、份数的上限 */
@@ -166,6 +168,7 @@ object InfoCache {
     fun wipe(pid: String, notify: Boolean = true) {
         synchronized(epochs) {
             epochs[pid] = epoch(pid) + 1
+            emptyOnce.removeAll { it.startsWith("$pid/") }
             val dir = File(root, pid)
             dir.listFiles()?.forEach { it.delete() }
             runCatching { File(dir, OWNER).writeTextAtomic("") }
@@ -176,7 +179,11 @@ object InfoCache {
 
     /** 插件删掉了：连目录一起删 */
     fun forget(pid: String) {
-        synchronized(epochs) { epochs[pid] = epoch(pid) + 1; File(root, pid).deleteRecursively() }
+        synchronized(epochs) {
+            epochs[pid] = epoch(pid) + 1
+            emptyOnce.removeAll { it.startsWith("$pid/") }
+            File(root, pid).deleteRecursively()
+        }
         gen++
     }
 

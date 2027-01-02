@@ -87,8 +87,14 @@ class StressTest {
         val dummy = Track("stress:1", "Title", "A / B", "Alb", 0L, null)
         Stats.add(dummy, 0)
         Stats.add(dummy, -5)
-        assertEquals("0 秒", Stats.fmtTime(0))
-        assertEquals("1 小时 1 分", Stats.fmtTime(3660))
+        val prevLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+        I18n.set(I18n.ZH_CN)
+        try {
+            assertEquals("0 秒", Stats.fmtTime(0))
+            assertEquals("1 小时 1 分", Stats.fmtTime(3660))
+        } finally {
+            I18n.set(prevLang)
+        }
     }
 
     @Test

@@ -65,6 +65,10 @@ internal object I18nPlayerDict {
         "跟随音源采样率" to "Following the source sample rate", "系统没开放原样直通，声音仍会经过系统混音" to "Bit-perfect isn't available, so the system mixer is still in the path",
         "声卡不支持这首歌的格式" to "The DAC can't play this format", "这首交还系统播放" to "This song plays through the system",
         "独占时音量由声卡控制，其他应用暂时没有声音" to "While exclusive, the DAC controls volume and other apps are silent",
+        "倍速" to "Speed", "播放倍速" to "Playback speed", "播客声音" to "Podcasts",
+        "更早记录" to "Earlier", "今天" to "Today", "昨天" to "Yesterday",
+        "周日" to "Sun", "周一" to "Mon", "周二" to "Tue", "周三" to "Wed", "周四" to "Thu", "周五" to "Fri", "周六" to "Sat",
+        "%d 小时 %d 分" to "%dh %dm", "%d 分钟" to "%d min", "%d 秒" to "%ds",
     )
 
     val ja: Map<String, String> = mapOf(
@@ -81,6 +85,10 @@ internal object I18nPlayerDict {
         "跟随音源采样率" to "音源のサンプルレートで出力", "系统没开放原样直通，声音仍会经过系统混音" to "ビットパーフェクトは使えないため、システムのミキサーを通ります",
         "声卡不支持这首歌的格式" to "DAC がこの曲の形式に対応していません", "这首交还系统播放" to "この曲はシステム経由で再生します",
         "独占时音量由声卡控制，其他应用暂时没有声音" to "排他中は DAC 側で音量を調整し、ほかのアプリの音は出ません",
+        "倍速" to "再生速度", "播放倍速" to "再生速度", "播客声音" to "ポッドキャスト",
+        "更早记录" to "それ以前", "今天" to "今日", "昨天" to "昨日",
+        "周日" to "日", "周一" to "月", "周二" to "火", "周三" to "水", "周四" to "木", "周五" to "金", "周六" to "土",
+        "%d 小时 %d 分" to "%d時間%d分", "%d 分钟" to "%d分", "%d 秒" to "%d秒",
         "播放页跟手下滑" to "下にスワイプして再生画面を閉じる",
         "封面过渡" to "カバーの切り替え", "放大过渡" to "ズーム", "推拉" to "プッシュ", "硬切" to "カット",
         "点播放条展开、点箭头或下拉收起时生效" to "ミニプレーヤーから開くときと、矢印や下スワイプで閉じるときに適用されます",

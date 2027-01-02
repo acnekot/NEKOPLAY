@@ -164,7 +164,7 @@ object ScrubController {
                     audio.setRate(1.32f, pitchLinked = true)
                     delay(45L)
                 }
-                audio.setRate(1f, pitchLinked = false)
+                audio.setRate(Engine.speed, pitchLinked = false)
                 if (!prevPlaying) audio.pause()
             }
         }

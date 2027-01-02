@@ -215,6 +215,7 @@ class ExoAudio(private val c: Context, private val sh: ExoShared, lead: Boolean)
     override val idle get() = exo.playbackState == Player.STATE_IDLE
     override val position get() = exo.currentPosition
     override val buffered get() = exo.bufferedPosition
+    override val duration get() = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
     override fun isCached(key: String): Boolean {
         val len = ContentMetadata.getContentLength(cache.getContentMetadata(key))
         return len > 0 && cache.isCached(key, 0, len)

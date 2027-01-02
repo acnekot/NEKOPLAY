@@ -529,9 +529,15 @@ class CoreStateTest {
             assertEquals(Store.dayKey(dayYesterdayMs), groups[1].day)
             assertEquals(Store.dayKey(dayEarlierMs), groups[2].day)
             assertEquals("", groups[3].day)
-            assertEquals("更早记录", Store.dayLabel("", dayTodayMs))
-            assertTrue(Store.dayLabel(groups[0].day, dayTodayMs).startsWith("今天"))
-            assertTrue(Store.dayLabel(groups[1].day, dayTodayMs).startsWith("昨天"))
+            val prevLang = Plat.prefs("ui").getString("lang", I18n.AUTO) ?: I18n.AUTO
+            I18n.set(I18n.ZH_CN)
+            try {
+                assertEquals("更早记录", Store.dayLabel("", dayTodayMs))
+                assertTrue(Store.dayLabel(groups[0].day, dayTodayMs).startsWith("今天"))
+                assertTrue(Store.dayLabel(groups[1].day, dayTodayMs).startsWith("昨天"))
+            } finally {
+                I18n.set(prevLang)
+            }
 
             // 持久化往返（含 >100 条记录与时间戳）
             Store.flushRecentsSync()

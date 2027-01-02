@@ -42,9 +42,22 @@ internal object MpvLib {
  */
 internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
     override var listener: Audio.Listener? = null
-    private val logFile = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY/mpv$tag.log" else ".nekoplay/mpv$tag.log").apply { parentFile?.mkdirs() }
+    private val logFile = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY/mpv$tag.log" else ".nekoplay/mpv$tag.log").apply {
+        parentFile?.mkdirs()
+        // 启动时截断超过 1MB 的历史日志，避免长期运行后单文件无限膨胀
+        if (exists() && length() > 1_048_576L) runCatching { delete() }
+    }
     private fun lastLogError(): String? = runCatching {
-        logFile.readLines().takeLast(200).lastOrNull { l -> Regex("\\]\\[[ef]\\]|error|failed|Failed|Cannot|cannot", RegexOption.IGNORE_CASE).containsMatchIn(l) }
+        if (!logFile.exists()) return@runCatching null
+        val tail = java.io.RandomAccessFile(logFile, "r").use { raf ->
+            val len = raf.length()
+            val take = minOf(len, 32_768L).toInt()
+            raf.seek(len - take)
+            val buf = ByteArray(take)
+            raf.readFully(buf)
+            String(buf, Charsets.UTF_8)
+        }
+        tail.lineSequence().toList().takeLast(200).lastOrNull { l -> Regex("\\]\\[[ef]\\]|error|failed|Failed|Cannot|cannot", RegexOption.IGNORE_CASE).containsMatchIn(l) }
             ?.substringAfter("] ")?.trim()?.take(160)
     }.getOrNull()
     @Volatile private var openedAt = 0L
@@ -109,12 +122,15 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
     }
 
     init {
+        // lastPlaying / lastBuf 仅在 AWT EDT 上读写，避免与 mpv-poll 线程竞争
+        var lastPlaying = false
+        var lastBuf = false
         Thread {
-            var lastPlaying = false; var lastBuf = false
             while (true) {
                 Thread.sleep(when { !opened -> 800L; !playing -> 500L; else -> 200L })
                 if (lib == null || h == null || !opened) continue
-                if (resetState) { resetState = false; lastPlaying = false; lastBuf = false }
+                val doReset = resetState
+                if (doReset) resetState = false
                 val paused = str("pause") == "yes"
                 val eof = str("eof-reached") == "yes"
                 val pp = str("playlist-pos")?.toIntOrNull() ?: 0
@@ -129,15 +145,17 @@ internal class MpvAudio(tag: String = "") : cc.catsuki.nekoplay.mix.MixDeck {
                 if (!failed && System.currentTimeMillis() - openedAt > 4000 && str("idle-active") == "yes" && str("path").isNullOrEmpty()) {
                     failed = true; opened = false; playing = false
                     val why = if (onlineOnly) null else lastLogError()
-                    java.awt.EventQueue.invokeLater { lastPlaying = false; listener?.onPlaying(false); listener?.onError("播放内核打不开这首歌" + (why?.let { "：$it" } ?: "") + "（日志：${logFile.absolutePath}）") }
+                    java.awt.EventQueue.invokeLater { lastPlaying = false; lastBuf = false; listener?.onPlaying(false); listener?.onError("播放内核打不开这首歌" + (why?.let { "：$it" } ?: "") + "（日志：${logFile.absolutePath}）") }
                     continue
                 }
                 pos = (num("time-pos") * 1000).toLong()
                 bufPos = (num("demuxer-cache-time") * 1000).toLong()
                 if (dur <= 0 && curSrc != null && str("path") == curSrc) dur = (num("duration") * 1000).toLong().coerceAtLeast(0)
-                playing = !paused && !eof
+                val nowPlaying = !paused && !eof
+                playing = nowPlaying
                 java.awt.EventQueue.invokeLater {
-                    if (playing != lastPlaying) { lastPlaying = playing; listener?.onPlaying(playing) }
+                    if (doReset) { lastPlaying = false; lastBuf = false }
+                    if (nowPlaying != lastPlaying) { lastPlaying = nowPlaying; listener?.onPlaying(nowPlaying) }
                     if (buf != lastBuf) { lastBuf = buf; listener?.onBuffering(buf) }
                     if (eof && !ended) { ended = true; listener?.onEnded() }
                 }

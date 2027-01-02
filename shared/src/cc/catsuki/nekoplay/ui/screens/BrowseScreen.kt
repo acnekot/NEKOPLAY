@@ -302,7 +302,6 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     var hud by remember { mutableStateOf(true) }
     PageLayer(open = full, ownBar = true) { nav.videoFull = false }
     Plat.impl.VideoFullscreenEffect(full)
-    DisposableEffect(Unit) { onDispose { nav.videoFull = false } }
     LaunchedEffect(full, hud, playing, drag) {
         if (full && hud && playing && drag == null) {
             kotlinx.coroutines.delay(3000)

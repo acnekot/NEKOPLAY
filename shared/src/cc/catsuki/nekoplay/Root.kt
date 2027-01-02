@@ -252,6 +252,10 @@ object Boot {
             autoCf = false
         }
     }
+    LaunchedEffect(nav.stack.lastOrNull()) {
+        val top = nav.stack.lastOrNull()
+        if (nav.videoFull && top !is Page.Mv && top !is Page.ChatVideo) nav.videoFull = false
+    }
     LaunchedEffect(err) { if (err != null) { nav.toast = err; Engine.error.value = null } }
     val engineNote by Engine.notice.collectAsState()
     LaunchedEffect(engineNote) { engineNote?.let { nav.toast = it; Engine.notice.value = null } }
@@ -351,9 +355,11 @@ object Boot {
             }
             SharedHeroHost()
             SkinLayersOverlay("global", 100f..399f)
-            // 手机：顶栏加返回栏、迷你条加底栏都让开；宽屏：标题栏、底部播放条
-            if (wide) PluginFloatHost((if (chrome != null) 60.dp else 0.dp) + 48.dp, 112.dp)
-            else PluginFloatHost(108.dp, if (hasTrack) 138.dp else 70.dp, if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = PHONE_PANE) else Modifier)
+            // 手机：顶栏加返回栏、迷你条加底栏都让开；宽屏：标题栏、底部播放条；全屏视频时全部隐去
+            if (!nav.videoFull) {
+                if (wide) PluginFloatHost((if (chrome != null) 60.dp else 0.dp) + 48.dp, 112.dp)
+                else PluginFloatHost(108.dp, if (hasTrack) 138.dp else 70.dp, if (phoneOnly) Modifier.align(Alignment.TopCenter).widthIn(max = PHONE_PANE) else Modifier)
+            }
             OnboardLayer(if (chrome != null) 60.dp else 0.dp)
             if (!wide) QueueSheet()
             if (!wide) CommentSheet() // PC 宽屏：评论放在右栏
@@ -366,9 +372,11 @@ object Boot {
             HostAskDialog()
             UpdateDialog(wide)
             LaunchedEffect(Unit) { CrossResume.start() }
-            cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
-            FmUndoHost(wide, chrome != null)
-            UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 150.dp else 90.dp, start = 18.dp, end = 18.dp).navigationBarsPadding())
+            if (!nav.videoFull) {
+                cc.catsuki.nekoplay.ui.settings.CrossResumeBanner(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 144.dp else 84.dp).navigationBarsPadding().background(c.sheet))
+                FmUndoHost(wide, chrome != null)
+                UndoBar(Modifier.align(Alignment.BottomCenter).padding(bottom = if (hasTrack) 150.dp else 90.dp, start = 18.dp, end = 18.dp).navigationBarsPadding())
+            }
             ToastHost(Modifier.align(Alignment.BottomCenter), hasTrack)
             PerfOverlay(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 6.dp, bottom = 140.dp))
             if (showSplash) MobileLaunchCover(splashReveal) { showSplash = false }
