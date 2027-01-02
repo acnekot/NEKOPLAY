@@ -176,7 +176,7 @@ class ListenTogetherTest {
         val cmd = JSONObject(calls.first { "play/command" in it.first }.second.getString("commandInfo"))
         assertEquals("GOTO" to 101, cmd.getString("commandType") to cmd.getInt("targetSongId"))
         delay(1_500)
-        page().let { assertTrue("房间开着" in it && "朋友也能控制" in it, it) }
+        page().let { assertTrue(("正在一起听" in it || "等朋友进来" in it) && "双方同级" in it, it) }
         Engine.state.value = Engine.state.value.copy(playing = true, want = true, loading = false)
         panel("together-host"); panel("together-host-ytm", style = 3); panel("together-host-spotify", style = 4)
         for ((n, st) in listOf("" to 0, "-cover" to 1, "-disc" to 2, "-ytm" to 3, "-spotify" to 4)) panel("together-wide$n", style = st, w = 1280, h = 760)
@@ -203,7 +203,7 @@ class ListenTogetherTest {
         assertEquals(listOf("100", "101", "102"), (0 until list.length()).map { list.getString(it) })
         assertTrue(calls.drop(sent).none { "list/command/report" in it.first }, calls.drop(sent).joinToString { it.first })
         panel("together-away-mine"); panel("together-away-room", view = room); panel("together-away-wide", w = 1280, h = 760, view = room)
-        assertEquals("房间已结束", act("leave")); delay(300)
+        assertEquals("已退出房间", act("leave")); delay(300)
         assertTrue(QueueSlots.own); assertEquals("102", Engine.state.value.current?.id); assertEquals(null, QueueSlots.parked(room))
 
         // 跟听：房间里放着第三首；测试机没有播放内核，正好看「本机放不了」怎么说

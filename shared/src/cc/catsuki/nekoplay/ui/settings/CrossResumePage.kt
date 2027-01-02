@@ -91,7 +91,8 @@ fun CrossResumePage() {
 
         item {
             Row(Modifier.padding(top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlineBtn(if (CrossResume.syncing) "同步中…" else "立即同步") {
+                val err = CrossResume.lastError
+                OutlineBtn(if (CrossResume.syncing) "同步中…" else if (err != null) "重试同步" else "立即同步") {
                     if (!CrossResume.syncing) {
                         scope.launch {
                             val ok = CrossResume.syncNow()
@@ -99,6 +100,14 @@ fun CrossResumePage() {
                         }
                     }
                 }
+                Spacer(Modifier.width(12.dp))
+                // 真实同步状态：失败原因或上次成功的时间（播放、暂停、切歌时会自动同步）
+                val status = when {
+                    err != null -> tr("同步失败") + "：" + err
+                    CrossResume.lastSyncAt > 0 -> tr("上次同步") + " " + java.text.SimpleDateFormat("HH:mm").format(java.util.Date(CrossResume.lastSyncAt))
+                    else -> ""
+                }
+                if (status.isNotEmpty()) T(status, 12, if (err != null) p.bad else p.s, lines = 2, modifier = Modifier.weight(1f))
             }
         }
 
@@ -136,7 +145,7 @@ fun CrossResumePage() {
 
         item {
             T(
-                tr("开启后可在不同设备间同步当前曲目与播放进度，随时一键续播"),
+                tr("播放、暂停、切歌和拖动进度时自动同步，在另一台设备打开时提示续播"),
                 12,
                 p.s,
                 lines = 3,

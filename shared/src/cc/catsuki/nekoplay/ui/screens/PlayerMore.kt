@@ -43,7 +43,11 @@ fun playerMore(nav: Nav, t: Track) {
         base.filter { it.first !in PLAYER_MORE_ORDER && it.first !in PLAYER_MORE_BIG }
     val big = buildList {
         if ("addToPlaylist" !in hidden) add(SheetAction("addToPlaylist", "添加到歌单", NIcons.plus) { addToPlaylist(nav, t) })
-        if (Downloads.has(t.id)) { if ("deleteDownload" !in hidden) add(SheetAction("download", "已下载", NIcons.download, on = true) { nav.toast = "已下载，可在列表里删除下载" }) }
+        if (Downloads.has(t.id)) {
+            if ("deleteDownload" !in hidden) add(SheetAction("download", "已下载", NIcons.download, on = true) {
+                confirmDanger(nav, "删除下载的文件？", "删除", t.title) { Downloads.delete(t.id); nav.toast = "已删除下载" }
+            })
+        }
         else if (!t.local && Features.on("dl") && "download" !in hidden) add(SheetAction("download", "下载", NIcons.download) { downloadSheet(nav, listOf(t)) })
         // 放到别的设备上时直接写那台的名字、标成主色，点进去能切回本机
         val dev = deviceNow()
@@ -131,16 +135,30 @@ internal object ArtistFollow {
 }
 
 /** 面板里的一行：有图标时左边放图标；行尾可以有小按钮，单选菜单里用着的那一项打勾 */
-@Composable fun SheetRow(it: SheetItem, height: Dp, font: Int, icons: Boolean, onClick: () -> Unit) {
+@Composable fun SheetRow(it: SheetItem, height: Dp, font: Int, icons: Boolean, compact: Boolean = false, focused: Boolean = false, onClick: () -> Unit) {
     val p = c
     val col = when { it.danger -> p.bad; it.on -> p.p; else -> p.k }
-    Row(Modifier.fillMaxWidth().height(height).semantics { if (it.on) selected = true }.press(hover = Hov.FILL, onClick = onClick).padding(horizontal = Sz.PAGE).topLine(p.l1, 1.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        if (icons) { Box(Modifier.width(32.dp)) { if (it.icon != null) NIcon(it.icon, 20.dp, col) } }
-        it.lead?.let { l -> l(height * .66f); Spacer(Modifier.width(12.dp)) }
-        T(trKnown(it.label), font, col, if (it.on) 700 else 400, modifier = Modifier.weight(1f))
-        it.chip?.let { ch -> SmallBtn(if (ch.on()) ch.onLabel else ch.label, on = !ch.on()) { ch.run() } }
-        if (it.on) CheckMark()
+    Column(Modifier.fillMaxWidth()) {
+        if (compact && it.dividerBefore) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 10.dp).height(1.dp).background(p.l1))
+        Row(
+            Modifier.fillMaxWidth().height(height)
+                .then(if (focused) Modifier.background(p.hl) else Modifier)
+                .semantics { if (it.on) selected = true }
+                .press(hover = Hov.FILL, onClick = onClick)
+                .padding(horizontal = if (compact) 14.dp else Sz.PAGE)
+                .then(when {
+                    compact -> Modifier
+                    it.dividerBefore -> Modifier.topLine(p.l2, 1.dp)
+                    else -> Modifier.topLine(p.l1, 1.dp)
+                }),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icons) { Box(Modifier.width(if (compact) 26.dp else 32.dp)) { if (it.icon != null) NIcon(it.icon, if (compact) 16.dp else 20.dp, col) } }
+            it.lead?.let { l -> l(height * .66f); Spacer(Modifier.width(12.dp)) }
+            T(trKnown(it.label), font, col, if (it.on) 700 else 400, modifier = Modifier.weight(1f))
+            it.chip?.let { ch -> SmallBtn(if (ch.on()) ch.onLabel else ch.label, on = !ch.on()) { ch.run() } }
+            if (it.on && it.icon != NIcons.heart) CheckMark()
+        }
     }
 }
 

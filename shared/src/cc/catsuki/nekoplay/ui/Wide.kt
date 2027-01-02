@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,8 +29,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -44,7 +49,44 @@ import kotlinx.coroutines.flow.map
  * └────────────────────────────────────────────────────┘
  * 页面组件和手机版是同一套，只是摆放方式不同。
  */
+/** 桌面端可拖动调节并持久化的侧栏 / 右侧面板宽度 */
+internal object WidePanePref {
+    var sideW by mutableFloatStateOf(232f)
+    var panelW by mutableFloatStateOf(380f)
+    private var loaded = false
+    fun load() {
+        if (loaded) return
+        loaded = true
+        val kv = Plat.prefs("ui")
+        sideW = kv.getFloat("sideW", 232f).coerceIn(180f, 360f)
+        panelW = kv.getFloat("panelW", 380f).coerceIn(280f, 560f)
+    }
+    fun setSide(dp: Float) {
+        sideW = dp.coerceIn(180f, 360f)
+        Plat.prefs("ui").edit().putFloat("sideW", sideW).apply()
+    }
+    fun setPanel(dp: Float) {
+        panelW = dp.coerceIn(280f, 560f)
+        Plat.prefs("ui").edit().putFloat("panelW", panelW).apply()
+    }
+}
+
+@Composable private fun PaneSplitter(onDeltaDp: (Float) -> Unit) {
+    if (!Plat.isDesktop) return
+    val dens = LocalDensity.current
+    Box(
+        Modifier.width(5.dp).fillMaxHeight()
+            .pointerHoverIcon(PointerIcon.Hand)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { _, dragPx ->
+                    onDeltaDp(dragPx / dens.density.coerceAtLeast(0.5f))
+                }
+            },
+    )
+}
+
 @Composable fun WideLayout() {
+    remember { WidePanePref.load() }
     CompositionLocalProvider(LocalRoom provides Room.of(UiPref.room, Plat.isDesktop, Screen.roomy)) { WideFrame() }
 }
 
@@ -70,23 +112,44 @@ import kotlinx.coroutines.flow.map
             }
         }) {
             // 平板（iPad、安卓平板）横竖屏都把内容放到状态栏下面；背景层在外面，照样铺到状态栏底下（#135）
-            Row(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+            Row(Modifier.weight(1f).fillMaxWidth().then(if (nav.videoFull) Modifier else Modifier.statusBarsPadding())) {
                 val skinShell = SkinStore.active()?.shell
                 val sidePos = skinShell?.sidebarPos ?: "left"
-                val showSidebar = sidePos != "hidden" && !(nav.stack.lastOrNull() == Page.CoverFlow && nav.hideSidebar)
+                val showSidebar = !nav.videoFull && sidePos != "hidden" && !(nav.stack.lastOrNull() == Page.CoverFlow && nav.hideSidebar)
                 if (sidePos == "left") AnimatedVisibility(showSidebar,
                     enter = expandHorizontally(Motion.page()) + fadeIn(Motion.standard()),
-                    exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) { Sidebar() }
+                    exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) {
+                    Row(Modifier.fillMaxHeight()) {
+                        Sidebar()
+                        PaneSplitter { dx -> WidePanePref.setSide(WidePanePref.sideW + dx) }
+                    }
+                }
                 Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().onSizeChanged { Room.contentPx = it.width }) {
                     WideContent()
-                    WideSidePanel(covered, hasTrack)
+                    if (!Plat.isDesktop && !nav.videoFull) WideSidePanel(covered, hasTrack)
+                }
+                if (Plat.isDesktop) {
+                    val panelOpen = !nav.videoFull && (nav.side != 0 || nav.comments != null) && hasTrack && !covered
+                    AnimatedVisibility(panelOpen,
+                        enter = expandHorizontally(Motion.page(), expandFrom = Alignment.Start) + fadeIn(Motion.standard()),
+                        exit = shrinkHorizontally(Motion.standard(), shrinkTowards = Alignment.Start) + fadeOut(Motion.quick())) {
+                        Row(Modifier.fillMaxHeight()) {
+                            PaneSplitter { dx -> WidePanePref.setPanel(WidePanePref.panelW - dx) }
+                            CompositionLocalProvider(LocalRoom provides Room.TIGHT) { SidePanel(returning = false) }
+                        }
+                    }
                 }
                 if (sidePos == "right") AnimatedVisibility(showSidebar,
                     enter = expandHorizontally(Motion.page()) + fadeIn(Motion.standard()),
-                    exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) { Sidebar() }
+                    exit = shrinkHorizontally(Motion.page()) + fadeOut(Motion.quick())) {
+                    Row(Modifier.fillMaxHeight()) {
+                        PaneSplitter { dx -> WidePanePref.setSide(WidePanePref.sideW - dx) }
+                        Sidebar()
+                    }
+                }
             }
-            // 设置页里不留底部播放条
-            AnimatedVisibility(!nav.inSettings) { HeroLeavingScope(this) { PlayerBar() } }
+            // 设置页与视频真全屏里不留底部播放条
+            AnimatedVisibility(!nav.inSettings && !nav.videoFull) { HeroLeavingScope(this) { PlayerBar() } }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
         CompositionLocalProvider(LocalRoom provides Room.TIGHT) { PlayerOverlay(motion) }
@@ -213,7 +276,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
     val p = c
     val t = st.current ?: return
     val cm = nav.comments
-    Column(Modifier.width(380.dp).fillMaxHeight().background(p.page.copy(alpha = .94f)).drawBehind {
+    Column(Modifier.width(if (Plat.isDesktop) WidePanePref.panelW.dp else 380.dp).fillMaxHeight().background(p.page.copy(alpha = .94f)).drawBehind {
         if (!Look.flat) drawRect(p.k, Offset.Zero, Size(3.dp.toPx(), size.height))
     }.padding(start = 3.dp)) {
         AnimatedContent(cm != null, Modifier.fillMaxSize(), transitionSpec = {
@@ -275,6 +338,7 @@ private fun Modifier.peekUnder(pull: PagePull): Modifier = drawWithContent {
                     TrackRow(x, cur, onLong = { queueTrackMenu(nav, i, x, cur, kit) }, scrollState = ls, tail = { QueueTail(kit, i, x, cur) }) { Ctl.playAt(i) }
                 }
             }
+            ThinScrollbar(ls, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 2.dp, top = 4.dp, bottom = 4.dp))
             LocateBtn(ls, kit.locate(st.index), end = 6.dp)
         }
     }

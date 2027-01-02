@@ -153,9 +153,9 @@ import kotlinx.coroutines.launch
             // 私人 FM 自己就是一整块播放控制，迷你条收起来；离开 FM 时再从底下滑出来。年度总结整屏翻页，也收起来
             // 整层往右退走时（回到主页），封面改飞主页的迷你条
             HeroLeavingScope({ nav.stack.isEmpty() }) {
-                SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && pg !is Page.Recap && !nav.inSettings)
+                SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && pg !is Page.Recap && !nav.inSettings && !nav.videoFull)
             }
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
+            if (!nav.videoFull) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
         }
         Box(Modifier.fillMaxHeight().width(24.dp).pointerInput(Unit) {
             val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
@@ -194,7 +194,7 @@ import kotlinx.coroutines.launch
     val nav = LocalNav.current
     val p = c
     Column(Modifier.fillMaxSize()) {
-        if (page !is Page.Search && !(Screen.landscape && page == Page.CoverFlow)) Row(
+        if (page !is Page.Search && !(Screen.landscape && page == Page.CoverFlow) && !nav.videoFull) Row(
             Modifier.foldWhen { nav.layers.any { it.ownBar && it.page == page } }.fillMaxWidth().height(48.dp)
                 .drawBehind { if (!Look.flat) drawRect(p.l2, Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
                 .padding(start = 6.dp, end = 12.dp),

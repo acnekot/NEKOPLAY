@@ -88,7 +88,9 @@ object SideMode {
             val tNs = System.nanoTime()
             val dtSec = ((tNs - lastNs) / 1_000_000_000.0).coerceIn(0.001, 0.05)
             lastNs = tNs
-            if (inside || atEdge) { outSince = 0; if (!show) SideMode.log("show m=$m b=$b"); show = true }
+            val hold = Keys.nav?.let { it.sheet != null || it.input != null || it.devices || it.share != null } == true ||
+                java.awt.Window.getWindows().any { it is java.awt.Dialog && it.isVisible }
+            if (inside || atEdge || hold) { outSince = 0; if (!show) SideMode.log("show m=$m b=$b"); show = true }
             else if (show) { if (outSince == 0L) outSince = now; if (now - outSince > 450 && now > grace) { show = false; SideMode.log("hide m=$m b=$b") } }
             val target = if (show) 1f else 0f
             val moving = f != target

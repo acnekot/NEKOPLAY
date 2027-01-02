@@ -10,13 +10,14 @@ object Keys {
     var nav: Nav? = null
     val HELP = listOf(
         "空格" to "播放 / 暂停", "Ctrl + →" to "下一首", "Ctrl + ←" to "上一首", "→ / ←" to "快进 / 快退 5 秒",
-        "Ctrl + ↑ / ↓" to "音量 + / −", "Ctrl + L" to "喜欢 / 取消喜欢", "Ctrl + P" to "打开 / 收起播放页",
-        "Ctrl + F" to "搜索", "Ctrl + Q" to "播放队列", "Ctrl + D" to "歌词栏", "Ctrl + ," to "设置", "Esc" to "返回", "鼠标侧键" to "返回",
+        "Ctrl + ↑ / ↓" to "音量 + / −", "M" to "静音 / 取消静音", "Ctrl + L" to "喜欢 / 取消喜欢", "Ctrl + P" to "打开 / 收起播放页",
+        "Ctrl + F" to "搜索", "Ctrl + Q" to "播放队列", "Ctrl + D" to "歌词栏", "Ctrl + Z" to "撤销操作", "Ctrl + ," to "设置",
+        "Alt + ← / Esc" to "返回", "鼠标侧键" to "返回",
         "媒体键" to "播放 / 暂停、上一首、下一首（窗口在前台时）",
     )
 
-    /** Ctrl + 方向键（切歌、音量）：输入框要拿它按词移动光标，所以要等输入框没用掉才轮到这里 */
-    fun yieldsToText(key: Key) = key == Key.DirectionLeft || key == Key.DirectionRight || key == Key.DirectionUp || key == Key.DirectionDown
+    /** Ctrl + 方向键（切歌、音量）与 Ctrl + Z：输入框要拿它按词移动光标或撤销文字，所以要等输入框没用掉才轮到这里 */
+    fun yieldsToText(key: Key) = key == Key.DirectionLeft || key == Key.DirectionRight || key == Key.DirectionUp || key == Key.DirectionDown || key == Key.Z
 
     /** 带 Ctrl 的组合键和媒体键：除了 [yieldsToText] 的几个，输入框里也生效 */
     fun handleCtrl(key: Key, ctrl: Boolean): Boolean {
@@ -34,9 +35,11 @@ object Keys {
             Key.DirectionDown -> DeviceVolume.step(-.05f)
             Key.Spacebar -> Ctl.toggle()
             Key.L -> Now.state.value.current?.let { t ->
+                val wasLiked = t.id in Store.likedIds.value
                 Store.toggleLike(t) { n.toast = it }
-                n.toast = if (t.id in Store.likedIds.value) "已喜欢" else "已取消喜欢"
+                n.toast = if (wasLiked) "已取消喜欢" else "已喜欢"
             }
+            Key.Z -> if (Undo.pending.value != null) { Undo.undo(); return true } else return false
             Key.P -> { if (Now.state.value.current != null) { n.share = null; n.lyrics = false; n.player = !n.player } }
             Key.F -> n.openSearch()
             Key.Q -> toggleQueue(n)
@@ -81,6 +84,7 @@ object Keys {
             Key.Spacebar -> Ctl.toggle()
             Key.DirectionRight -> Ctl.seek(Now.position.value + 5000)
             Key.DirectionLeft -> Ctl.seek((Now.position.value - 5000).coerceAtLeast(0))
+            Key.M -> Vol.toggleMute()
             else -> return false
         }
         return true

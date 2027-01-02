@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,12 +21,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cc.catsuki.nekoplay.ui.settings.downloadSheet
@@ -35,7 +44,7 @@ import kotlinx.coroutines.launch
 // ======================= 操作菜单（底部弹出） =======================
 /** lead：行首的小图（比如歌手头像），参数是图的边长。on：单选菜单里现在用着的那一项，行尾打勾 */
 data class SheetItem(val label: String, val danger: Boolean = false, val icon: String? = null, val chip: SheetChip? = null,
-    val lead: (@Composable (Dp) -> Unit)? = null, val on: Boolean = false, val run: () -> Unit)
+    val lead: (@Composable (Dp) -> Unit)? = null, val on: Boolean = false, val dividerBefore: Boolean = false, val run: () -> Unit)
 /**
  * head 不为空时用播放页「更多」那种分区面板：封面头部 + 大按钮 + 带图标的列表（见 PlayerMore.kt）。
  * body 不为空时标题下面放这块自定义内容（比如歌词偏移面板）。
@@ -74,37 +83,50 @@ fun trackItems(nav: Nav, t: Track, fromPl: String? = null): MutableList<Pair<Str
     add("queue", SheetItem("加入播放队列", icon = NIcons.queue) { Ctl.enqueue(t); nav.toast = "已加入播放队列" })
     // 本地 / WebDAV 的歌：没有在线来源的那几项
     if (t.local) {
-        add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
-        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
-        if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
+        add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus, dividerBefore = true) { addToPlaylist(nav, t) })
+        add("like", SheetItem(if (liked) "取消喜欢" else "加入「本机喜欢」", icon = if (liked) NIcons.heart else NIcons.heartLine, on = liked) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
         if (CloudUpload.canUpload(t)) add("cloudUpload", SheetItem("上传到云盘", icon = NIcons.cloud) { pickCloud(nav) { CloudUpload.add(it, t); nav.toast = "开始上传「${t.title}」" } })
-        if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.share = t })
+        if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image, dividerBefore = true) { nav.share = t })
         if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移", icon = NIcons.shift) { offsetSheet(nav, t) })
         if (SourceApi.available) add("lyricSource", SheetItem(lyricSourceLabel(t), icon = NIcons.lyric) { lyricSourceSheet(nav, t) })
-        add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart) { nav.player = false; nav.push(Page.Effects) })
+        add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart, dividerBefore = true) { nav.player = false; nav.push(Page.Effects) })
         if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)", icon = NIcons.code) { nav.player = false; nav.push(Page.Vst) })
+        if (fromPl?.startsWith("lpl:") == true) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash, dividerBefore = true) { removeFromPlaylist(nav, fromPl, listOf(t)) })
         return items
     }
-    add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus) { addToPlaylist(nav, t) })
-    t.artists.forEach { (id, name) -> add("artist", SheetItem("歌手：$name", icon = NIcons.user) { nav.player = false; nav.push(Page.Artist(id, name)) }) }
+    add("addToPlaylist", SheetItem("添加到歌单…", icon = NIcons.plus, dividerBefore = true) { addToPlaylist(nav, t) })
+    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」", icon = if (liked) NIcons.heart else NIcons.heartLine, on = liked) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
+    if (Features.on("dl") && !Downloads.has(t.id)) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
+    if (t.artists.size == 1) {
+        val (id, name) = t.artists[0]
+        add("artist", SheetItem("歌手：$name", icon = NIcons.user, dividerBefore = true) { nav.player = false; nav.push(Page.Artist(id, name)) })
+    } else if (t.artists.size > 1) {
+        add("artist", SheetItem("歌手：${t.artist}", icon = NIcons.user, dividerBefore = true) { openArtists(nav, t) })
+    }
     if (t.albumId.isNotEmpty() && t.albumId != "0") add("album", SheetItem("专辑：${t.album}", icon = NIcons.disc) { nav.player = false; nav.push(Page.Album(t.albumId, t.album, t.cover)) })
-    add("like", SheetItem(if (liked) "取消喜欢" else "加入「我喜欢」", icon = NIcons.heartLine) { Store.toggleLike(t) { nav.toast = it }; nav.toast = if (liked) "已取消喜欢" else "已喜欢" })
-    if (fromPl != null) add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash) { removeFromPlaylist(nav, fromPl, listOf(t)) })
-    if (Downloads.has(t.id)) add("deleteDownload", SheetItem("删除下载", danger = true, icon = NIcons.trash) {
-        confirmDanger(nav, "删除下载的文件？", "删除", t.title) { Downloads.delete(t.id); nav.toast = "已删除下载" }
-    })
-    else if (Features.on("dl")) add("download", SheetItem("下载…", icon = NIcons.download) { downloadSheet(nav, listOf(t)) })
     add("comments", SheetItem("查看评论", icon = NIcons.comment) { nav.comments = t })
+    if (Plugins.ofOrNull(t.id)?.has("mvUrl") == true) {
+        add("watchVideo", SheetItem("观看视频", icon = NIcons.monitor) { nav.player = false; nav.push(Page.Mv(t.id, t.title, t.artist)) })
+    }
     if (Messages.canShare(t.id)) add("dmShare", SheetItem("私信给好友", icon = NIcons.send) { dmShare(nav, DmCard.Song(t), "${t.title} · ${t.artist}") })
     if (SourceApi.hasSongWiki(t.id)) add("wiki", SheetItem("音乐百科", icon = NIcons.doc) { nav.player = false; nav.push(Page.SongWiki(t)) })
-    if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image) { nav.share = t })
+    add("similar", SheetItem("相似歌曲", icon = NIcons.radio) { nav.player = false; nav.push(Page.Detail("simi", t.id, "相似：${t.title}", t.cover)) })
+    add("playlists", SheetItem("包含这首歌的歌单", icon = NIcons.library) { nav.player = false; nav.push(Page.Playlists("simi", t.id, "相关歌单")) })
+    if (Features.on("card")) add("card", SheetItem("歌词卡片", icon = NIcons.image, dividerBefore = true) { nav.share = t })
     if (Features.on("offset") && Now.state.value.current?.id == t.id) add("offset", SheetItem("歌词偏移" + LyricOffset.song(t.id).let { if (it == 0L) "" else "（%+.1f 秒）".format(it / 1000f) }, icon = NIcons.shift) { offsetSheet(nav, t) })
     // 歌词来源：在各个音源里找同一首歌的歌词选一个用，也能手动搜（LyricSourcePanel.kt）
     if (SourceApi.available) add("lyricSource", SheetItem(lyricSourceLabel(t), icon = NIcons.lyric) { lyricSourceSheet(nav, t) })
-    add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart) { nav.player = false; nav.push(Page.Effects) })
+    add("effects", SheetItem("效果器 / 均衡器", icon = NIcons.chart, dividerBefore = true) { nav.player = false; nav.push(Page.Effects) })
     if (Plat.impl.vst != null && Features.on("vst")) add("vst", SheetItem("VST 插件 / 可视化仪 (Beta)", icon = NIcons.code) { nav.player = false; nav.push(Page.Vst) })
-    add("similar", SheetItem("相似歌曲", icon = NIcons.radio) { nav.player = false; nav.push(Page.Detail("simi", t.id, "相似：${t.title}", t.cover)) })
-    add("playlists", SheetItem("包含这首歌的歌单", icon = NIcons.library) { nav.player = false; nav.push(Page.Playlists("simi", t.id, "相关歌单")) })
+    // 危险操作统一收口在最底部
+    var dangerStarted = false
+    if (fromPl != null) {
+        add("removeFromPlaylist", SheetItem("从这个歌单删除", danger = true, icon = NIcons.trash, dividerBefore = true) { removeFromPlaylist(nav, fromPl, listOf(t)) })
+        dangerStarted = true
+    }
+    if (Downloads.has(t.id)) add("deleteDownload", SheetItem("删除下载", danger = true, icon = NIcons.trash, dividerBefore = !dangerStarted) {
+        confirmDanger(nav, "删除下载的文件？", "删除", t.title) { Downloads.delete(t.id); nav.toast = "已删除下载" }
+    })
     return items
 }
 
@@ -129,8 +151,8 @@ fun addToPlaylist(nav: Nav, t: Track) {
                     try { val id = SourceApi.createPlaylist(name, false); add(Playlist(id, name, 0, null)); Store.refreshPlaylists() } catch (e: Exception) { nav.toast = "新建失败：${e.message}" } }
             }
         })
-        LocalLib.lists.value.forEach { l -> add(SheetItem("本地 · " + l.name) { addLocal(l.id, l.name) }) }
-        mine.forEach { pl -> add(SheetItem(if (pl.liked) "我喜欢" else pl.name) { add(pl) }) }
+        LocalLib.lists.value.forEachIndexed { idx, l -> add(SheetItem("本地 · " + l.name, icon = NIcons.disc, dividerBefore = idx == 0) { addLocal(l.id, l.name) }) }
+        mine.forEachIndexed { idx, pl -> add(SheetItem(if (pl.liked) "我喜欢" else pl.name, icon = if (pl.liked) NIcons.heart else NIcons.library, dividerBefore = idx == 0) { add(pl) }) }
     })
 }
 
@@ -149,7 +171,7 @@ fun newPlaylist(nav: Nav) {
 fun newLocalPlaylist(nav: Nav) { nav.input = InputSpec("新建本地歌单", "歌单名称") { name -> LocalLib.create(name); nav.toast = "已新建「$name」" } }
 
 // ======================= 文字输入框 =======================
-data class InputSpec(val title: String, val hint: String, val onDone: (String) -> Unit)
+data class InputSpec(val title: String, val hint: String, val initial: String = "", val confirmLabel: String = "确定", val allowEmpty: Boolean = false, val onDone: (String) -> Unit)
 
 @Composable fun InputDialog() {
     val nav = LocalNav.current
@@ -166,23 +188,25 @@ data class InputSpec(val title: String, val hint: String, val onDone: (String) -
         enter = fadeIn(Motion.standard()) + scaleIn(Motion.hero(), initialScale = if (MotionEffects.originExpand) .84f else if (MotionEffects.pageScale) .92f else 1f, transformOrigin = popOrigin),
         exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = if (MotionEffects.originExpand) .86f else if (MotionEffects.pageScale) .96f else 1f, transformOrigin = popOrigin)) {
         val spec = last ?: return@AnimatedVisibility
-        var text by remember(spec) { mutableStateOf("") }
-        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+        var text by remember(spec) { mutableStateOf(spec.initial) }
+        var focused by remember(spec) { mutableStateOf(false) }
+        val fr = remember { FocusRequester() }
+        val ready = spec.allowEmpty || text.trim().isNotEmpty()
         LaunchedEffect(spec) { fr.requestFocus() }
-        fun done() { val v = text.trim(); if (v.isEmpty()) return; nav.input = null; spec.onDone(v) }
+        fun done() { val v = text.trim(); if (!spec.allowEmpty && v.isEmpty()) return; nav.input = null; spec.onDone(v) }
         Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
             Column(Modifier.padding(horizontal = 28.dp).widthIn(max = 420.dp).fillMaxWidth().background(p.sheet).nb(1.dp, p.k).topLine().pointerInput(Unit) { detectTapGestures { } }.padding(18.dp)) {
                 T(tr(spec.title), 17, w = 800); Spacer(Modifier.height(14.dp))
-                Box(Modifier.fillMaxWidth().nbf(1.dp, p.k).padding(horizontal = 12.dp, vertical = 12.dp)) {
+                Box(Modifier.fillMaxWidth().nbf(1.dp, if (focused) p.p else p.k).padding(horizontal = 12.dp, vertical = 12.dp)) {
                     if (text.isEmpty()) T(trKnown(spec.hint), 15, p.s)
-                    androidx.compose.foundation.text.BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(fr), singleLine = true,
+                    androidx.compose.foundation.text.BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { focused = it.isFocused }, singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(color = p.k, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = Typo.family),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(p.p),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { done() }))
                 }
                 Spacer(Modifier.height(16.dp))
-                DialogBtns("取消", "确定", onCancel = { nav.input = null }) { done() }
+                DialogBtns("取消", spec.confirmLabel, ready = ready, onCancel = { nav.input = null }) { done() }
             }
         }
     }
@@ -222,20 +246,65 @@ internal fun widePopupExit(origin: androidx.compose.ui.graphics.TransformOrigin)
     val p = c
     var last by remember { mutableStateOf<SheetSpec?>(null) }
     nav.sheet?.let { last = it }
+    // 右键触发的菜单：按鼠标位置弹出并用更轻的遮罩；普通确认/选择弹窗继续居中
+    val anchor = remember(nav.sheet) { if (wide && nav.sheet != null && nav.sheet?.body == null) ContextMenuAnchor.takeFresh() else null }
     AnimatedVisibility(nav.sheet != null, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
-        Box(Modifier.fillMaxSize().background(Color(if (wide) 0x55000000 else 0x80000000)).pointerInput(Unit) { detectTapGestures { nav.sheet = null } })
+        Box(Modifier.fillMaxSize().background(Color(if (anchor != null) 0x18000000 else if (wide) 0x55000000 else 0x80000000)).pointerInput(Unit) { detectTapGestures { nav.sheet = null } })
     }
-    // PC 宽屏：居中的小弹窗（源点插件启用时从被点控件方向展开并缩回）；手机：底部弹出
+    // PC 宽屏：右键菜单锚定在鼠标旁，其余居中弹出；手机：底部弹出
     var sheetOrigin by remember { mutableStateOf(OriginBus.tapTransformOrigin()) }
     if (nav.sheet != null) sheetOrigin = remember(nav.sheet) { OriginBus.tapTransformOrigin() }
     if (wide) AnimatedVisibility(nav.sheet != null, Modifier.fillMaxSize(), enter = widePopupEnter(sheetOrigin), exit = widePopupExit(sheetOrigin)) {
         val s = last ?: return@AnimatedVisibility
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(Modifier.width(380.dp).heightIn(max = 620.dp).background(p.sheet).nb(1.dp, p.k).topLine().pointerInput(Unit) { detectTapGestures { } }.padding(bottom = 8.dp)) {
-                SheetTop(s, wide = true) { nav.sheet = null }
+        var hostSz by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+        var cardSz by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+        val dens = androidx.compose.ui.platform.LocalDensity.current
+        val padPx = with(dens) { 12.dp.roundToPx() }
+        val compact = anchor != null
+        val menuW = if (compact) 264.dp else 380.dp
+        var focusIdx by remember(s) { mutableStateOf(-1) }
+        val menuFocus = remember { FocusRequester() }
+        LaunchedEffect(s, compact) { if (s.items.isNotEmpty()) runCatching { menuFocus.requestFocus() } }
+        Box(Modifier.fillMaxSize().onSizeChanged { hostSz = it }, contentAlignment = if (compact) Alignment.TopStart else Alignment.Center) {
+            val posMod = if (compact) Modifier.offset {
+                val maxX = (hostSz.width - cardSz.width - padPx).coerceAtLeast(padPx)
+                val maxY = (hostSz.height - cardSz.height - padPx).coerceAtLeast(padPx)
+                androidx.compose.ui.unit.IntOffset(
+                    anchor!!.x.toInt().coerceIn(padPx, maxX),
+                    anchor.y.toInt().coerceIn(padPx, maxY),
+                )
+            } else Modifier
+            Column(
+                posMod.width(menuW).heightIn(max = 620.dp)
+                    .onSizeChanged { cardSz = it }
+                    .background(p.sheet).nb(1.dp, p.k).topLine()
+                    .focusRequester(menuFocus).focusable()
+                    .onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown || s.items.isEmpty()) return@onPreviewKeyEvent false
+                        when (e.key) {
+                            Key.DirectionDown -> { focusIdx = (focusIdx + 1) % s.items.size; true }
+                            Key.DirectionUp -> { focusIdx = if (focusIdx <= 0) s.items.lastIndex else focusIdx - 1; true }
+                            Key.Enter -> if (focusIdx in s.items.indices) { val act = s.items[focusIdx]; nav.sheet = null; act.run(); true } else false
+                            else -> false
+                        }
+                    }
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .padding(vertical = if (compact) 6.dp else 0.dp)
+                    .padding(bottom = if (compact) 0.dp else 8.dp),
+            ) {
+                if (!compact) SheetTop(s, wide = true) { nav.sheet = null }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     s.body?.invoke()
-                    s.items.forEach { it -> SheetRow(it, if (s.head != null) 44.dp else 42.dp, 14, s.head != null) { nav.sheet = null; it.run() } }
+                    s.items.forEachIndexed { idx, it ->
+                        SheetRow(
+                            it,
+                            height = if (compact) 34.dp else if (s.head != null) 44.dp else 42.dp,
+                            font = if (compact) 13 else 14,
+                            icons = compact || s.head != null || s.items.any { x -> x.icon != null },
+                            compact = compact,
+                            focused = idx == focusIdx,
+                        ) { nav.sheet = null; it.run() }
+                    }
                 }
             }
         }

@@ -47,17 +47,16 @@ import java.awt.MouseInfo
     val p = c
     val max = WinFrame.maxed || WinFrame.half != 0
     fun toggleMax() { if (max) WinFrame.restore(window) else WinFrame.maximize(window) }
-    // 整条标题栏都能拖（按钮、头像除外）；双击最大化 / 还原。自己处理拖动，比 WindowDraggableArea 的判定范围大
-    var lastDown by remember { mutableStateOf(0L) }
+    // 整条标题栏都能拖（按钮、头像除外）；双击最大化 / 还原。只有未拖动且两次点击位置相近才算双击
+    var lastTapAt by remember { mutableStateOf(0L) }
+    var lastTapX by remember { mutableStateOf(0) }
+    var lastTapY by remember { mutableStateOf(0) }
     val side = SidePref.active != 0
     Box(Modifier.fillMaxWidth().height(60.dp).pointerInput(max, side) {
         // 侧拉模式：窗口位置固定，不能拖也不能最大化
         if (side) return@pointerInput
         awaitEachGesture {
             awaitFirstDown()
-            val now = System.currentTimeMillis()
-            if (now - lastDown < 350) { lastDown = 0; toggleMax(); return@awaitEachGesture }
-            lastDown = now
             val start = MouseInfo.getPointerInfo().location
             var w0 = window.location
             var moved = false
@@ -86,13 +85,25 @@ import java.awt.MouseInfo
                     if (MacWindowMove.on) MacWindowMove.moveTo(window, nx, ny) else window.setLocation(nx, ny)
                     lastWinX = nx; lastWinY = ny
                 }
-                WinFrame.preview(p0)
+                WinFrame.preview(p0, window)
                 ev.changes.forEach { it.consume() }
             }
-            // macOS 松手时经 AWT 再落一次最终位置，保证 window.bounds 和屏幕上一致（下面的贴边判断要用）
-            if (moved && MacWindowMove.on) window.setLocation(lastWinX, lastWinY)
-            // 松手：拖到屏幕顶边 = 最大化，拖到左 / 右边 = 占半屏（和 Windows 的贴边一样，但不会盖住任务栏）
-            if (moved) WinFrame.drop(window, MouseInfo.getPointerInfo().location)
+            if (moved) {
+                lastTapAt = 0L
+                // macOS 松手时经 AWT 再落一次最终位置，保证 window.bounds 和屏幕上一致（下面的贴边判断要用）
+                if (MacWindowMove.on) window.setLocation(lastWinX, lastWinY)
+                // 松手：拖到屏幕顶边 = 最大化，拖到左 / 右边 = 占半屏（和 Windows 的贴边一样，但不会盖住任务栏）
+                WinFrame.drop(window, MouseInfo.getPointerInfo().location)
+            } else {
+                val now = System.currentTimeMillis()
+                val dx = start.x - lastTapX; val dy = start.y - lastTapY
+                if (now - lastTapAt < 350 && dx * dx + dy * dy <= 100) {
+                    lastTapAt = 0L
+                    toggleMax()
+                } else {
+                    lastTapAt = now; lastTapX = start.x; lastTapY = start.y
+                }
+            }
         }
     }) {
         val traffic = UiPref.isMac && UiPref.macTrafficLights
@@ -177,7 +188,7 @@ import java.awt.MouseInfo
 ) {
     Box(
         Modifier.size(12.dp)
-            .then(if (enabled) Modifier.pointerInput(Unit) { detectTapGestures { onClick() } } else Modifier)
+            .then(if (enabled) Modifier.handCursor().pointerInput(Unit) { detectTapGestures { onClick() } } else Modifier)
             .drawBehind {
                 val r = size.minDimension / 2f
                 drawCircle(fill, r)
@@ -194,7 +205,7 @@ import java.awt.MouseInfo
     val click by rememberUpdatedState(onClick)
     // 细线图标、无底色；悬停时变成主题色（关闭键变红）
     val fg = if (hover) hoverFg ?: c.p else c.k
-    Box(Modifier.width(48.dp).fillMaxHeight().hoverable(src)
+    Box(Modifier.width(48.dp).fillMaxHeight().hoverable(src).handCursor()
         .pointerInput(Unit) { detectTapGestures { click() } }.drawBehind { icon(fg) })
 }
 
@@ -295,9 +306,19 @@ object WinFrame {
         normal?.let { n -> w.bounds = if (keepPos) n else java.awt.Rectangle(w.x, w.y, n.width, n.height) }
         maxed = false; half = 0
     }
-    /** 拖动中：暂时不画预览，只记录 */
-    fun preview(p: java.awt.Point) {}
+    /** 拖动中记录当前命中的贴边预览（0 无，1 最大化，-1 左半屏，2 右半屏） */
+    var snapZone by mutableIntStateOf(0)
+    fun preview(p: java.awt.Point, w: java.awt.Window? = null) {
+        val u = usable(p, w)
+        snapZone = when {
+            p.y <= u.y + 2 -> 1
+            p.x <= u.x + 2 -> -1
+            p.x >= u.x + u.width - 3 -> 2
+            else -> 0
+        }
+    }
     fun drop(w: java.awt.Window, p: java.awt.Point) {
+        snapZone = 0
         val u = usable(p, w)
         when {
             p.y <= u.y + 2 -> maximize(w, p)

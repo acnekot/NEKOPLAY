@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -285,6 +286,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
  * [ratio] 是画面宽高比，竖着的最高占屏幕六成；[resume] 为 true 时离开后接着放原来的音乐
  */
 @Composable internal fun VideoPage(id: String, tag: String, name: String, sub: String, ratio: Float = 16 / 9f, resume: Boolean = false, load: suspend () -> String?) {
+    val nav = LocalNav.current
     val p = c
     var err by remember { mutableStateOf<String?>(null) }
     var url by remember { mutableStateOf<String?>(null) }
@@ -295,6 +297,17 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     val shown = drag?.let { (it * dur).toLong() } ?: pos
     var tries by remember { mutableIntStateOf(0) }
     var shape by remember { mutableFloatStateOf(ratio) }
+    val full = nav.videoFull
+    var hud by remember { mutableStateOf(true) }
+    PageLayer(open = full, ownBar = true) { nav.videoFull = false }
+    Plat.impl.VideoFullscreenEffect(full)
+    DisposableEffect(Unit) { onDispose { nav.videoFull = false } }
+    LaunchedEffect(full, hud, playing, drag) {
+        if (full && hud && playing && drag == null) {
+            kotlinx.coroutines.delay(3000)
+            hud = false
+        }
+    }
     val ctl = remember { VideoControl().apply { onSize = { w, h -> if (resume) shape = (w.toFloat() / h).coerceIn(.4f, 3f) } } }
     val was = remember { Engine.isPlaying }
     LaunchedEffect(id, tries) {
@@ -304,51 +317,117 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     }
     if (resume) DisposableEffect(Unit) { onDispose { if (was && !Engine.state.value.loading) Engine.fadePlay() } }
     val top = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .6f
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().background(Color.Black).press { ctl.toggle() }, contentAlignment = Alignment.Center) {
-            val fit = if (resume) Modifier.heightIn(max = top).aspectRatio(shape) else Modifier.fillMaxWidth().aspectRatio(16 / 9f)
+    @Composable fun VideoScrub(modifier: Modifier, trackColor: Color) = Box(modifier.height(22.dp).pointerInput(dur) {
+        if (dur <= 0) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            fun at(x: Float) = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+            var to = at(down.position.x)
+            drag = to; down.consume()
+            var up = false
+            try {
+                while (true) {
+                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) { up = true; ch.consume(); break }
+                    to = at(ch.position.x); drag = to; ch.consume()
+                }
+            } finally { drag = null }
+            if (up) { pos = (to * dur).toLong(); ctl.seek(pos) }
+        }
+    }.drawBehind {
+        val y = size.height / 2
+        val pos = shown
+        drawRect(trackColor, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()))
+        if (dur > 0) drawRect(p.p, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width * pos / dur, 4.dp.toPx()))
+        if (dur > 0 && drag != null) {
+            val s = 12.dp.toPx()
+            drawRect(p.p, androidx.compose.ui.geometry.Offset(size.width * pos / dur - s / 2, y - s / 2), androidx.compose.ui.geometry.Size(s, s))
+        }
+    })
+    Column(Modifier.fillMaxSize().then(if (full) Modifier.background(Color.Black) else Modifier)) {
+        val boxMod = if (full) {
+            Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { hud = !hud },
+                    onDoubleTap = { ctl.toggle(); hud = true },
+                )
+            }
+        } else {
+            Modifier.fillMaxWidth().background(Color.Black).pointerInput(Unit) {
+                detectTapGestures { ctl.toggle() }
+            }
+        }
+        Box(boxMod, contentAlignment = Alignment.Center) {
+            val fit = when {
+                full -> Modifier.fillMaxSize()
+                resume -> Modifier.heightIn(max = top).aspectRatio(shape)
+                else -> Modifier.fillMaxWidth().aspectRatio(16 / 9f)
+            }
             Box(fit) { Plat.impl.VideoPlayer(url, Modifier.matchParentSize(), { pl, ps, d, e -> playing = pl; pos = ps; dur = d; if (e != null) err = e }, ctl) }
             if (err != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(err!!, 13, Color.White, lines = 3, modifier = Modifier.padding(18.dp))
                 SmallBtn("重试", color = Color.White) { url = null; tries++ }
             }
-            else if (!playing) NIcon(NIcons.play, 40.dp, Color.White)
-        }
-        // 进度：能点能拖，松手才跳；拖动时下面的时间跟着手指走
-        Box(Modifier.fillMaxWidth().height(20.dp).pointerInput(dur) {
-            if (dur <= 0) return@pointerInput
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                fun at(x: Float) = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                var to = at(down.position.x)
-                drag = to; down.consume()
-                var up = false
-                try {
-                    while (true) {
-                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (!ch.pressed) { up = true; ch.consume(); break }
-                        to = at(ch.position.x); drag = to; ch.consume()
+            else if (!playing && (!full || hud)) {
+                Box(Modifier.size(56.dp).background(Color(0x66000000)).press(.92f) { ctl.toggle() }, contentAlignment = Alignment.Center) {
+                    NIcon(NIcons.play, 32.dp, Color.White)
+                }
+            }
+            if (full) {
+                if (hud) {
+                    // 顶部返回 + 标题渐变栏
+                    Row(
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xB8000000), Color.Transparent)))
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(Modifier.size(40.dp).press(.9f) { nav.videoFull = false }, contentAlignment = Alignment.Center) {
+                            NIcon(NIcons.back, 22.dp, Color.White)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            if (name.isNotEmpty()) T(name, 16, Color.White, 700, lines = 1)
+                            if (sub.isNotEmpty()) T(sub, 12, Color(0xCCFFFFFF), 400, lines = 1)
+                        }
                     }
-                } finally { drag = null }
-                if (up) { pos = (to * dur).toLong(); ctl.seek(pos) }
+                    // 底部播放控制 + 进度条 + 退出全屏渐变栏
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(36.dp).press(.92f) { ctl.toggle() }, contentAlignment = Alignment.Center) {
+                                NIcon(if (playing) NIcons.pause else NIcons.play, 20.dp, Color.White)
+                            }
+                            T(fmt(shown), 12, Color.White, mono = true)
+                            VideoScrub(Modifier.weight(1f), Color(0x55FFFFFF))
+                            T(fmt(dur), 12, Color(0xCCFFFFFF), mono = true)
+                            SmallBtn("退出全屏", color = Color.White) { nav.videoFull = false }
+                        }
+                    }
+                }
+            } else {
+                Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Color(0x88000000)).press(.92f) { hud = true; nav.videoFull = true }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                    T(tr("全屏"), 12, Color.White, 700)
+                }
             }
-        }.drawBehind {
-            val y = size.height / 2
-            val pos = shown
-            drawRect(p.l3, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx()))
-            if (dur > 0) drawRect(p.p, androidx.compose.ui.geometry.Offset(0f, y - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width * pos / dur, 4.dp.toPx()))
-            if (dur > 0 && drag != null) {
-                val s = 12.dp.toPx()
-                drawRect(p.p, androidx.compose.ui.geometry.Offset(size.width * pos / dur - s / 2, y - s / 2), androidx.compose.ui.geometry.Size(s, s))
+        }
+        if (!full) {
+            // 进度：能点能拖，松手才跳；拖动时下面的时间跟着手指走
+            VideoScrub(Modifier.fillMaxWidth(), p.l3)
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                Row { T(fmt(shown), 12, p.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(dur), 12, p.s, mono = true) }
+                Spacer(Modifier.height(14.dp)); Tag(tag); Spacer(Modifier.height(8.dp))
+                if (name.isNotEmpty()) T(name, Fs.PAGE, w = 800, lines = 3, lh = 1.25f)
+                if (sub.isNotEmpty()) T(sub, 15, p.s)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrimaryBar(if (playing) "暂停" else "播放", if (playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) { ctl.toggle() }
+                    OutlineBtn("全屏") { hud = true; nav.videoFull = true }
+                }
             }
-        })
-        Column(Modifier.padding(horizontal = 18.dp)) {
-            Row { T(fmt(shown), 12, p.p, mono = true, modifier = Modifier.weight(1f)); T(fmt(dur), 12, p.s, mono = true) }
-            Spacer(Modifier.height(14.dp)); Tag(tag); Spacer(Modifier.height(8.dp))
-            if (name.isNotEmpty()) T(name, Fs.PAGE, w = 800, lines = 3, lh = 1.25f)
-            if (sub.isNotEmpty()) T(sub, 15, p.s)
-            Spacer(Modifier.height(16.dp))
-            Row { PrimaryBar(if (playing) "暂停" else "播放", if (playing) NIcons.pause else NIcons.play, Modifier.weight(1f)) { ctl.toggle() } }
         }
     }
 }

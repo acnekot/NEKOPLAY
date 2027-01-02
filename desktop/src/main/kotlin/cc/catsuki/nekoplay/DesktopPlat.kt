@@ -30,6 +30,8 @@ class DesktopPlat : PlatImpl {
         fun back(): Boolean { val h = backStack.lastOrNull { it.first() } ?: return false; h.second(); return true }
         /** 正常退出（保存进度、释放单实例锁）；Main 里设置，应用内更新交给 Windows 安装程序后用 */
         @Volatile var quitApp: (() -> Unit)? = null
+        /** 桌面端视频全屏切换（由 Main 挂载） */
+        @Volatile var setVideoFullscreen: ((Boolean) -> Unit)? = null
         /** 数据根目录（设置、文件、缓存都在这下面）；崩溃记录在 DesktopPlat 创建之前就要用 */
         fun homeDir(): File = File(System.getProperty("user.home"), if (System.getProperty("os.name").lowercase().contains("win")) "AppData/Roaming/NEKOPLAY" else ".nekoplay")
     }
@@ -163,13 +165,41 @@ class DesktopPlat : PlatImpl {
         FontFamily(Font("nekoplay-custom-" + b.contentHashCode(), b))
     }.getOrNull()
 
+    private fun ownerFrame(): java.awt.Frame? =
+        java.awt.Frame.getFrames().firstOrNull { it.isActive } ?: java.awt.Frame.getFrames().firstOrNull { it.isVisible }
+
     @Composable override fun filePicker(onPick: (ByteArray) -> Unit): (() -> Unit)? = {
-        val d = java.awt.FileDialog(null as java.awt.Frame?, "选择文件", java.awt.FileDialog.LOAD); d.isVisible = true
-        if (d.file != null) onPick(File(d.directory, d.file).readBytes())
+        val d = java.awt.FileDialog(ownerFrame(), "选择文件", java.awt.FileDialog.LOAD); d.isVisible = true
+        val dir = d.directory; val file = d.file
+        if (dir != null && file != null) {
+            Thread {
+                val bytes = runCatching { File(dir, file).readBytes() }.getOrNull()
+                if (bytes != null) java.awt.EventQueue.invokeLater { onPick(bytes) }
+                else java.awt.EventQueue.invokeLater { Keys.nav?.toast = "读取文件失败" }
+            }.apply { isDaemon = true; this.name = "file-pick" }.start()
+        }
     }
     @Composable override fun fileSaver(onDone: (String?) -> Unit): ((String, ByteArray) -> Unit)? = { name, bytes ->
-        val d = java.awt.FileDialog(null as java.awt.Frame?, "保存", java.awt.FileDialog.SAVE); d.file = name; d.isVisible = true
-        if (d.file == null) onDone(null) else { val f = File(d.directory, d.file); f.writeBytes(bytes); onDone(f.absolutePath) }
+        val d = java.awt.FileDialog(ownerFrame(), "保存", java.awt.FileDialog.SAVE); d.file = name; d.isVisible = true
+        val dir = d.directory; val file = d.file
+        if (dir == null || file == null) onDone(null) else {
+            val f = File(dir, file)
+            Thread {
+                val ok = runCatching { f.writeBytes(bytes) }.isSuccess
+                java.awt.EventQueue.invokeLater { onDone(if (ok) f.absolutePath else null) }
+            }.apply { isDaemon = true; this.name = "file-save" }.start()
+        }
+    }
+
+    @Composable override fun VideoFullscreenEffect(on: Boolean) {
+        DisposableEffect(on) {
+            if (on) {
+                setVideoFullscreen?.invoke(true)
+                onDispose { setVideoFullscreen?.invoke(false) }
+            } else {
+                onDispose {}
+            }
+        }
     }
 
     @Composable override fun BackHandler(enabled: Boolean, onBack: () -> Unit) {
