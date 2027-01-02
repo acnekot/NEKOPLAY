@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -346,14 +347,14 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
     Column(Modifier.fillMaxSize().then(if (full) Modifier.background(Color.Black) else Modifier)) {
         val boxMod = if (full) {
             Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures(
+                detectTapGestures(
                     onTap = { hud = !hud },
                     onDoubleTap = { ctl.toggle(); hud = true },
                 )
             }
         } else {
             Modifier.fillMaxWidth().background(Color.Black).pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTapGestures { ctl.toggle() }
+                detectTapGestures { ctl.toggle() }
             }
         }
         Box(boxMod, contentAlignment = Alignment.Center) {
