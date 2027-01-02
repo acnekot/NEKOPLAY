@@ -144,9 +144,9 @@ class AuditBatch2Test {
     @Test fun crossResumeSyncsQueueModeFiltersLocalAndPrunesStale() {
         val online1 = Track("p:1", "Song 1", "A", "Al", 180_000L, null)
         val online2 = Track("p:2", "Song 2", "A", "Al", 190_000L, null)
-        val dav = Track("dav:/a.flac", "Dav Song", "A", "Al", 200_000L, null, src = "dav:/a.flac", local = true)
-        val local = Track("local:1", "Local", "A", "Al", 120_000L, null, src = "file:///tmp/a.mp3", local = true)
-        val cd = Track("cd:1", "CD Track", "A", "Al", 150_000L, null, src = "cd:1", local = true)
+        val dav = Track("dav:/a.flac", "Dav Song", "A", "Al", 200_000L, null, src = "dav:/a.flac")
+        val local = Track("local:1", "Local", "A", "Al", 120_000L, null, src = "file:///tmp/a.mp3")
+        val cd = Track("cd:1", "CD Track", "A", "Al", 150_000L, null, src = "cd:1")
 
         assertTrue(CrossResume.isSyncableTrack(online1))
         assertTrue(CrossResume.isSyncableTrack(dav))
