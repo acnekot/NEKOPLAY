@@ -121,7 +121,7 @@ class UnifySettingsTest {
 
     @Test fun mouseSideButtonGoesBackWithoutClicking() {
         var back = 0; var clicks = 0
-        rig(content = { Box(Modifier.fillMaxSize().mouseBack { back++ }) { Box(Modifier.fillMaxSize().press { clicks++ }) } }) {
+        rig(content = { Box(Modifier.fillMaxSize().mouseBack(onBack = { back++ })) { Box(Modifier.fillMaxSize().press { clicks++ }) } }) {
             s.sendPointerEvent(PointerEventType.Press, Offset(50f, 50f), buttons = PointerButtons(isBackPressed = true), button = PointerButton.Back); run(32)
             s.sendPointerEvent(PointerEventType.Release, Offset(50f, 50f), buttons = PointerButtons(), button = PointerButton.Back); run(32)
             assertEquals(1 to 0, back to clicks)

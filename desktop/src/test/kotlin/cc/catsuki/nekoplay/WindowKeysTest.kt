@@ -50,7 +50,7 @@ class WindowKeysTest {
     /** 没有输入框时按一下 */
     private fun press(k: Key, ctrl: Boolean = false, meta: Boolean = false, mac: Boolean = false): Boolean {
         val e = key(k, ctrl, meta)
-        return WindowKeys.preview(e, mac) { quits++ } || WindowKeys.bubble(e)
+        return WindowKeys.preview(e, mac, quit = { quits++ }) || WindowKeys.bubble(e)
     }
 
     @Test fun ctrlQTogglesTheQueueAndNeverQuits() {
@@ -154,7 +154,7 @@ class WindowKeysTest {
             fun draw(n: Int = 3) = repeat(n) { scene.render(frame++ * 16_000_000L) }
             fun type(k: Key): Boolean {
                 val e = key(k, ctrl = true)
-                return (WindowKeys.preview(e, false) { quits++ } || scene.sendKeyEvent(e) || WindowKeys.bubble(e)).also { draw() }
+                return (WindowKeys.preview(e, false, quit = { quits++ }) || scene.sendKeyEvent(e) || WindowKeys.bubble(e)).also { draw() }
             }
             draw(10)
             val before = Engine.state.value
