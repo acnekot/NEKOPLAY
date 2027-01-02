@@ -29,7 +29,7 @@ class AuditBatch4Test {
         listOf("_b4_src_a", "_b4_src_b").forEach { if (Plugins.get(it) != null) Plugins.delete(it) }
     }
 
-    private fun installMockSource(id: String, name: String, body: String): JsSource {
+    private suspend fun installMockSource(id: String, name: String, body: String): JsSource {
         val code = """
             // @id $id
             // @name $name
@@ -134,7 +134,7 @@ class AuditBatch4Test {
         assertTrue(TrackPrivilegeCache.isUnplayable(id2))
         assertNull(TrackPrivilegeCache.peek("local:abc"))
 
-        InfoCache.wipe()
+        InfoCache.wipe("_b4_src_a", notify = false)
         assertNull(TrackPrivilegeCache.peek(id2), "账号世代切换后权限缓存必须自动失效")
     }
 
