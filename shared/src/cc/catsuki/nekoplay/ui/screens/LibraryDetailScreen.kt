@@ -356,6 +356,10 @@ import kotlin.math.roundToInt
                         Spacer(Modifier.width(10.dp))
                         FollowBtn(subbed ?: false, "收藏", "已收藏", ready = subbed != null) { on -> SourceApi.subscribePlaylist(p.id, on); Store.refreshPlaylists(); PluginStore.refresh() }
                     }
+                    if (p.kind == "pl" && plLoggedIn && plSrc.has("sharedPlaylistContributors")) {
+                        Spacer(Modifier.width(10.dp))
+                        OutlineBtn("协作者") { sharedPlaylistSheet(nav, p.id, mine) }
+                    }
                 }
                 if (filterOn) {
                     Spacer(Modifier.height(12.dp))

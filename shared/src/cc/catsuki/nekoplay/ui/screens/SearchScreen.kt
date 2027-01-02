@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -59,9 +60,14 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     val st by Now.state.collectAsState()
     val prefs = remember { Plat.prefs("ui") }
     var history by remember { mutableStateOf(prefs.getString("history", "")!!.split('\n').filter { it.isNotBlank() }) }
-    var q by remember { mutableStateOf("") }
-    var type by remember { mutableIntStateOf(SEARCH_ALL) }
-    var res by remember { mutableStateOf<SearchRes?>(null) }
+    var q by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable { mutableIntStateOf(SEARCH_ALL) }
+    fun memoKey(k: String, t: Int) = "search:${SearchSource.key}:$t:${k.trim()}"
+    var res by remember { mutableStateOf(if (q.isNotBlank()) PageMemo.peek<SearchRes>(memoKey(q, type)) else null) }
+    fun updateRes(v: SearchRes?, k: String = q) {
+        res = v
+        if (v != null && k.isNotBlank()) PageMemo.put(memoKey(k, v.type), v)
+    }
     var busy by remember { mutableStateOf(false) }
     /** 综合页还在等的类型 */
     var pending by remember { mutableStateOf(emptySet<String>()) }
@@ -80,7 +86,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     val fr = remember { FocusRequester() }
     val fm = LocalFocusManager.current
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    LaunchedEffect(Unit) { if (SearchBus.query == null) fr.requestFocus() }
+    LaunchedEffect(Unit) { if (SearchBus.query == null && q.isEmpty()) fr.requestFocus() }
     // 输入时 250ms 防抖取联想词
     LaunchedEffect(q, res) {
         if (res != null || q.isBlank()) { sugg = emptyList(); return@LaunchedEffect }
@@ -91,7 +97,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
     fun runAll(k: String, pid: String, kinds: Set<String>) {
         val want = AGG_KINDS.map { it.first }.filter { it in kinds }
         type = SEARCH_ALL
-        res = SearchRes(SEARCH_ALL, mine = myPlaylists(k))
+        updateRes(SearchRes(SEARCH_ALL, mine = myPlaylists(k)), k)
         pending = want.toSet(); busy = want.isNotEmpty()
         if (want.isEmpty()) return
         job = scope.launch {
@@ -101,7 +107,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
                     launch {
                         try {
                             @Suppress("UNCHECKED_CAST") val v = Plugins.search(pid, k, kind) as List<Any>
-                            val cur = res; if (isActive && cur != null && cur.type == SEARCH_ALL) res = cur.plus(v, kind, 1)
+                            val cur = res; if (isActive && cur != null && cur.type == SEARCH_ALL) updateRes(cur.plus(v, kind, 1), k)
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (err == null) err = e.message ?: tr("未知错误") }
                         if (isActive) pending = pending - kind
                     }
@@ -118,7 +124,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
         if (type == SEARCH_ALL && pid != null) { runAll(k, pid, Plugins.get(pid)?.searchTypes.orEmpty()); return }
         val kind = SEARCH_KINDS[type]
         val initial = SearchRes(type, mine = if (kind == "playlist") myPlaylists(k) else emptyList())
-        res = initial
+        updateRes(initial, k)
         busy = false
         if (pid == null || !supportsKind(kind, pid) || (kind == "playlist" && "playlist" !in Plugins.get(pid)?.searchTypes.orEmpty())) return
         busy = true
@@ -126,7 +132,7 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
             try {
                 @Suppress("UNCHECKED_CAST")
                 val v = if (kind == "voice") SourceApi.searchVoices(pid, k, 1) as List<Any> else Plugins.search(pid, k, kind) as List<Any>
-                if (isActive) res = initial.plus(v, kind, 1)
+                if (isActive) updateRes(initial.plus(v, kind, 1), k)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (isActive) fail = e.message ?: tr("未知错误") }
             if (isActive) busy = false
         }
@@ -140,10 +146,10 @@ internal val AGG_KINDS = listOf("track" to 5, "artist" to 3, "album" to 3, "play
             try {
                 @Suppress("UNCHECKED_CAST")
                 val v = if (kind == "voice") SourceApi.searchVoices(pid, k, r.page + 1) as List<Any> else Plugins.search(pid, k, kind, r.page + 1) as List<Any>
-                if (res === r) res = r.plus(v, kind, r.page + 1)
+                if (res === r) updateRes(r.plus(v, kind, r.page + 1), k)
             }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { if (res === r) res = r.stopped() }
+            catch (e: Exception) { if (res === r) updateRes(r.stopped(), k) }
             if (isActive) busy = false
         }
     }

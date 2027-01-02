@@ -56,12 +56,12 @@ class SettingsScrollKeepTest {
 
     @AfterTest fun reset() { I18n.set(oldLang); Screen.wide = oldWide }
 
-    @Test fun keysOnlyForTheSettingsTrail() {
+    @Test fun keysCoverAllStackPages() {
         val sub = Page.SetSub("play")
         assertEquals("0:Settings", PageStates.keyFor(listOf(Page.Settings), Page.Settings))
         assertEquals("1:${Page.SetSub("play")}", PageStates.keyFor(listOf(Page.Settings, sub), sub))
-        assertNull(PageStates.keyFor(listOf(Page.Search), Page.Search), "设置以外的页照旧")
-        assertNull(PageStates.keyFor(listOf(Page.PluginMgr), Page.PluginMgr), "不是从设置点进来的插件页也照旧")
+        assertEquals("0:Search", PageStates.keyFor(listOf(Page.Search), Page.Search), "搜索页也应保留滚动与状态")
+        assertEquals("0:PluginMgr", PageStates.keyFor(listOf(Page.PluginMgr), Page.PluginMgr), "独立页面也应按层记录状态")
         assertNotNull(PageStates.keyFor(listOf(Page.Settings, Page.PluginMgr), Page.PluginMgr), "从设置点进来的插件页要记")
         assertNull(PageStates.keyFor(listOf(Page.Settings), sub), "不在栈里没有键")
         // 同一页在不同层各记各的

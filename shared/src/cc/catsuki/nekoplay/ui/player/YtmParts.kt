@@ -104,6 +104,11 @@ internal val CHIP_GAP = 8.dp
         val label = when { has -> tr("已下载"); pr != null -> if (pr < 0) "…" else "${(pr * 100f).toInt()}%"; else -> tr("下载") }
         YChip(NIcons.download, label, also = listOf(tr("下载"), tr("已下载"))) { if (has) nav.toast = tr("已经下载过了") else if (pr == null) downloadSheet(nav, listOf(t)) }
     }
+    if (!t.local) {
+        val info by Engine.info.collectAsState()
+        val ql = AudioQuality.shortLabel(st, info, Engine.quality)
+        YChip(NIcons.cloud, ql, also = listOf(ql)) { qualitySheet(nav) }
+    }
     val hbOn = st.mode == Mode.HEARTBEAT
     if (hbOn || (!Now.remote && Heartbeat.available(t))) YChip(NIcons.radio, tr("心动模式"), hbOn) {
         Ctl.setMode(if (hbOn) Mode.LOOP_ALL else Mode.HEARTBEAT); nav.toast = tr(if (hbOn) "列表循环" else "心动模式")

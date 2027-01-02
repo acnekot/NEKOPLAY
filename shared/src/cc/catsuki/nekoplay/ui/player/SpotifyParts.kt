@@ -154,6 +154,17 @@ private fun Color.lum(): Float = .2126f * red + .7152f * green + .0722f * blue
             }
         } else comment()
         Box(Modifier.weight(1f)) { VolumeLine(Modifier.padding(start = 4.dp, end = 10.dp).widthIn(max = 160.dp)) }
+        if (!t.local) {
+            val st by Now.state.collectAsState()
+            val info by Engine.info.collectAsState()
+            val ql = AudioQuality.shortLabel(st, info, Engine.quality)
+            Box(
+                Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(p.l3)
+                    .press(.92f, true) { qualitySheet(nav) }.padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { T(ql, 11, p.k, 700) }
+            Spacer(Modifier.width(4.dp))
+        }
         if (wide) comment()
         if (Features.on("card")) Box(Modifier.size(44.dp).press(.9f, true) { nav.share = t }, contentAlignment = Alignment.Center) { NIcon(SP_SHARE, 21.dp, p.k) }
         Box(Modifier.size(44.dp).press(.9f, true) { if (wide) nav.queue = true else SpPanel.queue = true }, contentAlignment = Alignment.Center) { NIcon(NIcons.queue, 22.dp, p.s2) }
