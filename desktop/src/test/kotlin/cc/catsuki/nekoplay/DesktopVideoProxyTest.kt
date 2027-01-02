@@ -134,7 +134,8 @@ class DesktopVideoProxyTest {
             LanServer.ssdpTarget = InetSocketAddress(InetAddress.getLoopbackAddress(), responder.localPort)
             LanServer.multicastLockHook = {
                 acquired.incrementAndGet()
-                { released.incrementAndGet(); Unit }
+                val unlock: () -> Unit = { released.incrementAndGet() }
+                unlock
             }
             val t = thread(isDaemon = true) {
                 val buf = ByteArray(1024)
