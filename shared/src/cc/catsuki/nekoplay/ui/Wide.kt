@@ -148,8 +148,8 @@ internal object WidePanePref {
                     }
                 }
             }
-            // 设置页与视频真全屏里不留底部播放条
-            AnimatedVisibility(!nav.inSettings && !nav.videoFull) { HeroLeavingScope(this) { PlayerBar() } }
+            // 设置页与看视频时不留底部播放条
+            AnimatedVisibility(!nav.inSettings && !nav.videoFull && !nav.stack.lastOrNull().isVideo()) { HeroLeavingScope(this) { PlayerBar() } }
         }
         if (scrim) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = 0.22f * playerDepth.value)) })
         CompositionLocalProvider(LocalRoom provides Room.TIGHT) { PlayerOverlay(motion) }
