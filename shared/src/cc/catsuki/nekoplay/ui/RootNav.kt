@@ -150,10 +150,11 @@ import kotlinx.coroutines.launch
                     Box(Modifier.fillMaxSize().then(if (geomExp) Modifier.geomReveal(page, innerScale = false) else Modifier)) { PageContent(page) }
                 }
             }
+            // 看 MV / 视频时音乐已经暂停，迷你条的播放键会和视频同时出声，也收起来
             // 私人 FM 自己就是一整块播放控制，迷你条收起来；离开 FM 时再从底下滑出来。年度总结整屏翻页，也收起来
             // 整层往右退走时（回到主页），封面改飞主页的迷你条
             HeroLeavingScope({ nav.stack.isEmpty() }) {
-                SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && pg !is Page.Recap && !nav.inSettings && !nav.videoFull)
+                SubMiniBarHost(!(Screen.landscape && pg == Page.CoverFlow) && pg != Page.Fm && pg !is Page.Recap && !pg.isVideo() && !nav.inSettings && !nav.videoFull)
             }
             if (!nav.videoFull) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
         }
@@ -306,7 +307,8 @@ private fun Modifier.foldWhen(folded: () -> Boolean): Modifier = layout { m, cs 
     val motion = rememberPlayerMotion(nav)
     Box(modifier.fillMaxSize().then(if (motion.push && full) Modifier.clipToBounds() else Modifier)) {
         Column(Modifier.fillMaxSize().playerBackground(motion, full)) {
-            if (appBar) {
+            // 视频真全屏连顶栏一起收掉，不做收起动画：转横屏那一下画面直接铺满
+            if (appBar && !nav.videoFull) {
                 val hiddenByWall = Screen.landscape && nav.stack.lastOrNull() == Page.CoverFlow
                 AnimatedVisibility(!hiddenByWall, enter = expandVertically(Motion.hero()), exit = shrinkVertically(Motion.hero())) {
                     if (UiPref.showTopBar || AppTheme.custom) TopBar() else Spacer(Modifier.fillMaxWidth().statusBarsPadding())
@@ -347,3 +349,6 @@ private fun Modifier.foldWhen(folded: () -> Boolean): Modifier = layout { m, cs 
     }
     CornerBtn(box, icon, avatar)
 }
+
+/** 放视频的页：进来暂停音乐，底下不放迷你播放条 */
+internal fun Page?.isVideo() = this is Page.Mv || this is Page.ChatVideo

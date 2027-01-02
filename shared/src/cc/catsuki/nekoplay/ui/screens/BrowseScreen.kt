@@ -279,11 +279,12 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
 }
 
 /** MV 播放页 */
-@Composable fun MvPage(pg: Page.Mv) = VideoPage(pg.id, "MV", pg.name, pg.artist) { SourceApi.mvUrl(pg.id) }
+@Composable fun MvPage(pg: Page.Mv) = VideoPage(pg.id, "MV", pg.name, pg.artist, resume = true) { SourceApi.mvUrl(pg.id) }
 
 /**
  * 放一个视频：交给平台播放器（安卓 ExoPlayer / 桌面 mpv），进来时把音乐暂停。
- * [ratio] 是画面宽高比，竖着的最高占屏幕六成；[resume] 为 true 时离开后接着放原来的音乐
+ * [ratio] 是拿到画面尺寸前先用的宽高比；画面总按原比例完整显示（全屏留黑边），竖着的最高占屏幕六成。
+ * 安卓的 SurfaceView 会把画面拉满整块区域，所以比例只能由外面这层框定。[resume] 为 true 时离开后接着放原来的音乐
  */
 @Composable internal fun VideoPage(id: String, tag: String, name: String, sub: String, ratio: Float = 16 / 9f, resume: Boolean = false, load: suspend () -> String?) {
     val nav = LocalNav.current
@@ -308,7 +309,7 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             hud = false
         }
     }
-    val ctl = remember { VideoControl().apply { onSize = { w, h -> if (resume) shape = (w.toFloat() / h).coerceIn(.4f, 3f) } } }
+    val ctl = remember { VideoControl().apply { onSize = { w, h -> shape = (w.toFloat() / h).coerceIn(.4f, 3f) } } }
     val was = remember { Engine.isPlaying }
     LaunchedEffect(id, tries) {
         if (Engine.isPlaying) Engine.pause()
@@ -358,20 +359,11 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
             }
         }
         Box(boxMod, contentAlignment = Alignment.Center) {
-            val fit = when {
-                full -> Modifier.fillMaxSize()
-                resume -> Modifier.heightIn(max = top).aspectRatio(shape)
-                else -> Modifier.fillMaxWidth().aspectRatio(16 / 9f)
-            }
+            val fit = if (full) Modifier.aspectRatio(shape) else Modifier.heightIn(max = top).aspectRatio(shape)
             Box(fit) { Plat.impl.VideoPlayer(url, Modifier.matchParentSize(), { pl, ps, d, e -> playing = pl; pos = ps; dur = d; if (e != null) err = e }, ctl) }
             if (err != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(err!!, 13, Color.White, lines = 3, modifier = Modifier.padding(18.dp))
                 SmallBtn("重试", color = Color.White) { url = null; tries++ }
-            }
-            else if (!playing && (!full || hud)) {
-                Box(Modifier.size(56.dp).background(Color(0x66000000)).press(.92f) { ctl.toggle() }, contentAlignment = Alignment.Center) {
-                    NIcon(NIcons.play, 32.dp, Color.White)
-                }
             }
             if (full) {
                 if (hud) {
@@ -407,10 +399,6 @@ suspend fun loadPlaylists(kind: String, arg: String): List<Playlist> = when (kin
                             SmallBtn("退出全屏", color = Color.White) { nav.videoFull = false }
                         }
                     }
-                }
-            } else {
-                Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Color(0x88000000)).press(.92f) { hud = true; nav.videoFull = true }.padding(horizontal = 10.dp, vertical = 5.dp)) {
-                    T(tr("全屏"), 12, Color.White, 700)
                 }
             }
         }

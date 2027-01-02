@@ -274,7 +274,8 @@ object Boot {
             val wDp = sz.width / d
             val hDp = sz.height / d
             // 900dp 宽窄屏切换迟滞区间（868dp / 900dp）：拖窗掠过临界线时不再反复销毁重建布局树
-            val w = Screen.useWide(wDp, Screen.wide, phoneOnly)
+            // 视频全屏转横屏后手机可能宽过 900dp：这时切到宽屏布局会重建视频页，进度和播放状态全丢，全屏期间先不切
+            val w = if (nav.videoFull) Screen.wide else Screen.useWide(wDp, Screen.wide, phoneOnly)
             val sh = hDp < 720f; val nr = wDp < 360f; val ls = !Plat.isDesktop && wDp > hDp && hDp < 560f
             if (Screen.wide != w) Screen.wide = w
             val rm = wDp >= 1100f && hDp >= 700f; if (Screen.roomy != rm) Screen.roomy = rm
@@ -283,6 +284,8 @@ object Boot {
             if (Screen.landscape != ls) Screen.landscape = ls
         }
         LaunchedEffect(dens.density, UiScalePreview.freezeBreakpoint, phoneOnly) { updateBreakpoints(rootPx, dens.density) }
+        // 退出视频全屏后屏幕会转回去，等转完再补算一次，免得按横屏的宽度切了布局又切回来
+        LaunchedEffect(nav.videoFull) { if (!nav.videoFull) { delay(800); updateBreakpoints(rootPx, dens.density) } }
         LaunchedEffect(nav.stack.size, nav.stack.lastOrNull(), MotionEffects.originActive) { OriginBus.syncStack(nav.stack.toList()) }
         // 用普通 Box + onSizeChanged + liveScaleContainer 代替顶层 BoxWithConstraints：
         // 拖动缩放滑块或窗口时全程纯 GPU 实时响应、0 Subcompose、0 整树重组
