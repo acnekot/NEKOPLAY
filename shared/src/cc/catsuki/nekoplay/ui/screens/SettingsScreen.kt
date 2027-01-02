@@ -258,6 +258,7 @@ internal object RowSz {
 /**
  * 设置行的「标题 + 右边的值」：标题按自己的宽度放完整（最多占 [RowSz.TITLE_SHARE]，再长才换行），
  * 值用剩下的宽度靠右放，放不下就换行，不截成省略号。
+ * 关于页用 [WholeTitleValue]：放不下就把值挪到标题下面，不从内容中间换行。
  * 以前是标题 weight(1f) + 值限宽 220，值一长或右边再有按钮，标题就被压成「内存…」
  */
 @Composable internal fun TitleValue(title: String, value: String?, modifier: Modifier = Modifier, valueColor: Color = c.s, titleColor: Color = c.k) =
@@ -293,7 +294,7 @@ internal object RowSz {
 private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
 
 /** 点了进下一页的行，行尾是 ›；[pick] 为真时点了弹出选择，行尾是 ▾。马上执行的动作用 [ActRow] */
-@Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, pick: Boolean = false, onClick: () -> Unit) =
+@Composable internal fun NavRow(title: String, sub: String?, value: String?, clickable: Boolean = true, icon: String? = null, pick: Boolean = false, whole: Boolean = false, onClick: () -> Unit) =
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem()
             .then(if (clickable) Modifier.press(hover = Hov.ROW, onClick = onClick) else Modifier).bottomLine().padding(vertical = RowSz.PAD_V),
@@ -302,21 +303,21 @@ private fun Modifier.graphicsAlpha(a: Float) = this.graphicsLayer { alpha = a }
         // 图标跟标题同色，跟着深浅色主题和皮肤的文字色走
         if (icon != null) { NIcon(icon, RowSz.ICON, c.k); Spacer(Modifier.width(RowSz.ICON_GAP)) }
         Column(Modifier.weight(1f)) {
-            TitleValue(tr(title), value?.let { trKnown(it) })
+            if (whole) WholeTitleValue(tr(title), value?.let { trKnown(it) }) else TitleValue(tr(title), value?.let { trKnown(it) })
             if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3)
         }
         if (clickable) { Spacer(Modifier.width(6.dp)); NIcon(if (pick) NIcons.chevronDown else NIcons.chevronRight, 16.dp, c.s) }
     }
 
 /** 点了马上执行的行：动作放在行尾的小按钮上（[act] 是按钮上的字），整行不能点，也不带 ›；[danger] 是删东西的 */
-@Composable internal fun ActRow(title: String, sub: String?, value: String?, act: String, icon: String? = null, danger: Boolean = false, onClick: () -> Unit) =
+@Composable internal fun ActRow(title: String, sub: String?, value: String?, act: String, icon: String? = null, danger: Boolean = false, whole: Boolean = false, onClick: () -> Unit) =
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = RowSz.MIN_H).cascadeEnter().originRippleItem().bottomLine().padding(vertical = RowSz.PAD_V),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { NIcon(icon, RowSz.ICON, c.k); Spacer(Modifier.width(RowSz.ICON_GAP)) }
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            TitleValue(tr(title), value?.let { trKnown(it) })
+            if (whole) WholeTitleValue(tr(title), value?.let { trKnown(it) }) else TitleValue(tr(title), value?.let { trKnown(it) })
             if (sub != null && LocalRowSubs.current) T(tr(sub), 13, c.s, lh = 1.4f, lines = 3)
         }
         SmallBtn(act, color = if (danger) c.bad else c.k, line = true, onClick = onClick)

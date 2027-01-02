@@ -238,7 +238,7 @@ private const val GITHUB_URL = "https://github.com/acnekot/NEKOPLAY"
 private const val LICENSE_URL = "https://github.com/acnekot/NEKOPLAY/blob/main/LICENSE"
 
 /** 关于页的链接行：直接用 NavRow，网址放右边当值显示，不再占一行小字 */
-@Composable private fun AboutRow(icon: String, title: String, info: String, onClick: () -> Unit) = NavRow(title, null, info, icon = icon, onClick = onClick)
+@Composable private fun AboutRow(icon: String, title: String, info: String, onClick: () -> Unit) = NavRow(title, null, info, icon = icon, whole = true, onClick = onClick)
 
 private fun devTap(nav: Nav) {
     when (val left = Debug.unlockTap()) {
@@ -277,27 +277,28 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 点一下版本号，下面多出构建版本号，离开这一页就收起；连点解锁开发者选项（和安卓系统「关于手机」一样），最后几下提示还差几下
                 val tap = Modifier.press(scale = 1f) { showBuild = true; devTap(nav) }
-                T(Updater.current, 12, p.s, mono = true, ls = .1f, modifier = tap.padding(horizontal = 12.dp, vertical = 4.dp))
+                val at = Modifier.weight(1f, fill = false).then(tap).padding(horizontal = 12.dp, vertical = 4.dp)
+                WholeText(Updater.current, 12, p.s, at, sep = Regex("\n"), mono = true, ls = .1f)
                 // 右边留的和版本号左边一样宽，整行看着才居中
                 if (isAlpha()) AlphaTag(Modifier.padding(end = 12.dp))
             }
-            if (showBuild) T("${tr("构建版本号")} ${BuildNumber.text}", 12, p.s, mono = true, lines = 2, align = TextAlign.Center)
-            if (isAlpha()) T(tr(ALPHA_NOTE), 12, p.s, lines = 4, lh = 1.5f, align = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 420.dp))
+            if (showBuild) WholeText("${tr("构建版本号")} ${BuildNumber.text}", 12, p.s, mono = true, align = TextAlign.Center)
+            if (isAlpha()) WholeText(tr(ALPHA_NOTE), 12, p.s, Modifier.padding(top = 6.dp).widthIn(max = 420.dp), sep = WholeLines.CLAUSE, lh = 1.5f, align = TextAlign.Center)
         }
     }
 
     item { Group("BUILD") }
     item {
         val copy = rememberCopy()
-        ActRow("版本", null, buildText(), "复制", NIcons.code) { copy(copyText(), "版本号") }
+        ActRow("版本", null, buildText(), "复制", NIcons.code, whole = true) { copy(copyText(), "版本号") }
     }
     item {
         val copy = rememberCopy()
         val devInfo = remember { Plat.impl.deviceInfo() }
-        ActRow("系统", null, devInfo, "复制", NIcons.phone) { copy("${copyText()}\n$devInfo", "设备信息") }
+        ActRow("系统", null, devInfo, "复制", NIcons.phone, whole = true) { copy("${copyText()}\n$devInfo", "设备信息") }
     }
 
-    item { NavRow("新手向导", "重新走一遍首次打开时的设置向导", null, icon = NIcons.info) { Onboard.open() } }
+    item { NavRow("新手向导", "重新走一遍首次打开时的设置向导", null, icon = NIcons.info, whole = true) { Onboard.open() } }
     item { Group("LINKS") }
     listOf(
         Triple(NIcons.globe, "官网", HOMEPAGE_URL),
@@ -318,8 +319,9 @@ internal fun LazyListScope.settingsAboutSection(nav: Nav, p: Pal) {
         val uri = androidx.compose.ui.platform.LocalUriHandler.current
         @Suppress("DEPRECATION") val clip = androidx.compose.ui.platform.LocalClipboardManager.current
         Column(Modifier.fillMaxWidth().bottomLine().padding(vertical = 12.dp)) {
-            T(tr("签名公钥（OpenPGP）"), 16)
-            T(Signing.pretty, 13, p.k, 600, mono = true, lines = 2, lh = 1.5f, modifier = Modifier.padding(top = 8.dp))
+            WholeText(tr("签名公钥（OpenPGP）"), 16, p.k, sep = WholeLines.WORD)
+            // 一行放不下就前后各五组分成两行，方便逐段比对
+            WholeText(Signing.pretty, 13, p.k, Modifier.padding(top = 8.dp), sep = Regex("  "), w = 600, mono = true, lh = 1.5f)
             T("ID ${Signing.longId}", 11, p.s, mono = true)
             Row(Modifier.padding(top = 8.dp)) {
                 LinkBtn("复制指纹", 13) { clip.setText(androidx.compose.ui.text.AnnotatedString(Signing.FINGERPRINT)); nav.toast = "已复制公钥指纹" }
