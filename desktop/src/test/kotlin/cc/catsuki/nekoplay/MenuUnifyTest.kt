@@ -68,15 +68,15 @@ class MenuUnifyTest {
         TestEnv.init()
         val nav = Nav()
         fun labels() = assertNotNull(nav.sheet).items.map { it.label }
-        val head = listOf("下一首播放", "加入播放队列", "添加到歌单…", "歌手：南岸乐队", "专辑：海")
+        val head = listOf("下一首播放", "加入播放队列", "添加到歌单…", "加入「我喜欢」", "下载…", "歌手：南岸乐队", "专辑：海")
         trackActions(nav, t)
-        assertEquals(head, labels().take(5))
+        assertEquals(head, labels().take(7))
         trackActions(nav, t, fromPl = "lpl:x", onPinTop = {}, onManage = {})
-        assertEquals(head + listOf("置顶", "排序与多选"), labels().take(7), "歌单里多出来的两项排在固定的后面")
+        assertEquals(head + listOf("置顶", "排序与多选"), labels().take(9), "歌单里多出来的两项排在固定的后面")
         trackActions(nav, local)
         assertEquals(head.take(3), labels().take(3), "本地歌没有歌手页和专辑页，前三项一样")
         playerMore(nav, t)
-        assertEquals(head - "添加到歌单…", labels().take(4))
+        assertEquals(head - setOf("添加到歌单…", "加入「我喜欢」", "下载…"), labels().take(4))
         assertEquals("添加到歌单", nav.sheet!!.head!!.actions.first().label, "「更多」里它是大按钮，叫法一样")
     }
 

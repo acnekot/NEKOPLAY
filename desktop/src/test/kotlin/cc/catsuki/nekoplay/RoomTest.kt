@@ -84,7 +84,7 @@ class RoomTest {
                 runOnIdle { UiPref.room = 2 }
                 val mid = row()
                 assertEquals(72f, mid.second)
-                assertEquals(56f, mid.first - tight.first, 1f, "左边距从 18 变成 40，再加居中的 34")
+                assertEquals(53.5f, mid.first - tight.first, 1f, "左边距从 18 变成 40，再加居中的 31.5（侧栏旁有 5 宽的拖动条）")
                 runOnIdle { UiPref.room = 0 }
                 assertEquals(tight, row(), "切回紧凑和原来一样")
             }
