@@ -82,6 +82,11 @@ class IosPlat : PlatImpl {
         return "${d.model} / ${d.systemName} ${d.systemVersion}"
     }
     override val audio: Audio by lazy { IosAudio(cacheDir) }
+    override val mic: Mic get() = IosMic
+    override fun decodeMono(url: String?, cacheKey: String, sr: Int, maxMs: Long): FloatArray? {
+        val path = (audio as? IosAudio)?.localPath(url, cacheKey) ?: return null
+        return IosDecode.decodeMono(path, sr, maxMs)
+    }
     override fun decodePcm(url: String?, cacheKey: String, maxMs: Long, sink: PcmSink): Boolean {
         val path = (audio as? IosAudio)?.localPath(url, cacheKey) ?: return false
         return IosDecode.stream(path, maxMs, sink)

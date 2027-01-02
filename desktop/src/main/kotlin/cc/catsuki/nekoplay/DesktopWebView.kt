@@ -126,6 +126,127 @@ object DesktopWebView {
 
         fun dispose() { onUi { lib!!.webview_terminate(it) } }
     }
+
+    /** 内嵌视频播放视图：把本地回环代理页放进 WebView2，并桥接播放状态、宽高与控制命令 */
+    class VideoView(
+        private val onState: (playing: Boolean, pos: Long, dur: Long, w: Int, h: Int, err: String?) -> Unit,
+    ) : Canvas() {
+        @Volatile private var w: Pointer? = null
+        private var started = false
+        private var pending: String? = null
+        private var lastW = 0
+        private var lastH = 0
+        private val vidFn = object : BindFn {
+            override fun invoke(seq: String, req: String, arg: Pointer?) {
+                val raw = runCatching { org.json.JSONArray(req).optString(0) }.getOrDefault("")
+                w?.let { lib?.webview_return(it, seq, 0, "null") }
+                if (raw.isNotEmpty()) {
+                    runCatching {
+                        val o = org.json.JSONObject(raw)
+                        val err = o.optString("err").takeIf { it.isNotEmpty() && it != "null" }
+                        onState(o.optBoolean("playing"), o.optLong("pos"), o.optLong("dur"), o.optInt("w"), o.optInt("h"), err)
+                    }
+                }
+            }
+        }
+        private val jobs = java.util.concurrent.ConcurrentLinkedQueue<(Pointer) -> Unit>()
+        private val runJobs = object : DispatchFn {
+            override fun invoke(w: Pointer, arg: Pointer?) {
+                while (true) {
+                    val j = jobs.poll() ?: break
+                    runCatching { j(w) }
+                }
+            }
+        }
+        private fun onUi(block: (Pointer) -> Unit) {
+            val v = w ?: return
+            jobs += block
+            lib?.webview_dispatch(v, runJobs, null)
+        }
+
+        fun load(url: String) {
+            if (w == null) pending = url else onUi { lib?.webview_navigate(it, url) }
+        }
+
+        fun toggle() {
+            onUi { lib?.webview_eval(it, "window.__nkToggle && window.__nkToggle();") }
+        }
+
+        fun seek(ms: Long) {
+            onUi { lib?.webview_eval(it, "window.__nkSeek && window.__nkSeek(${ms.coerceAtLeast(0L)});") }
+        }
+
+        override fun paint(g: Graphics) {
+            if (width != lastW || height != lastH) {
+                lastW = width
+                lastH = height
+                onUi { lib?.webview_set_size(it, width, height, 3) }
+            }
+            if (started) return
+            started = true
+            val hwnd = Native.getComponentPointer(this) ?: return
+            Thread({
+                val l = lib ?: return@Thread
+                val v = l.webview_create(0, PointerByReference(hwnd)) ?: return@Thread
+                w = v
+                l.webview_set_size(v, width, height, 3)
+                l.webview_bind(v, "__nkVid", vidFn, null)
+                l.webview_navigate(v, pending ?: "about:blank")
+                l.webview_run(v)
+                w = null
+                l.webview_destroy(v)
+            }, "NEKOPLAY VideoView").apply { isDaemon = true }.start()
+        }
+
+        fun dispose() { onUi { lib?.webview_terminate(it) } }
+    }
+}
+
+/** Windows x64 内嵌视频播放器（WebView2 + 本地回环代理），编码不支持时触发 [onMediaError] 回退到外部播放器 */
+@Composable fun DesktopVideoPage(
+    url: String,
+    modifier: Modifier,
+    onState: (Boolean, Long, Long, String?) -> Unit,
+    onMediaError: () -> Unit,
+    control: VideoControl,
+) {
+    val stateCb by rememberUpdatedState(onState)
+    val errCb by rememberUpdatedState(onMediaError)
+    val proxy = remember(url) { runCatching { DesktopVideoProxy(url) }.getOrNull() }
+    if (proxy == null) {
+        LaunchedEffect(url) { errCb() }
+        return
+    }
+    var lastSize by remember(url) { mutableStateOf(0 to 0) }
+    var fellBack by remember(url) { mutableStateOf(false) }
+    val view = remember(proxy) {
+        DesktopWebView.VideoView { playing, pos, dur, w, h, err ->
+            java.awt.EventQueue.invokeLater {
+                if (w > 0 && h > 0 && (w to h) != lastSize) {
+                    lastSize = w to h
+                    control.onSize(w, h)
+                }
+                if (err != null && !fellBack) {
+                    fellBack = true
+                    errCb()
+                } else if (err == null) {
+                    stateCb(playing, pos, dur, null)
+                }
+            }
+        }
+    }
+    LaunchedEffect(proxy) {
+        control.toggle = { view.toggle() }
+        control.seek = { view.seek(it) }
+        view.load(proxy.playerUrl)
+    }
+    DisposableEffect(proxy) {
+        onDispose {
+            view.dispose()
+            proxy.close()
+        }
+    }
+    SwingPanel(factory = { view }, modifier = modifier)
 }
 
 /** DesktopPlat.WebPage 用：intercept 返回 true 的地址算处理掉了（登录完成），不再管 */

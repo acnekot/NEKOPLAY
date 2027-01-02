@@ -23,7 +23,11 @@ import java.util.Properties
 private const val GIF_BYTES = 24 * 1024 * 1024
 
 class DesktopPlat : PlatImpl {
-    init { atomicReplace = AtomicMove::replace }
+    init {
+        atomicReplace = AtomicMove::replace
+        LanServer.canTranscodeHook = { MpvLib.lib != null }
+        LanServer.transcodeHook = { src, target -> MpvTranscode.transcode(src, target) }
+    }
     companion object {
         private var backStack = ArrayList<Pair<() -> Boolean, () -> Unit>>()
         /** Esc：交给当前启用的返回处理 */
@@ -224,6 +228,8 @@ class DesktopPlat : PlatImpl {
 
     // 内嵌网页（插件网页登录）：Windows x64 使用 WebView2，macOS 使用系统 WKWebView（单独的登录窗口），Linux 使用 JavaFX WebView；有原生扫码的插件桌面端仍优先扫码
     override val hasWebView get() = DesktopWebView.available || MacWebView.available || FxWebView.available
+    // 独立会话隔离登录：macOS 使用 WKWebsiteDataStore.nonPersistentDataStore()，Linux 使用独立内存 CookieManager；Windows webview.dll 不支持每实例目录隔离，保持 false
+    override val hasIsolatedWebView get() = MacWebView.available || FxWebView.available
     override val sourceSessionVault: SourceSessionVault? by lazy { desktopSourceSessionVault() }
     @Composable override fun WebPage(
         url: String,
@@ -237,17 +243,26 @@ class DesktopPlat : PlatImpl {
         isolated: Boolean,
         intercept: (String) -> Boolean,
     ) {
-        if (isolated) return
+        if (isolated) {
+            if (MacWebView.available) MacWebPage(url, modifier, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept, isolated = true)
+            else if (FxWebView.available) FxWebPage(url, modifier, desktopUa, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept, isolated = true)
+            return
+        }
         if (DesktopWebView.available) DesktopWebPage(url, modifier, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept)
         else if (MacWebView.available) MacWebPage(url, modifier, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept)
         else FxWebPage(url, modifier, desktopUa, stopOn, cookieUrl, clearCookie, onCookie, onInfo, intercept)
     }
 
-    /** MV：优先用系统 mpv / ffplay 播放并在离开页面时自动回收进程，无自定义请求头时回退系统浏览器 */
+    /** MV：Windows x64 优先用 WebView2 + 本地回环代理内嵌播放，编码不支持或非 Windows 时回退系统 mpv / ffplay / 浏览器 */
     @Composable override fun VideoPlayer(url: String?, modifier: Modifier, onState: (Boolean, Long, Long, String?) -> Unit, control: VideoControl) {
         val stateCb by rememberUpdatedState(onState)
-        DisposableEffect(url) {
-            if (url == null) return@DisposableEffect onDispose {}
+        var useExternal by remember(url) { mutableStateOf(!DesktopWebView.available) }
+        if (url != null && !useExternal) {
+            DesktopVideoPage(url, modifier, { pl, ps, d, e -> stateCb(pl, ps, d, e) }, { useExternal = true }, control)
+            return
+        }
+        DisposableEffect(url, useExternal) {
+            if (url == null || !useExternal) return@DisposableEffect onDispose {}
             val hs = MediaHeaders.forUrl(url)
             val mpvArgs = listOf("mpv", "--force-window=yes", "--title=NEKOPLAY MV") +
                 listOfNotNull(hs["Referer"]?.let { "--referrer=$it" }, hs["User-Agent"]?.let { "--user-agent=$it" }) +

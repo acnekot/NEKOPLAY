@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
- * 桌面端的局域网投放服务（#46）：给选中的歌开一个带随机令牌的 HTTP 地址，音箱、电视来拉取播放。
+ * 桌面端与安卓端共用的局域网投放服务（#46）：给选中的歌开一个带随机令牌的 HTTP 地址，音箱、电视来拉取播放。
  * - 在线歌（#114）由本机代取音源地址再转出去，接收端只看得到这个局域网地址
  * - 只有开出去的令牌能拉到文件，地址收回后立刻 404，正在传的连接也断开
  * - 只回应本机和局域网地址来的连接；只认 GET / HEAD，支持单段 Range（拖进度、断点续传）
@@ -79,8 +79,13 @@ internal object LanServer : LanHost {
     override fun serve(owner: String, file: File, name: String, mime: String, peer: String?, temp: Boolean): LanHost.Served =
         open(owner, peer) { token -> Entry(token, owner, file, name, mime, now(), temp = temp) }.let { (url, _) -> LanHost.Served(url, file.length()) }
 
-    override val canTranscode: Boolean get() = MpvLib.lib != null
-    override fun transcode(src: String, target: String): File? = MpvTranscode.transcode(src, target)
+    /** 平台可挂载的转码与组播锁钩子（桌面端挂 libmpv 转码，安卓端挂 Wi-Fi MulticastLock） */
+    @Volatile internal var canTranscodeHook: () -> Boolean = { false }
+    @Volatile internal var transcodeHook: (String, String) -> File? = { _, _ -> null }
+    @Volatile internal var multicastLockHook: () -> (() -> Unit)? = { null }
+
+    override val canTranscode: Boolean get() = canTranscodeHook()
+    override fun transcode(src: String, target: String): File? = transcodeHook(src, target)
 
     override fun stats(owner: String, url: String): Pair<Int, Long>? =
         entries.values.firstOrNull { it.owner == owner && url.contains("/${it.token}/") }?.let { it.hits.get() to it.bytes.get() }
@@ -190,7 +195,7 @@ internal object LanServer : LanHost {
 
     private fun matchSubnet(peer: Inet4Address): InetAddress? = runCatching {
         val peerBytes = peer.address
-        val nics = NetworkInterface.getNetworkInterfaces().toList()
+        val nics = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
             .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
             .filterNot { isVirtualInterface(it.name.orEmpty(), it.displayName.orEmpty()) }
         for (ni in nics) {
@@ -204,7 +209,7 @@ internal object LanServer : LanHost {
 
     /** 本机的局域网 IPv4 地址，虚拟网卡排后面 */
     fun lanAddresses(): List<InetAddress> = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList()
+        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
             .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
             .sortedBy { isVirtualInterface(it.name.orEmpty(), it.displayName.orEmpty()) }
             .flatMap { ni -> ni.inetAddresses.toList().filter { it is Inet4Address && (it.isSiteLocalAddress || NetAddr.isPrivate(it.hostAddress)) } }
@@ -346,6 +351,7 @@ internal object LanServer : LanHost {
             else lanAddresses().mapNotNull { a -> runCatching { DatagramSocket(InetSocketAddress(a, 0)) }.getOrNull() }.ifEmpty { listOf(DatagramSocket()) })
         val found = ConcurrentHashMap<String, LanHost.Found>()
         val end = System.currentTimeMillis() + timeoutMs
+        val unlock = runCatching { multicastLockHook() }.getOrNull()
         try {
             socks.forEach { s -> repeat(2) { runCatching { s.send(DatagramPacket(msg, msg.size, target)) } } }
             socks.map { s ->
@@ -360,7 +366,10 @@ internal object LanServer : LanHost {
                     }
                 }
             }.forEach { it.join(timeoutMs + 1000) }
-        } finally { socks.forEach { runCatching { it.close() } } }
+        } finally {
+            socks.forEach { runCatching { it.close() } }
+            runCatching { unlock?.invoke() }
+        }
         return found.values.sortedBy { it.location }
     }
 
